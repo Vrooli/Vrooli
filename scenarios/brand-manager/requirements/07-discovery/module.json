@@ -1,7 +1,6 @@
 {
   "_metadata": {
     "description": "Scanner that reads existing scenario state and auto-populates draft brands, extensible to additional frameworks via scanner plugins.",
-    "last_validated_at": "2026-07-11T19:56:40-04:00",
     "module": "discovery",
     "prd_ref": "PRD.md",
     "priority": "P0",
@@ -11,7 +10,7 @@
     {
       "id": "DISC-001",
       "title": "Scan scenario state into a draft brand with confidence scores",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-007",
       "category": "discovery",
       "criticality": "P0",
@@ -23,17 +22,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Planned unit coverage at api/internal/discovery/scanner_test.go once the discovery scanner is ported."
+          "ref": "api/internal/discovery/service_test.go",
+          "status": "passing",
+          "notes": "Scan scenario state into a draft brand with confidence scores."
         }
       ]
     },
     {
       "id": "DISC-002",
       "title": "Extract a color system from CSS and JSON token sources",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-007",
       "category": "discovery",
       "criticality": "P0",
@@ -45,10 +45,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Planned unit coverage at api/internal/discovery/css_scanner_test.go once the default scanners are ported."
+          "ref": "api/internal/discovery/service_test.go",
+          "status": "passing",
+          "notes": "Extract a color system from CSS and JSON token sources."
         }
       ]
     },
@@ -70,7 +71,7 @@
           "type": "manual",
           "phase": "unit",
           "status": "failing",
-          "notes": "Planned unit coverage at api/internal/discovery/plugins_test.go once the scanner-plugin registry is ported."
+          "notes": "Additional framework plugins are outside the CSS and JSON discovery path. Each new plugin needs a scanner fixture."
         }
       ]
     }

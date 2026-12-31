@@ -22,10 +22,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/profiles/profiles_test.go",
           "status": "passing",
-          "notes": "profiles tests, declared-icon-targets rule tests, apply scratch-tree/idempotency tests; old root writer and derive-icons deleted."
+          "notes": "Branding declaration in service.json."
         }
       ]
     },
@@ -43,31 +44,33 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/profiles/profiles_test.go",
           "status": "passing",
-          "notes": "profiles tests, declared-icon-targets rule tests, apply scratch-tree/idempotency tests; old root writer and derive-icons deleted."
+          "notes": "web-public-v1 and electron-v1 defined once."
         }
       ]
     },
     {
       "id": "TARGET-003",
-      "title": "declared-icon-targets validation rule",
+      "title": "Include target evidence in icon and version findings",
       "status": "complete",
       "prd_ref": "OT-P0-015",
       "category": "targets",
       "criticality": "P0",
-      "description": "A validation rule checks each declared target's existence, format, exact dimensions, opacity for opaque variants, maskable safe-zone containment, marker block presence, relative manifest srcs, and known placeholder hashes, at WARNING severity.",
+      "description": "The catalog checks starter hashes without requiring a declaration. Legacy target profiles add format, dimension, opacity, maskable safe zone and manifest path evidence. Pinned releases verify the delivery receipt.",
       "tags": [
         "targets",
         "validation"
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/catalog/targets_test.go",
           "status": "passing",
-          "notes": "profiles tests, declared-icon-targets rule tests, apply scratch-tree/idempotency tests; old root writer and derive-icons deleted."
+          "notes": "Include target evidence in icon and version findings."
         }
       ]
     },
@@ -85,31 +88,33 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/apply/service_test.go",
           "status": "passing",
-          "notes": "profiles tests, declared-icon-targets rule tests, apply scratch-tree/idempotency tests; old root writer and derive-icons deleted."
+          "notes": "Apply writes the /public/* layout and electron assets."
         }
       ]
     },
     {
       "id": "TARGET-005",
-      "title": "The old root-layout writer and derive-icons are deleted",
+      "title": "Keep installed artwork verifiable",
       "status": "complete",
       "prd_ref": "OT-P0-014",
       "category": "targets",
       "criticality": "P0",
-      "description": "The root-layout icon writer (ui/public, manifest.json, src:/<file>) and the derive-icons command/RPC are removed, and every caller is updated in the same change.",
+      "description": "Write the brand reference and file hashes for the installed version and preserve unrelated service fields.",
       "tags": [
         "targets",
         "cleanup"
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/delivery/delivery_test.go",
           "status": "passing",
-          "notes": "profiles tests, declared-icon-targets rule tests, apply scratch-tree/idempotency tests; old root writer and derive-icons deleted."
+          "notes": "Keep installed artwork verifiable."
         }
       ]
     }

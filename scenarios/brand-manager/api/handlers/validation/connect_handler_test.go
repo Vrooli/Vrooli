@@ -1,10 +1,13 @@
 package validation
 
 import (
+	"brand-manager/internal/workspace"
 	"context"
 	"encoding/json"
+	"github.com/vrooli/api-core/storage/storagetest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -45,7 +48,7 @@ func TestFixRPCPreviewAndApply(t *testing.T) {
 	handler := &Handler{repoRoot: repoRoot}
 	req := connect.NewRequest(&scenariovalidationv1.FixRequest{
 		Scenario: "demo",
-		RuleIds:  []string{"has-color-system"},
+		RuleIds:  []string{"name"},
 	})
 
 	preview, err := handler.PreviewFix(context.Background(), req)
@@ -58,8 +61,8 @@ func TestFixRPCPreviewAndApply(t *testing.T) {
 	if preview.Msg.GetCandidates()[0].GetApplied() {
 		t.Fatal("PreviewFix candidate must not be marked applied")
 	}
-	if _, err := os.Stat(filepath.Join(root, "ui", "src", "design-tokens.css")); !os.IsNotExist(err) {
-		t.Fatalf("PreviewFix wrote design tokens or unexpected stat error: %v", err)
+	if b, err := os.ReadFile(filepath.Join(root, "ui/index.html")); err != nil || strings.Contains(string(b), "apple-mobile-web-app-title") {
+		t.Fatalf("PreviewFix wrote phone labels or unexpected stat error: %v", err)
 	}
 
 	applied, err := handler.ApplyFix(context.Background(), req)
@@ -72,8 +75,8 @@ func TestFixRPCPreviewAndApply(t *testing.T) {
 	if !applied.Msg.GetCandidates()[0].GetApplied() {
 		t.Fatal("ApplyFix candidate must be marked applied")
 	}
-	if _, err := os.Stat(filepath.Join(root, "ui", "src", "design-tokens.css")); err != nil {
-		t.Fatalf("ApplyFix did not write design tokens: %v", err)
+	if b, err := os.ReadFile(filepath.Join(root, "ui/index.html")); err != nil || !strings.Contains(string(b), "apple-mobile-web-app-title") {
+		t.Fatalf("ApplyFix did not write phone labels: %v", err)
 	}
 }
 
@@ -83,12 +86,12 @@ func TestApplyFixWithoutCandidatesDoesNotClaimAWrite(t *testing.T) {
 	writeFile(t, root, ".vrooli/service.json", `{"service":{"name":"demo","displayName":"Demo","description":"Demo scenario."}}`)
 	// This already has the only requested deterministic artifact, so ApplyFix
 	// returns no candidates and must not describe the operation as a write.
-	writeFile(t, root, "ui/src/design-tokens.css", `:root { --brand-primary: #000; }`)
+	writeFile(t, root, "ui/index.html", `<head><title>Demo</title><meta name="application-name" content="Demo"></head>`)
 
 	handler := &Handler{repoRoot: repoRoot}
 	resp, err := handler.ApplyFix(context.Background(), connect.NewRequest(&scenariovalidationv1.FixRequest{
 		Scenario: "demo",
-		RuleIds:  []string{"has-color-system"},
+		RuleIds:  []string{"name"},
 	}))
 	if err != nil {
 		t.Fatalf("ApplyFix returned error: %v", err)
@@ -135,5 +138,41 @@ func writeFile(t *testing.T, root, rel, content string) {
 	}
 	if err := os.WriteFile(abs, []byte(content), 0o600); err != nil {
 		t.Fatalf("write %s: %v", abs, err)
+	}
+}
+func TestMain(m *testing.M) { os.Exit(storagetest.RunWithIsolatedStorage(m)) }
+
+func TestReleaseStatusUsesOnlyExplicitAudience(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "scenarios", "demo")
+	writeFile(t, root, ".vrooli/service.json", `{"service":{"displayName":"Demo"}}`)
+	writeFile(t, root, "ui/index.html", "<head><title>Demo</title></head>")
+	src, err := os.ReadFile("../../../.vrooli/test-genie.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, base, "scenarios/brand-manager/.vrooli/test-genie.json", string(src))
+	handler := &Handler{repoRoot: base}
+	home, err := workspace.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(filepath.Join(home, "settings.json"))
+	for _, tc := range []struct {
+		settings string
+		status   scenariovalidationv1.ValidationStatus
+	}{
+		{`{}`, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED},
+		{`{"outside":["demo"]}`, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED},
+		{`{"outside":["demo"],"stop":false}`, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED},
+	} {
+		writeFile(t, home, "settings.json", tc.settings)
+		resp, e := handler.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{Scenario: "demo"}))
+		if e != nil {
+			t.Fatal(e)
+		}
+		if resp.Msg.Status != tc.status || len(resp.Msg.Assessment.Findings) != 3 {
+			t.Fatalf("settings %s: %s, %v", tc.settings, resp.Msg.Status, resp.Msg.Assessment.Findings)
+		}
 	}
 }

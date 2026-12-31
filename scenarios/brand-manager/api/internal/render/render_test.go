@@ -233,3 +233,18 @@ func TestStoreBannerIsComposedAtFinalAspect(t *testing.T) {
 		t.Fatal(err, string(out))
 	}
 }
+
+func TestSmallMarkOnlyForRequestedTargets(t *testing.T) {
+	full := []byte(markSVG)
+	small := []byte(strings.Replace(markSVG, "#22d3ee", "#ff5511", 1))
+	for _, tc := range []struct {
+		alt  []byte
+		use  bool
+		want []byte
+	}{{small, true, small}, {small, false, full}, {nil, true, full}} {
+		got, err := Compose(full, tc.alt, testStyle(), Vector, 16, tc.use)
+		if err != nil || !bytes.Equal(got, tc.want) {
+			t.Fatalf("small=%t available=%t: %s %v", tc.use, len(tc.alt) > 0, got, err)
+		}
+	}
+}

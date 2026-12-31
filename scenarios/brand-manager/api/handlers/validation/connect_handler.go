@@ -57,6 +57,9 @@ func (h *Handler) resolveTarget(scenario, path string) (string, string, error) {
 		}
 		return scenario, path, nil
 	}
+	if !repocontract.IsScenarioSlug(scenario) {
+		return "", "", fmt.Errorf("invalid scenario name")
+	}
 	if h.repoRoot == "" {
 		return "", "", fmt.Errorf("repository root could not be resolved to locate scenario %q", scenario)
 	}
@@ -81,7 +84,11 @@ func (h *Handler) ValidateScenario(
 	}
 
 	collector := metrics.Start()
-	scan := bscan.ScanScenario(scenario, root)
+	scan, err := bscan.ScanScenario(scenario, root)
+	if err != nil {
+		collector.Stop()
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	native := scanToProto(scan)
 
 	maturity, err := bscan.BuildMaturityAssessment(scenario, scan.Findings, *spec)
@@ -118,7 +125,7 @@ func (h *Handler) fix(req *scenariovalidationv1.FixRequest, apply bool) (*connec
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	candidates, messages, err := bscan.BuildFixCandidates(root, req.GetRuleIds(), apply)
+	candidates, messages, err := bscan.BuildFixCandidates(scenario, root, req.GetRuleIds(), apply)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

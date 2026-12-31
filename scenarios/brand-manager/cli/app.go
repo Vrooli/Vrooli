@@ -8,7 +8,7 @@ import (
 
 const (
 	appName        = "brand-manager"
-	appVersion     = "0.1.0"
+	appVersion     = "1.0.0"
 	defaultAPIBase = ""
 )
 
@@ -45,7 +45,6 @@ func NewApp() (*App, error) {
 		BuildTimestamp:   buildTimestamp,
 		BuildSourceRoot:  buildSourceRoot,
 		AllowAnonymous:   true,
-		CommandGroups:    domains.CommandGroups,
 		SubcommandGroups: subcommandGroups,
 	})
 	if err != nil {

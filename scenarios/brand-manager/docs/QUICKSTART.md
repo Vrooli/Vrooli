@@ -1,124 +1,31 @@
-# Quickstart — Brand Manager
-
-Get this scenario running locally in under five minutes. The lifecycle
-handles ports, environment variables, and dependencies — you should
-not need to set anything by hand.
-
-If the scenario is already running, go directly to the operation you need.
+# Brand Manager quickstart
 
 ## Prerequisites
 
-- **Vrooli CLI** installed and on `PATH`
-- **Go** matching the versions declared in `api/go.mod` and `cli/go.mod`
-- **Node 20+ and pnpm 9+** for the UI bundle
-
-If the Vrooli CLI is missing, run `make setup` from the Vrooli repository root.
+Use a Vrooli checkout with its CLI, Go, Node and pnpm toolchains installed. Image Tools supplies generation. Existing artwork, house marks and catalog checks can be used without a generation model.
 
 ## 1 — Setup
 
-From this scenario's directory:
-
-```bash
-make setup
-```
-
-The setup plan is declared in [`.vrooli/service.json`](../.vrooli/service.json). See
-[The Declared Scenario](../../../docs/architecture/the-declared-scenario.md) for
-the shared lifecycle contract.
-
-Use setup for a fresh scaffold or when the lifecycle or dependency gateway
-reports that setup is needed.
+From `scenarios/brand-manager`, run `make setup` for a fresh checkout. Existing installations keep their data across starts. See the [runbook](operations/RUNBOOK.md) before moving a library.
 
 ## 2 — Start
 
-```bash
-make start
-```
-
-See [`.vrooli/service.json`](../.vrooli/service.json) for component and port
-declarations, and [The Declared Scenario](../../../docs/architecture/the-declared-scenario.md) for
-how the lifecycle uses them.
+Run `vrooli scenario start brand-manager` followed by `vrooli scenario wait brand-manager`. The lifecycle assigns the ports. Check `vrooli scenario logs brand-manager --runtime` if startup fails.
 
 ## 3 — Open
 
-```bash
-make open
-```
+Open the reported UI URL. Search by app name in **Library**. Try **On display**, **Phone** and **Browser** on a brand that has an icon. Switch the phone or browser between light and dark backgrounds.
 
-Or check the URL directly:
+## 4 — Try a draft
 
-```bash
-vrooli scenario port brand-manager UI_PORT
-```
-
-You should see the example UI rendering live `/health` data and a
-worked example feature pane backed by the local SQLite store.
-
-## 4 — Talk to the API
-
-Through the scenario CLI (preferred — uses the resolved port and token
-automatically):
-
-```bash
-brand-manager status
-brand-manager <domain> <command>   # e.g. list/create commands for your domain
-```
-
-Or directly via HTTP:
-
-```bash
-API_PORT=$(vrooli scenario port brand-manager API_PORT)
-curl -s "http://localhost:${API_PORT}/health"
-# Proto-typed calls hit /vrooli.brand_manager.v1.<domain>.<Service>/<Method>
-```
+Choose **New brand**, start from an idea, enter a name and choose a house mark. Reload the page after saving. Look in **Get files** for the guide and exports. For a first trial you can leave the brand unlinked.
 
 ## 5 — Run the tests
 
-Run the full suite for scaffold validation or when your change warrants it.
-For a focused change, select the relevant phases with
-`vrooli scenario test <name> --phases <relevant-phases>`.
+Run `make test` for the scenario suite. To exercise delivery independently, build with `pnpm --dir ui build`, then run the following from `api` with Python Playwright and Chromium installed. Set `CHROMIUM_PATH` to use an existing compatible binary.
 
-```bash
-make test
+```sh
+go test -tags=e2e -run 'TestManualBrowser|TestWorkspaceCLI' -count=1 .
 ```
 
-This runs the scenario test lifecycle. The current phase list and
-coverage expectations live in `.vrooli/testing.json`,
-`.github/workflows/test.yml`, and [`internal/TESTING.md`](internal/TESTING.md).
-
-## Common follow-up commands
-
-| Command | What it does |
-|---|---|
-| `make logs` | Tail API + UI logs (or `vrooli scenario logs`) |
-| `make status` | Show running surfaces and their ports |
-| `make stop` | Shut everything down cleanly |
-| `make restart` | `stop` then `start` (preferred over manually restarting individual surfaces) |
-
-For scenario-specific commands beyond the lifecycle, use the scenario
-CLI (`brand-manager --help`) — see
-[`reference/cli-commands.md`](reference/cli-commands.md).
-
-## Troubleshooting
-
-If anything misbehaves on first boot, check
-[`guides/troubleshooting.md`](guides/troubleshooting.md). The most
-common first-time issues are:
-
-- A previous scenario instance still holding ports — `make restart`
-- Stale build artifacts after editing source — `make setup` rebuilds
-- Missing `vrooli` CLI — run workspace-root `make setup`
-
-## Next steps
-
-- Read [`START-HERE.md`](START-HERE.md) before implementing product
-  behavior. It owns the first-session workflow after generation.
-- Read [`concepts/ARCHITECTURE.md`](concepts/ARCHITECTURE.md) for the
-  mental model: three surfaces, proto bridge, layered API, where to
-  add code.
-- Read [`internal/TESTING.md`](internal/TESTING.md) before writing
-  your first non-trivial test.
-- Update `PRD.md` with your operational targets, then add requirement
-  modules under `requirements/`.
-- Append a one-line entry to [`internal/PROGRESS.md`](internal/PROGRESS.md)
-  whenever you land work, so future agents can replay the lifecycle.
+Both tests create temporary scenario trees. Set `BRAND_VIDEO_DIR` to an absolute output directory to record the browser workflow.

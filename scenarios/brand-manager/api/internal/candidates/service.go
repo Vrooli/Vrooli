@@ -25,7 +25,7 @@ const (
 	exploreConcurrency = 4
 	// exploreBudget bounds one explore round once it is detached from the
 	// caller's request.
-	exploreBudget = 15 * time.Minute
+	exploreBudget = 2 * time.Hour
 	// conceptEdge is the square size concepts are rendered at.
 	conceptEdge = 1024
 	// referenceEdge is the square size a vector style reference is rendered at.
@@ -174,65 +174,69 @@ func (s *Service) Refine(ctx context.Context, candidateID string, action RefineA
 		return Candidate{}, err
 	}
 
+	if action.Vectorize != nil {
+		return s.traceChild(ctx, parent, content.Bytes, toImageToolsOptions(*action.Vectorize), "")
+	}
+
+	// The editor paints masks over a 1024px raster for vector originals.
+	source, err := s.rasterIfVector(ctx, content, render.Style{})
+	if err != nil {
+		return Candidate{}, err
+	}
+	return s.refineRaster(ctx, parent, source, action)
+}
+
+func (s *Service) traceChild(ctx context.Context, parent Candidate, source []byte, options imagetools.VectorizeOptions, note string) (Candidate, error) {
+	svg, err := s.backend.Vectorize(ctx, source, options)
+	if err != nil {
+		return Candidate{}, err
+	}
+	asset, err := s.storeAsset(ctx, parent.BrandID, svg, "image/svg+xml", "svg")
+	if err != nil {
+		return Candidate{}, err
+	}
+	return s.store.Create(ctx, childCandidate(parent, asset, OriginVectorized, note))
+}
+
+func (s *Service) refineRaster(ctx context.Context, parent Candidate, source []byte, action RefineAction) (Candidate, error) {
+	var (
+		out    generation.ImageOutput
+		origin Origin
+		note   string
+		err    error
+	)
 	switch {
-	case action.Vectorize != nil:
-		svg, verr := s.backend.Vectorize(ctx, content.Bytes, toImageToolsOptions(*action.Vectorize))
-		if verr != nil {
-			return Candidate{}, verr
-		}
-		asset, aerr := s.storeAsset(ctx, parent.BrandID, svg, "image/svg+xml", "svg")
-		if aerr != nil {
-			return Candidate{}, aerr
-		}
-		return s.store.Create(ctx, childCandidate(parent, asset, OriginVectorized, ""))
 	case action.MaskAssetID != "":
-		mask, merr := s.assets.Download(ctx, action.MaskAssetID)
-		if merr != nil {
-			return Candidate{}, merr
+		mask, errDownload := s.assets.Download(ctx, action.MaskAssetID)
+		if errDownload != nil {
+			return Candidate{}, errDownload
 		}
-		out, oerr := s.backend.RemoveObject(ctx, content.Bytes, mask.Bytes)
-		if oerr != nil {
-			return Candidate{}, oerr
-		}
-		asset, aerr := s.storeOutput(ctx, parent.BrandID, out)
-		if aerr != nil {
-			return Candidate{}, aerr
-		}
-		return s.store.Create(ctx, childCandidate(parent, asset, OriginObjectRemoved, ""))
+		origin = OriginObjectRemoved
+		out, err = s.backend.RemoveObject(ctx, source, mask.Bytes)
 	case action.RemoveBackground:
-		out, oerr := s.backend.RemoveBackground(ctx, generation.ImageRemoveBackgroundRequest{Source: content.Bytes})
-		if oerr != nil {
-			return Candidate{}, oerr
-		}
-		asset, aerr := s.storeOutput(ctx, parent.BrandID, out)
-		if aerr != nil {
-			return Candidate{}, aerr
-		}
-		return s.store.Create(ctx, childCandidate(parent, asset, OriginBackgroundRemoved, ""))
+		origin = OriginBackgroundRemoved
+		out, err = s.backend.RemoveBackground(ctx, generation.ImageRemoveBackgroundRequest{Source: source})
 	case action.Instruction != "":
-		source, rerr := s.rasterIfVector(ctx, content, render.Style{})
-		if rerr != nil {
-			return Candidate{}, rerr
-		}
-		out, oerr := s.backend.Edit(ctx, generation.ImageEditRequest{
+		origin, note = OriginEdited, action.Instruction
+		out, err = s.backend.Edit(ctx, generation.ImageEditRequest{
 			Source:         source,
 			Instruction:    action.Instruction,
 			OpenRouterRole: roleReference,
-			AllowBYOK:      generation.BrandImageAllowBYOK(""),
+			AllowBYOK:      false,
 			QualityPolicy:  generation.BrandImageQualityPolicy(""),
-			FallbackPolicy: generation.BrandImageFallbackPolicy(""),
+			FallbackPolicy: "local_only",
 		})
-		if oerr != nil {
-			return Candidate{}, oerr
-		}
-		asset, aerr := s.storeOutput(ctx, parent.BrandID, out)
-		if aerr != nil {
-			return Candidate{}, aerr
-		}
-		return s.store.Create(ctx, childCandidate(parent, asset, OriginEdited, action.Instruction))
 	default:
 		return Candidate{}, errors.New("candidates: refine requires an instruction, mask, background removal or vectorize")
 	}
+	if err != nil {
+		return Candidate{}, err
+	}
+	asset, err := s.storeOutput(ctx, parent.BrandID, out)
+	if err != nil {
+		return Candidate{}, err
+	}
+	return s.store.Create(ctx, childCandidate(parent, asset, origin, note))
 }
 
 // Pick promotes a candidate to the brand's canonical mark. A raster pick is
@@ -253,19 +257,11 @@ func (s *Service) Pick(ctx context.Context, candidateID string) (Candidate, stri
 		if derr != nil {
 			return Candidate{}, "", false, derr
 		}
-		svg, verr := s.backend.Vectorize(ctx, content.Bytes, markVectorizeOptions(s.markColors(ctx, cand.BrandID)))
-		if verr != nil {
-			return Candidate{}, "", false, verr
+		opts := markVectorizeOptions(s.markColors(ctx, cand.BrandID))
+		cand, err = s.traceChild(ctx, cand, content.Bytes, opts, "auto-vectorized on pick")
+		if err != nil {
+			return Candidate{}, "", false, err
 		}
-		asset, aerr := s.storeAsset(ctx, cand.BrandID, svg, "image/svg+xml", "svg")
-		if aerr != nil {
-			return Candidate{}, "", false, aerr
-		}
-		child, cerr := s.store.Create(ctx, childCandidate(cand, asset, OriginVectorized, "auto-vectorized on pick"))
-		if cerr != nil {
-			return Candidate{}, "", false, cerr
-		}
-		cand = child
 		vectorized = true
 	}
 
@@ -288,6 +284,48 @@ func (s *Service) Explore(ctx context.Context, in ExploreInput) ([]Candidate, []
 	if strings.TrimSpace(in.BrandID) == "" {
 		return nil, nil, errors.New("candidates: brand_id is required")
 	}
+	info := s.brandInfo(ctx, in.BrandID)
+	reference, referenceNote, err := s.styleReference(ctx, in)
+	if err != nil {
+		return nil, nil, err
+	}
+	roles := exploreRoles(in, reference != nil)
+	// Never spend twice for one requested image, including a provider failure.
+	if generation.BrandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy) {
+		roles = roles[:1]
+	} else if strings.TrimSpace(in.QualityPolicy) == "" {
+		// Balanced lets Image Tools prioritize installed models and local results.
+		// Explicit quality requests can still acquire a higher-ranked model.
+		in.QualityPolicy = "balanced"
+	}
+
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), exploreBudget)
+	defer cancel()
+
+	slots := explorationSlots(in)
+	sem := make(chan struct{}, exploreConcurrency)
+	var wg sync.WaitGroup
+	for _, sl := range slots {
+		wg.Add(1)
+		go func(sl *exploreSlot) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			sl.result = s.exploreOne(work, in, info, reference, referenceNote, roles, sl.concept, sl.variation)
+		}(sl)
+	}
+	wg.Wait()
+
+	return collectExploration(slots)
+}
+
+type exploreSlot struct {
+	concept   string
+	variation int
+	result    exploreResult
+}
+
+func explorationSlots(in ExploreInput) []*exploreSlot {
 	concepts := in.Concepts
 	if len(concepts) == 0 {
 		concepts = []string{""}
@@ -303,40 +341,16 @@ func (s *Service) Explore(ctx context.Context, in ExploreInput) ([]Candidate, []
 		variations = maxVariations
 	}
 
-	info := s.brandInfo(ctx, in.BrandID)
-	reference, referenceNote, err := s.styleReference(ctx, in)
-	if err != nil {
-		return nil, nil, err
-	}
-	roles := exploreRoles(in, reference != nil)
-
-	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), exploreBudget)
-	defer cancel()
-
-	type slot struct {
-		concept   string
-		variation int
-		result    exploreResult
-	}
-	var slots []*slot
+	var slots []*exploreSlot
 	for _, concept := range concepts {
 		for v := 1; v <= variations; v++ {
-			slots = append(slots, &slot{concept: concept, variation: v})
+			slots = append(slots, &exploreSlot{concept: concept, variation: v})
 		}
 	}
-	sem := make(chan struct{}, exploreConcurrency)
-	var wg sync.WaitGroup
-	for _, sl := range slots {
-		wg.Add(1)
-		go func(sl *slot) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			sl.result = s.exploreOne(work, in, info, reference, referenceNote, roles, sl.concept, sl.variation)
-		}(sl)
-	}
-	wg.Wait()
+	return slots
+}
 
+func collectExploration(slots []*exploreSlot) ([]Candidate, []string, error) {
 	var out []Candidate
 	var warnings []string
 	var storeErr error
@@ -367,6 +381,10 @@ type exploreResult struct {
 
 func (s *Service) exploreOne(ctx context.Context, in ExploreInput, info BrandInfo, reference []byte, referenceNote string, roles []string, concept string, variation int) exploreResult {
 	prompt := conceptPrompt(info, in.Brief, concept, reference != nil)
+	if in.AllowLetters {
+		prompt = strings.Replace(prompt, "No text, no letters, no watermark", "No watermark", 1)
+	}
+	seed := int64(uuid.New().ID())
 	var (
 		output   generation.ImageOutput
 		roleUsed string
@@ -379,9 +397,10 @@ func (s *Service) exploreOne(ctx context.Context, in ExploreInput, info BrandInf
 				Source:         reference,
 				Instruction:    prompt,
 				OpenRouterRole: role,
-				AllowBYOK:      generation.BrandImageAllowBYOK(in.FallbackPolicy),
+				Seed:           seed,
+				AllowBYOK:      generation.BrandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy),
 				QualityPolicy:  generation.BrandImageQualityPolicy(in.QualityPolicy),
-				FallbackPolicy: generation.BrandImageFallbackPolicy(in.FallbackPolicy),
+				FallbackPolicy: generation.BrandImageFallbackPolicy(in.AllowBYOK, in.FallbackPolicy),
 			})
 		} else {
 			output, genErr = s.backend.Generate(ctx, generation.ImageGenerateRequest{
@@ -389,9 +408,10 @@ func (s *Service) exploreOne(ctx context.Context, in ExploreInput, info BrandInf
 				Width:          conceptEdge,
 				Height:         conceptEdge,
 				OpenRouterRole: role,
-				AllowBYOK:      generation.BrandImageAllowBYOK(in.FallbackPolicy),
+				Seed:           seed,
+				AllowBYOK:      generation.BrandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy),
 				QualityPolicy:  generation.BrandImageQualityPolicy(in.QualityPolicy),
-				FallbackPolicy: generation.BrandImageFallbackPolicy(in.FallbackPolicy),
+				FallbackPolicy: generation.BrandImageFallbackPolicy(in.AllowBYOK, in.FallbackPolicy),
 			})
 		}
 		if genErr == nil {
@@ -420,6 +440,7 @@ func (s *Service) exploreOne(ctx context.Context, in ExploreInput, info BrandInf
 		Concept:   label,
 		Prompt:    prompt,
 		Role:      roleUsed,
+		Seed:      seed,
 		Model:     output.ModelID,
 		Origin:    OriginGenerated,
 		Status:    StatusProposed,

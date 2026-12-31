@@ -1,153 +1,48 @@
-# Configuration — Brand Manager
-
-How this scenario is configured — env vars consumed by the binaries,
-the `.vrooli/service.json` manifest, and the per-user CLI config file.
-
-The lifecycle (`vrooli scenario start`, `make start`) sets every
-required variable automatically. You only need this reference when
-running a binary by hand or when a scenario adds a new variable.
+# Brand Manager configuration
 
 ## Environment variables
 
-### Required at runtime (set by the lifecycle)
+| Input | Purpose |
+|---|---|
+| `API_PORT`, `UI_PORT` | Lifecycle-assigned listeners. The UI server uses the API port for proxy routing. |
+| `VROOLI_ROOT` | Repository root used to locate the original database and logo studies during migration |
+| `VROOLI_STORAGE_NAMESPACE` | API Core instance namespace for managed data |
+| `ASSETS_PATH` | Optional external directory for original asset bytes. Back it up separately. Managed ZIP creation requires assets inside the workspace. |
+| `SCENARIOS_PATH`, `SCENARIOS_DIR` | Overrides for the existing Connect apply and discovery services. Manual delivery resolves targets through Repository Contract. |
+| `OLLAMA_URL`, `OPENROUTER_API_KEY` | Provider configuration supplied by the runtime. Keep keys out of source and saved artifacts. |
+| `BRAND_MANAGER_API_TOKEN`, `VROOLI_API_TOKEN` | Optional CLI credentials for endpoints that require authentication |
+| `BRAND_MANAGER_HTTP_TIMEOUT`, `VROOLI_HTTP_TIMEOUT` | CLI request timeouts |
 
-See the [canonical port allocation reference](../../../../docs/reference/port-allocation.md) for API and UI ranges and the full listener policy.
-
-If the scenario adds WebSocket channels on the existing API or UI server, do
-not add another `ports` entry. Declare an additional port only when the
-scenario starts a separate listener process.
-
-
-
-### Optional overrides
-
-| Variable | Default | Purpose |
-|---|---|---|
-| _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
-| `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
-| `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
-
-The browser UI does not read `API_PORT` directly. It resolves API calls through
-the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
-RPC namespace to the API process using the lifecycle-provided `API_PORT`.
-
-### Scenario-prefixed CLI variables
-
-`cli-core` derives a standard set of env vars from the scenario name.
-For `brand-manager` the prefix is the scenario id upper-cased with
-hyphens replaced by underscores (so `my-scenario` → `MY_SCENARIO`).
-The following are recognised, in precedence order (first-found wins);
-substitute your scenario's prefix for `<PREFIX>`:
-
-The standard variable names and order come from `cliapp.StandardScenarioEnv`; see the [CLI Core scenario environment contract](../../../../packages/cli-core/README.md#scenario-cli-environment). Keep scenario-specific additions in this reference.
-
-> **Do not** set the un-prefixed `API_PORT` for a CLI invocation —
-> when CLIs run inside web-console terminals it leaks across scenarios.
-> Use the scenario-prefixed form or the `--api-base` flag.
 ## Service manifest (`.vrooli/service.json`)
 
-Single source of truth for everything the lifecycle needs to know.
+The [service manifest](../../.vrooli/service.json) declares lifecycle steps, health probes, optional resources and the Image Tools dependency. Start through the scenario lifecycle. Changing a display preference or release policy belongs in workspace settings.
 
-| Section | Owns |
-|---|---|
-| `service` | name, display name, description, version, category, maintainers, repository URL |
-| `ports` | port-name → env-var + range mapping (lifecycle allocates from these) |
-| `cli` | command name, install scripts (per OS), invoke shape, freshness inputs |
-| `lifecycle.health` | `/health` endpoint, startup grace period, periodic checks |
-| `lifecycle.setup` | build steps + idempotency conditions (binary present, UI bundle fresh) |
-| `lifecycle.develop` | how to start the running scenario |
-| `lifecycle.stop` | how to shut down cleanly |
-| `environment` | static env vars set for every lifecycle step |
-| `dependencies.resources` | shared local resources (postgres, redis, qdrant, …) |
-
-The template ships with `dependencies.resources: {}` — SQLite is
-in-process, so no resource is required. Scenarios add resources here
-when they need shared infrastructure.
+The `outside` array identifies apps distributed externally. With `stop` enabled, a warning can block an external app unless the question is disabled through `m` or set aside with a note under `muted` keyed by `scenario|question`. Internal apps retain advisory findings. Review this list before treating a passing test as release evidence.
 
 ## Schema bootstrap
 
-Schema is owned per-domain. `api/internal/<dom>/schema.sql` declares
-each domain's tables and is embedded into the binary via `go:embed`
-from `api/internal/<dom>/schema.go::Schema()`. Cross-cutting
-infrastructure (postgres extensions, custom types, cross-domain views)
-lives in `api/internal/database/system.sql` — empty by default in
-SQLite scenarios.
+`workspace.IndexDSN` resolves the managed index. On first startup it can snapshot the previous scenario-local database. API Core initializes module schemas before workspace migration. `studies.json` records the completed import. Startup replays incomplete workspace commits and repairs missing lookup rows. Keep `index.db` with the library because it also contains asset and candidate metadata.
 
-The shared registry at `api/internal/modules/registry.go::AllSchemas()`
-collects them in order (system first, then domains alphabetical), and
-`apidb.EnsureSchemas(ctx, db, modules.AllSchemas()...)` from
-`api-core/database` applies them at startup. The path is idempotent —
-all DDL uses `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … ADD COLUMN
-IF NOT EXISTS`, so re-runs on every boot are no-ops.
-
-Adding a column lands in the same diff as the Go struct field, the
-repository scan, and the proto wire shape — single location, single
-edit. Drops/renames in production data need the brownfield
-versioned-migration helpers (`Migrate` / `MigrationProvider` in
-`api-core/database`, deferred until the first scenario hits the pain).
-
-See [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#domain-owned-schema)
-for the design rationale and [`../internal/SEAMS.md`](../internal/SEAMS.md)
-for the per-seam table including each domain's `<domain>.Schema` and
-`database.SystemSchema`.
+An active location override is stored under `library-control/active.json` in the default namespace. An unavailable selected volume prevents opening the library. See the [runbook](../operations/RUNBOOK.md) before moving data.
 
 ## CLI config file
 
-The scenario CLI persists per-user configuration to a JSON file.
-Resolution order (first match wins):
-
-1. `${<PREFIX>_CONFIG_DIR}/config.json` (the scenario-prefixed env var; see "Scenario-prefixed CLI variables" above)
-2. `${XDG_CONFIG_HOME}/vrooli/brand-manager/config.json`
-3. `~/.vrooli/config/brand-manager/config.json`
-4. `~/.config/vrooli/brand-manager/config.json`
-
-File shape:
-
-```json
-{
-  "api_base": "http://localhost:15001/api/v1",
-  "token": "optional-auth-token"
-}
-```
-
-Set values via the CLI rather than editing the file directly:
-
-```bash
-brand-manager configure api_base http://localhost:15001/api/v1
-brand-manager configure token <token>
-```
+Run `brand-manager configure` to inspect the active configuration privately. CLI Core reads `config.json` from `BRAND_MANAGER_CONFIG_DIR`, then `VROOLI_CLI_CONFIG_DIR`, then the OS user configuration location. The normal Linux path is `~/.config/vrooli/brand-manager/config.json`. Existing legacy configuration directories are recognized. The file can hold an `api_base` and credentials.
 
 ## API-base resolution precedence
 
-When the CLI calls the API, the base URL is resolved in this order
-(first match wins):
+1. Explicit command override.
+2. `BRAND_MANAGER_API_BASE`, `BRAND_MANAGER_API_URL`, followed by eligible `API_BASE_URL` and `VITE_API_BASE_URL` values.
+3. Saved `api_base`.
+4. `BRAND_MANAGER_API_PORT` on localhost.
+5. Lifecycle port discovery.
 
-1. `--api-base <url>` flag
-2. Scenario-prefixed env vars (above)
-3. CLI config file (`api_base` field)
-4. Vrooli lifecycle port detection (`vrooli scenario port brand-manager API_PORT`)
-5. Compile-time default (only set if explicitly configured in `app.go`)
-
-If none of these resolve, the command exits with an actionable error
-("API not available — try `--auto-start` or `vrooli scenario start
-brand-manager`").
+The CLI has no fixed fallback port. Use `vrooli scenario port brand-manager API_PORT` to check the current instance.
 
 ## Test/CI configuration
 
-| File | Owns |
-|---|---|
-| `.vrooli/testing.json` | Test categories — lint, unit, business checks (endpoints, CLI commands), Lighthouse, bundle size |
-| `.vrooli/lighthouse.json` | Lighthouse pages, thresholds, Chrome flags |
-| `.vrooli/endpoints.json` | API endpoint manifest (path, method, status codes, request/response shapes, CLI mapping) |
-| `.github/workflows/test.yml` | CI gate — UI lint + test, Go vet + race + coverage, E2E binary smoke |
-
-These files are read by tooling (`vrooli scenario test`, `test-genie`,
-the doc viewer) — keep them in sync with the code they describe.
+The scenario suite uses Test Genie. `BRAND_AUDIT` enables replay of the original app icon classifications. `BRAND_MANAGER_REHEARSAL_ROOT` enables the archived migration test. Use the [testing guide](../internal/TESTING.md) for exact commands. Workspace routes reject routed test-mode requests to avoid writes to the live library. Exercise filesystem mutations against isolated fixtures.
 
 ## Cross-references
 
-- [`QUICKSTART.md`](../QUICKSTART.md) — boot the scenario in 5 minutes
-- [`api-endpoints.md`](api-endpoints.md) — endpoint reference
-- [`cli-commands.md`](cli-commands.md) — CLI command reference
-- [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for env/port/lifecycle issues
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — why these surfaces exist
+[API endpoints](api-endpoints.md) · [Data ownership](../concepts/DATA.md) · [Integrations](../concepts/INTEGRATIONS.md)

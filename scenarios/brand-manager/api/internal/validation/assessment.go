@@ -22,7 +22,7 @@ func severityToAssessment(s Severity) string {
 }
 
 // BuildMaturityAssessment projects branding findings onto the branding maturity
-// ladder declared in brand-manager's .vrooli/maturity.json (spec) and returns
+// ladder declared in brand-manager's .vrooli/test-genie.json (spec) and returns
 // the shared MaturityAssessment test-genie reads.
 func BuildMaturityAssessment(scenario string, findings []Finding, spec assessment.Spec) (*commonv1.MaturityAssessment, error) {
 	assessed := make([]assessment.Finding, 0, len(findings))

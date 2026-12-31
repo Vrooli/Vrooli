@@ -1,53 +1,33 @@
-# Security — Brand Manager
+# Security and data handling
 
-This document records the scenario's security and privacy posture.
-Update it before adding auth, user data, external APIs, payment flows,
-secrets, or sensitive business data.
-
-
-Use this document to answer:
-
-- What sensitive data exists?
-- How is access controlled?
-- Where do secrets come from?
-- Which threats are known and how are they mitigated?
+Identify the boundaries crossed by an import, review, backup or app delivery.
 
 ## Data Sensitivity
 
-| Data | Sensitivity | Owner | Details |
-|---|---|---|---|
-| _(your product data)_ | classify per PRD | owning domain | Replace with real scenario data classification. |
+Unreleased marks, prompts, candidate references, draft copy and app metadata may be private. Backups may include discarded attempts and archived identities. Keep them in a location with access comparable to the live workspace.
 
 ## Auth And Authorization
 
-The generated template does not include an auth provider. Add auth only
-when product requirements identify protected data or user-specific
-behavior. UI and CLI must not enforce business authorization locally;
-authorization belongs at the API/service layer.
+Use the local operator model or an authorized Vrooli tunnel. The CLI allows anonymous local connections. Anyone who can reach mutation routes may affect managed state or app files. Keep direct API access within the intended trust boundary.
 
 ## Secrets
 
-| Secret | Source | Required? | Details |
-|---|---|---|---|
-| None by default | n/a | no | Add entries when resources or third-party APIs require secrets. |
+Provider keys belong in lifecycle-managed configuration. Avoid tokens in website input, prompts, URLs captured as evidence or shared CLI configuration. Inspect a portable export before sending it outside the workspace.
 
 ## Threat Model
 
-| Risk | Impact | Mitigation | Status |
-|---|---|---|---|
-| Unsafe file upload handling | Malicious or oversized upload could affect storage. | Multipart handler validates metadata and BlobStore seam isolates bytes. | template-reference |
-| Missing auth for product data | User/customer data could be exposed if added without access control. | Add API-layer auth before storing protected data. | deferred |
+| Boundary | Control |
+|---|---|
+| Website intake | Public HTTPS destinations, socket address checks, bounded downloads and redirect validation |
+| Managed documents | Restricted identifiers, request size limits and exclusive approval creation |
+| App writes | Validated scenario slugs, repository path resolution and rooted file operations |
+| Images | Content type restrictions and sandboxed responses on managed and catalog asset routes |
+| Optional services | DNS and store queries can disclose a proposed name. A second review sends selected guide fields to a local text model. |
 
 ## Security Gaps
 
-| Gap | Severity | Revisit Trigger |
-|---|---|---|
-| No product-specific data classification | medium | Fill after PRD/domain map defines real data. |
-| No auth model | conditional | Required before protected or multi-user data. |
+The workspace is shared. It has no per-brand user permissions. Treat uploaded media and website text as untrusted. Version hashes detect file changes but do not authenticate the person making them. Use disposable scenario fixtures for mutation tests.
 
 ## Cross-References
 
-- [`../concepts/DATA.md`](../concepts/DATA.md) — data ownership and retention
-- [`../concepts/INTEGRATIONS.md`](../concepts/INTEGRATIONS.md) — external services and secrets
-- [`ERROR-HANDLING.md`](ERROR-HANDLING.md) — error response behavior
-- [`PROBLEMS.md`](PROBLEMS.md) — unresolved security debt
+[Data](../concepts/DATA.md) · [Integrations](../concepts/INTEGRATIONS.md) · [Runbook](../operations/RUNBOOK.md)

@@ -1,50 +1,23 @@
-# Performance — Brand Manager
+# Performance
 
-This document records performance budgets, current measurements, known
-constraints, and regression procedures.
-
-
-Use this document to answer:
-
-- What performance matters for this scenario?
-- What budgets or thresholds apply?
-- How are measurements captured?
-- What performance risks remain?
+Diagnose startup delays separately from library rendering, editing and export costs.
 
 ## Budgets
 
-| Surface | Budget | Measurement | Status |
-|---|---|---|---|
-| UI build | 5-10 minutes accepted for current Vite module graph | lifecycle/test-genie build logs | inherited |
-| API health | responsive under lifecycle health timeout | `/health` check | active |
-| UI health | responsive under lifecycle health timeout | `/health` check | active |
+The local lifecycle allowed 15 seconds for API readiness during the migration. The editor coalesces saves over 180 ms. These are implementation limits. There is no measured end-to-end latency guarantee.
 
 ## Current Measurements
 
-| Measurement | Value | Source | Date |
-|---|---|---|---|
-| None captured yet. | n/a | n/a | 2026-06-27 |
+On 2026-12-31, a first migration exceeded the readiness window after copying the studies and projecting nine brands. A subsequent start resumed the import. In the same checkout, the race-instrumented migration rehearsal took 17.53 seconds before parallel study copying and 4.09 seconds afterward. Each run used the 756-file archive, 12 identities and 140 candidates. The test includes verification and differs from a normal warm startup.
 
 ## Known Constraints
 
-- Vite production builds may process thousands of modules and take
-  several minutes.
-- Performance budgets for real product workflows must be defined after
-  domains and UX flows are known.
+Eight workers copy and hash the studies. The library fetches all saved documents and the complete app catalog. Inline images multiply payload size across large versions. Large exports and display effects also consume browser memory. The flat fallback remains useful when graphics acceleration is unavailable.
 
 ## Regression Procedure
 
-1. Run `make test`.
-2. Capture relevant API/UI command timing.
-3. For UI interaction regressions, use `ui/perf/README.md` and the
-   provided capture template.
-4. Record persistent findings in this document or
-   [`PROBLEMS.md`](PROBLEMS.md) depending on whether they are accepted
-   constraints or unresolved debt.
+Repeat the [migration rehearsal](../operations/RUNBOOK.md) on the same source. Record cold and warm timings separately. In a browser, record workspace and catalog transfer sizes, time to library readiness, scroll behavior, layer editing latency and export time. Repeat at phone width with reduced motion and without hardware acceleration.
 
 ## Cross-References
 
-- [`../operations/OBSERVABILITY.md`](../operations/OBSERVABILITY.md) — signals and telemetry
-- [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md) — release checklist
-- [`TESTING.md`](TESTING.md) — coverage and test expectations
-- [`PROBLEMS.md`](PROBLEMS.md) — unresolved performance debt
+[Testing](TESTING.md) · [Data](../concepts/DATA.md)

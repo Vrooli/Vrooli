@@ -39,57 +39,18 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 }
 
 // Register builds the candidates command group.
-func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
+func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
-	cmd := func(name, desc string, positionals []cliapp.Positional, flags []cliapp.Flag, run func(cliapp.RunContext) error) cliapp.Command {
-		return cliapp.Command{Name: name, Description: desc, NeedsAPI: true, Args: cliapp.ArgSchema{Positionals: positionals, Flags: flags}, RunCtx: run}
-	}
-	return cliapp.SubcommandGroup{
-		Name:        GroupName,
-		Description: "Explore, import, refine, pick and reject logo candidates",
-		NeedsAPI:    true,
-		Subcommands: []cliapp.Command{
-			cmd("explore", "Explore logo candidates (concepts × variations)", nil, []cliapp.Flag{
-				{Name: "brand-id", Required: true, Description: "Brand id"},
-				{Name: "brief", Description: "What the product is"},
-				{Name: "concept", Repeated: true, Description: "A concept to explore (repeatable)"},
-				{Name: "variations", Description: "Variations per concept (1-4)"},
-				{Name: "style-reference-brand", Description: "Match this brand's approved mark (id or slug), e.g. the product line's first product"},
-				{Name: "style-reference-asset", Description: "Match this asset's style (ignored with --style-reference-brand)"},
-				{Name: "role", Description: "Override the OpenRouter role (default: illustration role; edit role with a style reference)"},
-				{Name: "prefer-vector", Bool: true, Description: "Render with the flat SVG-native role instead of the illustration role"},
-				{Name: "byok", Bool: true, Description: "Deprecated: the cloud tier is permitted unless --fallback-policy local_only"},
-				{Name: "quality-policy", Description: "quality|balanced|fast (default quality)"},
-				{Name: "fallback-policy", Description: "any|cloud_allowed|local_only (default any)"},
-			}, h.explore),
-			cmd("import", "Import an existing asset as a candidate", nil, []cliapp.Flag{
-				{Name: "brand-id", Required: true, Description: "Brand id"},
-				{Name: "asset-id", Required: true, Description: "Existing asset id"},
-				{Name: "concept", Description: "Concept label"},
-				{Name: "parent", Description: "Parent candidate id"},
-				{Name: "note", Description: "Note"},
-			}, h.importCandidate),
-			cmd("list", "List candidates for a brand", nil, []cliapp.Flag{
-				{Name: "brand-id", Required: true, Description: "Brand id"},
-				{Name: "status", Description: "PROPOSED|PICKED|REJECTED|SUPERSEDED"},
-				{Name: "limit", Description: "Maximum rows"},
-				{Name: "offset", Description: "Rows to skip"},
-			}, h.list),
-			cmd("get", "Get one candidate", []cliapp.Positional{{Name: "id", Required: true, Description: "Candidate id"}}, nil, h.get),
-			cmd("refine", "Refine a candidate into a new child", []cliapp.Positional{{Name: "candidate-id", Required: true, Description: "Parent candidate id"}}, []cliapp.Flag{
-				{Name: "instruction", Description: "Instruction edit"},
-				{Name: "mask-asset", Description: "Mask asset id for object removal"},
-				{Name: "remove-background", Bool: true, Description: "Remove the background"},
-				{Name: "vectorize", Bool: true, Description: "Vectorize into SVG"},
-				{Name: "keep-color", Repeated: true, Description: "Vectorize: pin a colour"},
-				{Name: "inset-px", Description: "Vectorize: clip inset px"},
-				{Name: "tolerance-px", Description: "Vectorize: simplification tolerance px"},
-			}, h.refine),
-			cmd("pick", "Pick a candidate as the brand mark", []cliapp.Positional{{Name: "candidate-id", Required: true, Description: "Candidate id"}}, nil, h.pick),
-			cmd("reject", "Reject a candidate", []cliapp.Positional{{Name: "candidate-id", Required: true, Description: "Candidate id"}}, []cliapp.Flag{{Name: "note", Description: "Verdict note"}}, h.reject),
-			cmd("restore", "Restore a rejected candidate", []cliapp.Positional{{Name: "candidate-id", Required: true, Description: "Candidate id"}}, nil, h.restore),
-		},
-	}
+	return cliapp.LoadFromManifest(manifest, GroupName, map[string]func(cliapp.RunContext) error{
+		"CandidatesService.ExploreCandidates": h.explore,
+		"CandidatesService.ImportCandidate":   h.importCandidate,
+		"CandidatesService.ListCandidates":    h.list,
+		"CandidatesService.GetCandidate":      h.get,
+		"CandidatesService.RefineCandidate":   h.refine,
+		"CandidatesService.PickCandidate":     h.pick,
+		"CandidatesService.RejectCandidate":   h.reject,
+		"CandidatesService.RestoreCandidate":  h.restore,
+	})
 }
 
 func (h *handlers) explore(ctx cliapp.RunContext) error {

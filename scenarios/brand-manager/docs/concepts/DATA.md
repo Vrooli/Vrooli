@@ -1,85 +1,42 @@
-# Data — Brand Manager
+# Data and ownership
 
-This document is the canonical data ownership and storage map for the
-scenario. Update it when domains add tables, files, blobs, external
-records, retention rules, migrations, imports, or exports.
-
-
-Use this document to answer:
-
-- What data does the scenario persist?
-- Which domain owns each data shape?
-- Where is the source of truth?
-- What is the retention/deletion story?
-- How are schema changes handled?
+Identify which copy to inspect when a library draft, approved version and installed icon differ.
 
 ## Storage Overview
 
-The template default is embedded SQLite through `modernc.org/sqlite`.
-The database path is resolved from the scenario id by `api-core/storage`, and
-the API applies schemas on startup through `api-core/database`.
-
-External storage resources should be introduced only when a real
-domain needs them. Document those decisions in
-[`INTEGRATIONS.md`](INTEGRATIONS.md) before editing
-`.vrooli/service.json`.
+The normal workspace lives under `~/.vrooli/data/vrooli/brand-manager/`. API Core resolves the storage namespace for each instance. The [runbook](../operations/RUNBOOK.md) maps files and explains recovery.
 
 ## Data Ownership
 
-Each domain owns its own tables and is the source of truth for its data.
-The `health` domain owns no product data — it only probes configured
-database reachability. As you build real domains, add a row per data
-shape they persist: name it, name the owning domain, the storage backend,
-the schema file that is the source of truth, the retention rule, and any
-remarks. Keep blob/opaque bytes outside proto payloads, behind a seam
-such as BlobStore.
-
-| Data | Owning Domain | Storage | Source Of Truth | Retention | Notes |
-|---|---|---|---|---|---|
-| _(your data)_ | _(owning domain)_ | SQLite (default) | `api/internal/<domain>/schema.sql` | Product-defined delete trigger. | Per-domain ownership. |
+The workspace owns the complete identity and artwork. An app receives the finished files, a branding reference in `.vrooli/service.json` and a file inventory in `.vrooli/brand.lock.json`. The catalog reads these independently of browser state.
 
 ## Schema Map
 
-Each domain's schema file lives beside the code that interprets it. The
-`system schema` is the only cross-cutting, non-domain table set.
-
-| Table/File/Object | Owner | Defined In | Used By |
-|---|---|---|---|
-| _(your domain tables)_ | _(owning domain)_ | `api/internal/<domain>/schema.sql` | That domain's repository/service/handlers |
-| system schema | infrastructure | `api/internal/database/system.sql` | API boot and cross-cutting DB setup |
+| Record | Meaning |
+|---|---|
+| `brands/<id>/brand.json` | Working document. Fields include `id`, `name`, `apps`, status `st`, approval number `ver`, colors `cols`, attempts `att`, model `m` and approved model `pub`. |
+| `work/model.json`, `work/layers.json` | Projections under a brand. A logo may have no explicit layers. |
+| `directions/candidates.json`, `places.json` | Attempt metadata and linked scenario names |
+| `versions/<n>/brand.json` | Immutable approved document |
+| `settings.json` | Preferences, families, activity and release policy |
+| `index.db` | Connect identities, versions, styles, assignments, candidates and asset metadata |
 
 ## Migrations And Compatibility
 
-The generated template uses idempotent schema bootstrap. Domain schema
-files should use `CREATE TABLE IF NOT EXISTS` and live beside the code
-that interprets them.
-
-For production data migrations that need column drops, renames, or data
-backfills, add a scenario-specific migration plan here and update
-[`../internal/DECISIONS.md`](../internal/DECISIONS.md) with the tradeoff.
+The first standard startup snapshots the previous scenario-local database, imports brand history and verifies archived studies against the originals. A migrated brand can have a scenario slug as its editor ID and a UUID in `legacyId`. Use the latter for Connect lookups when present. The original databases remain untouched. Imported records retain their source data under `directions/original.json`.
 
 ## Import / Export
 
-| Path | Format | Owner | Status |
-|---|---|---|---|
-| None yet. | n/a | n/a | Add when product requirements include import/export. |
+Website intake returns metadata and an optional image for review. The Files screen exports artwork for recipients. The library ZIP contains portable records, assets and a consistent SQLite snapshot named `snapshot.db`. Keep a full backup including SQLite and any external asset directory for operational recovery.
 
 ## Retention And Deletion
 
-| Data | Delete Trigger | Retention Rule | Current Gap |
-|---|---|---|---|
-| _(your data)_ | What removes it. | How long it is kept. | Real scenarios must define product-specific deletion semantics. |
+Workspace DELETE marks a document archived. Version files remain available. Setting aside an attempt keeps its provenance. Nightly backup settings can expire archived drafts after 30 or 90 days. Approved versions and studies remain outside draft cleanup.
 
 ## Privacy Notes
 
-Generated template data is local development data. If a scenario stores
-personal, regulated, customer, financial, or sensitive business data,
-update this document and [`../internal/SECURITY.md`](../internal/SECURITY.md)
-before implementation expands.
+A library may include unpublished marks, prompts, reference images and app descriptions. Inspect recipients and contents before sharing archives. Browser presentation exports can show finishes that never appear in installed files.
 
 ## Cross-References
 
-- [`DOMAINS.md`](DOMAINS.md) — data ownership by domain
-- [`INTEGRATIONS.md`](INTEGRATIONS.md) — external resources and scenarios
-- [`../reference/configuration.md`](../reference/configuration.md) — runtime configuration
-- [`../internal/SECURITY.md`](../internal/SECURITY.md) — privacy/security posture
+[Flows](FLOWS.md) · [Security](../internal/SECURITY.md) · [Configuration](../reference/configuration.md)

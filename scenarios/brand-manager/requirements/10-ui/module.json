@@ -1,7 +1,6 @@
 {
   "_metadata": {
-    "description": "React UI: a scenario-centric branding dashboard and a brand creation/editing wizard with live, theme-aware preview.",
-    "last_validated_at": "2026-07-11T19:56:40-04:00",
+    "description": "The Manual library, editor and app delivery preview.",
     "module": "ui",
     "prd_ref": "PRD.md",
     "priority": "P1",
@@ -10,66 +9,67 @@
   "requirements": [
     {
       "id": "UI-001",
-      "title": "Dashboard shows branding status across all scenarios",
-      "status": "in_progress",
+      "title": "Browse brands and apps together",
+      "status": "complete",
       "prd_ref": "OT-P1-001",
       "category": "ui",
       "criticality": "P1",
-      "description": "The dashboard presents a scenario-centric view of branding status across all scenarios with brand-library browsing and search.",
+      "description": "Search and filter managed brands and discovered apps, including apps without artwork.",
       "tags": [
         "ui",
-        "dashboard"
+        "library"
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "unit",
-          "status": "failing",
-          "notes": "Planned UI coverage at ui/src/components/Dashboard/Dashboard.test.tsx once the dashboard is built."
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "ui/tests/walkthrough.py",
+          "notes": "Search and filter managed brands and discovered apps, including apps without artwork."
         }
       ]
     },
     {
       "id": "UI-002",
-      "title": "Wizard creates and edits brands with application preview",
-      "status": "in_progress",
+      "title": "Create, approve and deliver a brand",
+      "status": "complete",
       "prd_ref": "OT-P1-002",
       "category": "ui",
       "criticality": "P1",
-      "description": "The wizard supports brand creation/editing with live preview, generation-option selection, and an application preview shown before applying to a scenario.",
+      "description": "Create a brand, reopen the saved result and preview the destination before confirming delivery.",
       "tags": [
         "ui",
-        "wizard",
-        "preview"
+        "delivery"
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "unit",
-          "status": "failing",
-          "notes": "Planned UI coverage at ui/src/components/Wizard/Wizard.test.tsx once the wizard is built."
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/manual_browser_test.go",
+          "notes": "Create a brand, reopen the saved result and preview the destination before confirming delivery."
         }
       ]
     },
     {
       "id": "UI-003",
-      "title": "Preview brand application in both dark and light themes",
-      "status": "in_progress",
+      "title": "Preview light and dark app icons",
+      "status": "complete",
       "prd_ref": "OT-P1-003",
       "category": "ui",
       "criticality": "P1",
-      "description": "The preview renders the applied brand in both dark and light theme modes before the user commits the apply.",
+      "description": "Show the exact exported PNGs on both surfaces before applying the brand.",
       "tags": [
         "ui",
-        "theme",
-        "preview"
+        "theme"
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "unit",
-          "status": "failing",
-          "notes": "Planned UI coverage at ui/src/components/Preview/ThemePreview.test.tsx once theme preview is built."
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/manual_browser_test.go",
+          "notes": "Show the exact exported PNGs on both surfaces before applying the brand."
         }
       ]
     }

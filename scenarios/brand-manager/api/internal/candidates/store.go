@@ -130,23 +130,8 @@ func (s *sqliteStore) Pick(ctx context.Context, id string) (Candidate, error) {
 		return Candidate{}, err
 	}
 	if candidate.Status != StatusPicked {
-		if !CanTransitionStatus(candidate.Status, StatusPicked) {
-			return Candidate{}, ErrInvalidStatusTransition{From: candidate.Status, To: StatusPicked}
-		}
-		if !CanTransitionStatus(StatusPicked, StatusSuperseded) {
-			return Candidate{}, ErrInvalidStatusTransition{From: StatusPicked, To: StatusSuperseded}
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE logo_candidates SET status=? WHERE brand_id=? AND status=? AND id<>?`,
-			string(StatusSuperseded), candidate.BrandID, string(StatusPicked), candidate.ID); err != nil {
+		if err := promoteCandidate(ctx, tx, candidate); err != nil {
 			return Candidate{}, err
-		}
-		result, err := tx.ExecContext(ctx, `UPDATE logo_candidates SET status=? WHERE id=? AND status=?`,
-			string(StatusPicked), id, string(candidate.Status))
-		if err != nil {
-			return Candidate{}, err
-		}
-		if rows, _ := result.RowsAffected(); rows != 1 {
-			return Candidate{}, ErrStatusConflict{ID: id, Expected: candidate.Status}
 		}
 	}
 	selected, err := scanCandidate(tx.QueryRowContext(ctx, `SELECT `+candidateColumns+` FROM logo_candidates WHERE id = ?`, id))
@@ -157,6 +142,29 @@ func (s *sqliteStore) Pick(ctx context.Context, id string) (Candidate, error) {
 		return Candidate{}, err
 	}
 	return selected, nil
+}
+
+func promoteCandidate(ctx context.Context, tx *sql.Tx, candidate Candidate) error {
+	id := candidate.ID
+	if !CanTransitionStatus(candidate.Status, StatusPicked) {
+		return ErrInvalidStatusTransition{From: candidate.Status, To: StatusPicked}
+	}
+	if !CanTransitionStatus(StatusPicked, StatusSuperseded) {
+		return ErrInvalidStatusTransition{From: StatusPicked, To: StatusSuperseded}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE logo_candidates SET status=? WHERE brand_id=? AND status=? AND id<>?`,
+		string(StatusSuperseded), candidate.BrandID, string(StatusPicked), candidate.ID); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE logo_candidates SET status=? WHERE id=? AND status=?`,
+		string(StatusPicked), id, string(candidate.Status))
+	if err != nil {
+		return err
+	}
+	if rows, _ := result.RowsAffected(); rows != 1 {
+		return ErrStatusConflict{ID: id, Expected: candidate.Status}
+	}
+	return nil
 }
 
 func (s *sqliteStore) FindByAsset(ctx context.Context, brandID, assetID string) (Candidate, bool, error) {

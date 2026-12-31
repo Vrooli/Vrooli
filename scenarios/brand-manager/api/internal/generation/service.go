@@ -66,7 +66,6 @@ const (
 
 	openRouterRoleLogoGenerate = "image.generate.logo"
 	openRouterRoleLogoEdit     = "image.edit.identity"
-
 )
 
 // logoNegativePrompt steers logo generation away from common diffusion failure
@@ -258,9 +257,9 @@ func (s *service) GenerateImage(ctx context.Context, in GenerateImageInput) (Ima
 		Height:         spec.height,
 		OpenRouterRole: openRouterRoleLogoGenerate,
 		ModelOverride:  in.ModelOverride,
-		AllowBYOK:      brandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy),
+		AllowBYOK:      BrandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy),
 		QualityPolicy:  brandImageQualityPolicy(in.QualityPolicy),
-		FallbackPolicy: brandImageFallbackPolicy(in.FallbackPolicy),
+		FallbackPolicy: BrandImageFallbackPolicy(in.AllowBYOK, in.FallbackPolicy),
 		Priority:       brandImagePriority(in.Priority),
 		AllowReclaim:   brandImageAllowReclaim(in.AllowReclaim),
 		Seed:           in.Seed,
@@ -290,9 +289,9 @@ func (s *service) EditImage(ctx context.Context, in EditImageInput) (ImageResult
 		Instruction:    instruction,
 		OpenRouterRole: openRouterRoleLogoEdit,
 		ModelOverride:  in.ModelOverride,
-		AllowBYOK:      brandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy),
+		AllowBYOK:      BrandImageAllowBYOK(in.AllowBYOK, in.FallbackPolicy),
 		QualityPolicy:  brandImageQualityPolicy(in.QualityPolicy),
-		FallbackPolicy: brandImageFallbackPolicy(in.FallbackPolicy),
+		FallbackPolicy: BrandImageFallbackPolicy(in.AllowBYOK, in.FallbackPolicy),
 		Priority:       brandImagePriority(in.Priority),
 		AllowReclaim:   brandImageAllowReclaim(in.AllowReclaim),
 		Seed:           in.Seed,
@@ -303,24 +302,18 @@ func (s *service) EditImage(ctx context.Context, in EditImageInput) (ImageResult
 	return s.storeImage(ctx, brandID, kindLogo, out, in.SetCanonical)
 }
 
-// BrandImageAllowBYOK, BrandImageQualityPolicy and BrandImageFallbackPolicy are
-// the brand-wide routing defaults for every brand image call (generation,
-// candidates explore and refine): cloud permitted unless local_only, quality
-// ordering, and the "any" tier ladder. One home keeps explore from silently
-// running on a weaker local model when a caller omits the policy.
-func BrandImageAllowBYOK(fallbackPolicy string) bool { return brandImageAllowBYOK(false, fallbackPolicy) }
-
-// BrandImageQualityPolicy normalizes a quality policy (default "quality").
+// Metered routing requires an affirmative request. A local-only policy
+// always wins over a conflicting flag.
+func BrandImageAllowBYOK(allow bool, policy string) bool {
+	return allow && !strings.EqualFold(strings.TrimSpace(policy), "local_only")
+}
 func BrandImageQualityPolicy(policy string) string { return brandImageQualityPolicy(policy) }
 
-// BrandImageFallbackPolicy normalizes a fallback policy (default "any").
-func BrandImageFallbackPolicy(policy string) string { return brandImageFallbackPolicy(policy) }
-
-func brandImageAllowBYOK(_ bool, fallbackPolicy string) bool {
-	if strings.EqualFold(strings.TrimSpace(fallbackPolicy), "local_only") {
-		return false
+func BrandImageFallbackPolicy(allow bool, policy string) string {
+	if !BrandImageAllowBYOK(allow, policy) {
+		return "local_only"
 	}
-	return true
+	return "cloud_allowed"
 }
 
 func brandImageQualityPolicy(policy string) string {
@@ -329,15 +322,6 @@ func brandImageQualityPolicy(policy string) string {
 		return strings.ToLower(strings.TrimSpace(policy))
 	default:
 		return "quality"
-	}
-}
-
-func brandImageFallbackPolicy(policy string) string {
-	switch strings.ToLower(strings.TrimSpace(policy)) {
-	case "local_only", "cloud_allowed":
-		return strings.ToLower(strings.TrimSpace(policy))
-	default:
-		return "any"
 	}
 }
 

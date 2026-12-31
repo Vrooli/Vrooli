@@ -26,31 +26,15 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 }
 
 // Register builds the styles command group.
-func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
+func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
-	cmd := func(name, desc string, flags []cliapp.Flag, run func(cliapp.RunContext) error) cliapp.Command {
-		return cliapp.Command{Name: name, Description: desc, NeedsAPI: true, Args: cliapp.ArgSchema{Flags: flags}, RunCtx: run}
-	}
-	return cliapp.SubcommandGroup{
-		Name:        GroupName,
-		Description: "Container styles and product lines",
-		NeedsAPI:    true,
-		Subcommands: []cliapp.Command{
-			cmd("list", "List container styles", nil, h.list),
-			cmd("get", "Get a container style by id", []cliapp.Flag{{Name: "id", Required: true, Description: "Style id"}}, h.get),
-			cmd("create", "Create a container style", []cliapp.Flag{
-				{Name: "name", Required: true, Description: "Style name"},
-				{Name: "shape", Description: "rounded_square|square"},
-				{Name: "corner-ratio", Description: "Corner radius fraction"},
-			}, h.create),
-			cmd("update", "Update a container style", []cliapp.Flag{
-				{Name: "id", Required: true, Description: "Style id"},
-				{Name: "name", Description: "New name"},
-				{Name: "corner-ratio", Description: "New corner ratio"},
-			}, h.update),
-			cmd("lines", "List product lines", nil, h.lines),
-		},
-	}
+	return cliapp.LoadFromManifest(manifest, GroupName, map[string]func(cliapp.RunContext) error{
+		"StylesService.ListContainerStyles":  h.list,
+		"StylesService.GetContainerStyle":    h.get,
+		"StylesService.CreateContainerStyle": h.create,
+		"StylesService.UpdateContainerStyle": h.update,
+		"StylesService.ListProductLines":     h.lines,
+	})
 }
 
 func (h *handlers) list(ctx cliapp.RunContext) error {

@@ -30,15 +30,15 @@ func ValidStatus(status Status) bool {
 }
 
 func CanTransitionStatus(from, to Status) bool {
-	switch {
-	case from == StatusProposed && (to == StatusPicked || to == StatusRejected):
-		return true
-	case from == StatusPicked && to == StatusSuperseded:
-		return true
-	case from == StatusRejected && to == StatusProposed:
-		return true
-	case from == StatusSuperseded && (to == StatusProposed || to == StatusPicked):
-		return true
+	switch from {
+	case StatusProposed:
+		return to == StatusPicked || to == StatusRejected
+	case StatusPicked:
+		return to == StatusSuperseded
+	case StatusRejected:
+		return to == StatusProposed
+	case StatusSuperseded:
+		return to == StatusProposed || to == StatusPicked
 	default:
 		return false
 	}
@@ -135,9 +135,9 @@ type ExploreInput struct {
 	PreferVector   bool
 	QualityPolicy  string
 	FallbackPolicy string
-	// AllowBYOK is accepted for older callers; the cloud tier is permitted unless
-	// FallbackPolicy is local_only (see generation.BrandImageAllowBYOK).
-	AllowBYOK bool
+	// AllowBYOK authorizes a metered request unless FallbackPolicy is local_only.
+	AllowBYOK    bool
+	AllowLetters bool
 	// Role overrides the OpenRouter role concepts render with.
 	Role string
 	// StyleReferenceBrand (id or slug) makes that brand's approved mark the style

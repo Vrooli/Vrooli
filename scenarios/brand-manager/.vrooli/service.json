@@ -1,6 +1,11 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "skills": {
+    "usage": { "source": "skills/brand-manager/SKILL.md", "programs": [] },
+    "feature": [],
+    "waivers": {}
+  },
   "storage": {
     "entries": {
       "data": {
@@ -13,6 +18,18 @@
           "max_bytes": "5GiB",
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
         }
+      },
+      "retention": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "retention",
+        "regenerable": true,
+        "rationale": "Framework retention receipts record the last enforcement decision and can be regenerated on the next retention run.",
+        "budget": {
+          "max_age": "30d",
+          "rationale": "Retention receipts are operational state and are safe to recreate; keep recent history for diagnosis."
+        }
       }
     },
     "rationale": "Storage surfaces are declared from observed canonical scenario directories; external resource databases are not claimed by this scenario."
@@ -21,12 +38,12 @@
     "parent": "vrooli",
     "name": "brand-manager",
     "displayName": "Brand Manager",
-    "description": "Full branding lifecycle — generate, manage, apply, and validate brand identity across all Vrooli scenarios",
+    "description": "Design and approve brands, deliver artwork to apps, and verify installed files",
     "version": "0.0.1",
     "type": "business-application",
     "category": "ai_tools",
     "tags": [
-      "react-ui",
+      "manual-ui",
       "go-api"
     ]
   },
@@ -106,7 +123,7 @@
           "interval": 30000
         }
       ],
-      "startup_grace_period": 15000
+      "startup_grace_period": 60000
     }
   },
   "dependencies": {

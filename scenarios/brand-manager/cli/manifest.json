@@ -1,8 +1,632 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "brand-manager",
-  "description": "Template scenario CLI surface. Single source of truth for the `notes` domain: schema-validated against cli-manifest/v1 and cross-validated against the NotesService proto descriptor at test time. Loaded by cli/main.go via cliapp.LoadFromManifest.",
+  "description": "Manage brand drafts and approved versions, preview and deliver app assets, and inspect branding checks.",
   "groups": [
+    {
+      "name": "workspace",
+      "description": "Edit the same managed records as the Manual workspace",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List brands with status, version and linked apps",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Read a complete working document",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "description": "Save a complete working document including layers, directions and guide",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "flags": [
+            {
+              "name": "file",
+              "description": "JSON file or - for stdin",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "description": "Start an empty draft with a new identifier",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Display name",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "approve",
+          "description": "Approve the next version with its finished flat render",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "icon",
+              "description": "Final flat, square PNG for this version",
+              "required": true
+            },
+            {
+              "name": "dark",
+              "description": "Optional square PNG for dark browser tabs",
+              "required": false
+            },
+            {
+              "name": "review",
+              "description": "Request a second opinion on the proposed approval and stop before publishing",
+              "bool": true
+            }
+          ]
+        },
+        {
+          "name": "version",
+          "description": "Read an immutable approval",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "description": "Approved version number",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "restore",
+          "description": "Restore a prior design into a draft without changing delivered versions",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "description": "Approved version number",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "export",
+          "description": "Save the flat approved mark as a PNG",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "description": "Approved version number",
+              "required": true
+            },
+            {
+              "name": "out",
+              "description": "New PNG output path",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "settings",
+          "description": "Read workspace preferences",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "configure",
+          "description": "Replace workspace preferences with a JSON object",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "flags": [
+            {
+              "name": "file",
+              "description": "JSON file or - for stdin",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "storage",
+          "description": "Inspect library storage by folder",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "flags": [],
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "backup",
+          "description": "Stream the complete portable library archive",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "flags": [
+            {
+              "name": "out",
+              "description": "New .zip output path",
+              "required": true,
+              "bool": false
+            }
+          ],
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "drawing",
+          "description": "Read monthly drawing limits, committed amounts and measured costs",
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "catalog",
+      "description": "Inspect repository apps and their five branding checks",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List all discovered apps and their checks",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Read branding checks and proposed fixes for one app",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Repository scenario slug"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "delivery",
+      "description": "Publish approved versions to repository apps",
+      "commands": [
+        {
+          "name": "preview",
+          "description": "Show which files would be written",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "description": "Approved version number",
+              "required": true
+            },
+            {
+              "name": "scenario",
+              "description": "Repository scenario slug",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "apply",
+          "description": "Write the approved files and lock to the app",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "description": "Approved version number",
+              "required": true
+            },
+            {
+              "name": "scenario",
+              "description": "Repository scenario slug",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "detach",
+          "description": "Remove the brand link from an app",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Managed brand identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "scenario",
+              "description": "Repository scenario slug",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "intake",
+      "description": "Gather source material for a brand",
+      "commands": [
+        {
+          "name": "name",
+          "description": "Review known naming conflicts and optionally check domains or app listings",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "flags": [
+            {
+              "name": "name",
+              "description": "Name to check",
+              "required": true,
+              "bool": false
+            },
+            {
+              "name": "web",
+              "description": "Check public DNS records",
+              "required": false,
+              "bool": true
+            },
+            {
+              "name": "store",
+              "description": "Search the US App Store",
+              "required": false,
+              "bool": true
+            }
+          ],
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "network:external"
+            ]
+          }
+        },
+        {
+          "name": "site",
+          "description": "Read public website metadata and logo",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "flags": [
+            {
+              "name": "url",
+              "description": "Public HTTPS website",
+              "required": true,
+              "bool": false
+            }
+          ],
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "network:external"
+            ]
+          }
+        },
+        {
+          "name": "voice",
+          "description": "Suggest a voice guide from a brand brief with the local model",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "flags": [
+            {
+              "name": "file",
+              "description": "JSON brief with name, line and story, or - for stdin",
+              "required": true,
+              "bool": false
+            }
+          ],
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "agents",
+      "description": "Operator review of requests from verified agent runs",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List pending requests for this installation",
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "allow",
+          "description": "Allow the exact requested action on retry",
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "request",
+              "description": "Pending request identifier",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "decline",
+          "description": "Decline an agent request",
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "request",
+              "description": "Pending request identifier",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "brands",
       "description": "Manage brand identities (CRUD + immutable version history)",
@@ -110,12 +734,18 @@
               "description": "Voice: tone"
             },
             {
-              "name": "voice-style",
-              "description": "Voice: style"
+              "name": "style",
+              "description": "Voice: style",
+              "aliases": [
+                "voice-style"
+              ]
             },
             {
-              "name": "voice-keywords",
-              "description": "Voice: comma-separated keywords"
+              "name": "keywords",
+              "description": "Voice: comma-separated keywords",
+              "aliases": [
+                "voice-keywords"
+              ]
             }
           ],
           "binding": {
@@ -230,16 +860,54 @@
               "description": "Voice: tone"
             },
             {
-              "name": "voice-style",
-              "description": "Voice: style"
+              "name": "style",
+              "description": "Voice: style",
+              "aliases": [
+                "voice-style"
+              ]
             },
             {
-              "name": "voice-keywords",
-              "description": "Voice: comma-separated keywords"
+              "name": "keywords",
+              "description": "Voice: comma-separated keywords",
+              "aliases": [
+                "voice-keywords"
+              ]
             },
             {
               "name": "expected-version",
               "description": "Optimistic lock: reject unless this matches the current version"
+            },
+            {
+              "name": "slug",
+              "description": "Stable machine slug"
+            },
+            {
+              "name": "mark-asset",
+              "description": "Canonical mark asset id",
+              "bind": {
+                "field": "mark_asset_id"
+              }
+            },
+            {
+              "name": "small-mark-asset",
+              "description": "Small mark asset id",
+              "bind": {
+                "field": "small_mark_asset_id"
+              }
+            },
+            {
+              "name": "container-style",
+              "description": "Container style id",
+              "bind": {
+                "field": "container_style_id"
+              }
+            },
+            {
+              "name": "product-line",
+              "description": "Product line id",
+              "bind": {
+                "field": "product_line_id"
+              }
             }
           ],
           "binding": {
@@ -253,7 +921,10 @@
             "permissions": [
               "network:internal"
             ]
-          }
+          },
+          "aliases": [
+            "set-identity"
+          ]
         },
         {
           "name": "delete",
@@ -315,6 +986,448 @@
             "kind": "connect-rpc",
             "service": "BrandsService",
             "method": "GetTokens"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "candidates",
+      "description": "Explore, import, refine, pick and reject logo candidates",
+      "commands": [
+        {
+          "name": "explore",
+          "description": "Explore logo candidates (concepts × variations)",
+          "flags": [
+            {
+              "name": "brand-id",
+              "description": "Brand id",
+              "required": true
+            },
+            {
+              "name": "brief",
+              "description": "What the product is"
+            },
+            {
+              "name": "concept",
+              "description": "A concept to explore (repeatable)",
+              "repeated": true,
+              "bind": {
+                "field": "concepts"
+              }
+            },
+            {
+              "name": "variations",
+              "description": "Variations per concept (1-4)"
+            },
+            {
+              "name": "style-reference-brand",
+              "description": "Match this brand's approved mark (id or slug), e.g. the product line's first product"
+            },
+            {
+              "name": "style-reference-asset",
+              "description": "Match this asset's style (ignored with --style-reference-brand)",
+              "bind": {
+                "field": "style_reference_asset_id"
+              }
+            },
+            {
+              "name": "role",
+              "description": "Override the OpenRouter role (default: illustration role; edit role with a style reference)"
+            },
+            {
+              "name": "prefer-vector",
+              "description": "Render with the flat SVG-native role instead of the illustration role",
+              "bool": true
+            },
+            {
+              "name": "byok",
+              "description": "Explicitly permit a paid provider within the drawing budget",
+              "bool": true,
+              "bind": {
+                "field": "allow_byok"
+              }
+            },
+            {
+              "name": "quality-policy",
+              "description": "quality|balanced|fast (default quality)"
+            },
+            {
+              "name": "fallback-policy",
+              "description": "local_only|any|cloud_allowed. Paid providers require --byok."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "ExploreCandidates"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "import",
+          "description": "Import an existing asset as a candidate",
+          "flags": [
+            {
+              "name": "brand-id",
+              "description": "Brand id",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Existing asset id",
+              "required": true
+            },
+            {
+              "name": "concept",
+              "description": "Concept label"
+            },
+            {
+              "name": "parent",
+              "description": "Parent candidate id",
+              "bind": {
+                "field": "parent_id"
+              }
+            },
+            {
+              "name": "note",
+              "description": "Note"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "ImportCandidate"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "list",
+          "description": "List candidates for a brand",
+          "flags": [
+            {
+              "name": "brand-id",
+              "description": "Brand id",
+              "required": true
+            },
+            {
+              "name": "status",
+              "description": "PROPOSED|PICKED|REJECTED|SUPERSEDED"
+            },
+            {
+              "name": "limit",
+              "description": "Maximum rows"
+            },
+            {
+              "name": "offset",
+              "description": "Rows to skip"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "ListCandidates"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Get one candidate",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Candidate id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "GetCandidate"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "refine",
+          "description": "Refine a candidate into a new child",
+          "positionals": [
+            {
+              "name": "candidate-id",
+              "description": "Parent candidate id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "instruction",
+              "description": "Instruction edit"
+            },
+            {
+              "name": "mask-asset",
+              "description": "Mask asset id for object removal",
+              "bind": {
+                "field": "mask_asset_id"
+              }
+            },
+            {
+              "name": "remove-background",
+              "description": "Remove the background",
+              "bool": true
+            },
+            {
+              "name": "vectorize",
+              "description": "Vectorize into SVG",
+              "bool": true
+            },
+            {
+              "name": "keep-color",
+              "description": "Vectorize: pin a colour",
+              "repeated": true,
+              "aliases": [
+                "keep-colors"
+              ]
+            },
+            {
+              "name": "inset-px",
+              "description": "Vectorize: clip inset px"
+            },
+            {
+              "name": "tolerance-px",
+              "description": "Vectorize: simplification tolerance px"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "RefineCandidate"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pick",
+          "description": "Pick a candidate as the brand mark",
+          "positionals": [
+            {
+              "name": "candidate-id",
+              "description": "Candidate id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "PickCandidate"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "reject",
+          "description": "Reject a candidate",
+          "positionals": [
+            {
+              "name": "candidate-id",
+              "description": "Candidate id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "note",
+              "description": "Verdict note"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "RejectCandidate"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "restore",
+          "description": "Restore a rejected candidate",
+          "positionals": [
+            {
+              "name": "candidate-id",
+              "description": "Candidate id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CandidatesService",
+            "method": "RestoreCandidate"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "styles",
+      "description": "Container styles and product lines",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List container styles",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StylesService",
+            "method": "ListContainerStyles"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Get a container style by id",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Style id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StylesService",
+            "method": "GetContainerStyle"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create a container style",
+          "flags": [
+            {
+              "name": "name",
+              "description": "Style name",
+              "required": true
+            },
+            {
+              "name": "shape",
+              "description": "rounded_square|square"
+            },
+            {
+              "name": "corner-ratio",
+              "description": "Corner radius fraction"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StylesService",
+            "method": "CreateContainerStyle"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Update a container style",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Style id",
+              "required": true
+            },
+            {
+              "name": "name",
+              "description": "New name"
+            },
+            {
+              "name": "corner-ratio",
+              "description": "New corner ratio"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StylesService",
+            "method": "UpdateContainerStyle"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "lines",
+          "description": "List product lines",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StylesService",
+            "method": "ListProductLines"
           },
           "governance": {
             "effect": "read",
@@ -680,7 +1793,7 @@
             {
               "name": "byok",
               "bool": true,
-              "description": "Permit metered BYOK cloud fallback; defaults on unless fallback-policy=local_only",
+              "description": "Explicitly permit a paid provider within the drawing budget",
               "bind": {
                 "field": "allow_byok"
               }
@@ -691,7 +1804,7 @@
             },
             {
               "name": "fallback-policy",
-              "description": "Provider fallback policy: any, cloud_allowed, or local_only (default: any)"
+              "description": "local_only, any or cloud_allowed. Paid providers require --byok."
             },
             {
               "name": "priority",
@@ -760,7 +1873,7 @@
             {
               "name": "byok",
               "bool": true,
-              "description": "Permit metered BYOK cloud fallback; defaults on unless fallback-policy=local_only",
+              "description": "Explicitly permit a paid provider within the drawing budget",
               "bind": {
                 "field": "allow_byok"
               }
@@ -771,7 +1884,7 @@
             },
             {
               "name": "fallback-policy",
-              "description": "Provider fallback policy: any, cloud_allowed, or local_only (default: any)"
+              "description": "local_only, any or cloud_allowed. Paid providers require --byok."
             },
             {
               "name": "priority",
@@ -828,7 +1941,7 @@
             {
               "name": "byok",
               "bool": true,
-              "description": "Permit metered BYOK cloud fallback",
+              "description": "Explicitly permit a paid provider within the drawing budget",
               "bind": {
                 "field": "allow_byok"
               }
@@ -1069,7 +2182,11 @@
           "flags": [
             {
               "name": "rule",
-              "description": "Restrict fixes to one or more rule ids (repeatable / comma-separated)"
+              "description": "Restrict fixes to one or more rule ids (repeatable / comma-separated)",
+              "repeated": true,
+              "bind": {
+                "field": "rule_ids"
+              }
             },
             {
               "name": "path",
@@ -1102,7 +2219,11 @@
           "flags": [
             {
               "name": "rule",
-              "description": "Restrict fixes to one or more rule ids (repeatable / comma-separated)"
+              "description": "Restrict fixes to one or more rule ids (repeatable / comma-separated)",
+              "repeated": true,
+              "bind": {
+                "field": "rule_ids"
+              }
             },
             {
               "name": "path",
@@ -1132,74 +2253,9 @@
   },
   "omitted": [
     {
-      "service": "CandidatesService",
-      "method": "ExploreCandidates",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "ImportCandidate",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "ListCandidates",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "GetCandidate",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "RefineCandidate",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "PickCandidate",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "RejectCandidate",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "CandidatesService",
-      "method": "RestoreCandidate",
-      "reason": "Logo-candidate commands are hand-appended in cli/domains/candidates/candidates.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "StylesService",
-      "method": "ListContainerStyles",
-      "reason": "Container-style/product-line commands are hand-appended in cli/domains/styles/styles.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "StylesService",
-      "method": "GetContainerStyle",
-      "reason": "Container-style/product-line commands are hand-appended in cli/domains/styles/styles.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "StylesService",
-      "method": "CreateContainerStyle",
-      "reason": "Container-style/product-line commands are hand-appended in cli/domains/styles/styles.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "StylesService",
-      "method": "UpdateContainerStyle",
-      "reason": "Container-style/product-line commands are hand-appended in cli/domains/styles/styles.go (the group is built directly rather than manifest-bound)."
-    },
-    {
-      "service": "StylesService",
-      "method": "ListProductLines",
-      "reason": "Container-style/product-line commands are hand-appended in cli/domains/styles/styles.go (the group is built directly rather than manifest-bound)."
-    },
-    {
       "service": "StylesService",
       "method": "CreateProductLine",
-      "reason": "Container-style/product-line commands are hand-appended in cli/domains/styles/styles.go (the group is built directly rather than manifest-bound)."
+      "reason": "Product lines are listed for assignment. Creation is available through the StylesService API."
     }
   ]
 }

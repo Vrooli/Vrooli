@@ -1,187 +1,101 @@
-# CLI Commands — Brand Manager
+# Brand Manager CLI
 
-The scenario CLI is a thin Go wrapper over the API. Every command
-calls a single API endpoint and renders the result; there is no
-business logic in the CLI. If a command needs to make a decision the
-API doesn't expose, the correct fix is to add the API endpoint —
-**not** to compute it locally.
+Use `brand-manager workspace` for the same saved records that the Manual editor opens. Use `brand-manager catalog` for the branding actually present in an app. A brand can have several linked apps, each on a different version.
 
-The CLI binary is built from `cli/`, installed by `make setup` to
-`~/.vrooli/bin/brand-manager`, and rebuilt automatically when its
-sources change (cli-core's stale-detection rebuilds before any command
-that touches the API).
+Run `brand-manager --help` or `brand-manager <group> <command> --help` for flags. The [manifest](../../cli/manifest.json) declares the document operations and their permissions, alongside the Connect methods. The new document commands return JSON by default. Specify `--json` when scripting across groups.
 
-## Source of truth: `cli/manifest.json`
+## Inspect existing work
 
-The CLI's command surface (groups, commands, positionals, flags,
-RPC bindings, governance metadata) is declared in
-[`cli/manifest.json`](../../cli/manifest.json) and validated against
-[`.vrooli/schemas/cli-manifest.schema.json`](../../../../.vrooli/schemas/cli-manifest.schema.json)
-(schema id `cli-manifest/v1`). The manifest is loaded at startup by
-`cliapp.LoadFromManifest`, which:
+```sh
+brand-manager catalog list --json
+brand-manager catalog get "$scenario" --json
+brand-manager workspace list --json
+brand-manager workspace get "$brand" --json > draft.json
+```
 
-- builds each domain's `SubcommandGroup` from its manifest group
-- wires each command's `binding.method` (e.g.
-  `<Domain>Service.List<Entity>`) to a handler registered in the
-  domain's `register.go` bindings map
-- fails loudly on missing handlers, dead handlers, or unknown groups
+The catalog's `s` is a scenario slug. The workspace's `id` identifies a managed brand. A discovered scenario does not need a managed record until someone makes a draft. In a working document, `st` is the current status and `ver` is the latest approval number. Version zero means the brand has never been approved. `applied` records the versions delivered to individual apps.
 
-Per-domain tests use `cliapp.RequireProtoServiceCoverage` to assert
-that every RPC on the bound proto service either has a manifest command
-binding or appears in the manifest's `omitted[]` list with a reason —
-adding a new RPC without exposing it as a CLI command (or explicitly
-omitting it) fails the test.
+For a new standalone draft, use `brand-manager workspace create "$brand" --name "$name"` with a new identifier of 1 to 128 letters, digits, underscores or hyphens. Read it back before editing.
 
-The manifest's `governance` block (`effect`, `run_eligible`,
-`permissions`, `requires_confirmation`) is consumed by prompt-manager
-to derive action certainty automatically; scenarios that adopt the
-manifest don't need hand-classified action-safety lists.
+## Edit, approve and restore
 
-`binding.kind` is currently `connect-rpc` only. REST-exception
-commands (for example, a multipart file-upload command whose request
-body carries opaque bytes) are appended to the loaded group outside the
-manifest path in the domain's `register.go` and documented in the
-manifest's `omitted[]` array.
+```sh
+jq '.line = "Workshop supplies" | .st = "draft"' draft.json |
+  brand-manager workspace save --file -
+brand-manager workspace approve "$brand" --icon flat.png --dark dark-tab.png
+```
 
-For environment-variable precedence and CLI config-file shape, see
-[`configuration.md`](configuration.md).
+Save replaces the complete working document. Keep the `_revision` value returned by `workspace get` or `workspace settings` when editing a file. The CLI sends it as a precondition and removes it from the stored document. Older files without this field remain unconditional writes. Read the latest record and preserve its directions, layer model, versions and app links. On a conflict, read it again and merge the intended changes. The editor and CLI share the same immutable approvals.
 
-## Global flags (provided by cli-core)
+Supply the exact reviewed square PNG, from 16 through 4096 pixels per side. Omit `--dark` when the default works in both browser themes. The CLI stores the supplied render alongside the editable design. It cannot render layers or verify that the supplied PNG matches them. Use the editor to generate the flat rendering from the actual bench.
 
-Every command supports the following flags. **Do not reimplement them
-in scenario commands.**
+Set `version` to the number returned by approval.
 
-| Flag | Purpose |
+```sh
+brand-manager workspace version "$brand" --version "$version" --json
+brand-manager workspace export "$brand" --version "$version" --out approved.png
+```
+
+Export writes to a new path. For an earlier design, `workspace restore "$brand" --version "$version"` loads it into a draft and keeps later versions and app links. Imported approvals without a stored PNG need rendering in the editor or a fresh approval before CLI export.
+
+## Deliver and check
+
+```sh
+brand-manager delivery preview "$brand" --scenario "$scenario" --version "$version"
+brand-manager delivery apply "$brand" --scenario "$scenario" --version "$version"
+brand-manager catalog get "$scenario" --json
+brand-manager provider validate "$scenario" --json
+```
+
+Review the preview before applying. The [delivery contract](../concepts/BRAND-ASSET-PIPELINE.md) lists the app files and rollback behavior. The CLI records the assignment after the app write succeeds. If that second step fails, inspect the catalog and repeat the same approved delivery once the workspace is writable. `delivery detach "$brand" --scenario "$scenario"` removes the link and lock while keeping the finished app files.
+
+Read `native_detail.findings` in the validation response. A passed internal phase can still have warnings. Preview deterministic fixes with `provider fix "$scenario"`, optionally limited by `--rule`. Use `provider fix-apply` with the same arguments to apply reviewed repairs.
+
+## Intake, preferences and backup
+
+| Command | Result |
 |---|---|
-| `--api-base <url>` | Override the API endpoint for this invocation |
-| `--auto-start` | Run `vrooli scenario start brand-manager` if the API is unreachable |
-| `--json` | Emit machine-readable JSON instead of the human report |
-| `--no-color` | Disable ANSI color (also respects the `NO_COLOR` env var) |
-| `--color` | Force-enable color (overrides terminal detection) |
-| `--help`, `-h` | Show command help |
-| `--version`, `-v` | Show the CLI version |
+| `intake name --name "$name"` | Dated naming leads. Add `--web` or `--store` to contact outside services. |
+| `intake site --url "$url"` | Public website metadata and available logo, ready for review. |
+| `intake voice --file brief.json` | Suggested wording from the local model. Include `name`, `line` and `story`. |
+| `workspace settings` | Current settings, including shared family definitions and release policy. |
+| `workspace configure --file settings.json` | Replace the entire preferences document. Read settings first. |
+| `workspace storage` | Managed path and portable file sizes by folder. |
+| `workspace backup --out library.zip` | Portable documents and assets. See the [runbook](../operations/RUNBOOK.md) for complete recovery including the index. |
 
-## Built-in commands (auto-provided by `cli-core`)
+## Agent controls
 
-### `brand-manager status`
+**Settings → Agents and connections** sets the workspace rules. The same approval setting appears under **Approvals and alerts**. The operator can change settings. Agent requests cannot relax their own controls, move the library, or decide their own reviews.
 
-Health check. Calls `GET /health` and renders status + dependency
-details. The output uses the **operational contract**:
-`Status → Triage → Next Steps`.
-
-```bash
-brand-manager status
-brand-manager status --json
-```
-
-### `brand-manager configure <key> <value>`
-
-Persist a setting to the per-user CLI config file (location resolved
-per [`configuration.md`](configuration.md#cli-config-file)).
-
-```bash
-brand-manager configure api_base http://localhost:15001/api/v1
-brand-manager configure token <token>
-```
-
-Read values back without an argument:
-
-```bash
-brand-manager configure api_base
-```
-
-## Scenario commands — `<domain>`
-
-Each product domain exposes its commands as a subcommand group
-(`brand-manager <domain> <verb>`). Every command calls a single API
-endpoint and renders the result through one of the three output
-contracts below. Document your domain's commands here as you build
-them, one row/section per command, mirroring the endpoints they call
-in [`api-endpoints.md`](api-endpoints.md).
-
-The scaffold ships one fully worked CRUD command group as a copyable
-reference (see the fenced example below); `vrooli scenario detemplate
-<scenario>` removes it once your real domains are green.
-
-## Output contracts
-
-Every scenario command should render through one of three human
-contracts. Proto-backed commands should use `cliapp.RenderProtoList`
-or `cliapp.RenderProtoMutation`: human consumers see the report, while
-`--json` consumers receive the proto JSON response shape.
-
-| Contract | Used by | Structure |
+| Setting key | Operation | Default for trusted local agents |
 |---|---|---|
-| **Operational** | `status`, `health`, `audit`, `validate`, `doctor` | Status → Triage → Next Steps |
-| **Data Retrieval** | `list`, `get`, `view`, `search` | Summary → Results → Retrieval Hints |
-| **Mutation** | `create`, `update`, `delete`, `start`, `stop` | Result → What Changed → Next Command |
+| `a_read` | Read guides, files and checks, preview delivery | Yes |
+| `a_draft` | Create or change a draft | Yes |
+| `a_draw` | Draw locally | Yes |
+| `a_pay` | Explicitly request a paid provider with `--byok` | Ask me first |
+| `a_ok` | Approve a version | Yes |
+| `a_app` | Deliver, detach, assign or apply a fix | Yes |
 
-For commands that aggregate multiple API calls or produce a
-non-proto report, use the `RunContext` render helpers directly
-(`ctx.RenderList`, `ctx.RenderMutation`, or the operational report
-helpers).
+Each value is `yes`, `ask` or `no`. A guide lock requires review before an agent changes the protected field or unlocks it. A denial stops the request with HTTP 403. A review requirement returns HTTP 428 before the request reaches the operation. A verified Agent Manager run receives a request ID. An operator can review it under **Agents and connections**, or use these commands.
 
-## Adding a new command
+```sh
+brand-manager agents list
+brand-manager agents allow "$request"
+brand-manager agents decline "$request"
+```
 
-For a new domain, copy the worked CRUD command group in the fenced
-example above first, then replace it once your real domain is green.
+Choose one decision and have the original run retry the same operation. A decision covers the exact request, including the route, request body and verified run. A write consumes the decision immediately on dispatch, even if the handler later fails. Matching reads can repeat until expiry. The review window is ten minutes from the first request. Restarting the API clears requests and decisions. The review stores the request fingerprint and a short description, excluding the full request body.
 
-For a command inside an existing domain:
+The API uses Vrooli's verified agent provenance. Known harness signals can restrict a request but cannot establish the caller's identity. An unverified tool cannot open a review on a run's behalf. The host's trusted local access and tunnel restrictions remain in force. Workspace controls do not protect an open API from arbitrary callers.
 
-1. If the command needs a new API endpoint (RPC), add it first per
-   [`api-endpoints.md`](api-endpoints.md#adding-a-new-endpoint). The
-   manifest's coverage test will fail otherwise on the next CLI build.
-2. Add a command entry to the matching group in
-   [`cli/manifest.json`](../../cli/manifest.json): `name`, optional
-   `description`, `positionals` / `flags`, the `binding` (service +
-   method), and the `governance` block (`effect`, `run_eligible`,
-   `permissions`, optional `requires_confirmation`). The schema in
-   `.vrooli/schemas/cli-manifest.schema.json` is authoritative.
-3. Implement the handler in `cli/domains/<domain>/handlers.go` (or a
-   focused sibling file) with signature
-   `func(ctx cliapp.RunContext) error`. Read values with
-   `ctx.Flag(...)`, `ctx.BoolFlag(...)`, `ctx.Positional(...)`, and
-   `ctx.JSON()`.
-4. Add the handler to the bindings map in
-   `cli/domains/<domain>/register.go` keyed by `"<Service>.<Method>"`
-   so `cliapp.LoadFromManifest` can wire it. Missing handler or
-   dead handler both fail at startup.
-5. Handler implementation should:
-   - Construct generated Connect clients with
-     `cliapp.NewConnectHTTPClient(core)` for proto-typed operations.
-   - Use `cliapp.UploadFile` only for documented multipart REST
-     exceptions (append those outside the manifest path in
-     `register.go` and document them in the manifest's `omitted[]`).
-   - Render proto-backed responses with `cliapp.RenderProtoList` or
-     `cliapp.RenderProtoMutation`.
-6. Add endpoint metadata in the API handler module and bind the method
-   (or list it in `omitted[]`) in `cli/manifest.json`. Then run
-   `make endpoints`; do not edit [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json)
-   by hand.
-7. Add a row to this document.
-8. Add a handler test in
-   `cli/domains/<domain>/handlers_test.go` using `clitest.NewTestApp`
-   + `clitest.NewAPIServer` + `clitest.CaptureStdout` (see
-   [`../internal/TESTING.md`](../internal/TESTING.md)). Driving the
-   handler via `cliapp.NewTestRunContextFromArgs` against the manifest's
-   schema gives the closest parity with the dispatched path.
+The optional outside-tool setting enables `GET /api/v1/agent-guide/{id}` for the latest approved guide, palette, type, voice and flat artwork. It starts off. This read-only HTTP export uses the existing connection and excludes drafts, candidates and private history.
 
-## Command structure principles
+Run `brand-manager workspace drawing` to inspect the monthly budget and held amounts. Drawing is local by default. A paid request still requires an available provider, explicit permission to spend, and remaining budget.
 
-- **Subcommand groups** (`<domain> list`, `<domain> create`) over flat
-  verbs (`list-<entity>`, `create-<entity>`). Discoverability via
-  `--help` is the goal.
-- **Positional for required, flags for optional.** `<domain> get <id>`
-  not `<domain> get --id <id>`.
-- **One command per API endpoint.** If you find yourself making two
-  endpoint calls, the API is missing a use-case.
-- **Error messages must be actionable.** "API unreachable" is bad;
-  "API unreachable at http://localhost:15001 — try `--auto-start` or
-  `vrooli scenario start brand-manager`" is good.
+For a required second opinion, run the proposed `workspace approve` command with `--review` first. Read the response, then repeat without `--review` to approve the same proposal. A change to the proposal requires a new review.
 
-## Cross-references
+## Connect clients and verification
 
-- [`api-endpoints.md`](api-endpoints.md) — API endpoints these commands mirror
-- [`configuration.md`](configuration.md) — env vars and config-file precedence
-- [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for "API unreachable", auth, stale binary
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#inside-the-cli-thin-wrapper-domain-organized) — CLI architecture
+Graphics Studio reads `brands tokens <brand-id>` through the corresponding GetTokens RPC. React Component Library reads the assignment, brand and mark for the pinned version. For migrated brands, the Connect identifier is `legacyId` in the workspace document. Use `assignments status <scenario>` to verify the link. The existing asset, style, candidate and generation commands use their dedicated Connect services.
+
+Run `go test -tags=e2e -count=1 -run '^TestWorkspaceCLI$' -v .` from the Brand Manager API directory. The test compiles the CLI and uses isolated storage, a temporary repository and real HTTP handlers to verify approval, export, backup, preview, delivery, lookups, restore and detach.

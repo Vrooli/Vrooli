@@ -71,3 +71,15 @@ func TestFSBlobStore_PutSanitizesBrandAndFilename(t *testing.T) {
 	require.True(t, strings.HasPrefix(path, base))
 	require.Equal(t, "escape.png", filepath.Base(path))
 }
+
+func TestFailedReplacementCleansStagingAndPreservesDestination(t *testing.T) {
+	base := t.TempDir()
+	dest := filepath.Join(base, "atlas", "logo.png")
+	require.NoError(t, os.MkdirAll(dest, 0700))
+	_, err := assets.NewFSBlobStore(base).Put("atlas", "logo.png", []byte("replacement"))
+	require.Error(t, err)
+	require.DirExists(t, dest)
+	files, err := os.ReadDir(filepath.Dir(dest))
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+}

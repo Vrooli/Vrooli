@@ -8,30 +8,25 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliapptest"
+	candidates "github.com/vrooli/vrooli/packages/proto/gen/go/brand-manager/v1/candidates"
+	styles "github.com/vrooli/vrooli/packages/proto/gen/go/brand-manager/v1/styles"
 )
 
-func TestCommandGroups(t *testing.T) {
-	got := CommandGroups(&cliapp.ScenarioApp{})
-	require.Len(t, got, 1)
-	require.Equal(t, "reconcile", got[0].Commands[0].Name)
-}
-
-// TestSubcommandGroups proves the aggregator returns whatever domains
-// are wired in domains.go without panicking, and that every registered
-// group has the load-bearing fields (Name + Subcommands) populated.
-//
-// Deliberately flexible on count and name: scenarios add and remove
-// domain packages over time, and pinning "exactly 1 group named X"
-// breaks the moment a scenario swaps the canonical reference for its
-// own first domain. The catch-the-typo failure mode (a domain registers
-// but forgets to set Name or has no
-// subcommands) still fails this test loudly.
+// Every domain must construct successfully from the same embedded manifest.
 func TestSubcommandGroups(t *testing.T) {
 	manifest := readManifestForTest(t)
 	got, err := SubcommandGroups(&cliapp.ScenarioApp{}, manifest)
 	require.NoError(t, err, "SubcommandGroups must build cleanly from cli/manifest.json")
 	require.NotNil(t, got, "SubcommandGroups must return a slice (possibly empty), not nil")
+	cliapptest.RequireAllHandlers(t, got)
+	parsed, err := cliapp.ParseManifest(manifest)
+	require.NoError(t, err)
+	require.Len(t, got, len(parsed.Groups))
 	for i, g := range got {
+		declared := parsed.FindGroup(g.Name)
+		require.NotNil(t, declared)
+		require.Len(t, g.Subcommands, len(declared.Commands), g.Name)
 		require.NotEmpty(t, g.Name, "group[%d].Name must be set", i)
 		require.NotEmpty(t, g.Subcommands, "group[%d] (%s) must register at least one subcommand", i, g.Name)
 	}
@@ -45,4 +40,10 @@ func readManifestForTest(t *testing.T) []byte {
 	bytes, err := os.ReadFile(filepath.Join("..", "manifest.json"))
 	require.NoError(t, err, "read cli/manifest.json")
 	return bytes
+}
+
+func TestManifestCoversCandidatesAndStyles(t *testing.T) {
+	manifest := readManifestForTest(t)
+	cliapp.RequireProtoServiceCoverage(t, manifest, candidates.File_brand_manager_v1_candidates_candidates_proto, "CandidatesService")
+	cliapp.RequireProtoServiceCoverage(t, manifest, styles.File_brand_manager_v1_styles_styles_proto, "StylesService")
 }

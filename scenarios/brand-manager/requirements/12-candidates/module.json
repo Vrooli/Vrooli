@@ -10,7 +10,7 @@
     {
       "id": "CAND-001",
       "title": "Explore logo candidates in one request",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "candidates",
       "criticality": "P0",
@@ -22,17 +22,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/candidates/service_test.go",
+          "status": "passing",
+          "notes": "Explore logo candidates in one request."
         }
       ]
     },
     {
       "id": "CAND-002",
       "title": "Import an existing image as a candidate",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "candidates",
       "criticality": "P0",
@@ -43,17 +44,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/candidates/service_test.go",
+          "status": "passing",
+          "notes": "Import an existing image as a candidate."
         }
       ]
     },
     {
       "id": "CAND-003",
       "title": "Refine a candidate with lineage",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "candidates",
       "criticality": "P0",
@@ -65,17 +67,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/candidates/service_test.go",
+          "status": "passing",
+          "notes": "Refine a candidate with lineage."
         }
       ]
     },
     {
       "id": "CAND-004",
       "title": "Pick a candidate and set the brand mark",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "candidates",
       "criticality": "P0",
@@ -87,17 +90,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/candidates/service_test.go",
+          "status": "passing",
+          "notes": "Pick a candidate and set the brand mark."
         }
       ]
     },
     {
       "id": "CAND-005",
       "title": "Reject and restore candidates",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "candidates",
       "criticality": "P0",
@@ -108,17 +112,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/candidates/service_test.go",
+          "status": "passing",
+          "notes": "Reject and restore candidates."
         }
       ]
     },
     {
       "id": "CAND-006",
       "title": "One picked candidate per brand",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "candidates",
       "criticality": "P0",
@@ -129,10 +134,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/candidates/store_test.go",
+          "status": "passing",
+          "notes": "One picked candidate per brand."
         }
       ]
     }

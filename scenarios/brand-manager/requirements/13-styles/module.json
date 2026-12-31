@@ -10,7 +10,7 @@
     {
       "id": "STYLE-001",
       "title": "Container style records",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-012",
       "category": "styles",
       "criticality": "P0",
@@ -21,17 +21,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/styles/service_test.go",
+          "status": "passing",
+          "notes": "Container style records."
         }
       ]
     },
     {
       "id": "STYLE-002",
       "title": "constellation-midnight seeded from the approved Aquila tile",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-012",
       "category": "styles",
       "criticality": "P0",
@@ -42,17 +43,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/styles/service_test.go",
+          "status": "passing",
+          "notes": "constellation-midnight seeded from the approved Aquila tile."
         }
       ]
     },
     {
       "id": "STYLE-003",
       "title": "Product lines",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-012",
       "category": "styles",
       "criticality": "P0",
@@ -63,10 +65,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "pending",
-          "notes": "Domain implemented and live-verified (brand aquila explore/import/pick, styles seed); unit tests with a fake image-tools client are still to be written."
+          "ref": "api/internal/styles/service_test.go",
+          "status": "passing",
+          "notes": "Product lines."
         }
       ]
     }

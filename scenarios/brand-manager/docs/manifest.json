@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "title": "Brand Manager Documentation",
-  "description": "Documentation contract for the scenario generated from the react-vite template",
+  "description": "Brand design, managed storage, app delivery and Test Genie validation.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -102,7 +102,7 @@
             "requiredHeadings": [
               "Initialization Protocol",
               "Architecture Rules",
-              "Replacing The Example Domain"
+              "Where to change a workflow"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -166,11 +166,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "\ud83c\udfaf Overview",
-              "\ud83c\udfaf Operational Targets",
-              "\ud83e\uddf1 Tech Direction Snapshot",
-              "\ud83e\udd1d Dependencies & Launch Plan",
-              "\ud83c\udfa8 UX & Branding"
+              "🎯 Overview",
+              "🎯 Operational Targets",
+              "🧱 Tech Direction Snapshot",
+              "🤝 Dependencies & Launch Plan",
+              "🎨 UX & Branding"
             ],
             "forbiddenPlaceholders": [
               "[Summarize the permanent capability this scenario adds]",
@@ -245,10 +245,10 @@
           "validation": {
             "requiredHeadings": [
               "Prerequisites",
-              "1 \u2014 Setup",
-              "2 \u2014 Start",
-              "3 \u2014 Open",
-              "5 \u2014 Run the tests"
+              "1 — Setup",
+              "2 — Start",
+              "3 — Open",
+              "5 — Run the tests"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -296,7 +296,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Shape",
               "System Boundaries",
               "Contracts And Data Flow",
@@ -350,7 +349,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "Domain Details",
               "Shared Concepts",
@@ -486,7 +484,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -533,7 +530,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -582,7 +578,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Dependency Inventory",
               "Vrooli Resources",
               "Scenario Dependencies",
@@ -626,6 +621,22 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "concepts/BRAND-ASSET-PIPELINE.md",
+          "title": "Brand asset pipeline",
+          "docType": "concept",
+          "description": "Brand asset pipeline",
+          "audience": [
+            "users",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
         }
       ]
     },
@@ -669,7 +680,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -716,7 +726,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -770,7 +779,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -812,7 +820,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
               "Common Incidents",
               "Backup / Restore",
@@ -858,7 +865,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
               "Logs",
               "Metrics",
@@ -920,6 +926,70 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "guides/library.md",
+          "title": "Working with the library",
+          "docType": "library",
+          "description": "Working with the library",
+          "audience": [
+            "users",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
+        },
+        {
+          "path": "guides/approvals.md",
+          "title": "Approvals, guides and alerts",
+          "docType": "approvals",
+          "description": "Approvals, guides and alerts",
+          "audience": [
+            "users",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
+        },
+        {
+          "path": "guides/logo-bench.md",
+          "title": "Drawing and editing a logo",
+          "docType": "logo-bench",
+          "description": "Drawing and editing a logo",
+          "audience": [
+            "users",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
+        },
+        {
+          "path": "guides/refining-ideas.md",
+          "title": "Refine a logo idea",
+          "docType": "refining-ideas",
+          "description": "Refine a logo idea",
+          "audience": [
+            "users",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
         }
       ]
     },
@@ -997,7 +1067,7 @@
             "requiredHeadings": [
               "Global flags (provided by cli-core)",
               "Built-in commands (auto-provided by `cli-core`)",
-              "Scenario commands \u2014 `notes` (CRUD reference)",
+              "Scenario commands — `notes` (CRUD reference)",
               "Output contracts",
               "Adding a new command",
               "Cross-references"
@@ -1077,6 +1147,22 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "reference/component-library-gaps.md",
+          "title": "The Manual navigation",
+          "docType": "component-library-gaps",
+          "description": "The Manual navigation",
+          "audience": [
+            "users",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
         }
       ]
     },
@@ -1098,7 +1184,7 @@
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry \u2014 every interface and its production / test fake",
+          "description": "Boundary registry — every interface and its production / test fake",
           "audience": [
             "developers",
             "agents"
@@ -1243,7 +1329,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1288,7 +1373,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1327,7 +1411,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"
@@ -1403,7 +1486,7 @@
             "changelog",
             "handoff-log"
           ],
-          "description": "Lifecycle log \u2014 append a row whenever work lands",
+          "description": "Lifecycle log — append a row whenever work lands",
           "audience": [
             "developers",
             "agents"

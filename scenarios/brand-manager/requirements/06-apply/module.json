@@ -1,7 +1,6 @@
 {
   "_metadata": {
     "description": "Programmatic application of brand elements into a target scenario (CSS markers, manifest _brand/icons/theme keys, asset + icon-set copy) plus DESIGN.md export.",
-    "last_validated_at": "2026-07-11T19:56:40-04:00",
     "module": "apply",
     "prd_ref": "PRD.md",
     "priority": "P0",
@@ -11,11 +10,11 @@
     {
       "id": "APPLY-001",
       "title": "Apply colors and typography via marked CSS custom properties",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-004",
       "category": "apply",
       "criticality": "P0",
-      "description": "Apply writes brand colors and typography as CSS custom properties delimited by /* brand-manager:\u003celement\u003e */ markers, replacing only the marked region so unrelated CSS is preserved.",
+      "description": "Apply writes brand colors and typography as CSS custom properties delimited by /* brand-manager:<element> */ markers, replacing only the marked region so unrelated CSS is preserved.",
       "tags": [
         "apply",
         "css",
@@ -23,17 +22,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Planned unit coverage at api/internal/apply/css_test.go once the marker-based apply engine is ported."
+          "ref": "api/internal/apply/service_test.go",
+          "status": "passing",
+          "notes": "Apply colors and typography via marked CSS custom properties."
         }
       ]
     },
     {
       "id": "APPLY-002",
       "title": "Apply manifest _brand keys and copy static assets atomically",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-004",
       "category": "apply",
       "criticality": "P0",
@@ -45,17 +45,18 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Planned unit coverage at api/internal/apply/manifest_test.go once manifest/asset apply is ported."
+          "ref": "api/internal/apply/service_test.go",
+          "status": "passing",
+          "notes": "Apply manifest _brand keys and copy static assets atomically."
         }
       ]
     },
     {
       "id": "APPLY-003",
       "title": "Re-applying an unchanged brand is idempotent",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-004",
       "category": "apply",
       "criticality": "P0",
@@ -66,38 +67,40 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Planned unit coverage at api/internal/apply/idempotency_test.go once apply idempotency is ported."
+          "ref": "api/internal/apply/service_test.go",
+          "status": "passing",
+          "notes": "Re-applying an unchanged brand is idempotent."
         }
       ]
     },
     {
       "id": "APPLY-004",
-      "title": "Export a root-level DESIGN.md during apply",
-      "status": "in_progress",
+      "title": "Export the design language",
+      "status": "complete",
       "prd_ref": "OT-P0-005",
       "category": "apply",
       "criticality": "P0",
-      "description": "Apply renders a root-level DESIGN.md for the target scenario from structured brand data plus user notes, regenerating it deterministically on each apply.",
+      "description": "Render DESIGN.md from the chosen brand on request. Keep app delivery limited to finished assets and references.",
       "tags": [
         "design-doc",
         "export"
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Planned unit coverage at api/internal/apply/designdoc_test.go once DESIGN.md export is ported."
+          "ref": "api/internal/design/service_test.go",
+          "status": "passing",
+          "notes": "Export the design language."
         }
       ]
     },
     {
       "id": "APPLY-005",
       "title": "Install the derived PWA/launcher icon set and manifest icon metadata",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-004",
       "category": "apply",
       "criticality": "P0",
@@ -111,10 +114,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Covered by api/internal/apply/service_test.go (TestApply_InstallsIconSetAndManifestIconsIdempotently)."
+          "ref": "api/internal/apply/service_test.go",
+          "status": "passing",
+          "notes": "Install the derived PWA/launcher icon set and manifest icon metadata."
         }
       ]
     }

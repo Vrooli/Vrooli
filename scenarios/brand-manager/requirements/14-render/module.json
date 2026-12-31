@@ -21,10 +21,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/render/render_test.go",
           "status": "passing",
-          "notes": "api/internal/render golden tests (filter-free, deterministic, maskable safe zone)."
+          "notes": "Deterministic variant composition."
         }
       ]
     },
@@ -42,10 +43,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/render/render_test.go",
           "status": "passing",
-          "notes": "api/internal/render golden tests (filter-free, deterministic, maskable safe zone)."
+          "notes": "No filter, mask, pattern or CSS in rendered SVGs."
         }
       ]
     },
@@ -56,17 +58,18 @@
       "prd_ref": "OT-P0-013",
       "category": "render",
       "criticality": "P0",
-      "description": "The maskable variant scales the mark so its circumscribed alpha-bound circle fits within radius 0.40 \u00d7 edge, centred on the mark's visual centre.",
+      "description": "The maskable variant scales the mark so its circumscribed alpha-bound circle fits within radius 0.40 × edge, centred on the mark's visual centre.",
       "tags": [
         "render",
         "maskable"
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/render/render_test.go",
           "status": "passing",
-          "notes": "api/internal/render golden tests (filter-free, deterministic, maskable safe zone)."
+          "notes": "Maskable safe-zone containment."
         }
       ]
     },
@@ -84,10 +87,11 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "phase": "unit",
+          "ref": "api/internal/render/render_test.go",
           "status": "passing",
-          "notes": "api/internal/render golden tests (filter-free, deterministic, maskable safe zone)."
+          "notes": "Small mark selection."
         }
       ]
     }

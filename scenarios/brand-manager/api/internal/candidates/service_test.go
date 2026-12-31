@@ -297,7 +297,7 @@ func TestExploreRendersConceptsWithTheIllustrationRoleAndBrandPolicy(t *testing.
 		if req.OpenRouterRole != roleConcept {
 			t.Errorf("role = %q, want the illustration role %q", req.OpenRouterRole, roleConcept)
 		}
-		if !req.AllowBYOK || req.QualityPolicy != "quality" || req.FallbackPolicy != "any" {
+		if req.AllowBYOK || req.QualityPolicy != "balanced" || req.FallbackPolicy != "local_only" {
 			t.Errorf("policy = byok:%t quality:%q fallback:%q, want the brand image defaults", req.AllowBYOK, req.QualityPolicy, req.FallbackPolicy)
 		}
 		if req.Width != conceptEdge || req.Height != conceptEdge {
@@ -585,7 +585,7 @@ func TestPickVectorizesWithTraceSafeDefaults(t *testing.T) {
 	}
 }
 
-func TestRefineInstructionUsesTheCloudEditRole(t *testing.T) {
+func TestRefineInstructionKeepsTheEditRoleLocal(t *testing.T) {
 	backend := &fakeBackend{}
 	svc, store, assetStore := newTestService(backend, testBrands())
 	assetStore.put("svg", "image/svg+xml", markSVG)
@@ -595,10 +595,45 @@ func TestRefineInstructionUsesTheCloudEditRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := backend.edits[0]
-	if req.OpenRouterRole != roleReference || !req.AllowBYOK || req.QualityPolicy != "quality" {
-		t.Fatalf("edit = role:%q byok:%t quality:%q, want the cloud edit role with brand defaults", req.OpenRouterRole, req.AllowBYOK, req.QualityPolicy)
+	if req.OpenRouterRole != roleReference || req.AllowBYOK || req.QualityPolicy != "quality" {
+		t.Fatalf("edit = role:%q byok:%t quality:%q, want the edit role with local defaults", req.OpenRouterRole, req.AllowBYOK, req.QualityPolicy)
 	}
 	if len(backend.rasterized) != 1 {
 		t.Fatal("an SVG candidate must be rasterized before an instruction edit")
+	}
+}
+
+func TestRefineVectorThroughRasterOperations(t *testing.T) {
+	backend := &fakeBackend{}
+	svc, store, assets := newTestService(backend, testBrands())
+	assets.put("mask", "image/png", pngBytes)
+	assets.put("mark", "image/svg+xml", markSVG)
+	parent, err := store.Create(t.Context(), Candidate{BrandID: "b-vega", AssetID: "mark", MediaType: "image/svg+xml", Concept: "Compass"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []RefineAction{{MaskAssetID: "mask"}, {RemoveBackground: true}} {
+		child, err := svc.Refine(t.Context(), parent.ID, action)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if child.ParentID != parent.ID || child.Concept != parent.Concept || child.MediaType != "image/png" {
+			t.Fatalf("lost original or output type: %+v", child)
+		}
+	}
+	if len(backend.rasterized) != 2 {
+		t.Fatalf("rasterized %d times", len(backend.rasterized))
+	}
+}
+
+func TestExplorePreservesExplicitQuality(t *testing.T) {
+	backend := &fakeBackend{}
+	svc, _, _ := newTestService(backend, testBrands())
+	_, _, err := svc.Explore(t.Context(), ExploreInput{BrandID: "b-vega", QualityPolicy: "quality"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(backend.generates) != 1 || backend.generates[0].QualityPolicy != "quality" || backend.generates[0].AllowBYOK {
+		t.Fatalf("unexpected routing: %+v", backend.generates)
 	}
 }

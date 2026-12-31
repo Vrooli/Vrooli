@@ -1,9 +1,7 @@
 package brands
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
+	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
 
@@ -15,7 +13,7 @@ import (
 // facetFlagNames are the typography and voice flags on brands create/update.
 var facetFlagNames = []string{
 	"heading-font", "body-font", "mono-font", "base-font-size",
-	"tone", "voice-style", "voice-keywords",
+	"tone", "style", "keywords",
 }
 
 // stubFlags builds a RunContext carrying only the named flag values. The
@@ -99,7 +97,7 @@ func TestTypographyAndVoiceFlagsBuildFacets(t *testing.T) {
 
 	t.Run("voice keywords split", func(t *testing.T) {
 		got := voiceFromFlags(stubFlags(map[string]string{
-			"tone": "Direct", "voice-keywords": "Precision, Reliability ,Insight",
+			"tone": "Direct", "keywords": "Precision, Reliability ,Insight",
 		}))
 		if got == nil {
 			t.Fatal("voice facet was not built from flags")
@@ -123,41 +121,17 @@ func TestTypographyAndVoiceFlagsBuildFacets(t *testing.T) {
 // manifest declares. A flag present in one and absent from the other is
 // rejected as an unknown option even though the code supports it.
 func TestFacetFlagsAreDeclaredInTheManifest(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "manifest.json"))
-	if err != nil {
-		t.Fatalf("read manifest: %v", err)
-	}
-	var doc struct {
-		Groups []struct {
-			Name     string `json:"name"`
-			Commands []struct {
-				Name  string `json:"name"`
-				Flags []struct {
-					Name string `json:"name"`
-				} `json:"flags"`
-			} `json:"commands"`
-		} `json:"groups"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		t.Fatalf("decode manifest: %v", err)
-	}
-	for _, group := range doc.Groups {
-		if group.Name != "brands" {
-			continue
+	manifest, err := cliapp.ParseManifest(readBrandsManifest(t))
+	require.NoError(t, err)
+	group := manifest.FindGroup(GroupName)
+	require.NotNil(t, group)
+	commands := map[string][]string{}
+	for _, command := range group.Commands {
+		for _, flag := range command.Flags {
+			commands[command.Name] = append(commands[command.Name], flag.Name)
 		}
-		for _, command := range group.Commands {
-			if command.Name != "update" && command.Name != "create" {
-				continue
-			}
-			declared := map[string]bool{}
-			for _, f := range command.Flags {
-				declared[f.Name] = true
-			}
-			for _, name := range facetFlagNames {
-				if !declared[name] {
-					t.Errorf("brands %s: --%s is read by the handler but not declared in cli/manifest.json, so the parser rejects it", command.Name, name)
-				}
-			}
-		}
+	}
+	for _, name := range []string{"create", "update"} {
+		require.Subset(t, commands[name], facetFlagNames, "brands %s", name)
 	}
 }

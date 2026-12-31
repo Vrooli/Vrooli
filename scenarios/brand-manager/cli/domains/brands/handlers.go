@@ -65,6 +65,8 @@ func (h *handlers) create(ctx cliapp.RunContext) error {
 		Notes:       ctx.Flag("notes"),
 		Identity:    identityFromFlags(ctx),
 		Colors:      colorsFromFlags(ctx),
+		Typography:  typographyFromFlags(ctx),
+		Voice:       voiceFromFlags(ctx),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("create brand", err, nil)
@@ -101,15 +103,20 @@ func (h *handlers) get(ctx cliapp.RunContext) error {
 func (h *handlers) update(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
 	resp, err := h.client.UpdateBrand(context.Background(), connect.NewRequest(&brandsv1.UpdateBrandRequest{
-		Id:              id,
-		Name:            ctx.Flag("name"),
-		Description:     ctx.Flag("description"),
-		Notes:           ctx.Flag("notes"),
-		Identity:        identityFromFlags(ctx),
-		Colors:          colorsFromFlags(ctx),
-		Typography:      typographyFromFlags(ctx),
-		Voice:           voiceFromFlags(ctx),
-		ExpectedVersion: atoiOrZero(ctx.Flag("expected-version")),
+		Id:               id,
+		Name:             ctx.Flag("name"),
+		Description:      ctx.Flag("description"),
+		Notes:            ctx.Flag("notes"),
+		Identity:         identityFromFlags(ctx),
+		Colors:           colorsFromFlags(ctx),
+		Typography:       typographyFromFlags(ctx),
+		Voice:            voiceFromFlags(ctx),
+		ExpectedVersion:  atoiOrZero(ctx.Flag("expected-version")),
+		Slug:             ctx.Flag("slug"),
+		MarkAssetId:      ctx.Flag("mark-asset"),
+		SmallMarkAssetId: ctx.Flag("small-mark-asset"),
+		ContainerStyleId: ctx.Flag("container-style"),
+		ProductLineId:    ctx.Flag("product-line"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError(fmt.Sprintf("update brand %q", id), err, nil)
@@ -226,14 +233,14 @@ func typographyFromFlags(ctx cliapp.RunContext) *brandsv1.Typography {
 // voiceFromFlags builds the voice facet from flags, for the same reason.
 func voiceFromFlags(ctx cliapp.RunContext) *brandsv1.Voice {
 	keywords := []string{}
-	for _, field := range strings.Split(ctx.Flag("voice-keywords"), ",") {
+	for _, field := range strings.Split(ctx.Flag("keywords"), ",") {
 		if trimmed := strings.TrimSpace(field); trimmed != "" {
 			keywords = append(keywords, trimmed)
 		}
 	}
 	v := &brandsv1.Voice{
 		Tone:     ctx.Flag("tone"),
-		Style:    ctx.Flag("voice-style"),
+		Style:    ctx.Flag("style"),
 		Keywords: keywords,
 	}
 	if v.Tone == "" && v.Style == "" && len(v.Keywords) == 0 {
@@ -290,6 +297,10 @@ func formatBrandDetail(b *brandsv1.Brand) []string {
 	add("small mark asset", b.SmallMarkAssetId)
 	add("container style", b.ContainerStyleId)
 	add("product line", b.ProductLineId)
+	return appendPalette(lines, b)
+}
+
+func appendPalette(lines []string, b *brandsv1.Brand) []string {
 	// An unset palette is a real, reportable state: the brand inherits its
 	// colors from the container style above rather than declaring its own.
 	if b.Colors == nil || (b.Colors.Primary == "" && b.Colors.Accent == "" && b.Colors.Background == "") {
@@ -330,25 +341,4 @@ func formatVersion(v *brandsv1.BrandVersion) string {
 		created = v.CreatedAt.AsTime().Format(time.RFC3339)
 	}
 	return fmt.Sprintf("v%d — %s [created=%s]", v.Version, v.Id, created)
-}
-
-// setIdentity updates the brand-identity fields the manifest surface omits.
-func (h *handlers) setIdentity(ctx cliapp.RunContext) error {
-	resp, err := h.client.UpdateBrand(context.Background(), connect.NewRequest(&brandsv1.UpdateBrandRequest{
-		Id:               ctx.Positional("id"),
-		Slug:             ctx.Flag("slug"),
-		MarkAssetId:      ctx.Flag("mark-asset"),
-		SmallMarkAssetId: ctx.Flag("small-mark-asset"),
-		ContainerStyleId: ctx.Flag("container-style"),
-		ProductLineId:    ctx.Flag("product-line"),
-	}))
-	if err != nil {
-		return cliapp.WrapAPIError("set brand identity", err, nil)
-	}
-	b := resp.Msg.GetBrand()
-	return ctx.RenderList(cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Updated brand %s (v%d)", b.GetId(), b.GetVersion())},
-		ResultsHeading: "Brand",
-		Results:        []string{fmt.Sprintf("slug=%s mark=%s style=%s line=%s", b.GetSlug(), b.GetMarkAssetId(), b.GetContainerStyleId(), b.GetProductLineId())},
-	})
 }

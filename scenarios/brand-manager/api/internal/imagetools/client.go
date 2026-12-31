@@ -24,14 +24,18 @@ package imagetools
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"strings"
 	"time"
 
 	"brand-manager/internal/generation"
+	"brand-manager/internal/workspace"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
@@ -74,7 +78,7 @@ var _ generation.ImageBackend = (*Client)(nil)
 // a client-side timeout once submitted (WaitJob is a fresh request).
 func NewClient() *Client {
 	return &Client{
-		httpClient: &http.Client{Timeout: 5 * time.Minute},
+		httpClient: &http.Client{Timeout: 2 * time.Hour},
 		resolve: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, scenarioName)
 		},
@@ -84,7 +88,7 @@ func NewClient() *Client {
 // NewClientWithResolver injects a base-URL resolver + HTTP client (for tests).
 func NewClientWithResolver(resolve func(ctx context.Context) (string, error), httpClient *http.Client) *Client {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Minute}
+		httpClient = &http.Client{Timeout: 2 * time.Hour}
 	}
 	return &Client{httpClient: httpClient, resolve: resolve}
 }
@@ -126,7 +130,10 @@ func (c *Client) Edit(ctx context.Context, req generation.ImageEditRequest) (gen
 
 // RemoveBackground runs background_removal over the source image.
 func (c *Client) RemoveBackground(ctx context.Context, req generation.ImageRemoveBackgroundRequest) (generation.ImageOutput, error) {
+	// Prefer the default cutout provider. A higher catalog tier can require
+	// a separate host executable even when the built-in ONNX backend is ready.
 	params := &sharedv1.AIParams{
+		QualityPolicy: "fast",
 		ModelOverride: req.ModelOverride,
 		AllowByok:     req.AllowBYOK,
 	}
@@ -180,6 +187,24 @@ func (c *Client) Status(ctx context.Context) generation.ImageBackendStatus {
 	return generation.ImageBackendStatus{Available: true, Operations: statuses}
 }
 
+// Apply a per-image ceiling even for explicit model selections.
+func configureDrawing(params *sharedv1.AIParams) bool {
+	if params.AllowByok && params.FallbackPolicy != "local_only" {
+		cap := float64(workspace.DrawingCents) / 100
+		params.MaxCostUsd = &cap
+		if params.ModelOverride == "" {
+			params.ModelOverride = "openrouter-image"
+		}
+	} else {
+		params.AllowByok = false
+		params.FallbackPolicy = "local_only"
+		params.OpenrouterRole = ""
+		zero := 0.0
+		params.MaxCostUsd = &zero
+	}
+	return params.AllowByok
+}
+
 // submitAndWait posts the multipart AI op, blocks once on the durable job, and
 // downloads the result blob. file may be nil (text_to_image needs no input).
 func (c *Client) submitAndWait(ctx context.Context, operation string, file []byte, params *sharedv1.AIParams) (generation.ImageOutput, error) {
@@ -188,17 +213,52 @@ func (c *Client) submitAndWait(ctx context.Context, operation string, file []byt
 		return generation.ImageOutput{}, generation.ErrImageBackendUnavailable{Detail: err.Error()}
 	}
 
+	var hold *workspace.DrawingHold
+	if configureDrawing(params) {
+		hold, err = workspace.HoldDrawing(operation)
+		if err != nil {
+			return generation.ImageOutput{}, err
+		}
+	}
+	record := func(job, cost string) {
+		if err := hold.Record(job, cost); err != nil {
+			log.Printf("drawing budget: %v", err)
+		}
+	}
 	submit, err := c.submitAI(ctx, baseURL, operation, file, params)
+	if err != nil {
+		var refused generation.ErrImageBackendNotReady
+		if errors.As(err, &refused) {
+			record("", "0")
+		}
+		return generation.ImageOutput{}, err
+	}
+	record(submit.GetJobId(), "")
+	job, err := c.waitJob(ctx, baseURL, submit.GetJobId())
 	if err != nil {
 		return generation.ImageOutput{}, err
 	}
-
-	jobsClient := jobsconnect.NewJobsServiceClient(c.httpClient, baseURL)
-	waitResp, err := jobsClient.WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: submit.GetJobId()}))
-	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageBackendUnavailable{Detail: "wait job: " + err.Error()}
+	record(submit.GetJobId(), job.GetResultMeta()["cost_usd"])
+	// Record the upstream model that actually rendered the image (for example
+	// "bytedance-seed/seedream-4.5") rather than image-tools' gateway model id
+	// ("openrouter-image"), so a candidate says which model drew it.
+	modelID := submit.GetModelId()
+	if upstream := job.GetResultMeta()["model"]; upstream != "" {
+		modelID = upstream
 	}
-	job := waitResp.Msg.GetJob()
+	return c.downloadResult(ctx, baseURL, operation, modelID, submit, job)
+}
+
+func (c *Client) waitJob(ctx context.Context, baseURL, id string) (*jobsv1.Job, error) {
+	jobsClient := jobsconnect.NewJobsServiceClient(c.httpClient, baseURL)
+	waitResp, err := jobsClient.WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: id}))
+	if err != nil {
+		return nil, generation.ErrImageBackendUnavailable{Detail: "wait job: " + err.Error()}
+	}
+	return waitResp.Msg.GetJob(), nil
+}
+
+func (c *Client) downloadResult(ctx context.Context, baseURL, operation, modelID string, submit *sharedv1.SubmitAIResponse, job *jobsv1.Job) (generation.ImageOutput, error) {
 	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
 		detail := job.GetError()
 		if detail == "" {
@@ -213,13 +273,6 @@ func (c *Client) submitAndWait(ctx context.Context, operation string, file []byt
 	data, mime, err := c.downloadBlob(ctx, baseURL, ref)
 	if err != nil {
 		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: operation, Detail: "download result: " + err.Error()}
-	}
-	// Record the upstream model that actually rendered the image (for example
-	// "bytedance-seed/seedream-4.5") rather than image-tools' gateway model id
-	// ("openrouter-image"), so a candidate says which model drew it.
-	modelID := submit.GetModelId()
-	if upstream := job.GetResultMeta()["model"]; upstream != "" {
-		modelID = upstream
 	}
 	return generation.ImageOutput{
 		Data:     data,
@@ -236,11 +289,7 @@ func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file [
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	if len(file) > 0 {
-		fw, err := mw.CreateFormFile("file", "source.png")
-		if err != nil {
-			return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
-		}
-		if _, err := fw.Write(file); err != nil {
+		if err := writeImagePart(mw, "file", "source.png", file); err != nil {
 			return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 		}
 	}
@@ -253,12 +302,25 @@ func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file [
 			return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 		}
 	}
+	return c.postAI(ctx, baseURL, operation, &body, mw)
+}
+
+func writeImagePart(mw *multipart.Writer, field, name string, data []byte) error {
+	part, err := mw.CreateFormFile(field, name)
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(data)
+	return err
+}
+
+func (c *Client) postAI(ctx context.Context, baseURL, operation string, body *bytes.Buffer, mw *multipart.Writer) (*sharedv1.SubmitAIResponse, error) {
 	if err := mw.Close(); err != nil {
 		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 	}
 
 	url := strings.TrimRight(baseURL, "/") + "/api/v1/ai/" + operation
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, body)
 	if err != nil {
 		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 	}
@@ -287,6 +349,10 @@ func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file [
 // backend / no provider) are readiness problems with actionable hints; a refused
 // connection is unavailability; anything else is a job failure.
 func submitStatusError(operation string, status int, body string) error {
+	var response struct{ Message string }
+	if json.Unmarshal([]byte(body), &response) == nil && strings.TrimSpace(response.Message) != "" {
+		body = response.Message
+	}
 	switch status {
 	case http.StatusConflict, http.StatusUnprocessableEntity, http.StatusServiceUnavailable:
 		return generation.ErrImageBackendNotReady{Operation: operation, Hint: body}
@@ -306,11 +372,7 @@ func (c *Client) runOp(ctx context.Context, operation string, src []byte, params
 	}
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	fw, err := mw.CreateFormFile("file", "source.png")
-	if err != nil {
-		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
-	}
-	if _, err := fw.Write(src); err != nil {
+	if err := writeImagePart(mw, "file", "source.png", src); err != nil {
 		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 	}
 	if err := mw.WriteField("params", paramsJSON); err != nil {

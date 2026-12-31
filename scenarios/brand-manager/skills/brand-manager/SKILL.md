@@ -1,6 +1,6 @@
 ---
 name: "brand-manager"
-description: "Run the brand-identity pipeline with the brand-manager CLI: explore and pick logo candidates, refine and vectorize a mark, compose container-styled icon targets, apply them to a scenario's /public/* layout and electron assets, and validate the result."
+description: "Use Brand Manager to inspect app branding, edit managed drafts, approve a flat logo, deliver a version and verify the result."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -8,103 +8,65 @@ metadata:
   modes: ["tools"]
   tags: ["branding","design-system","logo","icons","assets","validation"]
   status: "active"
-  revision: 2
+  revision: 3
   createdAt: "2026-03-20T00:00:00Z"
-  updatedAt: "2026-09-15T00:00:00Z"
+  updatedAt: "2026-12-31T00:00:00Z"
   requires:
-    scenarios: ["image-tools"]
-    commands: ["brand-manager", "image-tools", "vrooli"]
+    scenarios: ["brand-manager"]
+    commands: ["brand-manager", "vrooli"]
   origin:
     kind: "authored"
 ---
+
 ## Tools focus: Brand Manager
 
-brand-manager owns brand meaning: logo candidates, marks, container styles,
-product lines, target profiles, render composition, apply and validation.
-image-tools owns the pixel and vector operations (generate, edit, object
-removal, vectorize, rasterize, icon pack); brand-manager calls it only over its
-HTTP/Connect API.
+Keep ideas, layers and history in Brand Manager. Publish only an approved rendering and its receipt to a scenario. Use the workspace commands for the same documents the Manual editor opens. A standalone brand needs no app.
 
-The pipeline concept and the exact target profiles live in
-`scenarios/brand-manager/docs/concepts/BRAND-ASSET-PIPELINE.md`.
+### Choose the right record
 
-### 1. When to use this
+- For a broken app, begin with `brand-manager catalog get <scenario> --json`. Inspect the icon, name, browser tab, shared link and version. Preview supported repairs with `brand-manager provider fix <scenario>` and use `provider fix-apply` only for reviewed changes.
+- For a design, find the managed identifier with `brand-manager workspace list --json`. Multiple apps can share one brand. Reuse its identifier and preserve its directions and guide. Create a draft only when no existing record fits.
+- For naming research, `brand-manager intake name --name "Proposed name"` checks recorded leads. The optional web and store checks contact outside services. A missing result establishes no legal right to use a name.
 
-| Goal | Command |
-|------|---------|
-| List brands | `brand-manager brands list` |
-| Create a brand | `brand-manager brands create --name <name> --display-name <name>` |
-| Link a brand's slug, mark, style and line | `brand-manager brands set-identity <id> --slug <slug> --mark-asset <asset> --container-style <style-id> --product-line <line-id>` |
-| Explore concepts | `brand-manager candidates explore --brand-id <id> --brief "<product>" --concept "<direction>" --variations 2` |
-| Explore in a product line's style | `brand-manager candidates explore --brand-id <id> --style-reference-brand <sibling-slug> --concept "<subject>" --variations 2` |
-| Inspect a candidate's prompt, role and model | `brand-manager candidates get <candidate-id>` |
-| Import an existing image | `brand-manager candidates import --brand-id <id> --asset-id <asset> --concept "<label>"` |
-| Refine a candidate | `brand-manager candidates refine <candidate-id> --instruction "…"` / `--mask-asset <asset>` / `--remove-background` / `--vectorize` |
-| Pick the mark | `brand-manager candidates pick <candidate-id>` |
-| List container styles / product lines | `brand-manager styles list` / `brand-manager styles lines` |
-| Preview an apply | `brand-manager apply preview --brand-id <id> --scenario <scenario> --elements icons` |
-| Apply the icon set | `brand-manager apply run --brand-id <id> --scenario <scenario> --elements icons` |
-| Validate a scenario | `brand-manager provider validate <scenario>` |
+### Work from a draft
 
-### 2. The logo-refresh workflow
+The following example uses a new brand called Acme. Replace the brand, application and filenames with the intended targets.
 
-1. **Explore when the direction is open.** `candidates explore` renders every
-   concept × variation in parallel with an illustration model
-   (`image.generate.default`). Ask for variations once a direction is chosen,
-   not before.
-2. **Match the product line.** For a brand in a line whose first product has an
-   approved mark, pass `--style-reference-brand <that-slug>`. Every concept is
-   then rendered from that brand's approved raster through the edit role, so the
-   new mark inherits the tile, glow, line weight and polish, and only the subject
-   changes. Describe only the subject in `--concept`.
-3. **Describe the subject, not the rendering.** explore writes the rendering
-   brief itself: a finished icon on the container style's tile, with its accent
-   and glow. Do not ask for "flat vector line art". The vector role
-   (`--prefer-vector`) draws flat geometric marks that look unfinished, so use it
-   only for a deliberately flat direction.
-4. **Show candidates on the Logo page.** The UI (`/logo`) is the operator
-   surface: gallery, compare, pick/reject/restore, refine and the target preview
-   sheet. CLI `candidates list` also lists them.
-5. **Pick deliberately.** `candidates pick` promotes one candidate to the
-   brand's canonical mark. A raster pick is vectorized through image-tools first
-   (keeping white and the container accent, clipped to the tile) and the
-   VECTORIZED child is what is picked; the raster stays in history and becomes
-   the style reference for the next product in the line.
-6. **Apply.** The scenario declares its targets in `.vrooli/service.json`
-   (`branding.brand` + `branding.targets`); `apply run --elements icons` writes
-   every declared target to the `/public/*` layout, the marked `index.html`
-   block, a relative-src `site.webmanifest`, the og/twitter meta, and the
-   electron PNGs, `icon.ico` and `icon.icns`.
-7. **Validate and publish.** `provider validate <scenario>` proves the declared
-   targets; `vrooli scenario restart <scenario>` (use a UI-only restart when
-   available) publishes the new assets.
+```bash
+brand-manager workspace create acme --name Acme
+brand-manager workspace get acme --json > draft.json
+jq '.line = "Workshop supplies" | .cols = [{"h":"#204660","n":"Slate","r":"Main"}] | .st = "draft"' draft.json |
+  brand-manager workspace save --file -
+```
 
-### 3. Judgment rules
+Fetch a fresh record before editing. Save replaces a whole document. Keep the version, approval history and existing app links intact. For a new logo, keep the unedited original and alternatives in the managed record. Work on a copy if the direction is uncertain. Use Image Tools for image operations and ask before spending money.
 
-- **Never apply an unpicked candidate.** Apply renders the brand's picked mark.
-- **Follow `docs/marketing/strategy/ASSETS.md`.** Do not recompose or recolour an
-  accepted logo without an accepted decision; differences beyond anti-aliasing
-  are shown to the operator as a candidate, never applied silently.
-- **Propose a small mark when 16 px loses detail.** A small mark is an optional
-  simplified mark for targets at or below `small_mark_threshold_px`; it is
-  applied only after the operator picks it.
-- **The branding declaration is a prerequisite for apply.** A scenario with no
-  `branding` block has no targets to write.
+### Approve and deliver
 
-### 4. Troubleshooting
+Confirm the exact artwork and intended target before approval. Supply a square PNG at original resolution, ideally 1024 pixels or larger. Check the default against light and dark tabs. A transparent white mark almost disappears against a light tab. Display lighting, measurement lines and finishes stay out of production artwork.
 
-| Symptom | Cause and action |
-|---------|------------------|
-| `image-tools is not reachable` | Start it: `vrooli scenario start image-tools`. |
-| Concepts look flat, geometric or primitive | They came from a vector model. Check `candidates get <id>`: the role should be `image.generate.default` (or `image.edit.default` with a style reference) and the model an illustration model such as `bytedance-seed/seedream-4.5`. Drop `--prefer-vector` and any `--role image.*.vector`/`image.generate.logo`. |
-| Concepts look muddy or ignore the prompt; a "local model" warning | They rendered on local SD 1.5. Do not pass `--fallback-policy local_only`; explore permits the cloud tier by default. |
-| A new product does not look like its line | Re-run explore with `--style-reference-brand <first-product-slug>`. |
-| Vectorize parity is off | Tune `--keep-color`, `--inset-px` and `--tolerance-px`, or re-pick. |
-| UI still shows old icons after apply | Rebuild/restart the UI component; an icon-only change lives under `ui/public/**`, which the `pnpm_vite` builder treats as an input. |
-| `provider validate` reports `declared-icon-targets` | Run `apply run --elements icons` for the declared brand, then re-validate. |
+```bash
+brand-manager workspace approve acme --icon flat.png --dark dark-tab.png
+brand-manager delivery preview acme --version 1 --scenario sample
+brand-manager delivery apply acme --version 1 --scenario sample
+brand-manager catalog get sample --json
+brand-manager provider validate sample --json
+```
 
-### 5. References
+Omit `--dark` when the default works on both backgrounds. Use the version returned by approval. Inspect the preview file list before applying. Verify the resulting name, icon and link in the app, even when Test Genie treats a finding as advisory. The lock belongs to the delivery operation. Hand edits can cause drift.
 
-- Pipeline + profiles: `scenarios/brand-manager/docs/concepts/BRAND-ASSET-PIPELINE.md`
-- Public asset convention: `docs/concepts/PUBLIC_ASSETS.md`
-- Asset decisions: `docs/marketing/strategy/ASSETS.md`
+### Agent decisions
+
+**Settings → Agents and connections** governs reads, drafts, local or paid drawing, approvals and app writes. If the API returns a request ID, give the operator the intended action and target for review. Retry the same operation once after approval. A denied request stays denied. An agent cannot approve its own request or relax preferences. For a required second opinion, run the approval with `--review` first. Read the report before sending the same proposal without that flag.
+
+Drawing is local by default. Check `brand-manager workspace drawing` for the current budget. The `--byok` switch permits a metered provider and requires the operator’s spending authorization.
+
+### Troubleshooting & Edge Cases
+
+| Symptom | Response |
+|---|---|
+| App absent from the library | Check repository registration and the scenario slug with `catalog list`. |
+| Version conflict | Reopen the current record and merge the intended edits. Use `workspace restore <id> --version <n>` to start a draft from a previous design. |
+| Old version has no flat PNG | Inspect the original and approve a new rendering. Keep the old version intact. |
+| Need the exact delivered source | Use `workspace export <id> --version <n> --out mark.png`. For the complete portable library use `workspace backup --out library.zip`. Choose a new output path. |
+| App files changed but assignment failed | Inspect the receipt and catalog, then repeat delivery of the same version after correcting the reported error. |

@@ -3,6 +3,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -16,7 +17,7 @@ import (
 	// Any field in ValidateScenarioResponse when `provider validate --json`
 	// marshals it. Without this link the type_url is unresolvable client-side
 	// and every --json call fails with "google.protobuf.Any: unable to resolve".
-	_ "github.com/vrooli/vrooli/packages/proto/gen/go/brand-manager/v1/validation"
+	validation "github.com/vrooli/vrooli/packages/proto/gen/go/brand-manager/v1/validation"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -57,11 +58,38 @@ func (h *handlers) validate(ctx cliapp.RunContext) error {
 		return fmt.Errorf("server returned no provider validation response")
 	}
 	summary, results := presentationReport(resp.Msg.GetAssessment().GetPresentation())
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	report := cliapp.ListReport{
 		Summary:        []string{fmt.Sprintf("%s: %s", resp.Msg.GetScenario(), resp.Msg.GetStatus()), summary},
 		ResultsHeading: "Provider maturity",
 		Results:        results,
-	})
+	}
+	// Advisory findings can accompany a passing phase. Show the actual
+	// symptoms and fixes even when the shared envelope contains no errors.
+	var scan validation.BrandingScanResponse
+	if detail := resp.Msg.GetNativeDetail(); detail != nil && detail.UnmarshalTo(&scan) == nil {
+		if len(scan.Findings) > 0 {
+			if counts := scan.GetSummary(); counts != nil {
+				report.Summary[1] = fmt.Sprintf("Errors %d · Warnings %d · Automatic fixes %d", counts.GetErrors(), counts.GetWarnings(), counts.GetAutofixable())
+			}
+			report.ResultsHeading = "Branding findings"
+			report.Results, report.RetrievalHints = findings(&scan)
+		}
+	}
+	return cliapp.RenderProtoList(ctx, resp.Msg, report)
+}
+
+func findings(scan *validation.BrandingScanResponse) (rows, hints []string) {
+	for _, f := range scan.Findings {
+		row := fmt.Sprintf("[%s] %s %s", f.GetSeverity(), f.GetTitle(), f.GetDescription())
+		if fix := f.GetRecommendedRemediation(); fix != "" {
+			row += " — " + fix
+		}
+		rows = append(rows, row)
+		if f.GetAutofixAvailable() {
+			hints = append(hints, fmt.Sprintf("brand-manager provider fix %s --rule %s", scan.Scenario, f.GetRuleId()))
+		}
+	}
+	return rows, hints
 }
 
 // fix previews (or applies) the provider's deterministic fixers for one
@@ -129,26 +157,14 @@ func presentationReport(p *commonv1.PhasePresentation) (string, []string) {
 	if p.GetContractVersion() != "v1" {
 		return fmt.Sprintf("presentation: historical or unsupported contract %q", p.GetContractVersion()), []string{"Raw assessment and provider-native detail remain available; no phase story was synthesized."}
 	}
-	level := p.GetCurrentLevelLabel()
-	if level == "" {
-		level = p.GetCurrentLevel()
-	}
-	if level == "" {
-		level = "unknown"
-	}
+	level := cmp.Or(p.GetCurrentLevelLabel(), p.GetCurrentLevel(), "unknown")
 	lines := make([]string, 0, len(p.GetCapabilities())+3)
 	for _, capability := range p.GetCapabilities() {
 		if capability == nil {
 			continue
 		}
-		label := capability.GetLabel()
-		if label == "" {
-			label = capability.GetId()
-		}
-		current := capability.GetCurrentLevelLabel()
-		if current == "" {
-			current = capability.GetCurrentLevel()
-		}
+		label := cmp.Or(capability.GetLabel(), capability.GetId())
+		current := cmp.Or(capability.GetCurrentLevelLabel(), capability.GetCurrentLevel())
 		line := fmt.Sprintf("%s: %s", label, current)
 		if next := strings.TrimSpace(capability.GetNextUnlock()); next != "" {
 			line += " — next: " + next

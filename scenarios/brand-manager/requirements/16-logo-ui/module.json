@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "The Logo page: a repo-owned operator surface for candidates, compare, actions, refine and target preview.",
+    "description": "The Manual logo workspace for exploring, comparing and refining ideas and checking their sizes.",
     "module": "logo-ui",
     "prd_ref": "PRD.md",
     "priority": "P1",
@@ -14,17 +14,18 @@
       "prd_ref": "OT-P1-005",
       "category": "logo-ui",
       "criticality": "P1",
-      "description": "The /logo route shows a brand selector and a paginated gallery of candidate cards (thumbnail, concept, origin badge, status chip, prompt excerpt, created time) grouped by concept with lineage links.",
+      "description": "The Ideas view groups thumbnails by concept. The selection shows origin, date, status, prompt and model details. Parent and child links open related ideas without changing the chosen logo.",
       "tags": [
         "ui",
         "candidates"
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "unit",
+          "type": "test",
+          "phase": "integration",
           "status": "passing",
-          "notes": "Built: /logo route, candidate gallery grouped by concept with lineage badges (src/features/logo/LogoCandidateGallery.tsx + LogoCandidateGallery.test.tsx); compare strip with 64/32/16 size strip (LogoCompare.tsx); refine panel for instruction, vectorize, background removal and a brush mask (LogoRefinePanel.tsx, MaskBrush.tsx); target preview sheet at 16/32/64/180/512 on light and dark grounds with the maskable circle (LogoTargetPreview.tsx + test). Live screenshots at evidence/final/logo-page-1280.png and logo-page-400.png."
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Navigated from a traced child to its migrated parent, then reloaded both the trace and the painted edit. Both retained the original parent key. With BRAND_MANAGER_TEST_GENERATION=1 the test generated a local 1024 × 1024 idea, reopened the saved workspace and decoded the picture. See local-generation.log in the redesign proof folder."
         }
       ]
     },
@@ -35,17 +36,18 @@
       "prd_ref": "OT-P1-005",
       "category": "logo-ui",
       "criticality": "P1",
-      "description": "An operator can select two to four candidates for side-by-side compare with a 64/32/16 px size strip, and can pick, reject and restore.",
+      "description": "Compare two to four ideas at 64, 32 and 16 pixels on light and dark backgrounds. Set ideas aside, bring them back and choose one for the draft.",
       "tags": [
         "ui",
         "compare"
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "unit",
+          "type": "test",
+          "phase": "integration",
           "status": "passing",
-          "notes": "Built: /logo route, candidate gallery grouped by concept with lineage badges (src/features/logo/LogoCandidateGallery.tsx + LogoCandidateGallery.test.tsx); compare strip with 64/32/16 size strip (LogoCompare.tsx); refine panel for instruction, vectorize, background removal and a brush mask (LogoRefinePanel.tsx, MaskBrush.tsx); target preview sheet at 16/32/64/180/512 on light and dark grounds with the maskable circle (LogoTargetPreview.tsx + test). Live screenshots at evidence/final/logo-page-1280.png and logo-page-400.png."
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Compared two related ideas on desktop. At a 390-pixel viewport, set the traced idea aside, restored it and chose it for the draft."
         }
       ]
     },
@@ -56,17 +58,32 @@
       "prd_ref": "OT-P1-005",
       "category": "logo-ui",
       "criticality": "P1",
-      "description": "Refine is available through a text field and a canvas brush that exports a PNG mask and calls RefineCandidate with the mask asset; a vectorize action is also available.",
+      "description": "Refine an idea by instruction, painted object removal, background removal or vector tracing. The brush uploads a black-and-white PNG aligned to the original artwork. Each operation adds a related idea.",
       "tags": [
         "ui",
         "refine"
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Traced a migrated raster and painted, cleared and submitted a mask against the same original. Image Tools returned a vector and a new raster. See candidate-refinement.png in the redesign proof folder. With BRAND_MANAGER_TEST_EDITS=1 local background removal and an instruction edit both returned new children of the original. See candidate-edits.log."
+        },
+        {
+          "type": "test",
           "phase": "unit",
           "status": "passing",
-          "notes": "Built: /logo route, candidate gallery grouped by concept with lineage badges (src/features/logo/LogoCandidateGallery.tsx + LogoCandidateGallery.test.tsx); compare strip with 64/32/16 size strip (LogoCompare.tsx); refine panel for instruction, vectorize, background removal and a brush mask (LogoRefinePanel.tsx, MaskBrush.tsx); target preview sheet at 16/32/64/180/512 on light and dark grounds with the maskable circle (LogoTargetPreview.tsx + test). Live screenshots at evidence/final/logo-page-1280.png and logo-page-400.png."
+          "ref": "ui/tests/refine.test.mjs",
+          "notes": "Checks all four request payloads, mask ownership, saved lineage, retry and original preservation."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "ref": "api/internal/candidates/service_test.go",
+          "notes": "TestRefineInstructionKeepsTheEditRoleLocal and TestRefineVectorThroughRasterOperations verify local instruction routing and SVG rasterization for brush and background operations."
         }
       ]
     },
@@ -77,17 +94,18 @@
       "prd_ref": "OT-P1-005",
       "category": "logo-ui",
       "criticality": "P1",
-      "description": "The preview sheet renders every declared target size at 16/32/64/180/512 px on light and dark grounds, with the maskable circle overlay and the og card at reduced scale.",
+      "description": "The bench shows 16, 32, 64, 180, 192 and 512 pixel previews on light and dark backgrounds, the Android safe circle and a reduced 1200 × 630 share card.",
       "tags": [
         "ui",
         "preview"
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "unit",
+          "type": "test",
+          "phase": "integration",
           "status": "passing",
-          "notes": "Built: /logo route, candidate gallery grouped by concept with lineage badges (src/features/logo/LogoCandidateGallery.tsx + LogoCandidateGallery.test.tsx); compare strip with 64/32/16 size strip (LogoCompare.tsx); refine panel for instruction, vectorize, background removal and a brush mask (LogoRefinePanel.tsx, MaskBrush.tsx); target preview sheet at 16/32/64/180/512 on light and dark grounds with the maskable circle (LogoTargetPreview.tsx + test). Live screenshots at evidence/final/logo-page-1280.png and logo-page-400.png."
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Checked both sets of canvas dimensions, the maskable preview and the shared link canvas after reopening the saved ideas."
         }
       ]
     }

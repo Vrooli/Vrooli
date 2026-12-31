@@ -3,18 +3,11 @@ package imagetools
 import (
 	"bytes"
 	"context"
-	"io"
 	"mime/multipart"
-	"net/http"
-	"strings"
 
 	"brand-manager/internal/generation"
 
-	"connectrpc.com/connect"
-	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
-	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
-	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -84,69 +77,20 @@ func (c *Client) RemoveObject(ctx context.Context, src, mask []byte) (generation
 	}
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	fw, err := mw.CreateFormFile("file", "source.png")
+	const op = "object_removal"
+	if err := writeImagePart(mw, "file", "source.png", src); err != nil {
+		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: op, Detail: err.Error()}
+	}
+	if err := writeImagePart(mw, "mask", "mask.png", mask); err != nil {
+		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: op, Detail: err.Error()}
+	}
+	submit, err := c.postAI(ctx, baseURL, op, &body, mw)
 	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
+		return generation.ImageOutput{}, err
 	}
-	if _, err := fw.Write(src); err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
-	}
-	maskWriter, err := mw.CreateFormFile("mask", "mask.png")
+	job, err := c.waitJob(ctx, baseURL, submit.GetJobId())
 	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
+		return generation.ImageOutput{}, err
 	}
-	if _, err := maskWriter.Write(mask); err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
-	}
-	if err := mw.Close(); err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
-	}
-
-	url := strings.TrimRight(baseURL, "/") + "/api/v1/ai/object_removal"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &body)
-	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
-	}
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("X-Image-Tools-App", "brand-manager")
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageBackendUnavailable{Detail: err.Error()}
-	}
-	defer func() { _ = resp.Body.Close() }()
-	out, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusAccepted {
-		return generation.ImageOutput{}, submitStatusError("object_removal", resp.StatusCode, strings.TrimSpace(string(out)))
-	}
-	submit := &sharedv1.SubmitAIResponse{}
-	if err := protojson.Unmarshal(out, submit); err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: "decode submit response: " + err.Error()}
-	}
-	return c.waitAndDownload(ctx, baseURL, submit)
-}
-
-// waitAndDownload blocks once on a submitted AI job and downloads its result.
-func (c *Client) waitAndDownload(ctx context.Context, baseURL string, submit *sharedv1.SubmitAIResponse) (generation.ImageOutput, error) {
-	jobsClient := jobsconnect.NewJobsServiceClient(c.httpClient, baseURL)
-	waitResp, err := jobsClient.WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: submit.GetJobId()}))
-	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageBackendUnavailable{Detail: "wait job: " + err.Error()}
-	}
-	job := waitResp.Msg.GetJob()
-	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
-		detail := job.GetError()
-		if detail == "" {
-			detail = "job ended in state " + job.GetState().String()
-		}
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: job.GetOperation(), Detail: detail}
-	}
-	ref := job.GetResultRef()
-	if ref == "" {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: job.GetOperation(), Detail: "job produced no result"}
-	}
-	data, mime, err := c.downloadBlob(ctx, baseURL, ref)
-	if err != nil {
-		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: job.GetOperation(), Detail: "download result: " + err.Error()}
-	}
-	return generation.ImageOutput{Data: data, MimeType: mime, ModelID: submit.GetModelId(), Tier: submit.GetTier(), Warnings: append([]string(nil), submit.GetWarnings()...)}, nil
+	return c.downloadResult(ctx, baseURL, job.GetOperation(), submit.GetModelId(), submit, job)
 }

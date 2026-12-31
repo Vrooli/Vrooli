@@ -39,6 +39,7 @@ func (h *connectHandler) ExploreCandidates(ctx context.Context, req *connect.Req
 		QualityPolicy:  m.GetQualityPolicy(),
 		FallbackPolicy: m.GetFallbackPolicy(),
 		AllowBYOK:      m.GetAllowByok(),
+		AllowLetters:   req.Header().Get("X-Brand-Allow-Letters") == "1",
 		Role:           m.GetRole(),
 		// Style references resolve before any generation starts, so a bad
 		// reference fails the call before anything is paid for.

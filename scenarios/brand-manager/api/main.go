@@ -2,15 +2,20 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"brand-manager/internal/agentpolicy"
+	"brand-manager/internal/catalog"
+	"brand-manager/internal/delivery"
+	"brand-manager/internal/ideas"
+	"brand-manager/internal/intake"
 	"brand-manager/internal/modules"
 	"brand-manager/internal/server"
+	"brand-manager/internal/workspace"
 
 	"github.com/vrooli/api-core/schedule"
 
@@ -19,7 +24,6 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
-	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
 	applyH "brand-manager/handlers/apply"
@@ -35,38 +39,16 @@ import (
 	validationH "brand-manager/handlers/validation"
 )
 
-// assetsBaseDir resolves the root directory under which the assets domain
-// stores uploaded brand asset files (one subdirectory per brand). Resolution
-// mirrors sqliteDSN so the asset tree lands beside the database in the same
-// variant-aware namespace (shadow-safe with zero per-scenario work):
-//
-//  1. ASSETS_PATH env — the canonical override.
-//  2. storage.NewResolver(ProfileAuto) — ClassData/assets, the
-//     filesystem-safe-by-default location.
+// Allow an explicit asset volume. Otherwise keep original artwork with the library.
 func assetsBaseDir() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("ASSETS_PATH")); dir != "" {
 		return dir, nil
 	}
-	resolver, err := storage.NewResolver(storage.ResolverConfig{
-		AppID:   "vrooli",
-		Profile: storage.ProfileAuto,
-	})
+	root, err := workspace.Root()
 	if err != nil {
-		return "", fmt.Errorf("create storage resolver: %w", err)
+		return "", err
 	}
-	scenarioID, err := storage.ScenarioNamespace("brand-manager")
-	if err != nil {
-		return "", fmt.Errorf("resolve brand-manager storage namespace: %w", err)
-	}
-	path, err := resolver.Path(
-		storage.Options{ScenarioID: scenarioID},
-		storage.ClassData,
-		"assets",
-	)
-	if err != nil {
-		return "", fmt.Errorf("resolve brand-manager assets dir: %w", err)
-	}
-	return path, nil
+	return filepath.Join(root, "assets"), nil
 }
 
 // scenariosBaseDir resolves the directory that contains scenario source trees
@@ -103,13 +85,20 @@ func main() {
 		return
 	}
 
+	if err := intake.ApplyPending(); err != nil {
+		log.Printf("Library change failed, keeping prior workspace: %v", err)
+	}
 	assetsDir, err := assetsBaseDir()
 	if err != nil {
 		log.Fatalf("assets configuration failed: %v", err)
 	}
 
+	dsn, err := workspace.IndexDSN()
+	if err != nil {
+		log.Fatalf("workspace index: %v", err)
+	}
 	db, err := database.Open(context.Background(), database.Config{
-		Driver:       database.DriverSQLite,
+		Driver: database.DriverSQLite, DSN: dsn,
 		Scenario:     "brand-manager",
 		MaxOpenConns: 1,
 		MaxIdleConns: 1,
@@ -164,6 +153,14 @@ func main() {
 	// runtime test DB pool without restarting this scenario.
 	rootMux := http.NewServeMux()
 	devrouting.Register(rootMux, db)
+	if err := workspace.Register(rootMux, db.Primary()); err != nil {
+		log.Fatal(err)
+	}
+	stopCatalog := catalog.Register(rootMux)
+	delivery.Register(rootMux)
+	intake.Register(rootMux)
+	stopBackups := intake.StartBackups()
+	ideas.Register(rootMux)
 
 	// Logo page binary endpoints (candidate thumbnails, the brand mark). Exact
 	// paths so the Connect catch-all below still owns every RPC.
@@ -174,11 +171,11 @@ func main() {
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
 	// request context so *database.RoutedDB routes the call to the
 	// installed test pool. Self-disables in production mode.
-	handler := apihttp.TestModeMiddleware(rootMux)
+	handler := apihttp.TestModeMiddleware(agentpolicy.Middleware(rootMux))
 
 	if err := apiserver.Run(apiserver.Config{
 		Handler: handler,
-		Cleanup: func(ctx context.Context) error { return db.Close() },
+		Cleanup: func(ctx context.Context) error { stopCatalog(); stopBackups(); return db.Close() },
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
