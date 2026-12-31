@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +41,10 @@ func (*Provider) Facts() provider.BillingFacts {
 }
 
 func (*Provider) SupportsExactAbsence() {}
+
+// DefaultImage is the system a new server here starts with, in DigitalOcean's
+// own name for it.
+func (*Provider) DefaultImage() string { return "ubuntu-24-04-x64" }
 
 // dottedUbuntu matches the provider-neutral default image name, "ubuntu-24.04".
 var dottedUbuntu = regexp.MustCompile(`^ubuntu-(\d+)\.(\d+)$`)
@@ -191,7 +194,7 @@ func (p *Provider) Create(ctx context.Context, spec provider.Spec) (provider.Ins
 		Size:     spec.Size,
 		Image:    imageSlug(spec.Image),
 		UserData: spec.UserData,
-		Tags:     tagList(provider.Marks(spec.Tags)),
+		Tags:     provider.TagList(provider.Marks(spec.Tags)),
 	}
 	// A public image goes by its slug, a saved one by its number.
 	if provider.NumericID(spec.Image) {
@@ -274,32 +277,7 @@ func (d droplet) instance() provider.Instance {
 	if image == "" {
 		image = d.Image.Name
 	}
-	return provider.Instance{ID: strconv.Itoa(d.ID), Name: d.Name, Hourly: decimal.Money(currency, d.Size.PriceHourly.String()), Monthly: decimal.Money(currency, d.Size.PriceMonthly.String()), Region: d.Region.Slug, Size: d.Size.Slug, Image: image, Address: address, CreatedAt: d.CreatedAt.UTC(), Tags: parseTags(d.Tags)}
-}
-
-// DigitalOcean tags are names, not a label map. The documented key:value form
-// keeps them filterable.
-func tagList(tags map[string]string) []string {
-	result := make([]string, 0, len(tags))
-	for key, value := range tags {
-		result = append(result, key+":"+value)
-	}
-	slices.Sort(result)
-	return result
-}
-
-func parseTags(tags []string) map[string]string {
-	if len(tags) == 0 {
-		return nil
-	}
-	parsed := make(map[string]string, len(tags))
-	for _, tag := range tags {
-		key, value, ok := strings.Cut(tag, ":")
-		if ok && key != "" {
-			parsed[key] = value
-		}
-	}
-	return parsed
+	return provider.Instance{ID: strconv.Itoa(d.ID), Name: d.Name, Hourly: decimal.Money(currency, d.Size.PriceHourly.String()), Monthly: decimal.Money(currency, d.Size.PriceMonthly.String()), Region: d.Region.Slug, Size: d.Size.Slug, Image: image, Address: address, CreatedAt: d.CreatedAt.UTC(), Tags: provider.ParseTags(d.Tags)}
 }
 
 const pageSize = 200
@@ -308,56 +286,41 @@ const pageSize = 200
 // whole. The provider may cap the page size or omit the total. An id that is
 // empty or repeats means the list moved while it was read.
 func list[T any](ctx context.Context, api provider.API, path, field string, id func(T) string) ([]T, error) {
-	separator := "?"
-	if strings.Contains(path, "?") {
-		separator = "&"
-	}
-	items, seen, total := []T{}, map[string]bool{}, 0
-	for page := 1; page <= 1000; page++ {
-		var raw map[string]json.RawMessage
-		if err := api.Get(ctx, fmt.Sprintf("%s%sper_page=%d&page=%d", path, separator, pageSize, page), &raw); err != nil {
-			return nil, err
-		}
-		var rows []T
-		if err := json.Unmarshal(raw[field], &rows); err != nil || rows == nil {
-			return nil, fmt.Errorf("DigitalOcean list is missing %s on page %d", field, page)
-		}
-		var meta struct {
-			Total int `json:"total"`
-		}
-		if len(raw["meta"]) > 0 {
-			if err := json.Unmarshal(raw["meta"], &meta); err != nil {
-				return nil, fmt.Errorf("decode DigitalOcean page: %w", err)
+	expected := 0
+	pages := provider.Paging{
+		At: func(page int) string {
+			separator := "?"
+			if strings.Contains(path, "?") {
+				separator = "&"
 			}
-		}
-		if meta.Total > 0 {
-			if total != 0 && meta.Total != total {
-				return nil, fmt.Errorf("DigitalOcean %s changed while being read", field)
+			return fmt.Sprintf("%s%sper_page=%d&page=%d", path, separator, pageSize, page)
+		},
+		Next: func(raw map[string]json.RawMessage, page, rows, total int) (int, error) {
+			meta, ok, err := provider.MetaOf(raw)
+			if err != nil {
+				return 0, fmt.Errorf("decode DigitalOcean page: %w", err)
 			}
-			total = meta.Total
-		}
-		for _, row := range rows {
-			if id != nil {
-				key := id(row)
-				if key == "" || key == "0" || seen[key] {
-					return nil, fmt.Errorf("DigitalOcean %s has a missing or repeated identity on page %d", field, page)
+			if ok && meta.Total > 0 {
+				if expected != 0 && meta.Total != expected {
+					return 0, fmt.Errorf("DigitalOcean %s changed while being read", field)
 				}
-				seen[key] = true
+				expected = meta.Total
 			}
-			items = append(items, row)
-		}
-		if total == 0 {
-			if len(rows) < pageSize {
-				return items, nil
+			switch {
+			case expected == 0:
+				// The provider did not say how many there are, so a short page
+				// is the only end.
+				if rows < pageSize {
+					return 0, nil
+				}
+				return page + 1, nil
+			case total > expected || (rows == 0 && total < expected):
+				return 0, fmt.Errorf("DigitalOcean %s are incomplete: %d of %d", field, total, expected)
+			case total == expected:
+				return 0, nil
 			}
-			continue
-		}
-		if len(items) > total || (len(rows) == 0 && len(items) < total) {
-			return nil, fmt.Errorf("DigitalOcean %s are incomplete: %d of %d", field, len(items), total)
-		}
-		if len(items) == total {
-			return items, nil
-		}
+			return page + 1, nil
+		},
 	}
-	return nil, fmt.Errorf("DigitalOcean %s exceeded the page bound", field)
+	return provider.ReadPages(ctx, api, pages, field, id)
 }

@@ -10,8 +10,47 @@ tools in [troubleshooting](../guides/troubleshooting.md). An entry goes when its
 
 Everything is tested against pretend providers that follow the documentation. The live
 services may answer differently, and no real bill has been compared with our count.
+Only DigitalOcean's and Hetzner's adapters have run against the live service; Linode,
+Vultr, RunPod, Shadeform and Akash have only ever run against a pretend provider.
 **Until then** no provider counts as proven (OT-P2-006).
 **Needs:** a connected account, and the operator's yes to spend.
+
+### Akash cannot be rented for real yet
+
+The adapter speaks Akash's published market, lease and manifest API and is proved against a
+pretend provider end to end, but a real lease needs two things this app does not yet have:
+a **funded wallet** (a lease is paid from an escrow in the chain's own token) and a
+**transaction signer** (creating a deployment, a lease and a manifest are signed chain
+transactions, not REST calls). Both are the operator's to provide; nothing here spends.
+The price is also quoted per block in `uakt`, so the spend gate needs a rate from `uakt`
+to the person's currency before it can admit a lease. Until a rate source is connected,
+an Akash offer shows its own token price and the gate says the day's rate is not known.
+**Until then** the row is listed, explained and refused like the other unproven providers.
+**Needs:** a funded Akash wallet the operator creates, a signer that signs the four chain
+messages, and an `uakt`-to-currency rate. Then one real lease, ended on time.
+
+### A lease carries no mark of ours at the provider
+
+A rented machine carries a label this app writes, so the watcher can find it again by that
+label even if the local record is lost. An Akash lease carries none: the chain has no place
+for one. So a lease is found by the **intent that made it** — the adapter chooses the
+deployment sequence from the intent, so a create whose reply was lost is read back rather
+than made twice — and never by listing the account. The cost: if this app's database is lost
+while a lease runs, the lease can no longer be attributed to the intent and only a person
+closing it on the Akash Console ends it. `provider.LeaseHost` declares this shape, and the
+shared proof suite skips a lease from the tests that assume a provider-side mark.
+**Needs:** nothing yet; it is a property of a chain with no labels. Recorded so a future
+provider with the same shape is a row and an adapter, not a surprise.
+
+### The three biggest clouds are listed and cannot be connected
+
+AWS, Google Cloud and Microsoft Azure have a row in the catalogue with their scope,
+billing shape and the page a person would visit. They have no adapter, so they are
+listed and refused. The reason is in the row: each needs a credential this app's key
+store does not carry as one value (an access key and a secret, a service-account
+file, a client id with a secret and a tenant).
+**Needs:** a key store that can hold a small structured credential, and then one
+adapter each.
 
 ### A task we lost track of counts as over
 
@@ -98,13 +137,14 @@ stored and followed by nothing, so it is gone, and `SetRegion` refuses.
 **Needs:** offers in the chosen place come first, a way back to "anywhere", and System Monitor
 no longer takes the first offer for the cheapest (`rank` in its `api/internal/tasks/places.go`).
 
-### Every rental starts with the same system
+### Every rental starts with the provider's own system
 
-`DefaultImage` in `api/internal/rental/propose.go` is `ubuntu-24.04` for every provider.
-Shadeform has its own names for systems, so it may refuse a rental or start something else. This
-was not tried. RunPod wants a container image there, and is refused before that.
-**Until then** a rental at Shadeform may fail to start.
-**Needs:** the image comes from the provider's own folder.
+Each provider's row names the system a new server starts with, and its adapter
+declares the same one, so a rental asks each provider for the name that provider
+uses. **Shadeform names none**, so a rental there asks for the shared
+`ubuntu-24.04`, which Shadeform may refuse or read as another system. This was
+not tried.
+**Needs:** the system Shadeform itself calls Ubuntu 24.04.
 
 ### RunPod cannot be rented from
 

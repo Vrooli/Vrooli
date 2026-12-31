@@ -8,6 +8,7 @@ import (
 
 	"compute-manager/internal/accounts"
 	"compute-manager/internal/provider"
+	"compute-manager/internal/provider/catalog"
 )
 
 // A rental at a provider whose adapter lacks one of these could be started and
@@ -15,6 +16,12 @@ import (
 func TestEveryRentableProviderCanBeWatched(t *testing.T) {
 	for _, known := range accounts.Catalogue() {
 		row, ok := Get(known.ID)
+		if !known.Implemented {
+			if ok {
+				t.Errorf("%s has no adapter, but one is registered here", known.ID)
+			}
+			continue
+		}
 		if !ok {
 			t.Errorf("%s can be connected, but has no adapter here", known.ID)
 			continue
@@ -29,15 +36,40 @@ func TestEveryRentableProviderCanBeWatched(t *testing.T) {
 		if adapter.Name() != row.ID {
 			t.Errorf("row %s builds the adapter for %s", row.ID, adapter.Name())
 		}
-		if _, ok := adapter.(provider.Marked); !ok {
-			t.Errorf("%s can't show our mark", row.ID)
-		}
 		if _, ok := adapter.(provider.ResourceOwner); !ok {
 			t.Errorf("%s can't end disks and addresses", row.ID)
 		}
 		if _, ok := adapter.(provider.KeyProber); !ok {
 			t.Errorf("%s can't say what a key may do", row.ID)
 		}
+		// A machine carries our mark at the provider, so the watcher can find
+		// it again by that mark. A lease carries no mark of ours, so it is
+		// found by the intent that made it instead.
+		if kind, ok := catalog.Get(row.ID); ok && kind.Scope.Lease {
+			if _, ok := adapter.(provider.IntentRecoveryProvider); !ok {
+				t.Errorf("%s is a lease with no mark of ours, and can't be found by its intent", row.ID)
+			}
+		} else if _, ok := adapter.(provider.Marked); !ok {
+			t.Errorf("%s can't show our mark", row.ID)
+		}
+	}
+}
+
+// A provider that is declared but has no adapter is listed so a person sees it
+// coming, and can never be connected until one exists.
+func TestADeclaredProviderWithoutAnAdapterIsNeverRentable(t *testing.T) {
+	planned := 0
+	for _, known := range accounts.Catalogue() {
+		if known.Implemented {
+			continue
+		}
+		planned++
+		if _, ok := Get(known.ID); ok {
+			t.Errorf("%s has no adapter, yet it is rentable", known.ID)
+		}
+	}
+	if planned == 0 {
+		t.Fatal("no provider is declared ahead of its adapter")
 	}
 }
 

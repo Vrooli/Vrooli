@@ -95,16 +95,21 @@ catalogue is wrong: see [PROBLEMS.md](../internal/PROBLEMS.md).
 | Provider | Rents | Ends a rental by itself |
 |---|---|---|
 | DigitalOcean, Hetzner | Servers | No. A watcher needs a key of its own |
+| Linode (Akamai), Vultr | Servers | No. A watcher needs a key of its own |
 | RunPod | Nothing yet: its graphics computers are containers, which can't join | No. A watcher needs a key of its own |
 | Shadeform | Graphics computers of several clouds | Yes, at the time it was given |
 | This computer (`local-qemu`) | Small test machines, for free | No |
 
-Each is one folder in `api/internal/provider`. The four clouds also have a row in
-`api/internal/accounts/catalogue.go` with their keys, regions and billing facts. What a provider
-can't do, the review says and doesn't offer.
+Each cloud is one folder in `api/internal/provider`, and one row in
+`api/internal/provider/catalog/catalog.go` with its keys, regions, billing facts and
+what it can do. The API and the watcher each read that one table, so nothing else decides by a
+provider's name. AWS, Google Cloud and Microsoft Azure have a row and no adapter yet: they are
+listed and refused. What a provider can't do, the review says and doesn't offer. See
+[provider support](../reference/provider-support.md).
 
-None has been tried with a real rental. Whether a provider allows selling its servers on is a
-separate question: see the [provider survey](../reference/provider-survey.md).
+Only DigitalOcean's and Hetzner's adapters have run against the live service, and none has been
+tried with a real rental. Whether a provider allows selling its servers on is a separate
+question: see the [provider survey](../reference/provider-survey.md).
 
 Provider keys are read from the credential authority when they are used:
 [SECURITY.md](../internal/SECURITY.md#secrets).

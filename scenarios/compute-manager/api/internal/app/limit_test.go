@@ -11,9 +11,11 @@ import (
 	"github.com/vrooli/api-core/databasetest"
 )
 
-// The limit covers a connected account whole. After a disconnect nothing in it
-// can be seen, so it counts until then.
-func TestTheLimitReadsWhatIsInTheAccounts(t *testing.T) {
+// The ceiling gates what this manager starts. A server a person started by
+// hand is reported as the account's own cost, and never counted: it is not the
+// manager's to hold back. After a disconnect nothing in it can be seen, so it
+// stops being reported then.
+func TestTheCeilingCountsOnlyWhatThisManagerStarted(t *testing.T) {
 	db := databasetest.NewSQLite(t)
 	if err := database.EnsureSchemas(t.Context(), db, modules.AllSchemas()...); err != nil {
 		t.Fatal(err)
@@ -36,19 +38,45 @@ func TestTheLimitReadsWhatIsInTheAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	// One connection: reading anywhere but inside the transaction would hang.
+	whole := func() limit.Check {
+		t.Helper()
+		tx, err := db.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		check, err := gate.Weigh(t.Context(), tx, limit.Edit{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return check
+	}
+	// Nothing this manager started, and the account still costs money.
+	if got := whole(); got.Due.Micros != 0 || got.Account == nil || got.Account.Micros < 4_500_000 || got.Account.Micros > 5_000_000 {
+		t.Fatalf("a person's own server was counted against the ceiling: due %v, account %v", got.Due, got.Account)
+	}
+	// A rental this manager started counts.
 	tx, err := db.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	whole, err := gate.Weigh(t.Context(), tx, limit.Edit{})
-	if err != nil || whole.Due.Micros < 4_500_000 || whole.Due.Micros > 5_000_000 {
-		t.Fatalf("%v is counted, %v", whole.Due, err)
-	}
-	if err := tx.Rollback(); err != nil {
+	if err := gate.Record(t.Context(), tx, limit.Edit{Put: []limit.Commitment{{ID: "ours", RentalID: "r",
+		Price: limit.Price{Currency: "EUR", MonthlyMicros: 1_000_000, Shared: true}, From: month.Start}}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got := whole(); got.Due.Micros != 1_000_000 || got.OverBy != nil {
+		t.Fatalf("what this manager started is not counted: %v", got)
+	}
+	// A disconnected account stops being reported, so its cost stops counting.
 	do(`INSERT INTO provider_accounts(provider_id,permission,checked_at,changed_at) VALUES('hetzner',1,?,?)`, stamp(month.Start), stamp(month.Start.Add(24*time.Hour)))
-	if cut, err := gate.Due(t.Context()); err != nil || cut.Due.Micros <= 0 || cut.Due.Micros > 500_000 {
-		t.Fatalf("disconnected after a day, and %v is counted, %v", cut.Due, err)
+	cut := whole()
+	if cut.Account == nil || cut.Account.Micros >= 4_500_000 || cut.Account.Micros <= 1_000_000 {
+		t.Fatalf("a disconnected account is still reported whole: %v", cut.Account)
+	}
+	if cut.Due.Micros != 1_000_000 {
+		t.Fatalf("the ceiling changed when an account was disconnected: %v", cut.Due)
 	}
 }

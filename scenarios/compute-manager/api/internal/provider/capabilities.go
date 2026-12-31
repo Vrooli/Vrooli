@@ -187,3 +187,9 @@ type SpendEnder interface {
 type Pages interface {
 	ServerPage(serverID string) string
 }
+
+// DefaultImager is a provider that names the system a new server here starts
+// with, in its own name for it. Without one, a rental uses the shared default.
+type DefaultImager interface {
+	DefaultImage() string
+}

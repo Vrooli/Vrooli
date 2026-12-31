@@ -158,7 +158,7 @@ func (p *Provider) Mark(ctx context.Context, serverID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return provider.MarkOf(parseTags(found.Tags))
+	return provider.MarkOf(provider.ParseTags(found.Tags))
 }
 
 func (p *Provider) Leftovers(ctx context.Context) ([]provider.Leftover, error) {

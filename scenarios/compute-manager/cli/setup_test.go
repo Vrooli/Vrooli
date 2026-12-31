@@ -18,6 +18,8 @@ type revealed struct {
 	limit    *accountsv1.SetLimitRequest
 	connect  *accountsv1.ConnectRequest
 	agent    *accountsv1.SetAgentAllowanceRequest
+	// accounts is what ListAccounts answers, when a test wants its own list.
+	accounts []*accountsv1.Account
 }
 
 // dollars is a whole-dollar USD amount, matching how a person types it.
@@ -28,7 +30,7 @@ func dollars(units int64) *sharedv1.Money {
 // GetLimit answers as limit show does: an already chosen monthly amount when
 // set, and the suggested amount when none is chosen yet.
 func (r *revealed) GetLimit(context.Context, *connect.Request[accountsv1.GetLimitRequest]) (*connect.Response[accountsv1.GetLimitResponse], error) {
-	return connect.NewResponse(&accountsv1.GetLimitResponse{Limit: &accountsv1.SpendingLimit{Monthly: r.existing, Suggested: dollars(50)}}), nil
+	return connect.NewResponse(&accountsv1.GetLimitResponse{Limit: &accountsv1.SpendingLimit{Monthly: r.existing, Suggested: dollars(50), SuggestedWeekly: dollars(10)}}), nil
 }
 
 func (r *revealed) SetLimit(_ context.Context, req *connect.Request[accountsv1.SetLimitRequest]) (*connect.Response[accountsv1.SetLimitResponse], error) {
@@ -49,6 +51,34 @@ func (r *revealed) SetAgentAllowance(_ context.Context, req *connect.Request[acc
 	return connect.NewResponse(&accountsv1.SetAgentAllowanceResponse{Allowance: &accountsv1.AgentAllowance{
 		AgentId: req.Msg.GetAgentId(), Enabled: req.Msg.GetEnabled(), Weekly: req.Msg.GetWeekly(), AskAbove: req.Msg.GetAskAbove(),
 	}}), nil
+}
+
+// ListAccounts answers as the app does: every provider the catalogue lists,
+// with the ones that have no adapter marked so. A bare setup reads this to
+// choose a provider, so nothing here names one.
+func (r *revealed) ListAccounts(context.Context, *connect.Request[accountsv1.ListAccountsRequest]) (*connect.Response[accountsv1.ListAccountsResponse], error) {
+	if r.accounts != nil {
+		return connect.NewResponse(&accountsv1.ListAccountsResponse{Accounts: r.accounts}), nil
+	}
+	return connect.NewResponse(&accountsv1.ListAccountsResponse{Accounts: []*accountsv1.Account{
+		{ProviderId: "digitalocean", ProviderName: "DigitalOcean", Implemented: true, Recommended: true},
+		{ProviderId: "hetzner", ProviderName: "Hetzner", Implemented: true},
+		{ProviderId: "aws", ProviderName: "Amazon Web Services", Unproven: "Declared for groundwork."},
+	}}), nil
+}
+
+// A bare setup never connects a provider that has no adapter yet, even when the
+// catalogue recommends it.
+func TestSetupNeverPicksAProviderWithoutAnAdapter(t *testing.T) {
+	server := &revealed{accounts: []*accountsv1.Account{
+		{ProviderId: "aws", ProviderName: "Amazon Web Services", Recommended: true},
+		{ProviderId: "hetzner", ProviderName: "Hetzner", Implemented: true},
+	}}
+	c := serve(accountsconnect.NewAccountsServiceHandler(server))(t)
+	c.says([]string{"setup"}, "hetzner is connected, allowed to look, rent and end.")
+	if server.connect == nil || server.connect.GetProviderId() != "hetzner" {
+		t.Fatalf("connect asked %v", server.connect)
+	}
 }
 
 // TestSetupDoesTheWholeOwnerSetupInOneRun proves one command sets the limit,
@@ -114,6 +144,26 @@ func TestSetupKeepsAnExistingMonthlyLimit(t *testing.T) {
 	}
 }
 
+// TestSetupKeepsAnExistingMonthlyLimitOnABareRun pins the exact incident: an
+// owner set 20, then a later bare `setup` (no --limit, no --agent) replaced it
+// with the suggested 50. A bare re-apply over an existing limit must be a
+// no-op: no SetLimit call, and the report names the amount the owner kept.
+func TestSetupKeepsAnExistingMonthlyLimitOnABareRun(t *testing.T) {
+	server := &revealed{existing: dollars(20)}
+	c := serve(accountsconnect.NewAccountsServiceHandler(server))(t)
+	c.says([]string{"setup"},
+		"The monthly limit is 20.00 USD.", "digitalocean is connected, allowed to look, rent and end.")
+	if server.limit != nil {
+		t.Fatalf("a bare setup overwrote the existing limit: %v", server.limit)
+	}
+	if server.connect == nil || server.connect.GetProviderId() != "digitalocean" {
+		t.Fatalf("connect asked %v", server.connect)
+	}
+	if server.agent != nil {
+		t.Fatalf("no allowance was asked for, got %v", server.agent)
+	}
+}
+
 // TestSetupReplacesAnExistingLimitWhenGiven proves an explicit --limit still
 // changes an existing limit.
 func TestSetupReplacesAnExistingLimitWhenGiven(t *testing.T) {
@@ -125,13 +175,18 @@ func TestSetupReplacesAnExistingLimitWhenGiven(t *testing.T) {
 	}
 }
 
-// TestSetupRefusesAnAgentWithoutAmountsBeforeAnyEffect proves a bad --agent does
-// not leave the limit set and the provider connected halfway.
-func TestSetupRefusesAnAgentWithoutAmountsBeforeAnyEffect(t *testing.T) {
+// TestSetupAllowsAnAgentWithTheSuggestedWeekly proves `setup --agent <id>` is
+// enough: the weekly amount and the amount a person is asked above come from
+// what the app suggests, so an owner never has to invent a number.
+func TestSetupAllowsAnAgentWithTheSuggestedWeekly(t *testing.T) {
 	server := &revealed{}
 	c := serve(accountsconnect.NewAccountsServiceHandler(server))(t)
-	c.refuses("setup", "--agent", "agent-7")
-	if server.limit != nil || server.connect != nil || server.agent != nil {
-		t.Fatalf("acted before refusing: %v %v %v", server.limit, server.connect, server.agent)
+	c.says([]string{"setup", "--agent", "agent-7"},
+		"agent-7 may spend 10.00 USD a week and asks above 10.00 USD.")
+	if server.agent == nil || server.agent.GetAgentId() != "agent-7" || !server.agent.GetEnabled() {
+		t.Fatalf("allowance asked %v", server.agent)
+	}
+	if server.agent.GetWeekly().GetMicros() != 10_000_000 || server.agent.GetAskAbove().GetMicros() != 10_000_000 {
+		t.Fatalf("allowance asked %v", server.agent)
 	}
 }

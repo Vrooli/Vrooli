@@ -46,6 +46,10 @@ func (*Provider) SupportsExactAbsence() {}
 // RentsContainers: a pod runs one start command and has no service manager.
 func (*Provider) RentsContainers() {}
 
+// CannotJoin: a pod runs one start command, so nothing in it runs a service
+// for Bridge to join.
+func (*Provider) CannotJoin() {}
+
 func (p *Provider) api() provider.API {
 	base := p.BaseURL
 	if base == "" {

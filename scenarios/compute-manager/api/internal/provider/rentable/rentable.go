@@ -1,33 +1,22 @@
-// Package rentable builds the adapter of each provider in the accounts
-// catalogue. The API and the watcher build theirs from the same rows. It stays
-// apart from that catalogue because the watcher has no database.
+// Package rentable gives every program that holds a provider key the same
+// adapters, built from the one catalogue row for each provider. The watcher has
+// no database, so it reads the rows here rather than the account catalogue,
+// which is the same table projected for the API.
 package rentable
 
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
-	"time"
 
 	"compute-manager/internal/provider"
-	"compute-manager/internal/provider/digitalocean"
-	"compute-manager/internal/provider/hetzner"
-	"compute-manager/internal/provider/runpod"
-	"compute-manager/internal/provider/shadeform"
+	"compute-manager/internal/provider/catalog"
 )
 
 // Parts is what every adapter needs from the program it runs in.
-type Parts struct {
-	// BaseURL is empty for the provider's own address. Any other address is a
-	// pretend provider.
-	BaseURL    string
-	HTTPClient *http.Client
-	Token      func(context.Context) (string, error)
-	Now        func() time.Time
-}
+type Parts = provider.Conn
 
-// Row is one provider.
+// Row is one provider, as the watcher and the API need it.
 type Row struct {
 	ID, Name string
 	// WatchField is where the watcher's own key is kept, under KeyIdentity.
@@ -70,7 +59,7 @@ func (r Row) New(p Parts) provider.Provider {
 // KeyIdentity is where every provider key lives in the credential authority.
 // It is the same on both computers, because Bridge delivers a key to the
 // address it was read from.
-const KeyIdentity = "vrooli/compute-manager"
+const KeyIdentity = catalog.CredentialID
 
 // EndsItself reports whether the provider ends a rental at a set time without
 // being asked again. Nothing else needs to watch it, or hold its key.
@@ -79,20 +68,15 @@ func (r Row) EndsItself() bool {
 	return ok
 }
 
-var rows = []Row{
-	{"digitalocean", "DigitalOcean", "digitalocean-watch-token", func(p Parts) provider.Provider {
-		return &digitalocean.Provider{BaseURL: p.BaseURL, HTTPClient: p.HTTPClient, Token: p.Token, Now: p.Now}
-	}},
-	{"hetzner", "Hetzner", "hetzner-watch-token", func(p Parts) provider.Provider {
-		return &hetzner.Provider{BaseURL: p.BaseURL, HTTPClient: p.HTTPClient, Token: p.Token, Now: p.Now}
-	}},
-	{"runpod", "RunPod", "runpod-watch-key", func(p Parts) provider.Provider {
-		return &runpod.Provider{BaseURL: p.BaseURL, HTTPClient: p.HTTPClient, Token: p.Token, Now: p.Now}
-	}},
-	{"shadeform", "Shadeform", "", func(p Parts) provider.Provider {
-		return &shadeform.Provider{BaseURL: p.BaseURL, HTTPClient: p.HTTPClient, Token: p.Token, Now: p.Now}
-	}},
-}
+// rows is the catalogue, projected for a program that holds keys.
+var rows = func() []Row {
+	implemented := catalog.Implemented()
+	out := make([]Row, 0, len(implemented))
+	for _, d := range implemented {
+		out = append(out, Row{ID: d.ID, Name: d.Name, WatchField: d.Watch.Field, build: d.Adapter})
+	}
+	return out
+}()
 
 // All returns every row.
 func All() []Row { return append([]Row(nil), rows...) }

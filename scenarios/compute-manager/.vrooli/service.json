@@ -304,6 +304,46 @@
       },
       {
         "logical_id": "vrooli/compute-manager",
+        "field": "linode-look-token",
+        "label": "Linode: only look",
+        "description": "A Personal Access Token with read-only scopes. Shows your computers, prices and bills. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://cloud.linode.com/profile/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "linode-api-token",
+        "label": "Linode: look, rent and end",
+        "description": "A second Personal Access Token with read-write scopes for Linodes, volumes, images, IPs and SSH keys. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://cloud.linode.com/profile/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "linode-watch-token",
+        "label": "Linode: the watcher's own token",
+        "description": "Linode has no token that can only delete, so this one can read and write Linodes. Keep it in an account that holds nothing but your rentals.",
+        "required": false,
+        "obtain_url": "https://cloud.linode.com/profile/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "vultr-api-key",
+        "label": "Vultr: look, rent and end",
+        "description": "An API key. A Vultr key can always do everything, and Compute Manager uses it only for what you allow.",
+        "required": false,
+        "obtain_url": "https://my.vultr.com/settings/#settingsapi"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "vultr-watch-token",
+        "label": "Vultr: the watcher's own key",
+        "description": "A second API key for the watcher. It can do everything, so keep the account holding nothing but your rentals.",
+        "required": false,
+        "obtain_url": "https://my.vultr.com/settings/#settingsapi"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
         "field": "runpod-look-key",
         "label": "RunPod: only look",
         "description": "An API key with Read only permission. Shows your computers, prices and bills. It cannot rent or end anything.",
@@ -333,6 +373,30 @@
         "description": "Shadeform keys can always do everything. Compute Manager uses it only for what you allow.",
         "required": false,
         "obtain_url": "https://platform.shadeform.ai/settings/api"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "akash-look-key",
+        "label": "Akash: only look",
+        "description": "A read-only Akash Console API key. Shows deployments, leases and what they cost. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://console.akash.network/settings/api-keys"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "akash-wallet",
+        "label": "Akash: look, rent and end",
+        "description": "A wallet's signing credential. A lease is paid from this wallet's escrow. Used only after you allow renting, and never put on a computer you rented.",
+        "required": false,
+        "obtain_url": "https://console.akash.network/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "akash-watch-wallet",
+        "label": "Akash: the watcher's own wallet",
+        "description": "Akash has no key that can only close a lease, so the watcher holds its own wallet. Fund it with only what this manager rents.",
+        "required": false,
+        "obtain_url": "https://console.akash.network/"
       }
     ]
   },

@@ -128,11 +128,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "🎯 Overview",
-              "🎯 Operational Targets",
-              "🧱 Tech Direction Snapshot",
-              "🤝 Dependencies & Launch Plan",
-              "🎨 UX & Branding"
+              "\ud83c\udfaf Overview",
+              "\ud83c\udfaf Operational Targets",
+              "\ud83e\uddf1 Tech Direction Snapshot",
+              "\ud83e\udd1d Dependencies & Launch Plan",
+              "\ud83c\udfa8 UX & Branding"
             ],
             "forbiddenPlaceholders": [
               "[Summarize the permanent capability this scenario adds]",
@@ -210,10 +210,10 @@
           "validation": {
             "requiredHeadings": [
               "Prerequisites",
-              "1 — Setup",
-              "2 — Start",
-              "3 — Open",
-              "5 — Run the tests"
+              "1 \u2014 Setup",
+              "2 \u2014 Start",
+              "3 \u2014 Open",
+              "5 \u2014 Run the tests"
             ],
             "forbiddenPlaceholders": [
               "[pending]"
@@ -1082,6 +1082,39 @@
               "When To Read Again"
             ]
           }
+        },
+        {
+          "path": "reference/provider-support.md",
+          "docType": "reference",
+          "title": "Provider Support",
+          "aliases": [
+            "providers",
+            "supported-providers",
+            "what-it-can-connect-to"
+          ],
+          "description": "Which providers Compute Manager can connect to and rent from, how each is wired, and where the model is data",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "provider-support",
+            "provider-model"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "validated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "The Answer",
+              "How One Provider Is Wired",
+              "What Was Special-Cased, And What Is Now Data",
+              "Adding A Provider"
+            ]
+          }
         }
       ]
     },
@@ -1103,7 +1136,7 @@
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry — every interface and its production / test fake",
+          "description": "Boundary registry \u2014 every interface and its production / test fake",
           "audience": [
             "developers",
             "agents"

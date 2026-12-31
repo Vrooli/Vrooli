@@ -106,7 +106,8 @@ charging.
 person decides. Only an exact "not found" from the provider means that a server is gone.
 
 The provider boundary has no stop, because a server that is switched off usually still costs
-the full price. Each provider's billing facts are data in the accounts catalogue.
+the full price. Each provider's billing facts, scope and adapter are one row in
+`api/internal/provider/catalog/catalog.go`: see [provider support](../reference/provider-support.md).
 
 See [`FLOWS.md`](FLOWS.md) for the sequences and state machines, and
 [`DATA.md`](DATA.md) for what each step writes.

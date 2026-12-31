@@ -57,7 +57,7 @@ stores nothing. It never asks an agent or a script.
 - Business rules live in `api/internal/<domain>`. The pages, the CLI and the handlers only translate.
 - Contracts live in `packages/proto/schemas/compute-manager/v1`. Change them there, then run `make -C packages/proto generate SCENARIO=compute-manager` from the repository root, and `make endpoints` here.
 - Every endpoint is a Connect call. A plain HTTP path needs a `RESTException` with a reason.
-- A provider's name appears only in its own folder and its row in the catalogue.
+- A provider's name appears only in its own adapter folder and its one row in `api/internal/provider/catalog/catalog.go`. See [provider support](docs/reference/provider-support.md).
 - Colours, type and rules are in [DESIGN.md](DESIGN.md), and where the page code is in [UI-ARCHITECTURE.md](docs/concepts/UI-ARCHITECTURE.md).
 - Before any test, read [what keeps it away from the live store and your keys](docs/internal/TESTING.md#before-any-test).
 - Change [PRD.md](PRD.md) and `requirements/` with the behaviour, and dependencies only through Scenario Dependency Analyzer.
@@ -74,3 +74,4 @@ stores nothing. It never asks an agent or a script.
 | Test it | [TESTING.md](docs/internal/TESTING.md), [SEAMS.md](docs/internal/SEAMS.md) |
 | Why it is so | [DECISIONS.md](docs/internal/DECISIONS.md), [SECURITY.md](docs/internal/SECURITY.md) |
 | Selling compute | [MONETIZATION.md](docs/business/MONETIZATION.md), [GO-TO-MARKET.md](docs/business/GO-TO-MARKET.md), [provider terms](docs/reference/provider-survey.md) |
+| Which providers it supports | [provider support](docs/reference/provider-support.md) |

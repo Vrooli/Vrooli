@@ -29,6 +29,10 @@ var (
 // Suggested is the amount filled in when a person first chooses a limit.
 var Suggested = Money("USD", 50_000_000)
 
+// SuggestedWeekly is the amount an agent may spend in a week when the owner
+// gives none. It is the gate for a rental an agent starts.
+var SuggestedWeekly = Money("USD", 10_000_000)
+
 // Rates converts at the day's rate.
 type Rates interface {
 	Convert(ctx context.Context, amount *sharedv1.Money, currency string) (*sharedv1.Money, error)
@@ -62,7 +66,11 @@ type Edit struct {
 // OverBy is nil when it fits.
 type Check struct {
 	Limit, Due, Adds, OverBy *sharedv1.Money
-	Month                    Month
+	// Account is what the whole connected account costs this month, including
+	// what this manager did not start. It is reported, never counted: the
+	// ceiling is this manager's own budget.
+	Account *sharedv1.Money
+	Month   Month
 	// Unpriced cost money that nobody knows the amount of, so Due is without
 	// them.
 	Unpriced []Unpriced
@@ -81,7 +89,10 @@ type Gate struct {
 	Rates Rates
 	Now   func() time.Time
 	// Elsewhere is what else costs money in the connected accounts, that this
-	// app did not rent. It is read in the same transaction as the promises.
+	// app did not rent. It is read in the same transaction as the promises and
+	// reported as Account, but it is never counted against the limit: the
+	// limit is this manager's own budget, and a server a person started by
+	// hand is not the manager's to hold back.
 	Elsewhere func(context.Context, Querier) ([]Commitment, []Unpriced, error)
 }
 
@@ -139,14 +150,15 @@ func (g *Gate) Weigh(ctx context.Context, q Querier, e Edit) (Check, error) {
 	if err != nil {
 		return Check{}, err
 	}
+	// What else is in the accounts is reported, not counted: the limit gates
+	// what this manager starts.
+	var reported []Commitment
 	var unpriced []Unpriced
 	if g.Elsewhere != nil {
-		var more []Commitment
-		more, unpriced, err = g.Elsewhere(ctx, q)
+		reported, unpriced, err = g.Elsewhere(ctx, q)
 		if err != nil {
 			return Check{}, fmt.Errorf("read what else is in the accounts: %w", err)
 		}
-		rows = append(rows, more...)
 	}
 	now := g.now()
 	month := MonthOf(now)
@@ -169,6 +181,13 @@ func (g *Gate) Weigh(ctx context.Context, q Querier, e Edit) (Check, error) {
 		return Check{}, err
 	}
 	out := Check{Limit: limit, Due: Money(currency, due), Adds: Money(currency, next-due), Month: month, Unpriced: unpriced}
+	if len(reported) > 0 {
+		whole, err := g.total(ctx, append(slices.Clone(rows), reported...), now, month, currency)
+		if err != nil {
+			return Check{}, err
+		}
+		out.Account = Money(currency, whole)
+	}
 	if limit != nil && next > limit.Micros {
 		out.OverBy = Money(currency, next-limit.Micros)
 	}

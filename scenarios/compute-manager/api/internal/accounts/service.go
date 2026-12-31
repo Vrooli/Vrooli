@@ -35,6 +35,8 @@ var (
 	ErrNotConnected = errors.New("this provider is not connected")
 	ErrLookOnly     = errors.New("only looking is allowed at this provider")
 	ErrKeyMissing   = errors.New("the key for this provider has not been entered")
+	// ErrUnsupported means the provider is listed but has no adapter yet.
+	ErrUnsupported = errors.New("this provider cannot be connected yet")
 	// ErrOtherAccount means the key opens another account than the one the
 	// rentals are in. There, every one of them would look gone.
 	ErrOtherAccount = errors.New("the key belongs to another account than your rentals")
@@ -113,6 +115,9 @@ func (s *Service) load(ctx context.Context, providerID string) (Provider, record
 	p, ok := find(providerID)
 	if !ok {
 		return Provider{}, record{}, fmt.Errorf("%w: %q", ErrUnknown, providerID)
+	}
+	if !p.Implemented {
+		return Provider{}, record{}, fmt.Errorf("%w: %s", ErrUnsupported, p.Name)
 	}
 	rec, err := s.Repo.account(ctx, providerID)
 	return p, rec, err
@@ -218,7 +223,7 @@ func (s *Service) Ready(ctx context.Context, providerID, region, size string) (b
 }
 
 func (s *Service) refusal(err error) bool {
-	for _, known := range []error{ErrUnknown, ErrNotConnected, ErrLookOnly, ErrKeyMissing, provider.ErrKeyRefused} {
+	for _, known := range []error{ErrUnknown, ErrUnsupported, ErrNotConnected, ErrLookOnly, ErrKeyMissing, provider.ErrKeyRefused} {
 		if errors.Is(err, known) {
 			return true
 		}
@@ -309,6 +314,7 @@ func (s *Service) view(ctx context.Context, p Provider, asked accountsv1.Permiss
 		ProviderId: p.ID, ProviderName: p.Name, Permission: rec.Permission, KeyState: rec.KeyState, KeyAllows: rec.KeyAllows,
 		HasSmallKeys: p.Look.Field != "", ConsoleUrl: p.ConsoleURL, HasGraphics: p.Graphics,
 		Problem: rec.Problem, Unproven: p.Unproven,
+		Implemented: p.Implemented, Recommended: p.Recommended,
 	}
 	if !rec.CheckedAt.IsZero() {
 		out.CheckedAt = timestamppb.New(rec.CheckedAt)
@@ -326,6 +332,8 @@ func (s *Service) view(ctx context.Context, p Provider, asked accountsv1.Permiss
 		entered, storeErr = s.Keys.Configured(ctx, p.Rent.Field)
 	}
 	switch {
+	case !p.Implemented:
+		out.KeyState, out.Problem = "", "Compute Manager cannot connect here yet. Its adapter is not built."
 	case storeErr != nil:
 		out.KeyState, out.Problem = keyUnreachable, "The key store on this computer cannot be read."
 	case !entered:

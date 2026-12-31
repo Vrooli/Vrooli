@@ -404,3 +404,29 @@ func TestAPretendAddressMustBeOnThisComputer(t *testing.T) {
 		}
 	}
 }
+
+// A provider declared ahead of its adapter is listed so a person sees it
+// coming, says what is missing, and cannot be connected until one exists.
+func TestAProviderWithoutAnAdapterIsListedAndRefused(t *testing.T) {
+	r := newRig(t)
+	list, err := r.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, a := range list {
+		if a.GetProviderId() != "aws" {
+			continue
+		}
+		found = true
+		if a.GetImplemented() || a.GetProblem() == "" || a.GetUnproven() == "" {
+			t.Errorf("aws: %+v", a)
+		}
+	}
+	if !found {
+		t.Fatal("aws is not listed")
+	}
+	if _, err := r.Connect(ctx, "aws", rent); !errors.Is(err, accounts.ErrUnsupported) {
+		t.Fatalf("got %v, want a provider with no adapter to be refused", err)
+	}
+}

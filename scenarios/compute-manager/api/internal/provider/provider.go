@@ -239,11 +239,33 @@ func DestroyAndVerify(ctx context.Context, p AbsenceVerifier, id string) error {
 	return errors.Join(errors.New("provider absence unconfirmed"), destroyErr, readErr)
 }
 
-// ContainerHost identifies a provider that rents containers, not computers.
-// Nothing in one runs services, so Bridge cannot join it.
+// ContainerHost identifies a provider that rents containers, not whole
+// computers. It says what is sold, not whether a rental can be reached: a
+// container a workload can expose a port from and run a service in is joinable.
 type ContainerHost interface {
 	Provider
 	RentsContainers()
+}
+
+// Unjoinable identifies a provider whose rentals Bridge cannot reach. Nothing
+// in one runs a service, so a rental there would only cost money, and the
+// engine refuses it before the press. Renting containers does not by itself
+// mean a rental is unjoinable; a provider that lets a workload expose a port
+// and run a service, as a decentralized lease does, is joinable.
+type Unjoinable interface {
+	Provider
+	CannotJoin()
+}
+
+// LeaseHost identifies a provider whose rental is a lease on a workload the
+// adapter provisions and sends, not a machine the provider images from a
+// system. It is reached at an address and port like any other rental, but it
+// owns no disk or address of its own to attach or leave behind, a closed lease
+// leaves nothing behind, and its remote inventory carries no mark of ours, so a
+// rental is attributed by persisted coordinates and never by a listing.
+type LeaseHost interface {
+	Provider
+	RentsLeases()
 }
 
 // AbsenceVerifier identifies adapters whose exact Describe can distinguish

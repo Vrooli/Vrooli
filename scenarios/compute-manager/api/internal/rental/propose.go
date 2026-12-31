@@ -288,8 +288,8 @@ func (e *Engine) buy(ctx context.Context, p *proposal, offerID string) (provider
 	if !e.allowsMutation(providerID) {
 		p.cannot(whyRentingOff.of(account.Name))
 	}
-	if _, container := from.(provider.ContainerHost); container {
-		p.cannot(whyContainer.of(account.Name))
+	if _, no := from.(provider.Unjoinable); no {
+		p.cannot(whyUnjoinable.of(account.Name))
 	} else if e.Bridge == nil {
 		p.cannot(whyBridgeNotSetUp)
 	} else if !e.Bridge.JoinsRented(ctx) {
@@ -427,16 +427,33 @@ func (e *Engine) startAt(at *timestamppb.Timestamp) (time.Time, error) {
 }
 
 func (e *Engine) newRental(actor Actor, providerID string, offer provider.Offer, price limit.Price, payer sharedv1.Payer, start time.Time) *Rental {
-	r := &Rental{ID: uuid.NewString(), Owner: actor.Owner, Purpose: ForPerson, Provider: providerID, Payer: payer, State: Starting, Region: offer.Region, Size: offer.Size, Image: DefaultImage, StartsAt: start}
+	image := e.imageFor(providerID)
+	r := &Rental{ID: uuid.NewString(), Owner: actor.Owner, Purpose: ForPerson, Provider: providerID, Payer: payer, State: Starting, Region: offer.Region, Size: offer.Size, Image: image, StartsAt: start}
 	r.Offer, r.Price, r.Run = offer, price, 1
-	r.Spec = provider.Spec{Region: offer.Region, Size: offer.Size, IPv4: true, Image: DefaultImage, SSHUser: "root"}
+	r.Spec = provider.Spec{Region: offer.Region, Size: offer.Size, IPv4: true, Image: image, SSHUser: "root"}
 	if start.After(e.now()) {
 		r.State = Held
 	}
 	return r
 }
 
-// DefaultImage is the system a rented computer starts with.
+// imageFor is the system a new server at this provider starts with, in the
+// provider's own name for it. A provider that names none gets the shared one.
+func (e *Engine) imageFor(providerID string) string {
+	if e.Providers != nil {
+		if p, err := e.Providers.Get(providerID); err == nil {
+			if named, ok := p.(provider.DefaultImager); ok {
+				if name := named.DefaultImage(); name != "" {
+					return name
+				}
+			}
+		}
+	}
+	return DefaultImage
+}
+
+// DefaultImage is the system a rented computer starts with, for a provider that
+// does not name one of its own.
 const DefaultImage = "ubuntu-24.04"
 
 // A 30-day month, for the "each month" figure of a computer that is kept.

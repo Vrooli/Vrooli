@@ -1755,8 +1755,7 @@
           "flags": [
             {
               "name": "provider",
-              "default": "digitalocean",
-              "description": "Provider id, such as digitalocean or hetzner"
+              "description": "Provider id, such as digitalocean or hetzner. The one this installation recommends when left out"
             },
             {
               "name": "limit",
@@ -1772,11 +1771,11 @@
             },
             {
               "name": "weekly",
-              "description": "Amount that agent may spend each week. Goes with --agent"
+              "description": "Amount that agent may spend each week. Goes with --agent; the amount this app suggests when left out"
             },
             {
               "name": "ask-above",
-              "description": "A person is asked above this amount. Goes with --agent"
+              "description": "A person is asked above this amount. Goes with --agent; a whole week's allowance when left out"
             }
           ],
           "binding": {

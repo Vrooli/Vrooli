@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"compute-manager/internal/limit"
 	"compute-manager/internal/pretend"
 	"compute-manager/internal/provider"
+	"compute-manager/internal/provider/catalog"
 	"compute-manager/internal/provider/rentable"
 	"compute-manager/internal/rental"
 	"compute-manager/internal/rental/rentaltest"
@@ -28,12 +30,17 @@ import (
 // read, and also that change's reply if asked, until it is mended.
 type line struct{ loseReply, down, mended bool }
 
+// registeringKey names the paths a provider registers the onboarding key at.
+// Handing over that key is not the rental's create: only the create's reply is
+// ever lost, so key registration is not the POST that takes the line down.
+var registeringKey = []string{"/account/keys", "/profile/sshkeys", "/ssh-keys"}
+
 func (l *line) RoundTrip(r *http.Request) (*http.Response, error) {
 	if l.down && r.Method == http.MethodGet {
 		return nil, errors.New("the line dropped")
 	}
 	reply, err := http.DefaultTransport.RoundTrip(r)
-	if r.Method == http.MethodPost && err == nil && !l.mended {
+	if r.Method == http.MethodPost && err == nil && !l.mended && !slices.ContainsFunc(registeringKey, func(path string) bool { return strings.HasSuffix(r.URL.Path, path) }) {
 		l.down = true
 		if l.loseReply {
 			reply.Body.Close()
@@ -128,8 +135,13 @@ func (s *story) end() *rentalv1.Receipt {
 // person may have attached a disk full of files to it, or an address of theirs.
 func TestWhatAPersonAttachedOutlivesTheRental(t *testing.T) {
 	for _, row := range rentable.All() {
+		// A lease has no disk or address of its own to attach or leave behind,
+		// and no provider-side mark to be found by. Its own suite proves it.
+		if d, ok := catalog.Get(row.ID); ok && d.Scope.Lease {
+			continue
+		}
 		// Nothing is rented from a provider of containers: Bridge cannot join one.
-		if _, container := row.New(rentable.Parts{}).(provider.ContainerHost); container {
+		if _, container := row.New(rentable.Parts{}).(provider.Unjoinable); container {
 			continue
 		}
 		for name, loseReply := range map[string]bool{"reads fail": false, "create reply lost": true} {

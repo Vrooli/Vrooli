@@ -54,7 +54,7 @@ var (
 	whyChangesOff       = Why{Code: "changes_off", Reason: "Changes at this provider are switched off."}
 	whyBridgeNotSetUp   = Why{Code: "bridge_not_set_up", Reason: "A rented computer cannot be joined yet, because Bridge is not set up."}
 	whyBridgeCannotJoin = Why{Code: "bridge_cannot_join", Reason: "A rented computer cannot be joined yet, because the Bridge app on this computer is too old or does not answer."}
-	whyContainer        = Why{Code: "container_cannot_join", Reason: "% rents containers, not whole computers, and Vrooli cannot join a container. Rent from another provider."}
+	whyUnjoinable       = Why{Code: "container_cannot_join", Reason: "% rents containers that run no service of yours, so Vrooli cannot join it. Rent from another provider."}
 	whyNoPriceAt        = Why{Code: "no_price", Reason: "% publishes no price for this, so it cannot be rented safely."}
 	whyNoPrice          = Why{Code: "no_price", Reason: "This provider publishes no price, so it cannot be rented safely."}
 	whyPersonOnlyKeep   = Why{Code: "person_only_keep", Reason: "Only a person can keep a computer on without an end."}

@@ -98,7 +98,10 @@ func TestAWaitAfterALostReplySaysWhy(t *testing.T) {
 }
 
 // The limit is for the whole bill of an account, whoever made what is in it.
-func TestWhatOthersMadeInTheAccountTakesRoom(t *testing.T) {
+// What others made in the account is reported and named, and never takes room:
+// a server a person started by hand is not this manager's to hold back. What
+// this manager started still counts.
+func TestWhatOthersMadeInTheAccountIsReportedAndTakesNoRoom(t *testing.T) {
 	w := newWorld(t)
 	theirs := limit.Commitment{ID: "found:fake/1", Price: limit.Price{Currency: "USD", MonthlyMicros: 90_000_000}, From: limit.MonthOf(w.clock()).Start}
 	w.Limit.Elsewhere = func(context.Context, limit.Querier) ([]limit.Commitment, []limit.Unpriced, error) {
@@ -106,15 +109,19 @@ func TestWhatOthersMadeInTheAccountTakesRoom(t *testing.T) {
 	}
 	id := w.rent(smallOffer, 1)
 	due, err := w.Limit.Due(t.Context())
-	if err != nil || due.Due.Micros <= 90_000_000 {
-		t.Fatalf("%v is counted, %v", due.Due, err)
+	if err != nil || due.Due.Micros <= 0 {
+		t.Fatalf("what this manager started is not counted: %v, %v", due.Due, err)
 	}
-	theirs.Price.MonthlyMicros = 200_000_000
-	if _, _, err := w.try(person, rentFor(smallOffer, time.Hour)); !refusedWith(err, rentalv1.Gate_GATE_OVER_LIMIT) {
-		t.Fatalf("got %v", err)
+	if due.Account == nil || due.Account.Micros < 90_000_000 {
+		t.Fatalf("a person's own server is not reported: %v", due.Account)
 	}
-	theirs.Price.MonthlyMicros = 90_000_000
-	// What nobody knows the price of is named, and not taken for free.
+	// Far more than the limit, and the ceiling still lets this manager rent:
+	// only its own spending is gated.
+	theirs.Price.MonthlyMicros = 900_000_000
+	if _, _, err := w.try(person, rentFor(smallOffer, time.Hour)); err != nil {
+		t.Fatalf("a person's own server held this manager back: %v", err)
+	}
+	// What nobody knows the price of is named.
 	seen, err := w.Review(t.Context(), person, rentFor(smallOffer, time.Hour))
 	if err != nil || !slices.ContainsFunc(seen.Consequences, func(c *rentalv1.Consequence) bool { return c.Kind == "price_unknown" && c.Subject == "Old box" }) {
 		t.Fatalf("%v, %v", seen, err)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"compute-manager/internal/provider"
+	"compute-manager/internal/provider/catalog"
 	"compute-manager/internal/provider/clouds"
 	"compute-manager/internal/provider/localqemu"
 
@@ -16,9 +17,18 @@ import (
 )
 
 // effects decides for the sources that are not a person's account. Those
-// decide by what the person allowed.
+// decide by what the person allowed. A provider's own declaration says whether
+// changes may reach it, so nothing here names one.
 func effects() (*effectgate.Gate, error) {
-	return effectgate.New(effectgate.Config{Default: effectgate.Stub, Modes: map[string]effectgate.Mode{(&localqemu.Adapter{}).Name(): effectgate.Live}})
+	modes := map[string]effectgate.Mode{}
+	for _, d := range catalog.All() {
+		if d.Implemented() {
+			modes[d.ID] = d.Effects
+		}
+	}
+	// This computer is the one source that has run for real.
+	modes[(&localqemu.Adapter{}).Name()] = effectgate.Live
+	return effectgate.New(effectgate.Config{Default: effectgate.Stub, Modes: modes})
 }
 
 // providers fills the registry with everything that can be rented from: the

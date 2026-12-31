@@ -34,6 +34,10 @@ func (*Provider) Facts() provider.BillingFacts {
 }
 func (*Provider) SupportsExactAbsence() {}
 
+// DefaultImage is the system a new server here starts with, in Hetzner's own
+// name for it.
+func (*Provider) DefaultImage() string { return "ubuntu-24.04" }
+
 func (p *Provider) api() provider.API {
 	base := p.BaseURL
 	if base == "" {
@@ -192,53 +196,43 @@ func (s server) instance() provider.Instance {
 // list reads every page or fails. A resource can be on any page after a lost
 // create reply, so a partial list must never pass for the whole.
 func list[T any](ctx context.Context, api provider.API, path, field string, id func(T) int) ([]T, error) {
-	separator := "?"
-	if strings.Contains(path, "?") {
-		separator = "&"
-	}
-	seen := map[int]bool{}
-	items := []T{}
-	for page := 1; page <= 256; page++ {
-		var raw map[string]json.RawMessage
-		if err := api.Get(ctx, fmt.Sprintf("%s%sper_page=50&page=%d", path, separator, page), &raw); err != nil {
-			return nil, err
-		}
-		var rows []T
-		if err := json.Unmarshal(raw[field], &rows); err != nil || rows == nil {
-			return nil, fmt.Errorf("Hetzner list is missing %s", field)
-		}
-		for _, row := range rows {
-			if id(row) <= 0 || seen[id(row)] {
-				return nil, fmt.Errorf("Hetzner %s changed while being read", field)
+	pages := provider.Paging{
+		Bound: 256,
+		At: func(page int) string {
+			separator := "?"
+			if strings.Contains(path, "?") {
+				separator = "&"
 			}
-			seen[id(row)] = true
-			items = append(items, row)
-		}
-		var meta struct {
-			Pagination *struct {
-				Page int `json:"page"`
-				Next int `json:"next_page"`
-				Last int `json:"last_page"`
-			} `json:"pagination"`
-		}
-		if len(raw["meta"]) > 0 {
-			if err := json.Unmarshal(raw["meta"], &meta); err != nil {
-				return nil, fmt.Errorf("decode Hetzner page: %w", err)
+			return fmt.Sprintf("%s%sper_page=50&page=%d", path, separator, page)
+		},
+		Next: func(raw map[string]json.RawMessage, page, rows, total int) (int, error) {
+			var meta struct {
+				Pagination *struct {
+					Page int `json:"page"`
+					Next int `json:"next_page"`
+					Last int `json:"last_page"`
+				} `json:"pagination"`
 			}
-		}
-		at := meta.Pagination
-		if at == nil && page == 1 {
-			return items, nil
-		}
-		if at == nil || at.Page != page || (at.Last > 0 && at.Last < page) {
-			return nil, errors.New("inconsistent Hetzner page")
-		}
-		if at.Next == 0 && at.Last <= page {
-			return items, nil
-		}
-		if at.Next != page+1 || at.Last == page {
-			return nil, errors.New("incomplete Hetzner list")
-		}
+			if len(raw["meta"]) > 0 {
+				if err := json.Unmarshal(raw["meta"], &meta); err != nil {
+					return 0, fmt.Errorf("decode Hetzner page: %w", err)
+				}
+			}
+			at := meta.Pagination
+			if at == nil && page == 1 {
+				return 0, nil
+			}
+			if at == nil || at.Page != page || (at.Last > 0 && at.Last < page) {
+				return 0, errors.New("inconsistent Hetzner page")
+			}
+			if at.Next == 0 && at.Last <= page {
+				return 0, nil
+			}
+			if at.Next != page+1 || at.Last == page {
+				return 0, errors.New("incomplete Hetzner list")
+			}
+			return page + 1, nil
+		},
 	}
-	return nil, errors.New("Hetzner list exceeded the page bound")
+	return provider.ReadPages(ctx, api, pages, field, func(t T) string { return strconv.Itoa(id(t)) })
 }

@@ -273,6 +273,29 @@ verbatim:
 
 Authorization needs a separately signed Partner Agreement.
 
+### Akash Network
+
+Terms of Service and the Console terms were read on 2026-12-24; the Console
+terms page returned no readable clauses, so no resale wording was captured for
+either. What was read, from Akash's own documentation:
+
+- A lease is funded from an **escrow** of about two days' cost per deployment;
+  unused money returns when the lease closes. With no credit left the escrow
+  runs down and the deployment closes.
+- There is **no useful off state**: closing a lease deletes its data, including
+  persistent volumes.
+- A lease's price is quoted **per block** in the chain's own token (`uakt` on
+  mainnet, `uact` on a sandbox chain), not in dollars. Turning that into a
+  monthly figure needs a block interval, the token's base-unit scale and an
+  exchange rate — each a sourced fact, never a default.
+- An account key can be limited to a role, so a **read-only key** is possible;
+  no key can only close a lease.
+- Billing and spend are read per **wallet address**, not per deployment.
+
+Because the terms page was unreadable, treat resale and third-party use as
+unconfirmed: this app connects a person's own wallet and uses it only for what
+they allow, and nothing here resells.
+
 ## Billing Facts
 
 Read on 2026-09-03 in the providers' public documentation. What an adapter uses is data in

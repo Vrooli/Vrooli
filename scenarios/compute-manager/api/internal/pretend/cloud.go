@@ -70,6 +70,15 @@ type Image struct {
 	Action                 string
 }
 
+// SSHKey is one public key registered on a provider account. A provider that
+// injects the key at create needs it here, so a rental is reachable from boot.
+type SSHKey struct {
+	ID          int
+	Name        string
+	PublicKey   string
+	Fingerprint string
+}
+
 // Size is one thing for rent. Prices are decimal text in the provider's
 // currency, so a test can read them as a person would.
 type Size struct {
@@ -113,12 +122,20 @@ type Cloud struct {
 	images   map[string]*Image
 	sizes    []Size
 	soldOut  map[string]bool
+	sshKeys  []SSHKey
 	faults   []*Fault
 	requests []Request
 	// How long a delete and a snapshot take.
 	deleteTakes, imageTakes time.Duration
 	addressStays            bool
 	wire                    wire
+
+	// Akash's own state: which deployments exist, when a lease's service comes
+	// up, and the address this server is reached at.
+	akashDeployments map[string]bool
+	akashReady       time.Duration
+	akashSoldOut     bool
+	publicURL        string
 }
 
 // wire is one provider's own format.
@@ -140,8 +157,11 @@ var wires = map[string]struct {
 }{
 	"hetzner":      {hetznerWire, hetznerSizes},
 	"digitalocean": {digitalOceanWire, digitalOceanSizes},
+	"linode":       {linodeWire, linodeSizes},
+	"vultr":        {vultrWire, vultrSizes},
 	"runpod":       {runPodWire, runPodSizes},
 	"shadeform":    {shadeformWire, shadeformSizes},
+	"akash":        {akashWire, akashSizes},
 }
 
 // Providers lists the pretend providers by name.
@@ -165,7 +185,8 @@ func New(provider string, clock func() time.Time) (*Cloud, error) {
 			WatchKey: {Look: true, Delete: true, Account: account},
 		},
 		machines: map[string]*Machine{}, disks: map[string]*Disk{}, ips: map[string]*Address{}, images: map[string]*Image{}, soldOut: map[string]bool{},
-		imageTakes: time.Minute,
+		imageTakes:       time.Minute,
+		akashDeployments: map[string]bool{},
 	}, nil
 }
 
@@ -233,6 +254,24 @@ func (c *Cloud) SetPrice(size, hourly, monthly string) {
 			c.sizes[i].Hourly, c.sizes[i].Monthly = hourly, monthly
 		}
 	}
+}
+
+// PlantKey registers a public key on the account, as if it were entered on the
+// provider's own site before anything was rented.
+func (c *Cloud) PlantKey(name, publicKey string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.next++
+	k := SSHKey{ID: c.next, Name: name, PublicKey: publicKey, Fingerprint: fmt.Sprintf("pretend:%d", c.next)}
+	c.sshKeys = append(c.sshKeys, k)
+	return k.ID
+}
+
+// Keys are the public keys registered on the account.
+func (c *Cloud) Keys() []SSHKey {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.sshKeys)
 }
 
 // Plant puts something at the provider that nobody rented through this app.
@@ -526,12 +565,13 @@ func Serve(provider string, clock func() time.Time) (*Cloud, string, func()) {
 		panic(err)
 	}
 	server := httptest.NewServer(cloud.Handler())
+	cloud.publicURL = server.URL
 	return cloud, server.URL + BasePath(provider), server.Close
 }
 
 // BasePath is the part of the real base URL after the host.
 func BasePath(provider string) string {
-	return map[string]string{"hetzner": "/v1", "digitalocean": "/v2", "shadeform": "/v1"}[provider]
+	return map[string]string{"hetzner": "/v1", "digitalocean": "/v2", "linode": "/v4", "vultr": "/v2", "shadeform": "/v1", "akash": ""}[provider]
 }
 
 func decode(r *http.Request, out any) error {
@@ -544,6 +584,16 @@ func decode(r *http.Request, out any) error {
 
 func bearer(r *http.Request) string {
 	return strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+}
+
+// keyBlob is the key material of an authorized-key line, without its type,
+// options or comment: two keys are the same exactly when it matches.
+func keyBlob(line string) string {
+	fields := strings.Fields(strings.TrimSpace(line))
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[1]
 }
 
 func number(text string) float64 {

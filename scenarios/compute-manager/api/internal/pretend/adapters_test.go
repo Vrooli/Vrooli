@@ -11,11 +11,14 @@ import (
 
 	"compute-manager/internal/pretend"
 	"compute-manager/internal/provider"
+	"compute-manager/internal/provider/catalog"
 	"compute-manager/internal/provider/digitalocean"
 	"compute-manager/internal/provider/hetzner"
+	"compute-manager/internal/provider/linode"
 	"compute-manager/internal/provider/rentable"
 	"compute-manager/internal/provider/runpod"
 	"compute-manager/internal/provider/shadeform"
+	"compute-manager/internal/provider/vultr"
 
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 	"google.golang.org/protobuf/proto"
@@ -51,7 +54,21 @@ type rig struct {
 	spec  provider.Spec
 }
 
-func names() []string { return []string{"digitalocean", "hetzner", "runpod", "shadeform"} }
+func names() []string {
+	var out []string
+	for _, d := range catalog.Implemented() {
+		// A lease is proved by its own suite: it has no disk or address to
+		// attach, and no provider-side mark.
+		if !d.Scope.Lease {
+			out = append(out, d.ID)
+		}
+	}
+	return out
+}
+
+// onboardingKey is a public key in the shape a provider accepts. It is not a
+// secret: nothing here can be used to reach anything.
+const onboardingKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL7pQ8Q9GZ0hVh0Yw0nGk2K0m1cT example@test"
 
 func newRig(t *testing.T, name string) *rig {
 	t.Helper()
@@ -68,6 +85,18 @@ func newRig(t *testing.T, name string) *rig {
 	case "digitalocean":
 		r.owner = &digitalocean.Provider{BaseURL: base, Token: token, Now: cloud.Now}
 		r.spec.Region, r.spec.Size = "nyc3", "s-2vcpu-4gb"
+	case "linode":
+		r.owner = &linode.Provider{BaseURL: base, Token: token, Now: cloud.Now}
+		r.spec.Region, r.spec.Size = "us-east", "g6-standard-1"
+		// Linode takes a key to trust instead of a root password. It is
+		// registered before, so the first change here is the server's create.
+		r.spec.SSHAuthorizedKey = onboardingKey
+		cloud.PlantKey("vrooli-compute-onboarding", onboardingKey)
+	case "vultr":
+		r.owner = &vultr.Provider{BaseURL: base, Token: token, Now: cloud.Now}
+		r.spec.Region, r.spec.Size = "ewr", "vc2-1c-2gb"
+		r.spec.SSHAuthorizedKey = onboardingKey
+		cloud.PlantKey("vrooli-compute-onboarding", onboardingKey)
 	case "runpod":
 		r.owner = &runpod.Provider{BaseURL: base, Token: token, Now: cloud.Now}
 		r.spec.Region, r.spec.Size = "US-KS-2", "2x NVIDIA GeForce RTX 4090"
@@ -81,6 +110,26 @@ func newRig(t *testing.T, name string) *rig {
 func each(t *testing.T, run func(t *testing.T, r *rig)) {
 	for _, name := range names() {
 		t.Run(name, func(t *testing.T) { run(t, newRig(t, name)) })
+	}
+}
+
+// The shared suite runs against exactly the providers that sell machines. A
+// lease is proved by its own suite, so it is never silently skipped.
+func TestTheAccountSuiteCoversEveryMachineProvider(t *testing.T) {
+	var want []string
+	leases := 0
+	for _, d := range catalog.Implemented() {
+		if d.Scope.Lease {
+			leases++
+			continue
+		}
+		want = append(want, d.ID)
+	}
+	if got := names(); !slices.Equal(got, want) {
+		t.Errorf("the suite runs %v, and the machines are %v", got, want)
+	}
+	if leases == 0 {
+		t.Error("no lease provider is proved by a suite of its own")
 	}
 }
 
@@ -173,9 +222,10 @@ func TestWhatIsAttachedIsNotTheRentals(t *testing.T) {
 		if at < 0 || left[at].Bytes != 50<<30 {
 			t.Fatalf("left %+v", left)
 		}
-		// RunPod and Shadeform have no addresses of their own to list.
-		address := slices.ContainsFunc(left, func(l provider.Leftover) bool { return l.Kind == provider.ResourceAddress })
-		if sells := r.Name() == "hetzner" || r.Name() == "digitalocean"; address != sells {
+		// Only the providers whose API publishes an address of its own list one
+		// as a leftover.
+		sells := map[string]bool{"hetzner": true, "digitalocean": true, "vultr": true}[r.Name()]
+		if address := slices.ContainsFunc(left, func(l provider.Leftover) bool { return l.Kind == provider.ResourceAddress }); address != sells {
 			t.Fatalf("their address: left %+v", left)
 		}
 		if len(r.cloud.Disks()) != 1 || len(r.cloud.Addresses()) != 1 {
@@ -326,6 +376,8 @@ func TestOffersCarryWholePricesAndStock(t *testing.T) { // [REQ:COMPUTEM-P0-001]
 		// The server and the address it is made with.
 		"hetzner":      {8_800, 5_490_000},
 		"digitalocean": {35_710, 24_000_000},
+		"linode":       {18_000, 12_000_000},
+		"vultr":        {12_000, 10_000_000},
 		// Two GPUs and 100 GB of disk for an hour.
 		"runpod":    {1_380_000 + 13_699, 0},
 		"shadeform": {500_000, 0},
@@ -344,8 +396,18 @@ func TestOffersCarryWholePricesAndStock(t *testing.T) { // [REQ:COMPUTEM-P0-001]
 			return offers[at]
 		}
 		got := find()
-		if got.Hourly.GetMicros() != want[r.Name()].hourly || got.Monthly.GetMicros() != want[r.Name()].monthly || got.Available == nil || !*got.Available || got.MemoryBytes == 0 || got.DiskBytes == 0 || got.Cores == 0 || got.BillingUnit == 0 || got.TaxBasis != "before tax" {
+		if got.Hourly.GetMicros() != want[r.Name()].hourly || got.Monthly.GetMicros() != want[r.Name()].monthly || got.MemoryBytes == 0 || got.DiskBytes == 0 || got.Cores == 0 || got.BillingUnit == 0 || got.TaxBasis != "before tax" {
 			t.Fatalf("offer %+v", got)
+		}
+		// A provider that does not publish per-size stock leaves it unknown.
+		if got.Available == nil {
+			if r.Name() != "linode" && r.Name() != "vultr" {
+				t.Fatalf("%s publishes no stock and none was expected", r.Name())
+			}
+			return
+		}
+		if !*got.Available {
+			t.Fatalf("offered but out of stock: %+v", got)
 		}
 		// DigitalOcean drops a region that has none of a size, so the last
 		// region with stock is the one that shows as sold out.
@@ -491,6 +553,10 @@ func (o *onDelete) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestWhatWentAMomentEarlierIsEnded(t *testing.T) {
 	ctx := context.Background()
 	for _, row := range rentable.All() {
+		if d, ok := catalog.Get(row.ID); ok && d.Scope.Lease {
+			// A lease ends by closing, not by a delete the line can hold up.
+			continue
+		}
 		t.Run(row.ID, func(t *testing.T) {
 			spec := newRig(t, row.ID).spec
 			cloud, base, stop := pretend.Serve(row.ID, func() time.Time { return start })
@@ -509,6 +575,32 @@ func TestWhatWentAMomentEarlierIsEnded(t *testing.T) {
 			}
 			if want := cloud.Now().Format(http.TimeFormat); wire.date != want {
 				t.Errorf("dated %s by a provider whose clock says %s", wire.date, want)
+			}
+		})
+	}
+}
+
+// A provider that injects the key at create needs it registered once and
+// reused after that, so nothing is ever added twice.
+func TestAnOnboardingKeyIsRegisteredOnce(t *testing.T) {
+	ctx := context.Background()
+	for _, name := range []string{"linode", "vultr"} {
+		t.Run(name, func(t *testing.T) {
+			cloud, base, stop := pretend.Serve(name, func() time.Time { return start })
+			defer stop()
+			row, ok := rentable.Get(name)
+			if !ok {
+				t.Fatalf("no row for %s", name)
+			}
+			p := row.New(rentable.Parts{BaseURL: base, Now: cloud.Now, Token: func(context.Context) (string, error) { return pretend.FullKey, nil }})
+			spec := newRig(t, name).spec
+			for range 2 {
+				if _, err := p.Create(ctx, spec); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if keys := cloud.Keys(); len(keys) != 1 {
+				t.Fatalf("registered %d keys: %+v", len(keys), keys)
 			}
 		})
 	}

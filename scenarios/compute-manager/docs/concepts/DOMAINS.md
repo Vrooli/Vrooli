@@ -134,7 +134,9 @@ Owns `OT-P0-003`.
 ### accounts
 
 One catalogue row describes each provider: its terms, regions, key fields and
-console steps. An account starts at looking. Renting is a second, separate
+console steps. That row is one declarative table
+(`api/internal/provider/catalog/catalog.go`), projected for the API and the watcher, so nothing
+else decides by a provider's name. An account starts at looking. Renting is a second, separate
 permission, and it binds even when the key could do more. Disconnecting hides a
 provider and stops using its key. Its past costs stay, and coming back restores
 everything. While a rental there still has to end, disconnecting is refused and

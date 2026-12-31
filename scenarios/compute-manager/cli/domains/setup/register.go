@@ -26,9 +26,6 @@ import (
 // read, so the agent may look before it is allowed to rent.
 const nextCommand = "compute-manager rental offers"
 
-// defaultProvider is what a bare `compute-manager setup` connects.
-const defaultProvider = "digitalocean"
-
 type handlers struct {
 	client accountsconnect.AccountsServiceClient
 }
@@ -65,15 +62,15 @@ type outcome struct {
 
 func (h *handlers) setup(ctx cliapp.OperationContext) (outcome, error) {
 	currency := currency(ctx)
-	provider := strings.TrimSpace(ctx.Flag("provider"))
-	if provider == "" {
-		provider = defaultProvider
-	}
 	agent := strings.TrimSpace(ctx.Flag("agent"))
 
 	// Read and check every input before any effect, so a bad --agent does not
 	// leave the limit set and the provider connected halfway.
 	weekly, askAbove, err := h.allowance(ctx, currency, agent)
+	if err != nil {
+		return outcome{}, err
+	}
+	provider, err := h.provider(ctx)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -123,6 +120,29 @@ func (h *handlers) setup(ctx cliapp.OperationContext) (outcome, error) {
 	return out, nil
 }
 
+// provider is the one to connect: the flag when given, and otherwise the one
+// the catalogue recommends. Nothing here names a provider.
+func (h *handlers) provider(ctx cliapp.OperationContext) (string, error) {
+	if given := strings.TrimSpace(ctx.Flag("provider")); given != "" {
+		return given, nil
+	}
+	list, err := send(h.client.ListAccounts, &accountsv1.ListAccountsRequest{})
+	if err != nil {
+		return "", cliapp.WrapAPIError("read the providers", err, nil)
+	}
+	for _, a := range list.GetAccounts() {
+		if a.GetRecommended() && a.GetImplemented() {
+			return a.GetProviderId(), nil
+		}
+	}
+	for _, a := range list.GetAccounts() {
+		if a.GetImplemented() {
+			return a.GetProviderId(), nil
+		}
+	}
+	return "", errors.New("no provider can be connected here yet; give one with --provider")
+}
+
 // monthly uses the given amount, keeps an existing chosen limit when none was
 // given, and only falls back to the amount `limit show` suggests when no limit
 // has been chosen yet. It reports whether the caller must set the limit.
@@ -149,25 +169,46 @@ func (h *handlers) monthly(ctx cliapp.OperationContext, currency string) (*share
 }
 
 // allowance reads the weekly amount and the amount above which a person is
-// asked. Both go with --agent, and both are needed. When no agent was given
-// there is nothing to check and both are nil.
+// asked. Both go with --agent. Left out, they come from what the app suggests,
+// so a bare `setup --agent <id>` is enough. When no agent was given there is
+// nothing to check and both are nil.
 func (h *handlers) allowance(ctx cliapp.OperationContext, currency, agent string) (*sharedv1.Money, *sharedv1.Money, error) {
 	if agent == "" {
 		return nil, nil, nil
 	}
-	weekly, askAbove := strings.TrimSpace(ctx.Flag("weekly")), strings.TrimSpace(ctx.Flag("ask-above"))
-	if weekly == "" || askAbove == "" {
-		return nil, nil, errors.New("--agent needs --weekly and --ask-above, such as --weekly 5 --ask-above 5")
-	}
-	week, err := amount.Parse(weekly, currency)
+	week, err := h.amount(ctx, currency, "weekly")
 	if err != nil {
 		return nil, nil, err
 	}
-	above, err := amount.Parse(askAbove, currency)
+	if week == nil {
+		suggested, err := send(h.client.GetLimit, &accountsv1.GetLimitRequest{})
+		if err != nil {
+			return nil, nil, cliapp.WrapAPIError("read the suggested weekly amount", err, nil)
+		}
+		week = suggested.GetLimit().GetSuggestedWeekly()
+		if week == nil || week.GetMicros() <= 0 {
+			return nil, nil, errors.New("this app suggests no weekly amount; give one, such as --weekly 10")
+		}
+	}
+	above, err := h.amount(ctx, currency, "ask-above")
 	if err != nil {
 		return nil, nil, err
+	}
+	if above == nil {
+		// Asking above a week's whole allowance means a person is asked before
+		// anything bigger than one week is rented.
+		above = week
 	}
 	return week, above, nil
+}
+
+// amount reads one money flag, or nil when it was left out.
+func (h *handlers) amount(ctx cliapp.OperationContext, currency, name string) (*sharedv1.Money, error) {
+	raw := strings.TrimSpace(ctx.Flag(name))
+	if raw == "" {
+		return nil, nil
+	}
+	return amount.Parse(raw, currency)
 }
 
 func currency(ctx cliapp.OperationContext) string {

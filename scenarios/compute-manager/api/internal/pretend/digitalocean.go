@@ -72,6 +72,22 @@ func digitalOceanList[T any](w *reply, r *http.Request, field string, all []T, e
 	w.json(200, out)
 }
 
+// digitalOceanKey renders one registered account key, as the account endpoint
+// does.
+func (c *Cloud) digitalOceanKey(k SSHKey) map[string]any {
+	return map[string]any{"id": k.ID, "fingerprint": k.Fingerprint, "public_key": k.PublicKey, "name": k.Name}
+}
+
+// digitalOceanKeyBlob is the key material of an authorized-key line, without
+// its type, options or comment: two keys are the same exactly when it matches.
+func digitalOceanKeyBlob(line string) string {
+	fields := strings.Fields(strings.TrimSpace(line))
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[1]
+}
+
 func (c *Cloud) digitalOceanRegion(slug string) map[string]any {
 	for _, at := range digitalOceanPlaces {
 		if at.slug == slug {
@@ -284,6 +300,36 @@ func digitalOceanRoutes(c *Cloud, mux *http.ServeMux) {
 	c.handle(mux, "GET /v2/account", look, func(w *reply, r *http.Request) {
 		key := c.keys[bearer(r)]
 		w.json(200, map[string]any{"account": map[string]any{"uuid": "person-" + key.Account, "status": "active", "droplet_limit": 25, "team": map[string]any{"uuid": key.Account, "name": "Pretend team"}}})
+	})
+	c.handle(mux, "GET /v2/account/keys", look, func(w *reply, r *http.Request) {
+		rows := []map[string]any{}
+		for _, k := range c.sshKeys {
+			rows = append(rows, c.digitalOceanKey(k))
+		}
+		digitalOceanList(w, r, "ssh_keys", rows, nil)
+	})
+	c.handle(mux, "POST /v2/account/keys", create, func(w *reply, r *http.Request) {
+		var body struct {
+			Name      string `json:"name"`
+			PublicKey string `json:"public_key"`
+		}
+		if decode(r, &body) != nil || body.Name == "" || body.PublicKey == "" {
+			w.fail(422, "unprocessable_entity", "The request could not be processed.")
+			return
+		}
+		// Registering the same material twice reuses the key, as the real
+		// account does; the adapter also looks before it registers.
+		blob := digitalOceanKeyBlob(body.PublicKey)
+		for _, k := range c.sshKeys {
+			if digitalOceanKeyBlob(k.PublicKey) == blob {
+				w.json(201, map[string]any{"ssh_key": c.digitalOceanKey(k)})
+				return
+			}
+		}
+		c.next++
+		k := SSHKey{ID: c.next, Name: body.Name, PublicKey: body.PublicKey, Fingerprint: fmt.Sprintf("pretend:%d", c.next)}
+		c.sshKeys = append(c.sshKeys, k)
+		w.json(201, map[string]any{"ssh_key": c.digitalOceanKey(k)})
 	})
 	c.digitalOceanBills(mux, missing)
 }

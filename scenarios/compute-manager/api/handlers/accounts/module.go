@@ -132,9 +132,12 @@ func (s *service) limit(ctx context.Context) (*accountsv1.SpendingLimit, error) 
 		if !errors.Is(err, limit.ErrNoRate) || readErr != nil {
 			return nil, plain.Failed(errors.Join(err, readErr))
 		}
-		return &accountsv1.SpendingLimit{Monthly: chosen, Suggested: limit.Suggested}, nil
+		return &accountsv1.SpendingLimit{Monthly: chosen, Suggested: limit.Suggested, SuggestedWeekly: limit.SuggestedWeekly}, nil
 	}
-	out := &accountsv1.SpendingLimit{Monthly: due.Limit, Due: due.Due, OverBy: due.OverBy, MonthEndsAt: timestamppb.New(due.Month.End), Suggested: limit.Suggested}
+	out := &accountsv1.SpendingLimit{
+		Monthly: due.Limit, Due: due.Due, OverBy: due.OverBy, MonthEndsAt: timestamppb.New(due.Month.End),
+		Suggested: limit.Suggested, SuggestedWeekly: limit.SuggestedWeekly, AccountTotal: due.Account,
+	}
 	for _, u := range due.Unpriced {
 		out.WithoutPrice = append(out.WithoutPrice, u.Name)
 	}
