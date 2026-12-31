@@ -610,6 +610,90 @@
         "tiers": [
           "tier-1-local"
         ]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "google-client-id",
+        "label": "Google OAuth client ID",
+        "description": "OAuth client ID for 'Sign in with Google'. Create an OAuth 2.0 web client in the Google Cloud console and register the callback <public-base-url>/api/v1/auth/social/google/callback. Until it is provisioned, Google sign-in is hidden and every other sign-in method keeps working.",
+        "placeholder": "1234567890-abcdefg.apps.googleusercontent.com",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://console.cloud.google.com/apis/credentials",
+        "tiers": [
+          "tier-1-local",
+          "tier-4-saas"
+        ]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "google-client-secret",
+        "label": "Google OAuth client secret",
+        "description": "Client secret paired with google-client-id. Store it in the credential authority; it is never written to application configuration.",
+        "placeholder": "GOCSPX-xxxxxxxxxxxxxxxxxxxx",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://console.cloud.google.com/apis/credentials",
+        "tiers": [
+          "tier-1-local",
+          "tier-4-saas"
+        ]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "github-client-id",
+        "label": "GitHub OAuth app client ID",
+        "description": "OAuth app client ID for 'Sign in with GitHub'. Register the callback <public-base-url>/api/v1/auth/social/github/callback. Until it is provisioned, GitHub sign-in is hidden.",
+        "placeholder": "Iv1.0123456789abcdef",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://github.com/settings/developers",
+        "tiers": [
+          "tier-1-local",
+          "tier-4-saas"
+        ]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "github-client-secret",
+        "label": "GitHub OAuth app client secret",
+        "description": "Client secret paired with github-client-id. Store it in the credential authority; it is never written to application configuration.",
+        "placeholder": "0123456789abcdef0123456789abcdef01234567",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://github.com/settings/developers",
+        "tiers": [
+          "tier-1-local",
+          "tier-4-saas"
+        ]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "x-client-id",
+        "label": "X OAuth 2.0 client ID",
+        "description": "OAuth 2.0 client ID for 'Sign in with X'. Register the callback <public-base-url>/api/v1/auth/social/x/callback and enable the users.read scope. Until it is provisioned, X sign-in is hidden.",
+        "placeholder": "abc123XYZ",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://developer.x.com/en/portal/dashboard",
+        "tiers": [
+          "tier-1-local",
+          "tier-4-saas"
+        ]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "x-client-secret",
+        "label": "X OAuth 2.0 client secret",
+        "description": "Client secret paired with x-client-id. Store it in the credential authority; it is never written to application configuration.",
+        "placeholder": "xyz789ABC",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://developer.x.com/en/portal/dashboard",
+        "tiers": [
+          "tier-1-local",
+          "tier-4-saas"
+        ]
       }
     ],
     "consumers": [
@@ -851,6 +935,60 @@
         "consumer": "Apple receipt verifier",
         "source_ref": "api/receipt_registration.go:57",
         "required": false
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "google-client-id",
+        "kind": "authority",
+        "consumer": "Google social sign-in",
+        "source_ref": "api/social_credentials.go:16",
+        "required": false,
+        "reason": "Optional; only needed to offer 'Sign in with Google'. Custody binding: logical_id=vrooli/landing-page-business-suite, field=google-client-id; scope=oauth:social:google; caller resolves from credential authority with active-version metadata. Until provisioned, Google sign-in is hidden and email/passkey sign-in is unaffected. Rotate through candidate activation; callers fail closed on unavailable authority."
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "google-client-secret",
+        "kind": "authority",
+        "consumer": "Google social sign-in",
+        "source_ref": "api/social_credentials.go:16",
+        "required": false,
+        "reason": "Optional; only needed to offer 'Sign in with Google'. Custody binding: logical_id=vrooli/landing-page-business-suite, field=google-client-secret; scope=oauth:social:google; caller resolves from credential authority with active-version metadata. Until provisioned, Google sign-in is hidden and email/passkey sign-in is unaffected. Rotate through candidate activation; callers fail closed on unavailable authority."
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "github-client-id",
+        "kind": "authority",
+        "consumer": "GitHub social sign-in",
+        "source_ref": "api/social_credentials.go:16",
+        "required": false,
+        "reason": "Optional; only needed to offer 'Sign in with GitHub'. Custody binding: logical_id=vrooli/landing-page-business-suite, field=github-client-id; scope=oauth:social:github; caller resolves from credential authority with active-version metadata. Until provisioned, GitHub sign-in is hidden and email/passkey sign-in is unaffected. Rotate through candidate activation; callers fail closed on unavailable authority."
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "github-client-secret",
+        "kind": "authority",
+        "consumer": "GitHub social sign-in",
+        "source_ref": "api/social_credentials.go:16",
+        "required": false,
+        "reason": "Optional; only needed to offer 'Sign in with GitHub'. Custody binding: logical_id=vrooli/landing-page-business-suite, field=github-client-secret; scope=oauth:social:github; caller resolves from credential authority with active-version metadata. Until provisioned, GitHub sign-in is hidden and email/passkey sign-in is unaffected. Rotate through candidate activation; callers fail closed on unavailable authority."
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "x-client-id",
+        "kind": "authority",
+        "consumer": "X social sign-in",
+        "source_ref": "api/social_credentials.go:16",
+        "required": false,
+        "reason": "Optional; only needed to offer 'Sign in with X'. Custody binding: logical_id=vrooli/landing-page-business-suite, field=x-client-id; scope=oauth:social:x; caller resolves from credential authority with active-version metadata. Until provisioned, X sign-in is hidden and email/passkey sign-in is unaffected. Rotate through candidate activation; callers fail closed on unavailable authority."
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "x-client-secret",
+        "kind": "authority",
+        "consumer": "X social sign-in",
+        "source_ref": "api/social_credentials.go:16",
+        "required": false,
+        "reason": "Optional; only needed to offer 'Sign in with X'. Custody binding: logical_id=vrooli/landing-page-business-suite, field=x-client-secret; scope=oauth:social:x; caller resolves from credential authority with active-version metadata. Until provisioned, X sign-in is hidden and email/passkey sign-in is unaffected. Rotate through candidate activation; callers fail closed on unavailable authority."
       }
     ]
   },

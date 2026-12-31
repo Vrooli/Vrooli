@@ -23,6 +23,7 @@ vi.mock('../../../shared/api', async () => {
     listBusinessAccounts: vi.fn(),
     issueDesktopLink: vi.fn(),
     getSignInDeliveryStatus: vi.fn(),
+    listSocialProviders: vi.fn(),
   };
 });
 
@@ -57,6 +58,23 @@ describe('UserLogin', () => {
     getUserMe.mockResolvedValue({ user: signedIn.user });
     requestMagicLink.mockResolvedValue({ message: 'sent', expires_at: '2030-01-01T00:15:00Z' });
     getSignInDeliveryStatus.mockResolvedValue({ status: 'pending', reasonClass: '', expiresAt: undefined } as any);
+    vi.mocked(api.listSocialProviders).mockResolvedValue([]);
+  });
+
+  it('offers a configured social provider and explains an unfinished callback', async () => {
+    vi.mocked(api.listSocialProviders).mockResolvedValue([{ key: 'google', display_name: 'Google', configured: true }]);
+    renderLogin('/auth/login?social_error=not_linked');
+    const link = await screen.findByTestId('social-google');
+    expect(link).toHaveAttribute('href', expect.stringContaining('/auth/social/google/start'));
+    expect(link).toHaveTextContent('Continue with Google');
+    expect(screen.getByTestId('social-error')).toHaveTextContent('not linked to a site account');
+  });
+
+  it('shows no social option when no provider is configured', async () => {
+    vi.mocked(api.listSocialProviders).mockResolvedValue([]);
+    renderLogin();
+    await screen.findByTestId('email-input');
+    expect(screen.queryByTestId('social-google')).toBeNull();
   });
 
   it('rejects blank and malformed addresses at the shared validation boundary', () => {

@@ -40,6 +40,7 @@ import (
 	passkeyhttp "landing-page-business-suite-api/handlers/passkeys"
 	pricinghandler "landing-page-business-suite-api/handlers/pricing"
 	seohttp "landing-page-business-suite-api/handlers/seo"
+	socialsignin "landing-page-business-suite-api/handlers/socialsignin"
 	variantspacehttp "landing-page-business-suite-api/handlers/variant_space"
 	authadmin "landing-page-business-suite-api/internal/administration"
 	"landing-page-business-suite-api/internal/bridgeadmin"
@@ -455,6 +456,52 @@ func registerAuthRoutes(s *Server) {
 	// Protected auth endpoints (require user auth)
 	s.router.HandleFunc("/api/v1/auth/logout", s.requireUserAuth(adminhttp.LogoutUser(deps))).Methods("POST")
 	s.router.HandleFunc("/api/v1/auth/me", s.requireUserAuth(adminhttp.Me(deps))).Methods("GET")
+	registerSocialSignInRoutes(s)
+}
+
+// registerSocialSignInRoutes mounts the provider-agnostic social sign-in flow.
+// The flow is inert until an operator provisions a provider's client id and
+// secret in the credential authority; an unconfigured provider is never shown.
+func registerSocialSignInRoutes(s *Server) {
+	if s.socialSignIn == nil {
+		return
+	}
+	handler := socialsignin.NewHandler(socialsignin.Dependencies{
+		Social:        s.socialSignIn,
+		UserID:        getUserID,
+		UserEmail:     getUserEmail,
+		SessionID:     getSessionID,
+		ClientIP:      getClientIP,
+		UserAgent:     func(r *http.Request) string { return r.Header.Get("User-Agent") },
+		SecureCookies: isSecureCookiesEnabled,
+		PublicBaseURL: resolvePublicBaseURL,
+		ResolveBusinessAccount: func(ctx context.Context, userID, email, requestedID string) (string, error) {
+			account, err := s.businessAccounts.ResolveForUser(ctx, userID, email, requestedID)
+			if err != nil {
+				return "", err
+			}
+			return account.ID, nil
+		},
+		Now:              time.Now,
+		OptionalUserAuth: s.optionalUserAuth,
+		Throttle: func(next http.HandlerFunc) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) {
+				allowed, err := s.authThrottle.Allow(r.Context(), authadmin.ThrottleBucket("social-start-ip", getClientIP(r)), authadmin.ThrottleRule{Limit: 30, Window: 15 * time.Minute})
+				if err != nil {
+					writeJSONError(w, http.StatusServiceUnavailable, "sign-in is temporarily unavailable", ApiErrorTypeServerError)
+					return
+				}
+				if !allowed {
+					writeJSONError(w, http.StatusTooManyRequests, "too many sign-in attempts", ApiErrorTypeRateLimited)
+					return
+				}
+				next(w, r)
+			}
+		},
+	})
+	s.router.HandleFunc("/api/v1/auth/social/providers", handler.Providers).Methods("GET")
+	s.router.HandleFunc("/api/v1/auth/social/{provider}/start", handler.StartHandler()).Methods("GET", "POST")
+	s.router.HandleFunc("/api/v1/auth/social/{provider}/callback", handler.Callback).Methods("GET")
 }
 
 func registerAccountRoutes(s *Server) {

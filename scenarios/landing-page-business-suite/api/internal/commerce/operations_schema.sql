@@ -52,6 +52,28 @@ CREATE TABLE IF NOT EXISTS customer_provider_link_intents (
     expires_at TIMESTAMPTZ NOT NULL
 );
 
+-- One single-use OAuth attempt per browser round trip. The state key is stored
+-- only as a digest; the nonce and PKCE verifier are server-held and deleted on
+-- consumption. A link attempt carries the signed-in owner; a sign-in attempt
+-- carries none and resolves the subject to an existing linked customer.
+CREATE TABLE IF NOT EXISTS customer_provider_auth_attempts (
+    state_hash CHAR(64) PRIMARY KEY,
+    provider TEXT NOT NULL,
+    issuer TEXT NOT NULL,
+    audience TEXT NOT NULL,
+    nonce TEXT NOT NULL,
+    code_verifier TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    binding_hash CHAR(64) NOT NULL,
+    link_user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    link_session_id UUID REFERENCES user_sessions(id) ON DELETE CASCADE,
+    link_business_account_id TEXT,
+    return_path TEXT NOT NULL DEFAULT '',
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_customer_provider_auth_attempts_expiry ON customer_provider_auth_attempts(expires_at);
+
 CREATE TABLE IF NOT EXISTS native_auth_grants (code_hash CHAR(64) PRIMARY KEY, user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_challenge TEXT NOT NULL, redirect_uri TEXT NOT NULL, browser_binding_hash VARCHAR(255), sign_in_ip INET, sign_in_user_agent TEXT, authenticated_at TIMESTAMP NOT NULL, session_id UUID, expires_at TIMESTAMP NOT NULL, used_at TIMESTAMP, created_at TIMESTAMP NOT NULL DEFAULT NOW());
 CREATE INDEX IF NOT EXISTS idx_native_auth_grants_expiry ON native_auth_grants(expires_at, used_at);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id); CREATE INDEX IF NOT EXISTS idx_user_sessions_hash ON user_sessions(refresh_token_hash); CREATE INDEX IF NOT EXISTS idx_user_sessions_active ON user_sessions(user_id, revoked, expires_at);

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { Link, Navigate } from 'react-router-dom';
-import { beginPasskeyRegistration, completeAccountReauthentication, finishPasskeyRegistration, listAccountSessions, listPasskeys, renamePasskey, revokePasskey, type PasskeySummary, revokeAccountSession, revokeOtherAccountSessions, startAccountReauthentication, type AccountSession, type LinkedSignInProvider, removeProviderLink } from '../../shared/api';
+import { beginPasskeyRegistration, completeAccountReauthentication, finishPasskeyRegistration, listAccountSessions, listPasskeys, listSocialProviders, renamePasskey, revokePasskey, socialStartUrl, type PasskeySummary, revokeAccountSession, revokeOtherAccountSessions, startAccountReauthentication, type AccountSession, type LinkedSignInProvider, type SocialProvider, removeProviderLink } from '../../shared/api';
 import { credentialToJSON, isPasskeySupported, toCreationOptions, toRequestOptions } from '../user-auth/lib/webauthn';
+import { getBrowserBinding } from '../user-auth/lib/browserBinding';
 import { useUserAuth } from '../../app/providers/useUserAuth';
 import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import { Button } from '../../shared/ui/button';
@@ -32,11 +33,36 @@ export function AccountSecurity() {
 function providerLabel(provider: LinkedSignInProvider) {
   if (provider.issuer === 'https://accounts.google.com') return 'Google';
   if (provider.issuer === 'https://appleid.apple.com') return 'Apple';
+  if (provider.issuer === 'https://github.com') return 'GitHub';
+  if (provider.issuer === 'https://x.com') return 'X';
   return provider.issuer;
+}
+
+// The issuer each provider's linked subjects carry, so a configured provider
+// can be matched to an existing link.
+const providerIssuer: Record<string, string> = {
+  google: 'https://accounts.google.com',
+  github: 'https://github.com',
+  x: 'https://x.com',
+};
+
+function authMethodLabel(method: string): string {
+  if (method === 'email_code') return 'Email code';
+  if (method === 'email_link') return 'Email link';
+  if (method === 'passkey') return 'Passkey';
+  if (method === 'hosted_read') return 'Connected app';
+  if (method === 'hosted_connect') return 'Connected computer';
+  if (method.startsWith('provider:')) {
+    const key = method.slice('provider:'.length);
+    return `${key.charAt(0).toUpperCase()}${key.slice(1)} sign-in`;
+  }
+  return 'Other sign-in';
 }
 
 function SecuritySettings() {
   const [providers, setProviders] = useState<LinkedSignInProvider[]>([]);
+  const [socialProviders, setSocialProviders] = useState<SocialProvider[]>([]);
+  const [pendingConnect, setPendingConnect] = useState<SocialProvider | null>(null);
   const [removing, setRemoving] = useState<LinkedSignInProvider | null>(null);
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [message, setMessage] = useState('');
@@ -48,6 +74,14 @@ function SecuritySettings() {
   useEffect(() => {
     let current = true;
     void listAccountSessions().then((response) => { if (current) { setSessions(response.sessions); setProviders(response.providers ?? []); } }).catch(() => { if (current) setMessage('We could not load your active sessions.'); });
+    return () => { current = false; };
+  }, []);
+
+  // Only providers the operator has configured are returned, so an unconfigured
+  // provider is never shown as a button that cannot work.
+  useEffect(() => {
+    let current = true;
+    void listSocialProviders().then((available) => { if (current) setSocialProviders(available); }).catch(() => {});
     return () => { current = false; };
   }, []);
 
@@ -81,6 +115,7 @@ function SecuritySettings() {
   const closeVerification = () => {
     setVerification(null);
     setRemoving(null);
+    setPendingConnect(null);
     setCode('');
     setVerifyError('');
   };
@@ -98,6 +133,38 @@ function SecuritySettings() {
     } finally { setBusy(false); }
   };
 
+  // Start a provider link. The server asks for a fresh identity proof before it
+  // will attach a sign-in method, so a 403 opens the verification dialog and
+  // the connection resumes once the customer verifies.
+  const connect = async (provider: SocialProvider) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(socialStartUrl(provider.key, '/account/security'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Lpbs-Browser-Binding': getBrowserBinding() },
+      });
+      if (response.status === 403) {
+        setPendingConnect(provider);
+        await openReauthentication();
+        return;
+      }
+      if (!response.ok) {
+        setMessage('We could not start that connection. Please try again.');
+        return;
+      }
+      const data: { authorize_url?: string } = await response.json().catch(() => ({}));
+      if (typeof data.authorize_url === 'string' && data.authorize_url) {
+        window.location.assign(data.authorize_url);
+        return;
+      }
+      setMessage('We could not start that connection. Please try again.');
+    } catch {
+      setMessage('We could not start that connection. Please try again.');
+    } finally { setBusy(false); }
+  };
+
   const verify = async (method: 'email' | 'passkey') => {
     if (!verification || busy) return;
     setBusy(true);
@@ -110,6 +177,7 @@ function SecuritySettings() {
         return completeAccountReauthentication('', '', new TextEncoder().encode(JSON.stringify(credentialToJSON(credential))), verification.passkeyCeremonyId);
       };
       if (!(await complete()).reauthenticated) throw new Error('Verification was not confirmed');
+      const connecting = pendingConnect;
       closeVerification();
       if (removing) {
         try {
@@ -119,6 +187,8 @@ function SecuritySettings() {
         } catch {
           setMessage('We could not confirm the change. Reload this page to check your sign-in methods.');
         }
+      } else if (connecting) {
+        await connect(connecting);
       } else setMessage('Identity verified for the next few minutes.');
     } catch (error) {
       const limited = error instanceof ConnectError && error.code === Code.ResourceExhausted;
@@ -130,6 +200,8 @@ function SecuritySettings() {
     } finally { setBusy(false); }
   };
 
+  const connectable = socialProviders.filter(provider => !providers.some(linked => linked.issuer === providerIssuer[provider.key]));
+
   return (
     <SiteShell meta={META} width="narrow" signedIn>
       <Link className="account-back" to="/account">Your account</Link>
@@ -137,6 +209,16 @@ function SecuritySettings() {
       {message && <p role="status" className="account-say">{message}</p>}
       <div className="security">
         <PasskeySettings busy={busy} setBusy={setBusy} />
+        {connectable.length > 0 && <section aria-labelledby="connect-title" className="site-card">
+          <h2 id="connect-title">Add a sign-in method</h2>
+          <p>Connect an account you already use to sign in without waiting for a code.</p>
+          <ul>
+            {connectable.map(provider => <li key={provider.key}>
+              <div><strong>{provider.display_name}</strong></div>
+              <button type="button" className="button button-secondary" disabled={busy} aria-label={`Connect ${provider.display_name}`} onClick={() => { void connect(provider); }}>Connect</button>
+            </li>)}
+          </ul>
+        </section>}
         {providers.length > 0 && <section aria-labelledby="linked-title" className="site-card">
           <h2 id="linked-title">Linked sign-in methods</h2>
           <ul>
@@ -155,7 +237,7 @@ function SecuritySettings() {
             <li key={session.id}>
               <div>
                 <strong>{session.deviceLabel || 'Unknown device'}{session.current ? ' · This device' : ''}</strong>
-                <span>{session.ipHint && session.ipHint !== 'unknown' ? session.ipHint + ' · ' : ''}{session.authMethod === 'email_code' ? 'Email code' : session.authMethod === 'email_link' ? 'Email link' : session.authMethod === 'passkey' ? 'Passkey' : session.authMethod === 'hosted_read' ? 'Connected app' : session.authMethod === 'hosted_connect' ? 'Connected computer' : 'Other sign-in'}</span>
+                <span>{session.ipHint && session.ipHint !== 'unknown' ? session.ipHint + ' · ' : ''}{authMethodLabel(session.authMethod)}</span>
               </div>
               {!session.current && <button type="button" className="button button-secondary" onClick={() => void revoke(session)} disabled={busy}>Revoke</button>}
             </li>
@@ -171,14 +253,14 @@ function SecuritySettings() {
           open
           onClose={() => { if (!busy) closeVerification(); }}
           contentPadding="comfortable"
-          title={removing ? `Disconnect ${providerLabel(removing)}?` : 'Verify your identity'}
+          title={removing ? `Disconnect ${providerLabel(removing)}?` : pendingConnect ? `Connect ${pendingConnect.display_name}?` : 'Verify your identity'}
           initialFocusRef={codeInput}
           closeLabel="Close identity verification"
           size="sm"
           contentClassName="space-y-3"
         >
           {removing && <p>You can still sign in by email. Your subscription and credits won’t change.</p>}
-          <p>{removing ? 'Enter the six-digit code we emailed you to confirm disconnection.' : 'Check your sign-in email for a six-digit code. Enter it here to verify this session.'}</p>
+          <p>{removing ? 'Enter the six-digit code we emailed you to confirm disconnection.' : pendingConnect ? 'Enter the six-digit code we emailed you to confirm this connection.' : 'Check your sign-in email for a six-digit code. Enter it here to verify this session.'}</p>
           <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (code.length === 6) void verify('email'); }}>
             <label htmlFor="reauth-code">Verification code</label>
             <Input ref={codeInput} id="reauth-code" value={code} onChange={event => { setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6)); setVerifyError(''); }} readOnly={busy} inputMode="numeric" autoComplete="one-time-code" aria-describedby={verifyError ? 'reauth-error' : undefined} />

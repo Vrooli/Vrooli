@@ -23,7 +23,7 @@ const linkOwner = `WITH recent AS (` + recentSession + `
 // BeginProviderLink supersedes any unfinished link on this session. The
 // provider receives only the random nonce. The database holds its digest.
 func (s *Service) BeginProviderLink(ctx context.Context, userID, sessionID, accountID string, p ProviderTrust) (string, error) {
-	if s.linkNotice == nil || !p.configured() || accountID == "" {
+	if s.linkNotice == nil || !p.linkable() || accountID == "" {
 		return "", ErrSubjectUnavailable
 	}
 	now := s.now().UTC()
@@ -199,6 +199,23 @@ func (s *Service) ResolveVerifiedSubject(ctx context.Context, accountID string, 
     JOIN business_account_members m ON m.user_id=p.user_id::text
     JOIN business_accounts a ON a.id=m.business_account_id
     WHERE p.issuer=$1 AND p.subject=$2 AND m.business_account_id=$3`, id.issuer, id.subject, accountID).Scan(&user)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrSubjectUnavailable
+	}
+	return user, err
+}
+
+// ResolveVerifiedCustomer returns the verified customer that owns a subject.
+// It never provisions an account: an unlinked subject is refused so a provider
+// response cannot silently create or take over a customer.
+func (s *Service) ResolveVerifiedCustomer(ctx context.Context, id VerifiedSubject) (string, error) {
+	if !s.now().Before(id.expires) {
+		return "", ErrSubjectUnavailable
+	}
+	var user string
+	err := s.store.QueryRowContext(ctx, `SELECT p.user_id FROM customer_provider_subjects p
+    JOIN users u ON u.id=p.user_id AND u.email_verified
+    WHERE p.issuer=$1 AND p.subject=$2`, id.issuer, id.subject).Scan(&user)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrSubjectUnavailable
 	}

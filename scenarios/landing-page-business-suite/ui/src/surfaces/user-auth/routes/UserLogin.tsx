@@ -12,7 +12,11 @@ import {
   finishPasskeyAuthentication,
   beginPasskeyRegistration,
   finishPasskeyRegistration,
+  listSocialProviders,
+  socialStartUrl,
+  socialErrorMessage,
   type BusinessAccount,
+  type SocialProvider,
 } from '../../../shared/api';
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { useSiteIdentity } from '../../public-landing/site/useSiteIdentity';
@@ -81,6 +85,8 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   const cooldown = challenge ? Math.max(0, Math.ceil((challenge.resendAt - now) / 1000)) : 0;
   const expired = !!challenge && now >= challenge.expiresAt;
   const [accounts, setAccounts] = useState<BusinessAccount[]>([]);
+  const [socialProviders, setSocialProviders] = useState<SocialProvider[]>([]);
+  const socialError = socialErrorMessage(searchParams.get('social_error'));
   const [deliveryStatus, setDeliveryStatus] = useState('pending');
   const [choosingId, setChoosingId] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -162,6 +168,14 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- connectDesktop reads the same context and redirect.
   }, [context, flow, completeBrowserSignIn, redirectTo]);
+
+  // Social providers are optional. A provider the operator has not configured
+  // is not returned, so it is never shown as a dead-end button.
+  useEffect(() => {
+    let current = true;
+    void listSocialProviders().then((providers) => { if (current) setSocialProviders(providers); }).catch(() => {});
+    return () => { current = false; };
+  }, []);
 
   // A phone may suspend timers while the user opens their mail app.
   useEffect(() => {
@@ -558,6 +572,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
         )}
 
         {error && <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
+        {socialError && <p className="auth-alert" role="alert" data-testid="social-error"><AlertCircle aria-hidden="true" />{socialError}</p>}
         <div className="site-field auth-field" data-invalid={Boolean(emailError)}>
           <label htmlFor="email">Email address</label>
             <input
@@ -590,6 +605,17 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
           <button type="button" disabled={busy || passkeyBusy} className="button button-secondary auth-submit" onClick={() => { void signInWithPasskey(); }} data-testid="passkey-sign-in-button">
             {passkeyBusy ? <><span className="site-spinner" aria-hidden="true" />Checking passkey…</> : <><KeyRound aria-hidden="true" />Use a passkey</>}
           </button>
+        </>}
+
+        {socialProviders.length > 0 && <>
+          <p className="auth-or">or</p>
+          <div className="auth-social">
+            {socialProviders.map((provider) => (
+              <a key={provider.key} className="button button-secondary auth-submit" href={socialStartUrl(provider.key, nextPath)} data-testid={`social-${provider.key}`}>
+                Continue with {provider.display_name}
+              </a>
+            ))}
+          </div>
         </>}
 
         <p className="auth-fineprint">

@@ -92,3 +92,13 @@ dev: start
 verification-discovery: ## Compare the staged verification offer with the public guide and example reports
 	@node --test scripts/sync-verification-offer.test.mjs
 	@cd api && GOWORK=off go test -p 1 ./internal/verificationpages ./cmd/project-verification-sample -run '^Test(ServedVerificationExample|PublicVerificationSampleRejectsPrivateOrStaleBytes)$$' -count=1
+
+.PHONY: stripe-cutover stripe-cutover-dry-run stripe-cutover-test
+stripe-cutover-dry-run: ## Show exactly what the Stripe live cutover would change (no Stripe contact, no live mode)
+	@scripts/stripe-cutover.sh --dry-run
+
+stripe-cutover: ## Perform the Stripe live cutover and verify the rail (requires the three live credentials in the authority)
+	@scripts/stripe-cutover.sh --apply
+
+stripe-cutover-test: ## Run the Stripe cutover unit tests against a fake provider
+	@cd api && GOWORK=off go test ./internal/stripecutover/... -count=1

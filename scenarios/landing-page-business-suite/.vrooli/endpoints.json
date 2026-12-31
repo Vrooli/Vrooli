@@ -355,6 +355,14 @@
       "category": "admin"
     },
     {
+      "id": "post-api-v1-admin-remote-profiles-waitlist",
+      "path": "/api/v1/admin/remote-profiles/waitlist",
+      "method": "POST",
+      "summary": "POST /api/v1/admin/remote-profiles/waitlist",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "admin"
+    },
+    {
       "id": "delete-api-v1-admin-remote-profiles-id",
       "path": "/api/v1/admin/remote-profiles/{id}",
       "method": "DELETE",
@@ -755,6 +763,38 @@
       "category": "auth"
     },
     {
+      "id": "get-api-v1-auth-social-providers",
+      "path": "/api/v1/auth/social/providers",
+      "method": "GET",
+      "summary": "GET /api/v1/auth/social/providers",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
+      "id": "get-api-v1-auth-social-provider-callback",
+      "path": "/api/v1/auth/social/{provider}/callback",
+      "method": "GET",
+      "summary": "GET /api/v1/auth/social/{provider}/callback",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
+      "id": "get-api-v1-auth-social-provider-start",
+      "path": "/api/v1/auth/social/{provider}/start",
+      "method": "GET",
+      "summary": "GET /api/v1/auth/social/{provider}/start",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
+      "id": "post-api-v1-auth-social-provider-start",
+      "path": "/api/v1/auth/social/{provider}/start",
+      "method": "POST",
+      "summary": "POST /api/v1/auth/social/{provider}/start",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
       "id": "post-api-v1-auth-token",
       "path": "/api/v1/auth/token",
       "method": "POST",
@@ -1079,6 +1119,14 @@
       "path": "/landing_page_business_suite.v1.AccountService/GetEntitlements",
       "method": "POST",
       "summary": "POST /landing_page_business_suite.v1.AccountService/GetEntitlements",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "post-landing-page-business-suite-v1-accountservice-gethouseholdlicense",
+      "path": "/landing_page_business_suite.v1.AccountService/GetHouseholdLicense",
+      "method": "POST",
+      "summary": "POST /landing_page_business_suite.v1.AccountService/GetHouseholdLicense",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "system"
     },

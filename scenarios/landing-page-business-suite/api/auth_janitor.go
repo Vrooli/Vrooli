@@ -53,6 +53,9 @@ func (s *Server) startAuthJanitor() func() {
 				if s.accountSecurityService != nil {
 					purges = append(purges, purgeTask{"provider_link_intents", s.accountSecurityService.PurgeProviderLinks})
 				}
+				if s.socialSignIn != nil {
+					purges = append(purges, purgeTask{"provider_auth_attempts", s.socialSignIn.PurgeAttempts})
+				}
 				if s.nativeGrants != nil {
 					purges = append(purges,
 						purgeTask{"native_auth_grants", s.nativeGrants.PurgeExpired},

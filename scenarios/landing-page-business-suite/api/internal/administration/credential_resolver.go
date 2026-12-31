@@ -108,6 +108,12 @@ func AuthorityScopeForField(field string) string {
 		return "mail:transactional:send"
 	case "google-play-oauth-token":
 		return "google-play:receipt-verify"
+	case "google-client-id", "google-client-secret":
+		return "oauth:social:google"
+	case "github-client-id", "github-client-secret":
+		return "oauth:social:github"
+	case "x-client-id", "x-client-secret":
+		return "oauth:social:x"
 	case "sendgrid-webhook-public-key":
 		return "mail:transactional:webhook-verify"
 	case "session-secret", "session-secret-previous":

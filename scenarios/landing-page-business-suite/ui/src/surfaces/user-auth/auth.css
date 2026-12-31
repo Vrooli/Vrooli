@@ -42,6 +42,7 @@ html:has(.nx-door) { background: #0d1b30; }
 .nx-door .auth-submit { width: 100%; }
 .nx-door .auth-or { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; color: var(--muted); font-size: 15px; line-height: 1; }
 .nx-door .auth-or::before, .nx-door .auth-or::after { content: ""; height: 1px; background: var(--line); }
+.nx-door .auth-social { display: grid; gap: 8px; }
 .nx-door .auth-fineprint { font-size: 15px; line-height: 1.5; color: var(--muted); }
 .nx-door .auth-step > .auth-fineprint:last-child { margin-top: auto; padding-top: 24px; }
 .nx-door .auth-fineprint svg { display: inline-block; width: 16px; height: 16px; margin: -3px 6px 0 0; vertical-align: middle; }

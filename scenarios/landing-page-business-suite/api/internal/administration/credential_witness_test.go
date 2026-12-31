@@ -143,6 +143,12 @@ func TestCredentialBindingsAcrossCustodyCategoriesCarryVersionAndScope(t *testin
 		{"SESSION_SECRET", "signing:session-cookie"},
 		{"CONSUMER_AUTH_PRIVATE_KEY", "signing:consumer-token"},
 		{"LPBS_SERVICE_SECRET", "service:lpbs-bootstrap"},
+		{"google-client-id", "oauth:social:google"},
+		{"google-client-secret", "oauth:social:google"},
+		{"github-client-id", "oauth:social:github"},
+		{"github-client-secret", "oauth:social:github"},
+		{"x-client-id", "oauth:social:x"},
+		{"x-client-secret", "oauth:social:x"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.key, func(t *testing.T) {

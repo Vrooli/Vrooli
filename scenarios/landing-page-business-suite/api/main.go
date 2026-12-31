@@ -115,6 +115,7 @@ type Server struct {
 	nativeGrants               *nativegrants.Repository
 	userManagementService      *administration.UserManagementService
 	accountSecurityService     *accountsecurity.Service
+	socialSignIn               *accountsecurity.SocialSignIn
 	passkeyService             *passkeys.Service
 	passkeyChallenges          *passkeys.Repository
 	passkeyCredentials         *passkeys.Credentials
@@ -534,6 +535,14 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 	}
 	userManagementService := administration.NewUserManagementService(routedDB)
 	accountSecurityService := accountsecurity.NewService(accountsecurity.Options{LinkNotice: providerLinkNotice(emailService, resolvePublicBaseURL()), Store: routedDB, Auth: userAuthService, ReauthMaxAge: sessionConfig.ReauthMaxAge})
+	socialSignIn := accountsecurity.NewSocialSignIn(accountsecurity.SocialOptions{
+		Service:       accountSecurityService,
+		Auth:          userAuthService,
+		Store:         routedDB,
+		HTTP:          &http.Client{Timeout: 10 * time.Second},
+		Credentials:   socialCredentialResolver,
+		PublicBaseURL: resolvePublicBaseURL(),
+	})
 	passkeyConfig, err := passkeys.LoadConfig(resolvePublicBaseURL(), resolveConfig("EMAIL_FROM_NAME"), runtimeEnvironment() == "production" || runtimeEnvironment() == "prod")
 	if err != nil {
 		return nil, fmt.Errorf("initialize WebAuthn configuration: %w", err)
@@ -631,6 +640,7 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 		userAuthService:          userAuthService,
 		userManagementService:    userManagementService,
 		accountSecurityService:   accountSecurityService,
+		socialSignIn:             socialSignIn,
 		passkeyService:           passkeyService,
 		passkeyChallenges:        &passkeys.Repository{DB: routedDB},
 		passkeyCredentials:       newPasskeyCredentials(routedDB, emailService, resolvePublicBaseURL()),

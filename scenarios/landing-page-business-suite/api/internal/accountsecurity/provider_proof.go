@@ -18,10 +18,16 @@ type ProviderTrust struct {
 	Keys             map[string]*rsa.PublicKey
 }
 
-func (p ProviderTrust) configured() bool {
+func (p ProviderTrust) configured() bool { return p.linkable() && len(p.Keys) > 0 }
+
+// linkable reports whether a provider's issuer and audience are well formed
+// enough to begin a link. Keys are required to verify a proof, not to start
+// the browser round trip, so an OpenID provider need not have fetched its key
+// set yet and a userinfo provider never will.
+func (p ProviderTrust) linkable() bool {
 	u, err := url.Parse(p.Issuer)
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil &&
-		!strings.ContainsAny(p.Issuer, "?#") && len(p.Issuer) <= 1024 && strings.TrimSpace(p.ClientID) != "" && len(p.Keys) > 0
+		!strings.ContainsAny(p.Issuer, "?#") && len(p.Issuer) <= 1024 && strings.TrimSpace(p.ClientID) != ""
 }
 
 // Only a successfully verified ID token can construct a usable subject.
@@ -58,13 +64,8 @@ func (s *Service) VerifyProviderSubject(p ProviderTrust, raw, nonce string) (Ver
 	if err != nil || !token.Valid || claims.IssuedAt == nil || len(claims.Audience) != 1 ||
 		(claims.AuthorizedParty != "" && claims.AuthorizedParty != p.ClientID) ||
 		subtle.ConstantTimeCompare([]byte(claims.Nonce), []byte(nonce)) != 1 ||
-		len(claims.Subject) == 0 || len(claims.Subject) > 255 {
+		len(claims.Subject) == 0 || !validSubject(claims.Subject) {
 		return zero, ErrSubjectUnavailable
-	}
-	for _, b := range []byte(claims.Subject) {
-		if b < 0x21 || b > 0x7e {
-			return zero, ErrSubjectUnavailable
-		}
 	}
 	return VerifiedSubject{issuer: p.Issuer, subject: claims.Subject, audience: p.ClientID, nonceHash: sha256.Sum256([]byte(nonce)), expires: claims.ExpiresAt.Time}, nil
 }

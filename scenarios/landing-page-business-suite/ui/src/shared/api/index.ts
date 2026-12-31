@@ -24,6 +24,7 @@ export * from './adminReauthentication';
 export * from './emailReadiness';
 export * from './adminSecurityEvents';
 export * from './passkeys';
+export * from './socialSignIn';
 // Note: schemas are exported as a namespace to avoid name collisions with types.ts
 // Import schemas directly from './schemas' when needed for validation
 export * from './safeParse';

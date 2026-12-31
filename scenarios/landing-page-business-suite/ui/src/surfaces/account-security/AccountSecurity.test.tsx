@@ -7,7 +7,7 @@ import { expectNoA11yViolations } from '@vrooli/api-base/testing';
 import { AccountSecurity } from './AccountSecurity';
 
 const mocks = vi.hoisted(() => ({
-  removeProvider: vi.fn(), list: vi.fn(), listPasskeys: vi.fn(), revoke: vi.fn(), revokeOthers: vi.fn(), start: vi.fn(), complete: vi.fn(), renamePasskey: vi.fn(), revokePasskey: vi.fn(),
+  removeProvider: vi.fn(), list: vi.fn(), listPasskeys: vi.fn(), revoke: vi.fn(), revokeOthers: vi.fn(), start: vi.fn(), complete: vi.fn(), renamePasskey: vi.fn(), revokePasskey: vi.fn(), listSocial: vi.fn(),
 }));
 vi.mock('../../shared/api', () => ({
   removeProviderLink: mocks.removeProvider,
@@ -19,6 +19,8 @@ vi.mock('../../shared/api', () => ({
   completeAccountReauthentication: mocks.complete,
   renamePasskey: mocks.renamePasskey,
   revokePasskey: mocks.revokePasskey,
+  listSocialProviders: mocks.listSocial,
+  socialStartUrl: (key: string, next?: string) => `https://app.test/api/v1/auth/social/${key}/start${next ? `?next=${encodeURIComponent(next)}` : ''}`,
 }));
 // An authenticated session always carries its account identity.
 const signedIn = { isAuthenticated: true, isSessionLoading: false, user: { id: 'buyer-1', email: 'buyer@example.test', email_verified: true } };
@@ -35,8 +37,21 @@ describe('AccountSecurity', () => {
     mocks.revokeOthers.mockResolvedValue({ revokedCount: 1 });
     mocks.start.mockResolvedValue({});
     mocks.listPasskeys.mockResolvedValue({ passkeys: [] });
+    mocks.listSocial.mockResolvedValue([]);
   });
   afterEach(() => { cleanup(); });
+
+  it('offers a configured provider and asks for verification before linking', async () => {
+    mocks.list.mockResolvedValueOnce({ sessions: [], providers: [] });
+    mocks.listSocial.mockResolvedValueOnce([{ key: 'google', display_name: 'Google', configured: true }]);
+    const fetchMock = vi.fn().mockResolvedValue({ status: 403, ok: false, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithProviders(<AccountSecurity />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect Google' }));
+    expect(await screen.findByRole('dialog', { name: 'Connect Google?' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/auth/social/google/start'), expect.objectContaining({ method: 'POST' }));
+    vi.unstubAllGlobals();
+  });
 
   it('only disconnects the selected enrollment after email confirmation', async () => {
     mocks.list.mockResolvedValueOnce({ sessions: [], providers: [{ id: 'enrollment', issuer: 'https://accounts.google.com' }] });
