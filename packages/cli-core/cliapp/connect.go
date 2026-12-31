@@ -124,11 +124,12 @@ func (c *scenarioConnectHTTPClient) Do(req *http.Request) (*http.Response, error
 		return resp, err
 	}
 	// Owner-gated Connect calls must not dead-end an operator who can prove
-	// identity. A refusal the server could not decide (401 + step-up marker) on
-	// a request that presented no credential triggers one password step-up and a
-	// replay of the same body. A caller that already presented a credential is
-	// never prompted.
-	if resp.StatusCode == http.StatusUnauthorized && strings.TrimSpace(req.Header.Get("Authorization")) == "" &&
+	// identity. A refusal the server could not decide (401 + step-up marker)
+	// triggers one password step-up and a replay of the same body, even when the
+	// request carried a credential the server refused — the marker is the
+	// server's own statement that it could not verify an operator. A genuinely
+	// verified caller never receives the marker.
+	if resp.StatusCode == http.StatusUnauthorized &&
 		resp.Header.Get(cliutil.OwnerStepUpHeader) == cliutil.OwnerStepUpRequired && c.app.HTTPClient != nil {
 		token, stepErr := c.app.HTTPClient.StepUp(req.Context())
 		if stepErr != nil {
@@ -143,6 +144,11 @@ func (c *scenarioConnectHTTPClient) Do(req *http.Request) (*http.Response, error
 					retry.Body = body
 				}
 			}
+			// The human proof is the password-derived credential, not the shell
+			// it was typed in: drop ambient agent provenance so a human
+			// credential is never carried behind agent attribution.
+			retry.Header.Del(cliutil.HeaderAgentIdentityToken)
+			retry.Header.Del(cliutil.HeaderAgentOperationToken)
 			retry.Header.Set("Authorization", "Bearer "+token)
 			resp, err = client.Do(retry)
 		}

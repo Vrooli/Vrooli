@@ -23,18 +23,22 @@ class BrandingScanResponse(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., status: _Optional[str] = ..., findings: _Optional[_Iterable[_Union[BrandingFinding, _Mapping]]] = ..., summary: _Optional[_Union[BrandingScanSummary, _Mapping]] = ..., assessment: _Optional[_Union[_maturity_pb2.MaturityAssessment, _Mapping]] = ...) -> None: ...
 
 class BrandingScanSummary(_message.Message):
-    __slots__ = ("total_findings", "autofixable", "errors", "warnings", "infos")
+    __slots__ = ("total_findings", "autofixable", "errors", "warnings", "infos", "checked", "skipped")
     TOTAL_FINDINGS_FIELD_NUMBER: _ClassVar[int]
     AUTOFIXABLE_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
     INFOS_FIELD_NUMBER: _ClassVar[int]
+    CHECKED_FIELD_NUMBER: _ClassVar[int]
+    SKIPPED_FIELD_NUMBER: _ClassVar[int]
     total_findings: int
     autofixable: int
     errors: int
     warnings: int
     infos: int
-    def __init__(self, total_findings: _Optional[int] = ..., autofixable: _Optional[int] = ..., errors: _Optional[int] = ..., warnings: _Optional[int] = ..., infos: _Optional[int] = ...) -> None: ...
+    checked: int
+    skipped: int
+    def __init__(self, total_findings: _Optional[int] = ..., autofixable: _Optional[int] = ..., errors: _Optional[int] = ..., warnings: _Optional[int] = ..., infos: _Optional[int] = ..., checked: _Optional[int] = ..., skipped: _Optional[int] = ...) -> None: ...
 
 class BrandingFinding(_message.Message):
     __slots__ = ("id", "rule_id", "scenario", "file_path", "severity", "title", "description", "evidence", "why_it_matters", "recommended_remediation", "autofix_available")

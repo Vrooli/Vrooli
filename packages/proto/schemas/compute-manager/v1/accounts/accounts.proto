@@ -57,10 +57,17 @@ message Account {
   string problem = 15;
   // Set while this provider has never been used for real, in one sentence.
   string unproven = 16;
+  // False when this provider is listed but has no adapter yet, so it cannot be
+  // connected until one is built.
+  bool implemented = 17;
+  // Set on the one provider a bare setup connects.
+  bool recommended = 18;
 }
 
 message ListAccountsRequest {}
-message ListAccountsResponse { repeated Account accounts = 1; }
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+}
 
 // Starts or raises a connection. The key is entered through the credential
 // authority's own prompt and never passes through this call.
@@ -75,7 +82,9 @@ message ConnectResponse {
 }
 
 // Tests the key and says what is there. Changes nothing at the provider.
-message CheckAccountRequest { string provider_id = 1; }
+message CheckAccountRequest {
+  string provider_id = 1;
+}
 message FoundComputer {
   string computer_id = 1;
   string name = 2;
@@ -88,36 +97,56 @@ message CheckAccountResponse {
   repeated FoundComputer found = 2;
 }
 
-message ReviewDisconnectRequest { string provider_id = 1; }
+message ReviewDisconnectRequest {
+  string provider_id = 1;
+}
 message ReviewDisconnectResponse {
   repeated vrooli.compute_manager.v1.rental.Consequence consequences = 1;
   // Set when something rented there would be left with nothing to end it.
   string blocked_reason = 2;
 }
-message DisconnectRequest { string provider_id = 1; }
-message DisconnectResponse { Account account = 1; }
+message DisconnectRequest {
+  string provider_id = 1;
+}
+message DisconnectResponse {
+  Account account = 1;
+}
 
 message SetRegionRequest {
   string provider_id = 1;
   string region = 2;
 }
-message SetRegionResponse { Account account = 1; }
+message SetRegionResponse {
+  Account account = 1;
+}
 
 message SpendingLimit {
   // Absent until a person sets one. Nothing is rented before that.
   vrooli.compute_manager.v1.shared.Money monthly = 1;
-  // Spent and promised this month, on every connected account.
+  // Spent and promised this month by this manager: what the ceiling gates.
   vrooli.compute_manager.v1.shared.Money due = 2;
   vrooli.compute_manager.v1.shared.Money over_by = 3;
   google.protobuf.Timestamp month_ends_at = 4;
   vrooli.compute_manager.v1.shared.Money suggested = 5;
   // Names of what costs money at an amount nobody knows. due is without them.
   repeated string without_price = 6;
+  // What the whole connected account costs this month, including what this
+  // manager did not start. It is reported and never counted against the
+  // ceiling, because a person's own servers are not the manager's to hold back.
+  vrooli.compute_manager.v1.shared.Money account_total = 7;
+  // The amount each agent may spend in a week when the owner gives none.
+  vrooli.compute_manager.v1.shared.Money suggested_weekly = 8;
 }
 message GetLimitRequest {}
-message GetLimitResponse { SpendingLimit limit = 1; }
-message SetLimitRequest { vrooli.compute_manager.v1.shared.Money monthly = 1; }
-message SetLimitResponse { SpendingLimit limit = 1; }
+message GetLimitResponse {
+  SpendingLimit limit = 1;
+}
+message SetLimitRequest {
+  vrooli.compute_manager.v1.shared.Money monthly = 1;
+}
+message SetLimitResponse {
+  SpendingLimit limit = 1;
+}
 
 // An agent's allowance. Treasury owns the authority, this shows it.
 message AgentAllowance {
@@ -142,7 +171,9 @@ message SetAgentAllowanceRequest {
   vrooli.compute_manager.v1.shared.Money weekly = 3;
   vrooli.compute_manager.v1.shared.Money ask_above = 4;
 }
-message SetAgentAllowanceResponse { AgentAllowance allowance = 1; }
+message SetAgentAllowanceResponse {
+  AgentAllowance allowance = 1;
+}
 
 service AccountsService {
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);

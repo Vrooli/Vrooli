@@ -25,7 +25,9 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/brand-manage
 
 message BrandingScanResponse {
   string scenario = 1;
-  // "passed" when no findings, otherwise "issues_found".
+  // "skipped" when every question was set aside or inapplicable,
+  // "issues_found" for any finding, "partial" for a mix of clear and
+  // skipped questions, and "passed" only when every check cleared.
   string status = 2;
   repeated BrandingFinding findings = 3;
   BrandingScanSummary summary = 4;
@@ -40,6 +42,9 @@ message BrandingScanSummary {
   int32 errors = 3;
   int32 warnings = 4;
   int32 infos = 5;
+  // Checked includes both clear questions and questions with findings.
+  int32 checked = 6;
+  int32 skipped = 7;
 }
 
 message BrandingFinding {

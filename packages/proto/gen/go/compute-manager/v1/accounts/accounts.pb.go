@@ -233,7 +233,12 @@ type Account struct {
 	// What is wrong with the key, in one sentence. Empty when it works.
 	Problem string `protobuf:"bytes,15,opt,name=problem,proto3" json:"problem,omitempty"`
 	// Set while this provider has never been used for real, in one sentence.
-	Unproven      string `protobuf:"bytes,16,opt,name=unproven,proto3" json:"unproven,omitempty"`
+	Unproven string `protobuf:"bytes,16,opt,name=unproven,proto3" json:"unproven,omitempty"`
+	// False when this provider is listed but has no adapter yet, so it cannot be
+	// connected until one is built.
+	Implemented bool `protobuf:"varint,17,opt,name=implemented,proto3" json:"implemented,omitempty"`
+	// Set on the one provider a bare setup connects.
+	Recommended   bool `protobuf:"varint,18,opt,name=recommended,proto3" json:"recommended,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -378,6 +383,20 @@ func (x *Account) GetUnproven() string {
 		return x.Unproven
 	}
 	return ""
+}
+
+func (x *Account) GetImplemented() bool {
+	if x != nil {
+		return x.Implemented
+	}
+	return false
+}
+
+func (x *Account) GetRecommended() bool {
+	if x != nil {
+		return x.Recommended
+	}
+	return false
 }
 
 type ListAccountsRequest struct {
@@ -1025,15 +1044,21 @@ type SpendingLimit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent until a person sets one. Nothing is rented before that.
 	Monthly *shared.Money `protobuf:"bytes,1,opt,name=monthly,proto3" json:"monthly,omitempty"`
-	// Spent and promised this month, on every connected account.
+	// Spent and promised this month by this manager: what the ceiling gates.
 	Due         *shared.Money          `protobuf:"bytes,2,opt,name=due,proto3" json:"due,omitempty"`
 	OverBy      *shared.Money          `protobuf:"bytes,3,opt,name=over_by,json=overBy,proto3" json:"over_by,omitempty"`
 	MonthEndsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=month_ends_at,json=monthEndsAt,proto3" json:"month_ends_at,omitempty"`
 	Suggested   *shared.Money          `protobuf:"bytes,5,opt,name=suggested,proto3" json:"suggested,omitempty"`
 	// Names of what costs money at an amount nobody knows. due is without them.
-	WithoutPrice  []string `protobuf:"bytes,6,rep,name=without_price,json=withoutPrice,proto3" json:"without_price,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	WithoutPrice []string `protobuf:"bytes,6,rep,name=without_price,json=withoutPrice,proto3" json:"without_price,omitempty"`
+	// What the whole connected account costs this month, including what this
+	// manager did not start. It is reported and never counted against the
+	// ceiling, because a person's own servers are not the manager's to hold back.
+	AccountTotal *shared.Money `protobuf:"bytes,7,opt,name=account_total,json=accountTotal,proto3" json:"account_total,omitempty"`
+	// The amount each agent may spend in a week when the owner gives none.
+	SuggestedWeekly *shared.Money `protobuf:"bytes,8,opt,name=suggested_weekly,json=suggestedWeekly,proto3" json:"suggested_weekly,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SpendingLimit) Reset() {
@@ -1104,6 +1129,20 @@ func (x *SpendingLimit) GetSuggested() *shared.Money {
 func (x *SpendingLimit) GetWithoutPrice() []string {
 	if x != nil {
 		return x.WithoutPrice
+	}
+	return nil
+}
+
+func (x *SpendingLimit) GetAccountTotal() *shared.Money {
+	if x != nil {
+		return x.AccountTotal
+	}
+	return nil
+}
+
+func (x *SpendingLimit) GetSuggestedWeekly() *shared.Money {
+	if x != nil {
+		return x.SuggestedWeekly
 	}
 	return nil
 }
@@ -1584,7 +1623,7 @@ const file_compute_manager_v1_accounts_accounts_proto_rawDesc = "" +
 	"\x05state\x18\x05 \x01(\tR\x05state\",\n" +
 	"\x06Region\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xf4\x05\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xb8\x06\n" +
 	"\aAccount\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12#\n" +
@@ -1609,7 +1648,9 @@ const file_compute_manager_v1_accounts_accounts_proto_rawDesc = "" +
 	"consoleUrl\x12!\n" +
 	"\fhas_graphics\x18\x0e \x01(\bR\vhasGraphics\x12\x18\n" +
 	"\aproblem\x18\x0f \x01(\tR\aproblem\x12\x1a\n" +
-	"\bunproven\x18\x10 \x01(\tR\bunproven\"\x15\n" +
+	"\bunproven\x18\x10 \x01(\tR\bunproven\x12 \n" +
+	"\vimplemented\x18\x11 \x01(\bR\vimplemented\x12 \n" +
+	"\vrecommended\x18\x12 \x01(\bR\vrecommended\"\x15\n" +
 	"\x13ListAccountsRequest\"_\n" +
 	"\x14ListAccountsResponse\x12G\n" +
 	"\baccounts\x18\x01 \x03(\v2+.vrooli.compute_manager.v1.accounts.AccountR\baccounts\"\x81\x01\n" +
@@ -1651,14 +1692,16 @@ const file_compute_manager_v1_accounts_accounts_proto_rawDesc = "" +
 	"providerId\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\"Z\n" +
 	"\x11SetRegionResponse\x12E\n" +
-	"\aaccount\x18\x01 \x01(\v2+.vrooli.compute_manager.v1.accounts.AccountR\aaccount\"\xfb\x02\n" +
+	"\aaccount\x18\x01 \x01(\v2+.vrooli.compute_manager.v1.accounts.AccountR\aaccount\"\x9d\x04\n" +
 	"\rSpendingLimit\x12A\n" +
 	"\amonthly\x18\x01 \x01(\v2'.vrooli.compute_manager.v1.shared.MoneyR\amonthly\x129\n" +
 	"\x03due\x18\x02 \x01(\v2'.vrooli.compute_manager.v1.shared.MoneyR\x03due\x12@\n" +
 	"\aover_by\x18\x03 \x01(\v2'.vrooli.compute_manager.v1.shared.MoneyR\x06overBy\x12>\n" +
 	"\rmonth_ends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vmonthEndsAt\x12E\n" +
 	"\tsuggested\x18\x05 \x01(\v2'.vrooli.compute_manager.v1.shared.MoneyR\tsuggested\x12#\n" +
-	"\rwithout_price\x18\x06 \x03(\tR\fwithoutPrice\"\x11\n" +
+	"\rwithout_price\x18\x06 \x03(\tR\fwithoutPrice\x12L\n" +
+	"\raccount_total\x18\a \x01(\v2'.vrooli.compute_manager.v1.shared.MoneyR\faccountTotal\x12R\n" +
+	"\x10suggested_weekly\x18\b \x01(\v2'.vrooli.compute_manager.v1.shared.MoneyR\x0fsuggestedWeekly\"\x11\n" +
 	"\x0fGetLimitRequest\"[\n" +
 	"\x10GetLimitResponse\x12G\n" +
 	"\x05limit\x18\x01 \x01(\v21.vrooli.compute_manager.v1.accounts.SpendingLimitR\x05limit\"T\n" +
@@ -1774,41 +1817,43 @@ var file_compute_manager_v1_accounts_accounts_proto_depIdxs = []int32{
 	28, // 17: vrooli.compute_manager.v1.accounts.SpendingLimit.over_by:type_name -> vrooli.compute_manager.v1.shared.Money
 	27, // 18: vrooli.compute_manager.v1.accounts.SpendingLimit.month_ends_at:type_name -> google.protobuf.Timestamp
 	28, // 19: vrooli.compute_manager.v1.accounts.SpendingLimit.suggested:type_name -> vrooli.compute_manager.v1.shared.Money
-	17, // 20: vrooli.compute_manager.v1.accounts.GetLimitResponse.limit:type_name -> vrooli.compute_manager.v1.accounts.SpendingLimit
-	28, // 21: vrooli.compute_manager.v1.accounts.SetLimitRequest.monthly:type_name -> vrooli.compute_manager.v1.shared.Money
-	17, // 22: vrooli.compute_manager.v1.accounts.SetLimitResponse.limit:type_name -> vrooli.compute_manager.v1.accounts.SpendingLimit
-	28, // 23: vrooli.compute_manager.v1.accounts.AgentAllowance.weekly:type_name -> vrooli.compute_manager.v1.shared.Money
-	28, // 24: vrooli.compute_manager.v1.accounts.AgentAllowance.spent_this_week:type_name -> vrooli.compute_manager.v1.shared.Money
-	28, // 25: vrooli.compute_manager.v1.accounts.AgentAllowance.ask_above:type_name -> vrooli.compute_manager.v1.shared.Money
-	22, // 26: vrooli.compute_manager.v1.accounts.ListAgentAllowancesResponse.allowances:type_name -> vrooli.compute_manager.v1.accounts.AgentAllowance
-	28, // 27: vrooli.compute_manager.v1.accounts.SetAgentAllowanceRequest.weekly:type_name -> vrooli.compute_manager.v1.shared.Money
-	28, // 28: vrooli.compute_manager.v1.accounts.SetAgentAllowanceRequest.ask_above:type_name -> vrooli.compute_manager.v1.shared.Money
-	22, // 29: vrooli.compute_manager.v1.accounts.SetAgentAllowanceResponse.allowance:type_name -> vrooli.compute_manager.v1.accounts.AgentAllowance
-	4,  // 30: vrooli.compute_manager.v1.accounts.AccountsService.ListAccounts:input_type -> vrooli.compute_manager.v1.accounts.ListAccountsRequest
-	6,  // 31: vrooli.compute_manager.v1.accounts.AccountsService.Connect:input_type -> vrooli.compute_manager.v1.accounts.ConnectRequest
-	8,  // 32: vrooli.compute_manager.v1.accounts.AccountsService.CheckAccount:input_type -> vrooli.compute_manager.v1.accounts.CheckAccountRequest
-	11, // 33: vrooli.compute_manager.v1.accounts.AccountsService.ReviewDisconnect:input_type -> vrooli.compute_manager.v1.accounts.ReviewDisconnectRequest
-	13, // 34: vrooli.compute_manager.v1.accounts.AccountsService.Disconnect:input_type -> vrooli.compute_manager.v1.accounts.DisconnectRequest
-	15, // 35: vrooli.compute_manager.v1.accounts.AccountsService.SetRegion:input_type -> vrooli.compute_manager.v1.accounts.SetRegionRequest
-	18, // 36: vrooli.compute_manager.v1.accounts.AccountsService.GetLimit:input_type -> vrooli.compute_manager.v1.accounts.GetLimitRequest
-	20, // 37: vrooli.compute_manager.v1.accounts.AccountsService.SetLimit:input_type -> vrooli.compute_manager.v1.accounts.SetLimitRequest
-	23, // 38: vrooli.compute_manager.v1.accounts.AccountsService.ListAgentAllowances:input_type -> vrooli.compute_manager.v1.accounts.ListAgentAllowancesRequest
-	25, // 39: vrooli.compute_manager.v1.accounts.AccountsService.SetAgentAllowance:input_type -> vrooli.compute_manager.v1.accounts.SetAgentAllowanceRequest
-	5,  // 40: vrooli.compute_manager.v1.accounts.AccountsService.ListAccounts:output_type -> vrooli.compute_manager.v1.accounts.ListAccountsResponse
-	7,  // 41: vrooli.compute_manager.v1.accounts.AccountsService.Connect:output_type -> vrooli.compute_manager.v1.accounts.ConnectResponse
-	10, // 42: vrooli.compute_manager.v1.accounts.AccountsService.CheckAccount:output_type -> vrooli.compute_manager.v1.accounts.CheckAccountResponse
-	12, // 43: vrooli.compute_manager.v1.accounts.AccountsService.ReviewDisconnect:output_type -> vrooli.compute_manager.v1.accounts.ReviewDisconnectResponse
-	14, // 44: vrooli.compute_manager.v1.accounts.AccountsService.Disconnect:output_type -> vrooli.compute_manager.v1.accounts.DisconnectResponse
-	16, // 45: vrooli.compute_manager.v1.accounts.AccountsService.SetRegion:output_type -> vrooli.compute_manager.v1.accounts.SetRegionResponse
-	19, // 46: vrooli.compute_manager.v1.accounts.AccountsService.GetLimit:output_type -> vrooli.compute_manager.v1.accounts.GetLimitResponse
-	21, // 47: vrooli.compute_manager.v1.accounts.AccountsService.SetLimit:output_type -> vrooli.compute_manager.v1.accounts.SetLimitResponse
-	24, // 48: vrooli.compute_manager.v1.accounts.AccountsService.ListAgentAllowances:output_type -> vrooli.compute_manager.v1.accounts.ListAgentAllowancesResponse
-	26, // 49: vrooli.compute_manager.v1.accounts.AccountsService.SetAgentAllowance:output_type -> vrooli.compute_manager.v1.accounts.SetAgentAllowanceResponse
-	40, // [40:50] is the sub-list for method output_type
-	30, // [30:40] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	28, // 20: vrooli.compute_manager.v1.accounts.SpendingLimit.account_total:type_name -> vrooli.compute_manager.v1.shared.Money
+	28, // 21: vrooli.compute_manager.v1.accounts.SpendingLimit.suggested_weekly:type_name -> vrooli.compute_manager.v1.shared.Money
+	17, // 22: vrooli.compute_manager.v1.accounts.GetLimitResponse.limit:type_name -> vrooli.compute_manager.v1.accounts.SpendingLimit
+	28, // 23: vrooli.compute_manager.v1.accounts.SetLimitRequest.monthly:type_name -> vrooli.compute_manager.v1.shared.Money
+	17, // 24: vrooli.compute_manager.v1.accounts.SetLimitResponse.limit:type_name -> vrooli.compute_manager.v1.accounts.SpendingLimit
+	28, // 25: vrooli.compute_manager.v1.accounts.AgentAllowance.weekly:type_name -> vrooli.compute_manager.v1.shared.Money
+	28, // 26: vrooli.compute_manager.v1.accounts.AgentAllowance.spent_this_week:type_name -> vrooli.compute_manager.v1.shared.Money
+	28, // 27: vrooli.compute_manager.v1.accounts.AgentAllowance.ask_above:type_name -> vrooli.compute_manager.v1.shared.Money
+	22, // 28: vrooli.compute_manager.v1.accounts.ListAgentAllowancesResponse.allowances:type_name -> vrooli.compute_manager.v1.accounts.AgentAllowance
+	28, // 29: vrooli.compute_manager.v1.accounts.SetAgentAllowanceRequest.weekly:type_name -> vrooli.compute_manager.v1.shared.Money
+	28, // 30: vrooli.compute_manager.v1.accounts.SetAgentAllowanceRequest.ask_above:type_name -> vrooli.compute_manager.v1.shared.Money
+	22, // 31: vrooli.compute_manager.v1.accounts.SetAgentAllowanceResponse.allowance:type_name -> vrooli.compute_manager.v1.accounts.AgentAllowance
+	4,  // 32: vrooli.compute_manager.v1.accounts.AccountsService.ListAccounts:input_type -> vrooli.compute_manager.v1.accounts.ListAccountsRequest
+	6,  // 33: vrooli.compute_manager.v1.accounts.AccountsService.Connect:input_type -> vrooli.compute_manager.v1.accounts.ConnectRequest
+	8,  // 34: vrooli.compute_manager.v1.accounts.AccountsService.CheckAccount:input_type -> vrooli.compute_manager.v1.accounts.CheckAccountRequest
+	11, // 35: vrooli.compute_manager.v1.accounts.AccountsService.ReviewDisconnect:input_type -> vrooli.compute_manager.v1.accounts.ReviewDisconnectRequest
+	13, // 36: vrooli.compute_manager.v1.accounts.AccountsService.Disconnect:input_type -> vrooli.compute_manager.v1.accounts.DisconnectRequest
+	15, // 37: vrooli.compute_manager.v1.accounts.AccountsService.SetRegion:input_type -> vrooli.compute_manager.v1.accounts.SetRegionRequest
+	18, // 38: vrooli.compute_manager.v1.accounts.AccountsService.GetLimit:input_type -> vrooli.compute_manager.v1.accounts.GetLimitRequest
+	20, // 39: vrooli.compute_manager.v1.accounts.AccountsService.SetLimit:input_type -> vrooli.compute_manager.v1.accounts.SetLimitRequest
+	23, // 40: vrooli.compute_manager.v1.accounts.AccountsService.ListAgentAllowances:input_type -> vrooli.compute_manager.v1.accounts.ListAgentAllowancesRequest
+	25, // 41: vrooli.compute_manager.v1.accounts.AccountsService.SetAgentAllowance:input_type -> vrooli.compute_manager.v1.accounts.SetAgentAllowanceRequest
+	5,  // 42: vrooli.compute_manager.v1.accounts.AccountsService.ListAccounts:output_type -> vrooli.compute_manager.v1.accounts.ListAccountsResponse
+	7,  // 43: vrooli.compute_manager.v1.accounts.AccountsService.Connect:output_type -> vrooli.compute_manager.v1.accounts.ConnectResponse
+	10, // 44: vrooli.compute_manager.v1.accounts.AccountsService.CheckAccount:output_type -> vrooli.compute_manager.v1.accounts.CheckAccountResponse
+	12, // 45: vrooli.compute_manager.v1.accounts.AccountsService.ReviewDisconnect:output_type -> vrooli.compute_manager.v1.accounts.ReviewDisconnectResponse
+	14, // 46: vrooli.compute_manager.v1.accounts.AccountsService.Disconnect:output_type -> vrooli.compute_manager.v1.accounts.DisconnectResponse
+	16, // 47: vrooli.compute_manager.v1.accounts.AccountsService.SetRegion:output_type -> vrooli.compute_manager.v1.accounts.SetRegionResponse
+	19, // 48: vrooli.compute_manager.v1.accounts.AccountsService.GetLimit:output_type -> vrooli.compute_manager.v1.accounts.GetLimitResponse
+	21, // 49: vrooli.compute_manager.v1.accounts.AccountsService.SetLimit:output_type -> vrooli.compute_manager.v1.accounts.SetLimitResponse
+	24, // 50: vrooli.compute_manager.v1.accounts.AccountsService.ListAgentAllowances:output_type -> vrooli.compute_manager.v1.accounts.ListAgentAllowancesResponse
+	26, // 51: vrooli.compute_manager.v1.accounts.AccountsService.SetAgentAllowance:output_type -> vrooli.compute_manager.v1.accounts.SetAgentAllowanceResponse
+	42, // [42:52] is the sub-list for method output_type
+	32, // [32:42] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_compute_manager_v1_accounts_accounts_proto_init() }

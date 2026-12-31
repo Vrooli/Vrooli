@@ -76,6 +76,7 @@ func DescriptorsForScope(root string, scope Scope) ([]CredentialRef, error) {
 				Env:   descriptor.Env,
 				Label: descriptor.Label, Description: descriptor.Description, Placeholder: descriptor.Placeholder, ObtainURL: descriptor.ObtainURL,
 				Provisioning: descriptor.Provisioning, DerivedFrom: descriptor.DerivedFrom, Required: descriptor.Required,
+				Attention: descriptor.Attention,
 				Consumers: consumerProvenance,
 			}
 			if index, ok := byAddress[key]; ok {
@@ -83,13 +84,14 @@ func DescriptorsForScope(root string, scope Scope) ([]CredentialRef, error) {
 					return fmt.Errorf("credential %s: %w", key, err)
 				}
 				refs[index].Required = refs[index].Required || descriptor.Required
+				refs[index].Attention = firstNonEmpty(refs[index].Attention, descriptor.Attention)
 				refs[index].ConsumerRefs = appendUniqueStrings(refs[index].ConsumerRefs, consumerRefs...)
 				refs[index].MigrationDiagnostics = appendUniqueMigrationDiagnostics(refs[index].MigrationDiagnostics, migrationDiagnostics...)
 				refs[index].Provenance = append(refs[index].Provenance, provenance)
 				continue
 			}
 			byAddress[key] = len(refs)
-			refs = append(refs, CredentialRef{Version: descriptor.Version, Resource: resource, Env: descriptor.Env, LogicalID: descriptor.LogicalID, Field: descriptor.ResolvedField(), Owner: owner, SourceRef: sourceRef, Kind: descriptorKind(descriptor), Provider: descriptor.Provider, AppliesWhen: descriptor.AppliesWhen, Tiers: append([]string(nil), descriptor.Tiers...), RequirementGroup: descriptor.RequirementGroup, ConsumerRefs: consumerRefs, MigrationDiagnostics: migrationDiagnostics, CompanionSettings: append([]string(nil), descriptor.CompanionSettings...), CompanionCredentials: append([]string(nil), descriptor.CompanionCredentials...), AcquisitionRef: descriptor.AcquisitionRef, VerificationRef: descriptor.VerificationRef, RecoveryRef: descriptor.RecoveryRef, HelpRef: descriptor.HelpRef, EvidencePolicy: descriptor.EvidencePolicy, ProviderVersion: descriptor.ProviderVersion, Provenance: []CredentialProvenance{provenance}, Label: firstNonEmpty(descriptor.Label, descriptor.Description), Description: descriptor.Description, Placeholder: descriptor.Placeholder, ObtainURL: descriptor.ObtainURL, Provisioning: descriptor.Provisioning, DerivedFrom: descriptor.DerivedFrom, Required: descriptor.Required})
+			refs = append(refs, CredentialRef{Version: descriptor.Version, Resource: resource, Env: descriptor.Env, LogicalID: descriptor.LogicalID, Field: descriptor.ResolvedField(), Owner: owner, SourceRef: sourceRef, Kind: descriptorKind(descriptor), Provider: descriptor.Provider, AppliesWhen: descriptor.AppliesWhen, Tiers: append([]string(nil), descriptor.Tiers...), RequirementGroup: descriptor.RequirementGroup, ConsumerRefs: consumerRefs, MigrationDiagnostics: migrationDiagnostics, CompanionSettings: append([]string(nil), descriptor.CompanionSettings...), CompanionCredentials: append([]string(nil), descriptor.CompanionCredentials...), AcquisitionRef: descriptor.AcquisitionRef, VerificationRef: descriptor.VerificationRef, RecoveryRef: descriptor.RecoveryRef, HelpRef: descriptor.HelpRef, EvidencePolicy: descriptor.EvidencePolicy, ProviderVersion: descriptor.ProviderVersion, Provenance: []CredentialProvenance{provenance}, Label: firstNonEmpty(descriptor.Label, descriptor.Description), Description: descriptor.Description, Placeholder: descriptor.Placeholder, ObtainURL: descriptor.ObtainURL, Provisioning: descriptor.Provisioning, DerivedFrom: descriptor.DerivedFrom, Required: descriptor.Required, Attention: descriptor.Attention})
 		}
 		return nil
 	}
@@ -237,6 +239,7 @@ func validateSharedCredentialMetadata(existing, incoming CredentialProvenance) e
 		"requirement group": {existing.RequirementGroup, incoming.RequirementGroup}, "acquisition action": {existing.AcquisitionRef, incoming.AcquisitionRef},
 		"verification action": {existing.VerificationRef, incoming.VerificationRef}, "recovery action": {existing.RecoveryRef, incoming.RecoveryRef},
 		"evidence policy": {existing.EvidencePolicy, incoming.EvidencePolicy},
+		"attention":       {existing.Attention, incoming.Attention},
 	} {
 		left, right := values[0], values[1]
 		if left != "" && right != "" && left != right {

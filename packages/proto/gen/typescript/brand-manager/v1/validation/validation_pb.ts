@@ -13,7 +13,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file brand-manager/v1/validation/validation.proto.
  */
 export const file_brand_manager_v1_validation_validation: GenFile = /*@__PURE__*/
-  fileDesc("CixicmFuZC1tYW5hZ2VyL3YxL3ZhbGlkYXRpb24vdmFsaWRhdGlvbi5wcm90bxIidnJvb2xpLmJyYW5kX21hbmFnZXIudjEudmFsaWRhdGlvbiL8AQoUQnJhbmRpbmdTY2FuUmVzcG9uc2USEAoIc2NlbmFyaW8YASABKAkSDgoGc3RhdHVzGAIgASgJEkUKCGZpbmRpbmdzGAMgAygLMjMudnJvb2xpLmJyYW5kX21hbmFnZXIudjEudmFsaWRhdGlvbi5CcmFuZGluZ0ZpbmRpbmcSSAoHc3VtbWFyeRgEIAEoCzI3LnZyb29saS5icmFuZF9tYW5hZ2VyLnYxLnZhbGlkYXRpb24uQnJhbmRpbmdTY2FuU3VtbWFyeRIxCgphc3Nlc3NtZW50GAUgASgLMh0uY29tbW9uLnYxLk1hdHVyaXR5QXNzZXNzbWVudCJzChNCcmFuZGluZ1NjYW5TdW1tYXJ5EhYKDnRvdGFsX2ZpbmRpbmdzGAEgASgFEhMKC2F1dG9maXhhYmxlGAIgASgFEg4KBmVycm9ycxgDIAEoBRIQCgh3YXJuaW5ncxgEIAEoBRINCgVpbmZvcxgFIAEoBSKIAgoPQnJhbmRpbmdGaW5kaW5nEgoKAmlkGAEgASgJEg8KB3J1bGVfaWQYAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSEQoJZmlsZV9wYXRoGAQgASgJEhAKCHNldmVyaXR5GAUgASgJEg0KBXRpdGxlGAYgASgJEhMKC2Rlc2NyaXB0aW9uGAcgASgJEikKCGV2aWRlbmNlGAggASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIWCg53aHlfaXRfbWF0dGVycxgJIAEoCRIfChdyZWNvbW1lbmRlZF9yZW1lZGlhdGlvbhgKIAEoCRIZChFhdXRvZml4X2F2YWlsYWJsZRgLIAEoCEJaWlhnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2JyYW5kLW1hbmFnZXIvdjEvdmFsaWRhdGlvbjt2YWxpZGF0aW9uX3YxYgZwcm90bzM", [file_common_v1_maturity, file_google_protobuf_struct]);
+  fileDesc("CixicmFuZC1tYW5hZ2VyL3YxL3ZhbGlkYXRpb24vdmFsaWRhdGlvbi5wcm90bxIidnJvb2xpLmJyYW5kX21hbmFnZXIudjEudmFsaWRhdGlvbiL8AQoUQnJhbmRpbmdTY2FuUmVzcG9uc2USEAoIc2NlbmFyaW8YASABKAkSDgoGc3RhdHVzGAIgASgJEkUKCGZpbmRpbmdzGAMgAygLMjMudnJvb2xpLmJyYW5kX21hbmFnZXIudjEudmFsaWRhdGlvbi5CcmFuZGluZ0ZpbmRpbmcSSAoHc3VtbWFyeRgEIAEoCzI3LnZyb29saS5icmFuZF9tYW5hZ2VyLnYxLnZhbGlkYXRpb24uQnJhbmRpbmdTY2FuU3VtbWFyeRIxCgphc3Nlc3NtZW50GAUgASgLMh0uY29tbW9uLnYxLk1hdHVyaXR5QXNzZXNzbWVudCKVAQoTQnJhbmRpbmdTY2FuU3VtbWFyeRIWCg50b3RhbF9maW5kaW5ncxgBIAEoBRITCgthdXRvZml4YWJsZRgCIAEoBRIOCgZlcnJvcnMYAyABKAUSEAoId2FybmluZ3MYBCABKAUSDQoFaW5mb3MYBSABKAUSDwoHY2hlY2tlZBgGIAEoBRIPCgdza2lwcGVkGAcgASgFIogCCg9CcmFuZGluZ0ZpbmRpbmcSCgoCaWQYASABKAkSDwoHcnVsZV9pZBgCIAEoCRIQCghzY2VuYXJpbxgDIAEoCRIRCglmaWxlX3BhdGgYBCABKAkSEAoIc2V2ZXJpdHkYBSABKAkSDQoFdGl0bGUYBiABKAkSEwoLZGVzY3JpcHRpb24YByABKAkSKQoIZXZpZGVuY2UYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhYKDndoeV9pdF9tYXR0ZXJzGAkgASgJEh8KF3JlY29tbWVuZGVkX3JlbWVkaWF0aW9uGAogASgJEhkKEWF1dG9maXhfYXZhaWxhYmxlGAsgASgIQlpaWGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vYnJhbmQtbWFuYWdlci92MS92YWxpZGF0aW9uO3ZhbGlkYXRpb25fdjFiBnByb3RvMw", [file_common_v1_maturity, file_google_protobuf_struct]);
 
 /**
  * @generated from message vrooli.brand_manager.v1.validation.BrandingScanResponse
@@ -25,7 +25,9 @@ export type BrandingScanResponse = Message<"vrooli.brand_manager.v1.validation.B
   scenario: string;
 
   /**
-   * "passed" when no findings, otherwise "issues_found".
+   * "skipped" when every question was set aside or inapplicable,
+   * "issues_found" for any finding, "partial" for a mix of clear and
+   * skipped questions, and "passed" only when every check cleared.
    *
    * @generated from field: string status = 2;
    */
@@ -86,6 +88,18 @@ export type BrandingScanSummary = Message<"vrooli.brand_manager.v1.validation.Br
    * @generated from field: int32 infos = 5;
    */
   infos: number;
+
+  /**
+   * Checked includes both clear questions and questions with findings.
+   *
+   * @generated from field: int32 checked = 6;
+   */
+  checked: number;
+
+  /**
+   * @generated from field: int32 skipped = 7;
+   */
+  skipped: number;
 };
 
 /**

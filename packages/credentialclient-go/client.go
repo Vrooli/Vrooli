@@ -53,6 +53,10 @@ type CredentialRef struct {
 	Provisioning string `json:"provisioning,omitempty"`
 	DerivedFrom  string `json:"derived_from,omitempty"`
 	Required     bool   `json:"required"`
+	// Attention is an informational, operator-visible status flag carried from
+	// the declaration. It is display metadata only: no consumer rotates,
+	// purges, or deletes a credential because it is set.
+	Attention string `json:"attention,omitempty"`
 }
 
 type CredentialProvenance struct {
@@ -81,6 +85,7 @@ type CredentialProvenance struct {
 	Provisioning         string                         `json:"provisioning,omitempty"`
 	DerivedFrom          string                         `json:"derived_from,omitempty"`
 	Required             bool                           `json:"required"`
+	Attention            string                         `json:"attention,omitempty"`
 	Consumers            []CredentialConsumerProvenance `json:"consumers,omitempty"`
 }
 

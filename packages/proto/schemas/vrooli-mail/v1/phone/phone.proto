@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package vrooli.vrooli_mail.v1.phone;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/phone;phone_v1";
+
+// The phone channel is the second communications channel alongside email.
+// It carries inbound SMS/iMessage that a person's own phone received, so an
+// agent can obtain a verification code that was texted to that person.
+//
+// Credentials never live here. A PhoneAccount's binding_id is an opaque
+// pointer resolved by the owning credential store; provider identifiers grant
+// no authority on their own. Message bodies are captured text, never HTML,
+// and are untrusted. Verification codes are ephemeral: they are extracted on
+// demand, are never stored as account data, and are never a rotation target.
+message PhoneAccount {
+  string id = 1;
+  string provider = 2;
+  string provider_account_id = 3;
+  string binding_id = 4;
+  string display_name = 5;
+  string address = 6;
+  // ios | android | unknown. Records how inbound messages arrive for this
+  // account so setup guidance and diagnostics can be scoped correctly.
+  string platform = 7;
+}
+
+message PhoneMessage {
+  string account_id = 1;
+  string message_id = 2;
+  // imessage | sms | rcs | webhook-ios | webhook-android | reader.
+  string source = 3;
+  string sender = 4;
+  int64 received_unix_ms = 5;
+  // Captured message text. Untrusted; display as text only.
+  string body = 6;
+  int64 ingested_unix_ms = 7;
+  string platform = 8;
+}
+
+message ListPhoneAccountsRequest {}
+message ListPhoneAccountsResponse {
+  repeated PhoneAccount accounts = 1;
+}
+
+// Registration requires an independently verified owner; it records an opaque
+// binding pointer and never a credential value.
+message RegisterPhoneAccountRequest {
+  string provider = 1;
+  string address = 2;
+  string binding_id = 3;
+  string display_name = 4;
+  string platform = 5;
+}
+message RegisterPhoneAccountResponse {
+  PhoneAccount account = 1;
+}
+
+message ListPhoneMessagesRequest {
+  string account_id = 1;
+  int32 limit = 2;
+}
+message ListPhoneMessagesResponse {
+  repeated PhoneMessage messages = 1;
+}
+
+// WaitForPhoneCode scans recent captured phone messages for a verification
+// code under the separate phone-code permission. It returns only bounded code
+// metadata, never the full message body, and the code is never persisted.
+message WaitForPhoneCodeRequest {
+  string account_id = 1;
+  string sender_query = 2;
+  string purpose = 3;
+  int64 since_unix = 4;
+  int32 timeout_seconds = 5;
+  string exclude_code = 6;
+}
+message WaitForPhoneCodeResponse {
+  bool found = 1;
+  string account_id = 2;
+  string message_id = 3;
+  string code = 4;
+  string sender = 5;
+  int64 received_unix = 6;
+  string search_scope = 7;
+}
+
+message GetSetupStatusRequest {
+  string kind = 1;
+  string platform = 2;
+}
+
+// SetupStep.status is one of done | todo | blocked.
+message SetupStep {
+  string id = 1;
+  string status = 2;
+  string detail = 3;
+}
+message SetupStatus {
+  string platform = 1;
+  repeated SetupStep steps = 2;
+  bool messages_signed_in = 3;
+  bool forwarding_enabled = 4;
+  bool fda_granted = 5;
+  // Unix seconds of the most recent captured message; 0 when unknown.
+  int64 last_message_at = 6;
+  bool ready = 7;
+  // The channel kind this status describes (email | phone).
+  string kind = 8;
+}
+
+service PhoneService {
+  rpc ListPhoneAccounts(ListPhoneAccountsRequest) returns (ListPhoneAccountsResponse);
+  rpc RegisterPhoneAccount(RegisterPhoneAccountRequest) returns (RegisterPhoneAccountResponse);
+  rpc ListPhoneMessages(ListPhoneMessagesRequest) returns (ListPhoneMessagesResponse);
+  rpc WaitForPhoneCode(WaitForPhoneCodeRequest) returns (WaitForPhoneCodeResponse);
+  rpc GetSetupStatus(GetSetupStatusRequest) returns (SetupStatus);
+}

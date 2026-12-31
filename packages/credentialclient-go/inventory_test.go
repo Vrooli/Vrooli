@@ -65,6 +65,31 @@ func writeScopeFixture(t *testing.T) string {
 	return root
 }
 
+// A declared attention flag is display metadata: it reaches the inventory
+// unchanged, in both the merged reference and its provenance, and it never
+// changes how a value is delivered.
+func TestDeclaredAttentionFlagReachesTheInventory(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "scenarios", "flagged", ".vrooli", "service.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"service":{"name":"flagged","description":"Flagged"},"credentials":{"descriptors":[{"logical_id":"vrooli/flagged","field":"admin-password","label":"Flagged key","attention":"rotation-advised","provisioning":"operator","required":false}]}}`
+	if err := os.WriteFile(path, []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refs, err := DescriptorsForScope(root, Scope{Scenarios: []string{"flagged"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 1 || refs[0].Attention != "rotation-advised" {
+		t.Fatalf("attention not carried into the inventory: %+v", refs)
+	}
+	if len(refs[0].Provenance) != 1 || refs[0].Provenance[0].Attention != "rotation-advised" {
+		t.Fatalf("attention lost from the provenance: %+v", refs[0].Provenance)
+	}
+}
+
 func addressSet(refs []CredentialRef) []string {
 	addresses := make([]string, 0, len(refs))
 	for _, ref := range refs {

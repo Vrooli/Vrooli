@@ -31,6 +31,7 @@ import (
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/packages/desktop-component/offers"
 	listv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
@@ -220,6 +221,44 @@ func (a *Authority) SignStage(root, stage string, overwrite bool) (resourcedeplo
 	return envelope, nil
 }
 
+// SignChecksums authenticates the installer's SHA256SUMS with the release
+// authority key, writing SHA256SUMS.sig beside it. The signature is base64 of
+// the RSA-SHA256 signature over the manifest bytes, exactly as the release
+// packager emits it and as the shell and PowerShell bootstrap shims verify it
+// against install/vrooli-release.pub. The manifest is validated before signing,
+// and the signature is proven against the published anchor before it is left in
+// place, so a signature this authority publishes always verifies.
+func (a *Authority) SignChecksums(root, stage string, overwrite bool) (string, error) {
+	key, err := a.signingKey(root)
+	if err != nil {
+		return "", err
+	}
+	manifestPath := filepath.Join(stage, ChecksumManifestFile)
+	if _, err := releaseinstall.LoadManifest(manifestPath); err != nil {
+		return "", err
+	}
+	manifest, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return "", fmt.Errorf("read staged %s: %w", ChecksumManifestFile, err)
+	}
+	digest := sha256.Sum256(manifest)
+	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+	if err != nil {
+		return "", fmt.Errorf("sign %s: %w", ChecksumManifestFile, err)
+	}
+	signaturePath := filepath.Join(stage, ChecksumSignatureFile)
+	if err := writeStageFile(stage, ChecksumSignatureFile, []byte(base64.StdEncoding.EncodeToString(signature)), overwrite); err != nil {
+		return "", err
+	}
+	// The installer's own verifier must accept the signature against the public
+	// anchor; a signature that does not verify is removed rather than published.
+	if err := releaseinstall.VerifyManifestSignature(manifestPath, signaturePath, filepath.Join(root, publicPath)); err != nil {
+		_ = os.Remove(signaturePath)
+		return "", fmt.Errorf("signed %s does not verify against install/vrooli-release.pub: %w", ChecksumManifestFile, err)
+	}
+	return keyID(key), nil
+}
+
 // Stage files of a package and of the list of apps.
 const (
 	ComponentEntryFile   = "entry.json"
@@ -227,6 +266,15 @@ const (
 	ComponentSignedFile  = "entry.signed.json"
 	AppListFile          = "app-list.bin"
 	AppListSignedFile    = "app-list.signed.json"
+)
+
+// ChecksumManifestFile and ChecksumSignatureFile name the installer's checksum
+// manifest and its detached signature in a staged release. They are the same
+// assets the bootstrap shims fetch and verify, so the names are owned by the
+// installer and reused here.
+const (
+	ChecksumManifestFile  = releaseinstall.ManifestAsset
+	ChecksumSignatureFile = releaseinstall.SignatureAsset
 )
 
 // SignComponent validates the exact package before signing its canonical

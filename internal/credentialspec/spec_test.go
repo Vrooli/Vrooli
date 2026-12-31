@@ -252,6 +252,32 @@ func TestGeneratedProvisioningIsValidAndRejectsADerivedSource(t *testing.T) {
 	}
 }
 
+// [REQ] A credential may carry an informational status flag so a display
+// surface can tell the operator it deserves attention. The flag is declared
+// data with a fixed vocabulary, and it never instructs any component to act:
+// no rotation, purge or delete reads it.
+func TestAttentionIsAnInformationalDeclaredFlag(t *testing.T) {
+	declaration := Declaration{Descriptors: []Descriptor{
+		{LogicalID: "vrooli/legacy", Field: "admin-password", Attention: AttentionRotationAdvised},
+		{LogicalID: "vrooli/legacy", Field: "api-key", Attention: AttentionReview},
+		{LogicalID: "vrooli/legacy", Field: "token", Attention: AttentionDeprecated},
+		{LogicalID: "vrooli/plain", Field: "token"},
+	}}
+	if err := declaration.Validate("test"); err != nil {
+		t.Fatalf("declared attention flags rejected: %v", err)
+	}
+	if !declaration.Descriptors[0].NeedsAttention() {
+		t.Fatal("NeedsAttention() = false, want true for a declared flag")
+	}
+	if declaration.Descriptors[3].NeedsAttention() {
+		t.Fatal("NeedsAttention() = true, want false when no flag is declared")
+	}
+	invalid := Descriptor{LogicalID: "vrooli/test", Field: "token", Attention: "rotate-now"}
+	if err := (Declaration{Descriptors: []Descriptor{invalid}}).Validate("test"); err == nil {
+		t.Fatal("an unknown attention flag was accepted")
+	}
+}
+
 // OperatorSupplied is the one predicate every surface uses to decide whether to
 // prompt for a value and whether its absence is the operator's problem.
 func TestOperatorSuppliedSeparatesWhatAPersonCanProvide(t *testing.T) {

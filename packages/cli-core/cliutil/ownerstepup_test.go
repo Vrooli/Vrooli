@@ -96,22 +96,30 @@ func TestOwnerStepUpDoesNotPromptWhenTheCallerIsAlreadyAuthorized(t *testing.T) 
 	}
 }
 
-// TestOwnerStepUpDoesNotPromptAfterAPresentedCredentialIsRefused proves the
-// trigger is "no credential was presented", not "the server said 401": a
-// credential that the server refuses is not silently replaced by a prompt.
-func TestOwnerStepUpDoesNotPromptAfterAPresentedCredentialIsRefused(t *testing.T) {
+// TestOwnerStepUpPromptsAfterAPresentedCredentialIsRefused is the operator's
+// standing rule: when the server cannot verify the operator it says so with the
+// step-up marker, and the CLI asks for a password even when it presented a
+// credential the server refused. The password-derived owner credential then
+// supersedes the refused one, so the operator is never dead-ended.
+func TestOwnerStepUpPromptsAfterAPresentedCredentialIsRefused(t *testing.T) {
 	server := ownerGatedServer(t, "owner-credential")
 	client := ownerClient(server)
 	client.SetToken("stale-credential")
+	prompts := 0
 	client.SetOwnerStepUp(func(context.Context) (string, error) {
-		t.Fatal("step-up was asked even though the caller presented a credential")
-		return "", nil
+		prompts++
+		return "owner-credential", nil
 	})
 
-	_, err := client.Do(http.MethodPost, "/p.S/Op", nil, map[string]any{"x": 1})
-	var apiErr *APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("stale credential: err = %v, want 401 APIError", err)
+	body, err := client.Do(http.MethodPost, "/p.S/Op", nil, map[string]any{"x": 1})
+	if err != nil {
+		t.Fatalf("step-up after a refused credential failed: %v", err)
+	}
+	if !strings.Contains(string(body), "projected") {
+		t.Fatalf("unexpected body %q", body)
+	}
+	if prompts != 1 {
+		t.Fatalf("step-up prompts = %d, want exactly 1", prompts)
 	}
 }
 

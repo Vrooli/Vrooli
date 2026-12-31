@@ -107,6 +107,20 @@ var skippedDirs = map[string]struct{}{
 type FingerprintOptions struct {
 	RequireExistingTargets bool
 	RequireGoFiles         bool
+
+	// OnlyFiles, when it holds anything, keeps the fingerprint to these
+	// relative files.
+	//
+	// A computer that was given a source tree holds work of its own beside it:
+	// a generated file its setup made, a stale artifact from an older version,
+	// something somebody wrote there. The program it runs was not built from
+	// that work, so judging the program against everything in the folder would
+	// report a mismatch that is not one. The computer that sent the tree names
+	// the files it sent and only those count. The list does not have to be the
+	// fingerprint's input set exactly: files it names that the fingerprint
+	// would not read change nothing, so a sender cannot widen the check by
+	// listing more, and cannot hide a file it did send by listing less.
+	OnlyFiles []string
 }
 
 // FingerprintReport describes the source set that participated in a fingerprint

@@ -46,7 +46,7 @@ class Region(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ...) -> None: ...
 
 class Account(_message.Message):
-    __slots__ = ("provider_id", "provider_name", "permission", "key_state", "key_allows", "has_small_keys", "checked_at", "month_so_far", "computers", "region", "regions", "steps", "console_url", "has_graphics", "problem", "unproven")
+    __slots__ = ("provider_id", "provider_name", "permission", "key_state", "key_allows", "has_small_keys", "checked_at", "month_so_far", "computers", "region", "regions", "steps", "console_url", "has_graphics", "problem", "unproven", "implemented", "recommended")
     PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_NAME_FIELD_NUMBER: _ClassVar[int]
     PERMISSION_FIELD_NUMBER: _ClassVar[int]
@@ -63,6 +63,8 @@ class Account(_message.Message):
     HAS_GRAPHICS_FIELD_NUMBER: _ClassVar[int]
     PROBLEM_FIELD_NUMBER: _ClassVar[int]
     UNPROVEN_FIELD_NUMBER: _ClassVar[int]
+    IMPLEMENTED_FIELD_NUMBER: _ClassVar[int]
+    RECOMMENDED_FIELD_NUMBER: _ClassVar[int]
     provider_id: str
     provider_name: str
     permission: Permission
@@ -79,7 +81,9 @@ class Account(_message.Message):
     has_graphics: bool
     problem: str
     unproven: str
-    def __init__(self, provider_id: _Optional[str] = ..., provider_name: _Optional[str] = ..., permission: _Optional[_Union[Permission, str]] = ..., key_state: _Optional[str] = ..., key_allows: _Optional[_Union[Permission, str]] = ..., has_small_keys: _Optional[bool] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., month_so_far: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., computers: _Optional[int] = ..., region: _Optional[str] = ..., regions: _Optional[_Iterable[_Union[Region, _Mapping]]] = ..., steps: _Optional[_Iterable[_Union[ConnectStep, _Mapping]]] = ..., console_url: _Optional[str] = ..., has_graphics: _Optional[bool] = ..., problem: _Optional[str] = ..., unproven: _Optional[str] = ...) -> None: ...
+    implemented: bool
+    recommended: bool
+    def __init__(self, provider_id: _Optional[str] = ..., provider_name: _Optional[str] = ..., permission: _Optional[_Union[Permission, str]] = ..., key_state: _Optional[str] = ..., key_allows: _Optional[_Union[Permission, str]] = ..., has_small_keys: _Optional[bool] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., month_so_far: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., computers: _Optional[int] = ..., region: _Optional[str] = ..., regions: _Optional[_Iterable[_Union[Region, _Mapping]]] = ..., steps: _Optional[_Iterable[_Union[ConnectStep, _Mapping]]] = ..., console_url: _Optional[str] = ..., has_graphics: _Optional[bool] = ..., problem: _Optional[str] = ..., unproven: _Optional[str] = ..., implemented: _Optional[bool] = ..., recommended: _Optional[bool] = ...) -> None: ...
 
 class ListAccountsRequest(_message.Message):
     __slots__ = ()
@@ -176,20 +180,24 @@ class SetRegionResponse(_message.Message):
     def __init__(self, account: _Optional[_Union[Account, _Mapping]] = ...) -> None: ...
 
 class SpendingLimit(_message.Message):
-    __slots__ = ("monthly", "due", "over_by", "month_ends_at", "suggested", "without_price")
+    __slots__ = ("monthly", "due", "over_by", "month_ends_at", "suggested", "without_price", "account_total", "suggested_weekly")
     MONTHLY_FIELD_NUMBER: _ClassVar[int]
     DUE_FIELD_NUMBER: _ClassVar[int]
     OVER_BY_FIELD_NUMBER: _ClassVar[int]
     MONTH_ENDS_AT_FIELD_NUMBER: _ClassVar[int]
     SUGGESTED_FIELD_NUMBER: _ClassVar[int]
     WITHOUT_PRICE_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    SUGGESTED_WEEKLY_FIELD_NUMBER: _ClassVar[int]
     monthly: _money_pb2.Money
     due: _money_pb2.Money
     over_by: _money_pb2.Money
     month_ends_at: _timestamp_pb2.Timestamp
     suggested: _money_pb2.Money
     without_price: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, monthly: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., due: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., over_by: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., month_ends_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., suggested: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., without_price: _Optional[_Iterable[str]] = ...) -> None: ...
+    account_total: _money_pb2.Money
+    suggested_weekly: _money_pb2.Money
+    def __init__(self, monthly: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., due: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., over_by: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., month_ends_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., suggested: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., without_price: _Optional[_Iterable[str]] = ..., account_total: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., suggested_weekly: _Optional[_Union[_money_pb2.Money, _Mapping]] = ...) -> None: ...
 
 class GetLimitRequest(_message.Message):
     __slots__ = ()

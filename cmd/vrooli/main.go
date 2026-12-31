@@ -149,7 +149,7 @@ func main() {
 	}
 	// Version and recovery-capability probes only write protocol/query output;
 	// neither mutates host, runtime, recovery or checkout state.
-	if handled, code := writeStandaloneVersion(os.Args[1:], os.Stdout, os.Stderr); handled {
+	if handled, code := writeStandaloneVersion(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); handled {
 		os.Exit(code)
 	}
 	if handled, code := writeCodingAgentRecoveryCapability(os.Args[1:], os.Stdout); handled {

@@ -26,7 +26,9 @@ const (
 type BrandingScanResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	// "passed" when no findings, otherwise "issues_found".
+	// "skipped" when every question was set aside or inapplicable,
+	// "issues_found" for any finding, "partial" for a mix of clear and
+	// skipped questions, and "passed" only when every check cleared.
 	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	Findings      []*BrandingFinding     `protobuf:"bytes,3,rep,name=findings,proto3" json:"findings,omitempty"`
 	Summary       *BrandingScanSummary   `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
@@ -106,9 +108,12 @@ type BrandingScanSummary struct {
 	// Count of findings whose underlying rule has a deterministic auto-fix.
 	Autofixable int32 `protobuf:"varint,2,opt,name=autofixable,proto3" json:"autofixable,omitempty"`
 	// Count by severity bucket for quick rendering.
-	Errors        int32 `protobuf:"varint,3,opt,name=errors,proto3" json:"errors,omitempty"`
-	Warnings      int32 `protobuf:"varint,4,opt,name=warnings,proto3" json:"warnings,omitempty"`
-	Infos         int32 `protobuf:"varint,5,opt,name=infos,proto3" json:"infos,omitempty"`
+	Errors   int32 `protobuf:"varint,3,opt,name=errors,proto3" json:"errors,omitempty"`
+	Warnings int32 `protobuf:"varint,4,opt,name=warnings,proto3" json:"warnings,omitempty"`
+	Infos    int32 `protobuf:"varint,5,opt,name=infos,proto3" json:"infos,omitempty"`
+	// Checked includes both clear questions and questions with findings.
+	Checked       int32 `protobuf:"varint,6,opt,name=checked,proto3" json:"checked,omitempty"`
+	Skipped       int32 `protobuf:"varint,7,opt,name=skipped,proto3" json:"skipped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,6 +179,20 @@ func (x *BrandingScanSummary) GetWarnings() int32 {
 func (x *BrandingScanSummary) GetInfos() int32 {
 	if x != nil {
 		return x.Infos
+	}
+	return 0
+}
+
+func (x *BrandingScanSummary) GetChecked() int32 {
+	if x != nil {
+		return x.Checked
+	}
+	return 0
+}
+
+func (x *BrandingScanSummary) GetSkipped() int32 {
+	if x != nil {
+		return x.Skipped
 	}
 	return 0
 }
@@ -320,13 +339,15 @@ const file_brand_manager_v1_validation_validation_proto_rawDesc = "" +
 	"\asummary\x18\x04 \x01(\v27.vrooli.brand_manager.v1.validation.BrandingScanSummaryR\asummary\x12=\n" +
 	"\n" +
 	"assessment\x18\x05 \x01(\v2\x1d.common.v1.MaturityAssessmentR\n" +
-	"assessment\"\xa8\x01\n" +
+	"assessment\"\xdc\x01\n" +
 	"\x13BrandingScanSummary\x12%\n" +
 	"\x0etotal_findings\x18\x01 \x01(\x05R\rtotalFindings\x12 \n" +
 	"\vautofixable\x18\x02 \x01(\x05R\vautofixable\x12\x16\n" +
 	"\x06errors\x18\x03 \x01(\x05R\x06errors\x12\x1a\n" +
 	"\bwarnings\x18\x04 \x01(\x05R\bwarnings\x12\x14\n" +
-	"\x05infos\x18\x05 \x01(\x05R\x05infos\"\x88\x03\n" +
+	"\x05infos\x18\x05 \x01(\x05R\x05infos\x12\x18\n" +
+	"\achecked\x18\x06 \x01(\x05R\achecked\x12\x18\n" +
+	"\askipped\x18\a \x01(\x05R\askipped\"\x88\x03\n" +
 	"\x0fBrandingFinding\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\arule_id\x18\x02 \x01(\tR\x06ruleId\x12\x1a\n" +

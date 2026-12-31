@@ -11269,6 +11269,241 @@ func (x *GetPushRecoveryRequest) GetFingerprint() string {
 	return ""
 }
 
+type GetRepoStatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId  string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRepoStatsRequest) Reset() {
+	*x = GetRepoStatsRequest{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[146]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRepoStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRepoStatsRequest) ProtoMessage() {}
+
+func (x *GetRepoStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[146]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRepoStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetRepoStatsRequest) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{146}
+}
+
+func (x *GetRepoStatsRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+type LanguageStats struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Language      string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Lines         uint64                 `protobuf:"varint,2,opt,name=lines,proto3" json:"lines,omitempty"`
+	Files         uint64                 `protobuf:"varint,3,opt,name=files,proto3" json:"files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LanguageStats) Reset() {
+	*x = LanguageStats{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[147]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LanguageStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LanguageStats) ProtoMessage() {}
+
+func (x *LanguageStats) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[147]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LanguageStats.ProtoReflect.Descriptor instead.
+func (*LanguageStats) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{147}
+}
+
+func (x *LanguageStats) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *LanguageStats) GetLines() uint64 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+func (x *LanguageStats) GetFiles() uint64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+type CommitWeek struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Monday in UTC, YYYY-MM-DD.
+	Start         string `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	Commits       uint32 `protobuf:"varint,2,opt,name=commits,proto3" json:"commits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommitWeek) Reset() {
+	*x = CommitWeek{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[148]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommitWeek) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommitWeek) ProtoMessage() {}
+
+func (x *CommitWeek) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[148]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommitWeek.ProtoReflect.Descriptor instead.
+func (*CommitWeek) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{148}
+}
+
+func (x *CommitWeek) GetStart() string {
+	if x != nil {
+		return x.Start
+	}
+	return ""
+}
+
+func (x *CommitWeek) GetCommits() uint32 {
+	if x != nil {
+		return x.Commits
+	}
+	return 0
+}
+
+// Both measures use the same committed HEAD snapshot.
+type GetRepoStatsResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Revision  string                 `protobuf:"bytes,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	Lines     uint64                 `protobuf:"varint,2,opt,name=lines,proto3" json:"lines,omitempty"`
+	Files     uint64                 `protobuf:"varint,3,opt,name=files,proto3" json:"files,omitempty"`
+	Languages []*LanguageStats       `protobuf:"bytes,4,rep,name=languages,proto3" json:"languages,omitempty"`
+	// Last 52 weeks including this week, oldest first.
+	Weeks         []*CommitWeek `protobuf:"bytes,5,rep,name=weeks,proto3" json:"weeks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRepoStatsResponse) Reset() {
+	*x = GetRepoStatsResponse{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[149]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRepoStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRepoStatsResponse) ProtoMessage() {}
+
+func (x *GetRepoStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[149]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRepoStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetRepoStatsResponse) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{149}
+}
+
+func (x *GetRepoStatsResponse) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *GetRepoStatsResponse) GetLines() uint64 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+func (x *GetRepoStatsResponse) GetFiles() uint64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *GetRepoStatsResponse) GetLanguages() []*LanguageStats {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+func (x *GetRepoStatsResponse) GetWeeks() []*CommitWeek {
+	if x != nil {
+		return x.Weeks
+	}
+	return nil
+}
+
 var File_git_control_tower_v1_repo_repo_proto protoreflect.FileDescriptor
 
 const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
@@ -12280,7 +12515,23 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x12signatures_removed\x18\v \x01(\bR\x11signaturesRemoved\"_\n" +
 	"\x16GetPushRecoveryRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12 \n" +
-	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint2\x9a=\n" +
+	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint\":\n" +
+	"\x13GetRepoStatsRequest\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\"W\n" +
+	"\rLanguageStats\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x14\n" +
+	"\x05lines\x18\x02 \x01(\x04R\x05lines\x12\x14\n" +
+	"\x05files\x18\x03 \x01(\x04R\x05files\"<\n" +
+	"\n" +
+	"CommitWeek\x12\x14\n" +
+	"\x05start\x18\x01 \x01(\tR\x05start\x12\x18\n" +
+	"\acommits\x18\x02 \x01(\rR\acommits\"\xf1\x01\n" +
+	"\x14GetRepoStatsResponse\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\tR\brevision\x12\x14\n" +
+	"\x05lines\x18\x02 \x01(\x04R\x05lines\x12\x14\n" +
+	"\x05files\x18\x03 \x01(\x04R\x05files\x12M\n" +
+	"\tlanguages\x18\x04 \x03(\v2/.vrooli.git_control_tower.v1.repo.LanguageStatsR\tlanguages\x12B\n" +
+	"\x05weeks\x18\x05 \x03(\v2,.vrooli.git_control_tower.v1.repo.CommitWeekR\x05weeks2\x99>\n" +
 	"\vRepoService\x12\x89\x01\n" +
 	"\x10ListRepositories\x129.vrooli.git_control_tower.v1.repo.ListRepositoriesRequest\x1a:.vrooli.git_control_tower.v1.repo.ListRepositoriesResponse\x12\x92\x01\n" +
 	"\x13GetActiveRepository\x12<.vrooli.git_control_tower.v1.repo.GetActiveRepositoryRequest\x1a=.vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse\x12\x8b\x01\n" +
@@ -12293,7 +12544,8 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x19GetRepoStatusCacheMetrics\x12B.vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsRequest\x1aC.vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsResponse\x12z\n" +
 	"\vGetRepoDiff\x124.vrooli.git_control_tower.v1.repo.GetRepoDiffRequest\x1a5.vrooli.git_control_tower.v1.repo.GetRepoDiffResponse\x12\x80\x01\n" +
 	"\rGetRepoGroups\x126.vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest\x1a7.vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse\x12\x80\x01\n" +
-	"\rGetSyncStatus\x126.vrooli.git_control_tower.v1.repo.GetSyncStatusRequest\x1a7.vrooli.git_control_tower.v1.repo.GetSyncStatusResponse\x12\x83\x01\n" +
+	"\rGetSyncStatus\x126.vrooli.git_control_tower.v1.repo.GetSyncStatusRequest\x1a7.vrooli.git_control_tower.v1.repo.GetSyncStatusResponse\x12}\n" +
+	"\fGetRepoStats\x125.vrooli.git_control_tower.v1.repo.GetRepoStatsRequest\x1a6.vrooli.git_control_tower.v1.repo.GetRepoStatsResponse\x12\x83\x01\n" +
 	"\x0eGetRepoHistory\x127.vrooli.git_control_tower.v1.repo.GetRepoHistoryRequest\x1a8.vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse\x12\x8f\x01\n" +
 	"\x12GetApprovedChanges\x12;.vrooli.git_control_tower.v1.repo.GetApprovedChangesRequest\x1a<.vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse\x12\x80\x01\n" +
 	"\rGetProvenance\x126.vrooli.git_control_tower.v1.repo.GetProvenanceRequest\x1a7.vrooli.git_control_tower.v1.repo.GetProvenanceResponse\x12q\n" +
@@ -12355,7 +12607,7 @@ func file_git_control_tower_v1_repo_repo_proto_rawDescGZIP() []byte {
 	return file_git_control_tower_v1_repo_repo_proto_rawDescData
 }
 
-var file_git_control_tower_v1_repo_repo_proto_msgTypes = make([]protoimpl.MessageInfo, 153)
+var file_git_control_tower_v1_repo_repo_proto_msgTypes = make([]protoimpl.MessageInfo, 157)
 var file_git_control_tower_v1_repo_repo_proto_goTypes = []any{
 	(*RepoRecord)(nil),                           // 0: vrooli.git_control_tower.v1.repo.RepoRecord
 	(*ListRepositoriesRequest)(nil),              // 1: vrooli.git_control_tower.v1.repo.ListRepositoriesRequest
@@ -12503,20 +12755,24 @@ var file_git_control_tower_v1_repo_repo_proto_goTypes = []any{
 	(*RecoveryCommitMapping)(nil),                // 143: vrooli.git_control_tower.v1.repo.RecoveryCommitMapping
 	(*PushRecoveryArtifact)(nil),                 // 144: vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
 	(*GetPushRecoveryRequest)(nil),               // 145: vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
-	nil,                                          // 146: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
-	nil,                                          // 147: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
-	nil,                                          // 148: vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
-	nil,                                          // 149: vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
-	nil,                                          // 150: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
-	nil,                                          // 151: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
-	nil,                                          // 152: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
-	(*shared.ProposalTrailer)(nil),               // 153: vrooli.git_control_tower.v1.shared.ProposalTrailer
+	(*GetRepoStatsRequest)(nil),                  // 146: vrooli.git_control_tower.v1.repo.GetRepoStatsRequest
+	(*LanguageStats)(nil),                        // 147: vrooli.git_control_tower.v1.repo.LanguageStats
+	(*CommitWeek)(nil),                           // 148: vrooli.git_control_tower.v1.repo.CommitWeek
+	(*GetRepoStatsResponse)(nil),                 // 149: vrooli.git_control_tower.v1.repo.GetRepoStatsResponse
+	nil,                                          // 150: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
+	nil,                                          // 151: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
+	nil,                                          // 152: vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
+	nil,                                          // 153: vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
+	nil,                                          // 154: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
+	nil,                                          // 155: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
+	nil,                                          // 156: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
+	(*shared.ProposalTrailer)(nil),               // 157: vrooli.git_control_tower.v1.shared.ProposalTrailer
 }
 var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	0,   // 0: vrooli.git_control_tower.v1.repo.ListRepositoriesResponse.repos:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	0,   // 1: vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse.repo:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	6,   // 2: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.checks:type_name -> vrooli.git_control_tower.v1.repo.CommitCheckRun
-	153, // 3: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
+	157, // 3: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
 	7,   // 4: vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse.entries:type_name -> vrooli.git_control_tower.v1.repo.RepoHistoryEntry
 	10,  // 5: vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse.files:type_name -> vrooli.git_control_tower.v1.repo.ApprovedChangeFile
 	13,  // 6: vrooli.git_control_tower.v1.repo.ProvenanceRunGroup.files:type_name -> vrooli.git_control_tower.v1.repo.ProvenanceFile
@@ -12533,8 +12789,8 @@ var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	42,  // 17: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.branch_status:type_name -> vrooli.git_control_tower.v1.repo.BranchStatus
 	43,  // 18: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.files:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus
 	44,  // 19: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_stats:type_name -> vrooli.git_control_tower.v1.repo.FileStats
-	146, // 20: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_hotspots:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
-	147, // 21: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.scopes:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
+	150, // 20: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_hotspots:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
+	151, // 21: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.scopes:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
 	47,  // 22: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.summary:type_name -> vrooli.git_control_tower.v1.repo.StatusSummary
 	48,  // 23: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.author:type_name -> vrooli.git_control_tower.v1.repo.AuthorStatus
 	41,  // 24: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.page:type_name -> vrooli.git_control_tower.v1.repo.RepoStatusPage
@@ -12545,11 +12801,11 @@ var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	40,  // 29: vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsResponse.status_command_duration:type_name -> vrooli.git_control_tower.v1.repo.MillisecondDistribution
 	40,  // 30: vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsResponse.post_status_duration:type_name -> vrooli.git_control_tower.v1.repo.MillisecondDistribution
 	40,  // 31: vrooli.git_control_tower.v1.repo.RepoStatusPageCacheMetrics.snapshot_age:type_name -> vrooli.git_control_tower.v1.repo.MillisecondDistribution
-	148, // 32: vrooli.git_control_tower.v1.repo.FilesStatus.statuses:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
-	149, // 33: vrooli.git_control_tower.v1.repo.FilesStatus.renames:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
-	150, // 34: vrooli.git_control_tower.v1.repo.FileStats.staged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
-	151, // 35: vrooli.git_control_tower.v1.repo.FileStats.unstaged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
-	152, // 36: vrooli.git_control_tower.v1.repo.FileStats.untracked:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
+	152, // 32: vrooli.git_control_tower.v1.repo.FilesStatus.statuses:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
+	153, // 33: vrooli.git_control_tower.v1.repo.FilesStatus.renames:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
+	154, // 34: vrooli.git_control_tower.v1.repo.FileStats.staged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
+	155, // 35: vrooli.git_control_tower.v1.repo.FileStats.unstaged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
+	156, // 36: vrooli.git_control_tower.v1.repo.FileStats.untracked:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
 	51,  // 37: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.hunks:type_name -> vrooli.git_control_tower.v1.repo.DiffHunk
 	45,  // 38: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.stats:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
 	52,  // 39: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.annotated_lines:type_name -> vrooli.git_control_tower.v1.repo.AnnotatedLine
@@ -12574,129 +12830,133 @@ var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	140, // 58: vrooli.git_control_tower.v1.repo.PushSafetyReport.files:type_name -> vrooli.git_control_tower.v1.repo.PushSafetyFile
 	140, // 59: vrooli.git_control_tower.v1.repo.PushSafetyReport.staged_files:type_name -> vrooli.git_control_tower.v1.repo.PushSafetyFile
 	143, // 60: vrooli.git_control_tower.v1.repo.PushRecoveryArtifact.mappings:type_name -> vrooli.git_control_tower.v1.repo.RecoveryCommitMapping
-	46,  // 61: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry.value:type_name -> vrooli.git_control_tower.v1.repo.StringList
-	45,  // 62: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	45,  // 63: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	45,  // 64: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	1,   // 65: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:input_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesRequest
-	3,   // 66: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryRequest
-	26,  // 67: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.SetActiveRepositoryRequest
-	27,  // 68: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:input_type -> vrooli.git_control_tower.v1.repo.OpenRepositoryRequest
-	28,  // 69: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:input_type -> vrooli.git_control_tower.v1.repo.CloneRepositoryRequest
-	30,  // 70: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:input_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryRequest
-	32,  // 71: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusRequest
-	35,  // 72: vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics:input_type -> vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsRequest
-	37,  // 73: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatusCacheMetrics:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsRequest
-	49,  // 74: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:input_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffRequest
-	53,  // 75: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:input_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest
-	56,  // 76: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:input_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusRequest
-	5,   // 77: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:input_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryRequest
-	9,   // 78: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:input_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesRequest
-	12,  // 79: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:input_type -> vrooli.git_control_tower.v1.repo.GetProvenanceRequest
-	16,  // 80: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:input_type -> vrooli.git_control_tower.v1.repo.GetBlameRequest
-	23,  // 81: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:input_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceRequest
-	58,  // 82: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:input_type -> vrooli.git_control_tower.v1.repo.GetFilesRequest
-	61,  // 83: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:input_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsRequest
-	64,  // 84: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:input_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesRequest
-	67,  // 85: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:input_type -> vrooli.git_control_tower.v1.repo.SearchContentRequest
-	70,  // 86: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:input_type -> vrooli.git_control_tower.v1.repo.DeletePathRequest
-	72,  // 87: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:input_type -> vrooli.git_control_tower.v1.repo.SaveFileContentRequest
-	74,  // 88: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:input_type -> vrooli.git_control_tower.v1.repo.DiscardFilesRequest
-	76,  // 89: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:input_type -> vrooli.git_control_tower.v1.repo.IgnorePathRequest
-	139, // 90: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:input_type -> vrooli.git_control_tower.v1.repo.InspectPushSafetyRequest
-	145, // 91: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:input_type -> vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
-	142, // 92: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:input_type -> vrooli.git_control_tower.v1.repo.PreparePushRecoveryRequest
-	78,  // 93: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:input_type -> vrooli.git_control_tower.v1.repo.PushToRemoteRequest
-	80,  // 94: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:input_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteRequest
-	82,  // 95: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:input_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionRequest
-	84,  // 96: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.GetGroupingRulesRequest
-	87,  // 97: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest
-	88,  // 98: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:input_type -> vrooli.git_control_tower.v1.repo.GetGitignoreHealthRequest
-	91,  // 99: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:input_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryRequest
-	93,  // 100: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:input_type -> vrooli.git_control_tower.v1.repo.GetTrackedBinariesRequest
-	96,  // 101: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:input_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryRequest
-	98,  // 102: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitConfigRequest
-	101, // 103: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.SavePrecommitConfigRequest
-	102, // 104: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:input_type -> vrooli.git_control_tower.v1.repo.RunPrecommitRequest
-	104, // 105: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.StartPrecommitCandidateCheckRequest
-	105, // 106: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitCandidateCheckRequest
-	106, // 107: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.CancelPrecommitCandidateCheckRequest
-	108, // 108: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:input_type -> vrooli.git_control_tower.v1.repo.StageFilesRequest
-	110, // 109: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:input_type -> vrooli.git_control_tower.v1.repo.UnstageFilesRequest
-	112, // 110: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:input_type -> vrooli.git_control_tower.v1.repo.CreateCommitRequest
-	115, // 111: vrooli.git_control_tower.v1.repo.RepoService.GetCommitAttempt:input_type -> vrooli.git_control_tower.v1.repo.GetCommitAttemptRequest
-	118, // 112: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:input_type -> vrooli.git_control_tower.v1.repo.ListCredentialsRequest
-	120, // 113: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:input_type -> vrooli.git_control_tower.v1.repo.SaveCredentialRequest
-	122, // 114: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:input_type -> vrooli.git_control_tower.v1.repo.DeleteCredentialRequest
-	124, // 115: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:input_type -> vrooli.git_control_tower.v1.repo.TestCredentialRequest
-	126, // 116: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:input_type -> vrooli.git_control_tower.v1.repo.UpdateRemoteURLRequest
-	129, // 117: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:input_type -> vrooli.git_control_tower.v1.repo.ListSSHKeysRequest
-	131, // 118: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:input_type -> vrooli.git_control_tower.v1.repo.GenerateSSHKeyRequest
-	133, // 119: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:input_type -> vrooli.git_control_tower.v1.repo.GetSSHPublicKeyRequest
-	135, // 120: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:input_type -> vrooli.git_control_tower.v1.repo.TestSSHConnectionRequest
-	137, // 121: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:input_type -> vrooli.git_control_tower.v1.repo.DeleteSSHKeyRequest
-	2,   // 122: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:output_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesResponse
-	4,   // 123: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse
-	29,  // 124: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
-	29,  // 125: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
-	29,  // 126: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
-	31,  // 127: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:output_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryResponse
-	34,  // 128: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse
-	36,  // 129: vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics:output_type -> vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsResponse
-	38,  // 130: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatusCacheMetrics:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsResponse
-	50,  // 131: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:output_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffResponse
-	54,  // 132: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:output_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse
-	57,  // 133: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:output_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusResponse
-	8,   // 134: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:output_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse
-	11,  // 135: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:output_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse
-	15,  // 136: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:output_type -> vrooli.git_control_tower.v1.repo.GetProvenanceResponse
-	22,  // 137: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:output_type -> vrooli.git_control_tower.v1.repo.GetBlameResponse
-	25,  // 138: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:output_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceResponse
-	60,  // 139: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:output_type -> vrooli.git_control_tower.v1.repo.GetFilesResponse
-	63,  // 140: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:output_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse
-	66,  // 141: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:output_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse
-	69,  // 142: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:output_type -> vrooli.git_control_tower.v1.repo.SearchContentResponse
-	71,  // 143: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:output_type -> vrooli.git_control_tower.v1.repo.DeletePathResponse
-	73,  // 144: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:output_type -> vrooli.git_control_tower.v1.repo.SaveFileContentResponse
-	75,  // 145: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:output_type -> vrooli.git_control_tower.v1.repo.DiscardFilesResponse
-	77,  // 146: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:output_type -> vrooli.git_control_tower.v1.repo.IgnorePathResponse
-	141, // 147: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:output_type -> vrooli.git_control_tower.v1.repo.PushSafetyReport
-	144, // 148: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
-	144, // 149: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
-	79,  // 150: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:output_type -> vrooli.git_control_tower.v1.repo.PushToRemoteResponse
-	81,  // 151: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:output_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteResponse
-	83,  // 152: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:output_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionResponse
-	86,  // 153: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
-	86,  // 154: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
-	90,  // 155: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:output_type -> vrooli.git_control_tower.v1.repo.GitignoreHealthResponse
-	92,  // 156: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:output_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryResponse
-	95,  // 157: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:output_type -> vrooli.git_control_tower.v1.repo.TrackedBinariesResponse
-	97,  // 158: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:output_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryResponse
-	100, // 159: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
-	100, // 160: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
-	103, // 161: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:output_type -> vrooli.git_control_tower.v1.repo.PrecommitRunResponse
-	107, // 162: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	107, // 163: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	107, // 164: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	109, // 165: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:output_type -> vrooli.git_control_tower.v1.repo.StageFilesResponse
-	111, // 166: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:output_type -> vrooli.git_control_tower.v1.repo.UnstageFilesResponse
-	114, // 167: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:output_type -> vrooli.git_control_tower.v1.repo.CreateCommitResponse
-	116, // 168: vrooli.git_control_tower.v1.repo.RepoService.GetCommitAttempt:output_type -> vrooli.git_control_tower.v1.repo.GetCommitAttemptResponse
-	119, // 169: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:output_type -> vrooli.git_control_tower.v1.repo.CredentialsListResponse
-	121, // 170: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialSaveResponse
-	123, // 171: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialDeleteResponse
-	125, // 172: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialTestResponse
-	127, // 173: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:output_type -> vrooli.git_control_tower.v1.repo.RemoteURLUpdateResponse
-	130, // 174: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:output_type -> vrooli.git_control_tower.v1.repo.SSHListKeysResponse
-	132, // 175: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse
-	134, // 176: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGetPublicKeyResponse
-	136, // 177: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:output_type -> vrooli.git_control_tower.v1.repo.SSHTestConnectionResponse
-	138, // 178: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHDeleteKeyResponse
-	122, // [122:179] is the sub-list for method output_type
-	65,  // [65:122] is the sub-list for method input_type
-	65,  // [65:65] is the sub-list for extension type_name
-	65,  // [65:65] is the sub-list for extension extendee
-	0,   // [0:65] is the sub-list for field type_name
+	147, // 61: vrooli.git_control_tower.v1.repo.GetRepoStatsResponse.languages:type_name -> vrooli.git_control_tower.v1.repo.LanguageStats
+	148, // 62: vrooli.git_control_tower.v1.repo.GetRepoStatsResponse.weeks:type_name -> vrooli.git_control_tower.v1.repo.CommitWeek
+	46,  // 63: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry.value:type_name -> vrooli.git_control_tower.v1.repo.StringList
+	45,  // 64: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	45,  // 65: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	45,  // 66: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	1,   // 67: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:input_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesRequest
+	3,   // 68: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryRequest
+	26,  // 69: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.SetActiveRepositoryRequest
+	27,  // 70: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:input_type -> vrooli.git_control_tower.v1.repo.OpenRepositoryRequest
+	28,  // 71: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:input_type -> vrooli.git_control_tower.v1.repo.CloneRepositoryRequest
+	30,  // 72: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:input_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryRequest
+	32,  // 73: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusRequest
+	35,  // 74: vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics:input_type -> vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsRequest
+	37,  // 75: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatusCacheMetrics:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsRequest
+	49,  // 76: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:input_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffRequest
+	53,  // 77: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:input_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest
+	56,  // 78: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:input_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusRequest
+	146, // 79: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStats:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatsRequest
+	5,   // 80: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:input_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryRequest
+	9,   // 81: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:input_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesRequest
+	12,  // 82: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:input_type -> vrooli.git_control_tower.v1.repo.GetProvenanceRequest
+	16,  // 83: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:input_type -> vrooli.git_control_tower.v1.repo.GetBlameRequest
+	23,  // 84: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:input_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceRequest
+	58,  // 85: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:input_type -> vrooli.git_control_tower.v1.repo.GetFilesRequest
+	61,  // 86: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:input_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsRequest
+	64,  // 87: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:input_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesRequest
+	67,  // 88: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:input_type -> vrooli.git_control_tower.v1.repo.SearchContentRequest
+	70,  // 89: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:input_type -> vrooli.git_control_tower.v1.repo.DeletePathRequest
+	72,  // 90: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:input_type -> vrooli.git_control_tower.v1.repo.SaveFileContentRequest
+	74,  // 91: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:input_type -> vrooli.git_control_tower.v1.repo.DiscardFilesRequest
+	76,  // 92: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:input_type -> vrooli.git_control_tower.v1.repo.IgnorePathRequest
+	139, // 93: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:input_type -> vrooli.git_control_tower.v1.repo.InspectPushSafetyRequest
+	145, // 94: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:input_type -> vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
+	142, // 95: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:input_type -> vrooli.git_control_tower.v1.repo.PreparePushRecoveryRequest
+	78,  // 96: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:input_type -> vrooli.git_control_tower.v1.repo.PushToRemoteRequest
+	80,  // 97: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:input_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteRequest
+	82,  // 98: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:input_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionRequest
+	84,  // 99: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.GetGroupingRulesRequest
+	87,  // 100: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest
+	88,  // 101: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:input_type -> vrooli.git_control_tower.v1.repo.GetGitignoreHealthRequest
+	91,  // 102: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:input_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryRequest
+	93,  // 103: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:input_type -> vrooli.git_control_tower.v1.repo.GetTrackedBinariesRequest
+	96,  // 104: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:input_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryRequest
+	98,  // 105: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitConfigRequest
+	101, // 106: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.SavePrecommitConfigRequest
+	102, // 107: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:input_type -> vrooli.git_control_tower.v1.repo.RunPrecommitRequest
+	104, // 108: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.StartPrecommitCandidateCheckRequest
+	105, // 109: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitCandidateCheckRequest
+	106, // 110: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.CancelPrecommitCandidateCheckRequest
+	108, // 111: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:input_type -> vrooli.git_control_tower.v1.repo.StageFilesRequest
+	110, // 112: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:input_type -> vrooli.git_control_tower.v1.repo.UnstageFilesRequest
+	112, // 113: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:input_type -> vrooli.git_control_tower.v1.repo.CreateCommitRequest
+	115, // 114: vrooli.git_control_tower.v1.repo.RepoService.GetCommitAttempt:input_type -> vrooli.git_control_tower.v1.repo.GetCommitAttemptRequest
+	118, // 115: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:input_type -> vrooli.git_control_tower.v1.repo.ListCredentialsRequest
+	120, // 116: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:input_type -> vrooli.git_control_tower.v1.repo.SaveCredentialRequest
+	122, // 117: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:input_type -> vrooli.git_control_tower.v1.repo.DeleteCredentialRequest
+	124, // 118: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:input_type -> vrooli.git_control_tower.v1.repo.TestCredentialRequest
+	126, // 119: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:input_type -> vrooli.git_control_tower.v1.repo.UpdateRemoteURLRequest
+	129, // 120: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:input_type -> vrooli.git_control_tower.v1.repo.ListSSHKeysRequest
+	131, // 121: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:input_type -> vrooli.git_control_tower.v1.repo.GenerateSSHKeyRequest
+	133, // 122: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:input_type -> vrooli.git_control_tower.v1.repo.GetSSHPublicKeyRequest
+	135, // 123: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:input_type -> vrooli.git_control_tower.v1.repo.TestSSHConnectionRequest
+	137, // 124: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:input_type -> vrooli.git_control_tower.v1.repo.DeleteSSHKeyRequest
+	2,   // 125: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:output_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesResponse
+	4,   // 126: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse
+	29,  // 127: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
+	29,  // 128: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
+	29,  // 129: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
+	31,  // 130: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:output_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryResponse
+	34,  // 131: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse
+	36,  // 132: vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics:output_type -> vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsResponse
+	38,  // 133: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatusCacheMetrics:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusCacheMetricsResponse
+	50,  // 134: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:output_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffResponse
+	54,  // 135: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:output_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse
+	57,  // 136: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:output_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusResponse
+	149, // 137: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStats:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatsResponse
+	8,   // 138: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:output_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse
+	11,  // 139: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:output_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse
+	15,  // 140: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:output_type -> vrooli.git_control_tower.v1.repo.GetProvenanceResponse
+	22,  // 141: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:output_type -> vrooli.git_control_tower.v1.repo.GetBlameResponse
+	25,  // 142: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:output_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceResponse
+	60,  // 143: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:output_type -> vrooli.git_control_tower.v1.repo.GetFilesResponse
+	63,  // 144: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:output_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse
+	66,  // 145: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:output_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse
+	69,  // 146: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:output_type -> vrooli.git_control_tower.v1.repo.SearchContentResponse
+	71,  // 147: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:output_type -> vrooli.git_control_tower.v1.repo.DeletePathResponse
+	73,  // 148: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:output_type -> vrooli.git_control_tower.v1.repo.SaveFileContentResponse
+	75,  // 149: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:output_type -> vrooli.git_control_tower.v1.repo.DiscardFilesResponse
+	77,  // 150: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:output_type -> vrooli.git_control_tower.v1.repo.IgnorePathResponse
+	141, // 151: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:output_type -> vrooli.git_control_tower.v1.repo.PushSafetyReport
+	144, // 152: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
+	144, // 153: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
+	79,  // 154: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:output_type -> vrooli.git_control_tower.v1.repo.PushToRemoteResponse
+	81,  // 155: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:output_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteResponse
+	83,  // 156: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:output_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionResponse
+	86,  // 157: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
+	86,  // 158: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
+	90,  // 159: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:output_type -> vrooli.git_control_tower.v1.repo.GitignoreHealthResponse
+	92,  // 160: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:output_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryResponse
+	95,  // 161: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:output_type -> vrooli.git_control_tower.v1.repo.TrackedBinariesResponse
+	97,  // 162: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:output_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryResponse
+	100, // 163: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
+	100, // 164: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
+	103, // 165: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:output_type -> vrooli.git_control_tower.v1.repo.PrecommitRunResponse
+	107, // 166: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	107, // 167: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	107, // 168: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	109, // 169: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:output_type -> vrooli.git_control_tower.v1.repo.StageFilesResponse
+	111, // 170: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:output_type -> vrooli.git_control_tower.v1.repo.UnstageFilesResponse
+	114, // 171: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:output_type -> vrooli.git_control_tower.v1.repo.CreateCommitResponse
+	116, // 172: vrooli.git_control_tower.v1.repo.RepoService.GetCommitAttempt:output_type -> vrooli.git_control_tower.v1.repo.GetCommitAttemptResponse
+	119, // 173: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:output_type -> vrooli.git_control_tower.v1.repo.CredentialsListResponse
+	121, // 174: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialSaveResponse
+	123, // 175: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialDeleteResponse
+	125, // 176: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialTestResponse
+	127, // 177: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:output_type -> vrooli.git_control_tower.v1.repo.RemoteURLUpdateResponse
+	130, // 178: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:output_type -> vrooli.git_control_tower.v1.repo.SSHListKeysResponse
+	132, // 179: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse
+	134, // 180: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGetPublicKeyResponse
+	136, // 181: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:output_type -> vrooli.git_control_tower.v1.repo.SSHTestConnectionResponse
+	138, // 182: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHDeleteKeyResponse
+	125, // [125:183] is the sub-list for method output_type
+	67,  // [67:125] is the sub-list for method input_type
+	67,  // [67:67] is the sub-list for extension type_name
+	67,  // [67:67] is the sub-list for extension extendee
+	0,   // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_git_control_tower_v1_repo_repo_proto_init() }
@@ -12711,7 +12971,7 @@ func file_git_control_tower_v1_repo_repo_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_git_control_tower_v1_repo_repo_proto_rawDesc), len(file_git_control_tower_v1_repo_repo_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   153,
+			NumMessages:   157,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

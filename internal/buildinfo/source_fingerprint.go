@@ -202,7 +202,32 @@ func collectFingerprintReport(rootDir string, options FingerprintOptions, relPat
 	if err != nil {
 		return FingerprintReport{}, nil, err
 	}
+	if len(options.OnlyFiles) > 0 {
+		entries = onlyFingerprintFiles(entries, options.OnlyFiles)
+	}
 	return report, entries, nil
+}
+
+// onlyFingerprintFiles keeps the entries a sender named, so a computer that was
+// given a source tree is judged on the files it received and not on work of its
+// own beside them. Names the fingerprint would not read are already absent from
+// the entries, so listing more cannot widen the check.
+func onlyFingerprintFiles(entries []fingerprintEntry, files []string) []fingerprintEntry {
+	allowed := make(map[string]struct{}, len(files))
+	for _, file := range files {
+		file = filepath.ToSlash(strings.TrimSpace(file))
+		file = strings.TrimPrefix(file, "./")
+		if file != "" {
+			allowed[file] = struct{}{}
+		}
+	}
+	if len(allowed) == 0 {
+		return nil
+	}
+	return slices.DeleteFunc(entries, func(entry fingerprintEntry) bool {
+		_, named := allowed[entry.rel]
+		return !named
+	})
 }
 
 func isFingerprintDebugEnabled() bool {

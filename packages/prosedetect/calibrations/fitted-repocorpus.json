@@ -1,0 +1,114 @@
+{
+  "feature_version": "prosedetect-features/v1",
+  "features": [
+    {
+      "mean": 20.13854,
+      "name": "mean_sentence_len",
+      "scale": 8.603976,
+      "weight": 0.177228
+    },
+    {
+      "mean": 2.234053,
+      "name": "sentence_len_cv",
+      "scale": 1.106988,
+      "weight": -0.235871
+    },
+    {
+      "mean": 0.602184,
+      "name": "compression_ratio",
+      "scale": 0.061777,
+      "weight": -0.402223
+    },
+    {
+      "mean": 0.771946,
+      "name": "type_token_ratio",
+      "scale": 0.091341,
+      "weight": -0.31741
+    },
+    {
+      "mean": 0.867197,
+      "name": "mattr50",
+      "scale": 0.059791,
+      "weight": 0.461845
+    },
+    {
+      "mean": 0.025483,
+      "name": "self_repetition",
+      "scale": 0.045884,
+      "weight": 0.121615
+    },
+    {
+      "mean": 0.974517,
+      "name": "distinct2",
+      "scale": 0.045884,
+      "weight": -0.121615
+    },
+    {
+      "mean": 0.01069,
+      "name": "slop_rate",
+      "scale": 0.096305,
+      "weight": 0.145066
+    },
+    {
+      "mean": 0.005587,
+      "name": "hedge_rate",
+      "scale": 0.069784,
+      "weight": 0.113209
+    },
+    {
+      "mean": 0.411629,
+      "name": "contraction_rate",
+      "scale": 0.756399,
+      "weight": -0.198378
+    },
+    {
+      "mean": 0.047622,
+      "name": "list_marker_rate",
+      "scale": 0.170074,
+      "weight": -0.031269
+    },
+    {
+      "mean": 24.131832,
+      "name": "long_word_rate",
+      "scale": 7.310831,
+      "weight": 0.502635
+    },
+    {
+      "mean": 31.51364,
+      "name": "function_word_rate",
+      "scale": 7.868514,
+      "weight": 0.737338
+    },
+    {
+      "mean": 0.11862,
+      "name": "repeated_opener_rate",
+      "scale": 0.1727,
+      "weight": 0.073626
+    }
+  ],
+  "id": "prosedetect-fitted-repocorpus",
+  "intercept": 0.962759,
+  "min_words": 40,
+  "notes": [
+    "Fitted by resources/model-forge/tools/fit_detector.py on a group-disjoint labeled corpus.",
+    "thresholds.flag is the reference-corpus operating point: above every human document in the corpus by the --threshold-margin (0.05); thresholds.human_max is the human-band false-positive rate on the whole human class.",
+    "Corpus class 0 (human-like): 90 repository Markdown paragraphs written by people (Apache-2.0), 8 operator job materials (his own resumes and letters), and 8 repository sample application documents. Class 1 (machine-like): 180 raw rewrites/expansions of those same paragraphs plus 36 generated cover letters, resume summaries and resume sections, all from the pinned local generators (amkemma-write:3.3-q4) with no human editing.",
+    "Reading: band human = reads at least as human-like as most reference human documents; mixed = review for formulaic filler; ai = reads more machine-like than every human document in the reference corpus. It is a style signal, not proof of authorship, and AI-assisted writing is legitimate.",
+    "Known limit: the cover-letter genre sits high in this feature space (human cover letters score near the top of the human class), so a machine-like reading on a letter is a revision signal; the criterion is validated most strongly for resume-like text."
+  ],
+  "provenance": {
+    "confidence": "high",
+    "observed_at": "2026-12-30",
+    "source": "157 train / 86 calibration / 71 test labeled documents; rows 2dd357162af166f4",
+    "source_kind": "corpus"
+  },
+  "reliability": "fitted",
+  "revision": "0ed971a23503d72e551e2b44df53bd0d97245ac278905b6c780d340855be4b15",
+  "schema": "prosedetect-calibration/v1",
+  "target_fpr": 0.05,
+  "thresholds": {
+    "ai_min": 0.906181,
+    "flag": 0.906181,
+    "human_max": 0.709738
+  }
+}

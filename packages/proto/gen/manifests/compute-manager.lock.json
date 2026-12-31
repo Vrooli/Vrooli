@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "compute-manager",
-  "input_digest": "sha256:a9d77bb46108eaea151d99a3b3c899d44019a80c22cd0309a9474a2ea2090bbc",
+  "input_digest": "sha256:e434b6a9aab885ba3aba8e94199d3e42359e59c61d46e6cb5e7a95b66649b054",
   "input_files": [
     "schemas/compute-manager/v1/accounts/accounts.proto",
     "schemas/compute-manager/v1/activity/activity.proto",
@@ -29,7 +29,7 @@
     }
   },
   "outputs": {
-    "gen/go/compute-manager/v1/accounts/accounts.pb.go": "sha256:6987db8ab8a96f56e36f9a29f3fdf3f8bd5083b52a3aaaff71885b729d8fe772",
+    "gen/go/compute-manager/v1/accounts/accounts.pb.go": "sha256:60ac6397709a2035b21b786e4828a66095b0d4246891eb16cd8515bf87beda66",
     "gen/go/compute-manager/v1/accounts/accounts_v1connect/accounts.connect.go": "sha256:df5d945280a0a1b01bf4543bc1e2c6370a04ec5054600b4dc728e7f1f86c7dc3",
     "gen/go/compute-manager/v1/activity/activity.pb.go": "sha256:15f608fed4eb91360d98c2710adba2c0de3a4edaf549675b804f43c4f4a9b905",
     "gen/go/compute-manager/v1/activity/activity_v1connect/activity.connect.go": "sha256:4c14b0c26732f648e42eeebf2db1b27f710f0e69781f5b308800c9a4779842ff",
@@ -52,8 +52,8 @@
     "gen/go/compute-manager/v1/watch/watch_v1connect/keeper.connect.go": "sha256:0a71f3d105b9976aecfca6b2958592745081bd51439f24ded100d18d9046c282",
     "gen/go/compute-manager/v1/watch/watch_v1connect/watch.connect.go": "sha256:11fdcf0caa3dfe23ca582b98b8466e4f22efb70af046475227419d0e00be7930",
     "gen/python/compute_manager/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/compute_manager/v1/accounts/accounts_pb2.py": "sha256:50181c380206bf0614f81d4e5562b9396a730d9b84487250cb992eb752d50997",
-    "gen/python/compute_manager/v1/accounts/accounts_pb2.pyi": "sha256:7ba3d5c5e92df79e90b5cea2bd8ea6d9a39df5ef1fee56a97db6e08526a0c0e8",
+    "gen/python/compute_manager/v1/accounts/accounts_pb2.py": "sha256:ed7b9b0d292c01588891b5702416020f96e912521af0e8ed4ced8fd2cf49595f",
+    "gen/python/compute_manager/v1/accounts/accounts_pb2.pyi": "sha256:e7236a1f585c8757dcd59d0be8961b003b786fc4649a836b024cffe9b40855ec",
     "gen/python/compute_manager/v1/accounts/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/compute_manager/v1/activity/activity_pb2.py": "sha256:0ace038c1484dc8884aa9e5dafb842c6cd3ff70695552694943b77ab9fd9c1a4",
     "gen/python/compute_manager/v1/activity/activity_pb2.pyi": "sha256:d2998472c0abc84902cd9ea7c9838b29f6a717aeb054eba940358cb2c064c6f9",
@@ -88,7 +88,7 @@
     "gen/python/compute_manager/v1/watch/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/compute_manager/v1/watch/watch_pb2.py": "sha256:0c97c1412f2a2da93036ebdffb282c5c3bcc2033b45efc241155613df31d12c7",
     "gen/python/compute_manager/v1/watch/watch_pb2.pyi": "sha256:8df836f9e85d1915ce5e66528351c731b86ac4ff126593f7cd1485f8f362aa3a",
-    "gen/typescript/compute-manager/v1/accounts/accounts_pb.ts": "sha256:550afc9c74ef1c36b4f80a47b95deb0ad70096e54a6e2d24d10a67e9d1a03fa1",
+    "gen/typescript/compute-manager/v1/accounts/accounts_pb.ts": "sha256:044f3a25b6f06738b27752016402b1132e8c90cebfb8d11d63d9a965a130646e",
     "gen/typescript/compute-manager/v1/activity/activity_pb.ts": "sha256:7039f75d2148dec0003a4fb351fddf199413559b7c17d1b4e56467694a1e6a78",
     "gen/typescript/compute-manager/v1/computers/computers_pb.ts": "sha256:cc540e117de6ce4e40cff69eed4bb49efc8992ace85b11eb205d8d021e790d4d",
     "gen/typescript/compute-manager/v1/costs/costs_pb.ts": "sha256:4f92598415f7bd0803de31f53543f75598a9ff2d101ccfbbf19eab89d28214a5",

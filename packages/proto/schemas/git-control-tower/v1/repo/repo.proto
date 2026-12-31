@@ -35,6 +35,7 @@ service RepoService {
   rpc GetRepoDiff(GetRepoDiffRequest) returns (GetRepoDiffResponse);
   rpc GetRepoGroups(GetRepoGroupsRequest) returns (GetRepoGroupsResponse);
   rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse);
+  rpc GetRepoStats(GetRepoStatsRequest) returns (GetRepoStatsResponse);
   rpc GetRepoHistory(GetRepoHistoryRequest) returns (GetRepoHistoryResponse);
   rpc GetApprovedChanges(GetApprovedChangesRequest) returns (GetApprovedChangesResponse);
   rpc GetProvenance(GetProvenanceRequest) returns (GetProvenanceResponse);
@@ -1239,32 +1240,96 @@ message SSHDeleteKeyResponse {
 }
 
 // Unknown never means safe. Complete covers file sizes, not all remote policies.
-message InspectPushSafetyRequest { string repository_id = 1; string remote = 2; string branch = 3; }
-message PushSafetyFile { string oid = 1; int64 bytes = 2; repeated string paths = 3; repeated string commits = 4; bool blocked = 5; }
+message InspectPushSafetyRequest {
+  string repository_id = 1;
+  string remote = 2;
+  string branch = 3;
+}
+message PushSafetyFile {
+  string oid = 1;
+  int64 bytes = 2;
+  repeated string paths = 3;
+  repeated string commits = 4;
+  bool blocked = 5;
+}
 message PushSafetyReport {
- bool complete = 1; string state = 2; string reason = 3;
- string head = 4; string base = 5; string remote = 6; string branch = 7;
- int64 limit = 8; repeated string commits = 9; repeated PushSafetyFile files = 10;
- string fingerprint = 11; bool can_prepare = 12; string recovery_reason = 13;
- // Advisory index snapshot, separate from immutable recovery approval.
- bool staged_complete = 14; string staged_reason = 15; repeated PushSafetyFile staged_files = 16;
- // Total outgoing blob bytes and the largest single outgoing blob, so the UI can show
- // actual usage against the per-file limit rather than only the cap. Uncompressed upper
- // bound; the packed transfer is smaller.
- int64 outgoing_bytes = 17; int64 largest_blob_bytes = 18;
-}
-// Writes only owner-managed isolated artifacts. Never activates or publishes.
-message PreparePushRecoveryRequest {
- string repository_id = 1; string intent_id = 2; string remote = 3; string branch = 4;
- string fingerprint = 5;
-}
-message RecoveryCommitMapping { string original = 1; string replacement = 2; }
-message PushRecoveryArtifact {
- string state = 1; string message = 2; string fingerprint = 3;
- string head = 4; string base = 5; string candidate = 6;
- string original_bundle = 7; string repaired_bundle = 8;
- repeated RecoveryCommitMapping mappings = 9; repeated string paths = 10;
- bool signatures_removed = 11;
+  bool complete = 1;
+  string state = 2;
+  string reason = 3;
+  string head = 4;
+  string base = 5;
+  string remote = 6;
+  string branch = 7;
+  int64 limit = 8;
+  repeated string commits = 9;
+  repeated PushSafetyFile files = 10;
+  string fingerprint = 11;
+  bool can_prepare = 12;
+  string recovery_reason = 13;
+  // Advisory index snapshot, separate from immutable recovery approval.
+  bool staged_complete = 14;
+  string staged_reason = 15;
+  repeated PushSafetyFile staged_files = 16;
+  // Total outgoing blob bytes and the largest single outgoing blob, so the UI can show
+  // actual usage against the per-file limit rather than only the cap. Uncompressed upper
+  // bound; the packed transfer is smaller.
+  int64 outgoing_bytes = 17;
+  int64 largest_blob_bytes = 18;
 }
 
-message GetPushRecoveryRequest { string repository_id = 1; string fingerprint = 2; }
+// Writes only owner-managed isolated artifacts. Never activates or publishes.
+message PreparePushRecoveryRequest {
+  string repository_id = 1;
+  string intent_id = 2;
+  string remote = 3;
+  string branch = 4;
+  string fingerprint = 5;
+}
+message RecoveryCommitMapping {
+  string original = 1;
+  string replacement = 2;
+}
+message PushRecoveryArtifact {
+  string state = 1;
+  string message = 2;
+  string fingerprint = 3;
+  string head = 4;
+  string base = 5;
+  string candidate = 6;
+  string original_bundle = 7;
+  string repaired_bundle = 8;
+  repeated RecoveryCommitMapping mappings = 9;
+  repeated string paths = 10;
+  bool signatures_removed = 11;
+}
+
+message GetPushRecoveryRequest {
+  string repository_id = 1;
+  string fingerprint = 2;
+}
+
+message GetRepoStatsRequest {
+  string repository_id = 1;
+}
+
+message LanguageStats {
+  string language = 1;
+  uint64 lines = 2;
+  uint64 files = 3;
+}
+
+message CommitWeek {
+  // Monday in UTC, YYYY-MM-DD.
+  string start = 1;
+  uint32 commits = 2;
+}
+
+// Both measures use the same committed HEAD snapshot.
+message GetRepoStatsResponse {
+  string revision = 1;
+  uint64 lines = 2;
+  uint64 files = 3;
+  repeated LanguageStats languages = 4;
+  // Last 52 weeks including this week, oldest first.
+  repeated CommitWeek weeks = 5;
+}

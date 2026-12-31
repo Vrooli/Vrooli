@@ -2127,3 +2127,41 @@ class GetPushRecoveryRequest(_message.Message):
     repository_id: str
     fingerprint: str
     def __init__(self, repository_id: _Optional[str] = ..., fingerprint: _Optional[str] = ...) -> None: ...
+
+class GetRepoStatsRequest(_message.Message):
+    __slots__ = ("repository_id",)
+    REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
+    repository_id: str
+    def __init__(self, repository_id: _Optional[str] = ...) -> None: ...
+
+class LanguageStats(_message.Message):
+    __slots__ = ("language", "lines", "files")
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    LINES_FIELD_NUMBER: _ClassVar[int]
+    FILES_FIELD_NUMBER: _ClassVar[int]
+    language: str
+    lines: int
+    files: int
+    def __init__(self, language: _Optional[str] = ..., lines: _Optional[int] = ..., files: _Optional[int] = ...) -> None: ...
+
+class CommitWeek(_message.Message):
+    __slots__ = ("start", "commits")
+    START_FIELD_NUMBER: _ClassVar[int]
+    COMMITS_FIELD_NUMBER: _ClassVar[int]
+    start: str
+    commits: int
+    def __init__(self, start: _Optional[str] = ..., commits: _Optional[int] = ...) -> None: ...
+
+class GetRepoStatsResponse(_message.Message):
+    __slots__ = ("revision", "lines", "files", "languages", "weeks")
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    LINES_FIELD_NUMBER: _ClassVar[int]
+    FILES_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGES_FIELD_NUMBER: _ClassVar[int]
+    WEEKS_FIELD_NUMBER: _ClassVar[int]
+    revision: str
+    lines: int
+    files: int
+    languages: _containers.RepeatedCompositeFieldContainer[LanguageStats]
+    weeks: _containers.RepeatedCompositeFieldContainer[CommitWeek]
+    def __init__(self, revision: _Optional[str] = ..., lines: _Optional[int] = ..., files: _Optional[int] = ..., languages: _Optional[_Iterable[_Union[LanguageStats, _Mapping]]] = ..., weeks: _Optional[_Iterable[_Union[CommitWeek, _Mapping]]] = ...) -> None: ...

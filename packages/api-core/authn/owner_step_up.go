@@ -8,9 +8,12 @@ import (
 // OwnerStepUpHeader marks a refusal of an owner-gated operation that the person
 // at a local terminal may satisfy by proving who they are. It is set only on the
 // 401 a caller gets when no verified operator could be resolved from the request
-// (no bearer, no session, no tunnel identity). A CLI that sees it — and is not
-// already presenting a credential — may ask the operator for their password once,
-// verify it with the installation's sign-in, and retry the same operation.
+// (no bearer, no session, no tunnel identity). A CLI that sees it may ask the
+// operator for their password once, verify it with the installation's sign-in,
+// and retry the same operation — even when the request carried a credential the
+// server refused, because the marker is the server's own statement that it could
+// not verify an operator. A caller that already holds a proven owner credential
+// is not prompted again.
 //
 // The header is a machine-readable seam, not an authorization: it says the
 // server could not decide who the caller is, so a local human may still prove it.

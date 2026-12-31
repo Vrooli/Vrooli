@@ -68,6 +68,9 @@ const (
 	// RepoServiceGetSyncStatusProcedure is the fully-qualified name of the RepoService's GetSyncStatus
 	// RPC.
 	RepoServiceGetSyncStatusProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetSyncStatus"
+	// RepoServiceGetRepoStatsProcedure is the fully-qualified name of the RepoService's GetRepoStats
+	// RPC.
+	RepoServiceGetRepoStatsProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetRepoStats"
 	// RepoServiceGetRepoHistoryProcedure is the fully-qualified name of the RepoService's
 	// GetRepoHistory RPC.
 	RepoServiceGetRepoHistoryProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetRepoHistory"
@@ -213,6 +216,7 @@ type RepoServiceClient interface {
 	GetRepoDiff(context.Context, *connect.Request[repo.GetRepoDiffRequest]) (*connect.Response[repo.GetRepoDiffResponse], error)
 	GetRepoGroups(context.Context, *connect.Request[repo.GetRepoGroupsRequest]) (*connect.Response[repo.GetRepoGroupsResponse], error)
 	GetSyncStatus(context.Context, *connect.Request[repo.GetSyncStatusRequest]) (*connect.Response[repo.GetSyncStatusResponse], error)
+	GetRepoStats(context.Context, *connect.Request[repo.GetRepoStatsRequest]) (*connect.Response[repo.GetRepoStatsResponse], error)
 	GetRepoHistory(context.Context, *connect.Request[repo.GetRepoHistoryRequest]) (*connect.Response[repo.GetRepoHistoryResponse], error)
 	GetApprovedChanges(context.Context, *connect.Request[repo.GetApprovedChangesRequest]) (*connect.Response[repo.GetApprovedChangesResponse], error)
 	GetProvenance(context.Context, *connect.Request[repo.GetProvenanceRequest]) (*connect.Response[repo.GetProvenanceResponse], error)
@@ -343,6 +347,12 @@ func NewRepoServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+RepoServiceGetSyncStatusProcedure,
 			connect.WithSchema(repoServiceMethods.ByName("GetSyncStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		getRepoStats: connect.NewClient[repo.GetRepoStatsRequest, repo.GetRepoStatsResponse](
+			httpClient,
+			baseURL+RepoServiceGetRepoStatsProcedure,
+			connect.WithSchema(repoServiceMethods.ByName("GetRepoStats")),
 			connect.WithClientOptions(opts...),
 		),
 		getRepoHistory: connect.NewClient[repo.GetRepoHistoryRequest, repo.GetRepoHistoryResponse](
@@ -632,6 +642,7 @@ type repoServiceClient struct {
 	getRepoDiff                   *connect.Client[repo.GetRepoDiffRequest, repo.GetRepoDiffResponse]
 	getRepoGroups                 *connect.Client[repo.GetRepoGroupsRequest, repo.GetRepoGroupsResponse]
 	getSyncStatus                 *connect.Client[repo.GetSyncStatusRequest, repo.GetSyncStatusResponse]
+	getRepoStats                  *connect.Client[repo.GetRepoStatsRequest, repo.GetRepoStatsResponse]
 	getRepoHistory                *connect.Client[repo.GetRepoHistoryRequest, repo.GetRepoHistoryResponse]
 	getApprovedChanges            *connect.Client[repo.GetApprovedChangesRequest, repo.GetApprovedChangesResponse]
 	getProvenance                 *connect.Client[repo.GetProvenanceRequest, repo.GetProvenanceResponse]
@@ -738,6 +749,11 @@ func (c *repoServiceClient) GetRepoGroups(ctx context.Context, req *connect.Requ
 // GetSyncStatus calls vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus.
 func (c *repoServiceClient) GetSyncStatus(ctx context.Context, req *connect.Request[repo.GetSyncStatusRequest]) (*connect.Response[repo.GetSyncStatusResponse], error) {
 	return c.getSyncStatus.CallUnary(ctx, req)
+}
+
+// GetRepoStats calls vrooli.git_control_tower.v1.repo.RepoService.GetRepoStats.
+func (c *repoServiceClient) GetRepoStats(ctx context.Context, req *connect.Request[repo.GetRepoStatsRequest]) (*connect.Response[repo.GetRepoStatsResponse], error) {
+	return c.getRepoStats.CallUnary(ctx, req)
 }
 
 // GetRepoHistory calls vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory.
@@ -983,6 +999,7 @@ type RepoServiceHandler interface {
 	GetRepoDiff(context.Context, *connect.Request[repo.GetRepoDiffRequest]) (*connect.Response[repo.GetRepoDiffResponse], error)
 	GetRepoGroups(context.Context, *connect.Request[repo.GetRepoGroupsRequest]) (*connect.Response[repo.GetRepoGroupsResponse], error)
 	GetSyncStatus(context.Context, *connect.Request[repo.GetSyncStatusRequest]) (*connect.Response[repo.GetSyncStatusResponse], error)
+	GetRepoStats(context.Context, *connect.Request[repo.GetRepoStatsRequest]) (*connect.Response[repo.GetRepoStatsResponse], error)
 	GetRepoHistory(context.Context, *connect.Request[repo.GetRepoHistoryRequest]) (*connect.Response[repo.GetRepoHistoryResponse], error)
 	GetApprovedChanges(context.Context, *connect.Request[repo.GetApprovedChangesRequest]) (*connect.Response[repo.GetApprovedChangesResponse], error)
 	GetProvenance(context.Context, *connect.Request[repo.GetProvenanceRequest]) (*connect.Response[repo.GetProvenanceResponse], error)
@@ -1109,6 +1126,12 @@ func NewRepoServiceHandler(svc RepoServiceHandler, opts ...connect.HandlerOption
 		RepoServiceGetSyncStatusProcedure,
 		svc.GetSyncStatus,
 		connect.WithSchema(repoServiceMethods.ByName("GetSyncStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	repoServiceGetRepoStatsHandler := connect.NewUnaryHandler(
+		RepoServiceGetRepoStatsProcedure,
+		svc.GetRepoStats,
+		connect.WithSchema(repoServiceMethods.ByName("GetRepoStats")),
 		connect.WithHandlerOptions(opts...),
 	)
 	repoServiceGetRepoHistoryHandler := connect.NewUnaryHandler(
@@ -1407,6 +1430,8 @@ func NewRepoServiceHandler(svc RepoServiceHandler, opts ...connect.HandlerOption
 			repoServiceGetRepoGroupsHandler.ServeHTTP(w, r)
 		case RepoServiceGetSyncStatusProcedure:
 			repoServiceGetSyncStatusHandler.ServeHTTP(w, r)
+		case RepoServiceGetRepoStatsProcedure:
+			repoServiceGetRepoStatsHandler.ServeHTTP(w, r)
 		case RepoServiceGetRepoHistoryProcedure:
 			repoServiceGetRepoHistoryHandler.ServeHTTP(w, r)
 		case RepoServiceGetApprovedChangesProcedure:
@@ -1552,6 +1577,10 @@ func (UnimplementedRepoServiceHandler) GetRepoGroups(context.Context, *connect.R
 
 func (UnimplementedRepoServiceHandler) GetSyncStatus(context.Context, *connect.Request[repo.GetSyncStatusRequest]) (*connect.Response[repo.GetSyncStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus is not implemented"))
+}
+
+func (UnimplementedRepoServiceHandler) GetRepoStats(context.Context, *connect.Request[repo.GetRepoStatsRequest]) (*connect.Response[repo.GetRepoStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.repo.RepoService.GetRepoStats is not implemented"))
 }
 
 func (UnimplementedRepoServiceHandler) GetRepoHistory(context.Context, *connect.Request[repo.GetRepoHistoryRequest]) (*connect.Response[repo.GetRepoHistoryResponse], error) {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	"github.com/vrooli/vrooli/internal/securestore"
 	"github.com/vrooli/vrooli/internal/testenv"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
@@ -114,6 +115,84 @@ func TestSignStageProducesProductionVerifiableEnvelope(t *testing.T) {
 	if _, err := authority.SignStage(root, stage, false); err == nil {
 		t.Fatal("SignStage overwrote an existing envelope")
 	}
+}
+
+// TestSignChecksumsProducesInstallerVerifiableSignature signs a staged release
+// directory the way the controller serves it and proves the signature with the
+// installer's own verifier against the public anchor, so a Windows machine can
+// authenticate SHA256SUMS without the GitHub-CI signing key.
+func TestSignChecksumsProducesInstallerVerifiableSignature(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stageChecksums := func(t *testing.T) string {
+		t.Helper()
+		dir := t.TempDir()
+		artifact := []byte("windows node bundle")
+		if err := os.WriteFile(filepath.Join(dir, "vrooli_windows_amd64.exe"), artifact, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(artifact)
+		line := hex.EncodeToString(sum[:]) + "  vrooli_windows_amd64.exe\n"
+		if err := os.WriteFile(filepath.Join(dir, ChecksumManifestFile), []byte(line), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	verify := func(t *testing.T, dir string) {
+		t.Helper()
+		if err := releaseinstall.VerifyManifestSignature(filepath.Join(dir, ChecksumManifestFile), filepath.Join(dir, ChecksumSignatureFile), filepath.Join(root, publicPath)); err != nil {
+			t.Fatalf("installer refused the signed checksum manifest: %v", err)
+		}
+	}
+
+	stage := stageChecksums(t)
+	keyID, err := authority.SignChecksums(root, stage, false)
+	if err != nil {
+		t.Fatalf("SignChecksums: %v", err)
+	}
+	if keyID == "" {
+		t.Fatal("SignChecksums returned no key id")
+	}
+	verify(t, stage)
+
+	if _, err := authority.SignChecksums(root, stage, false); err == nil {
+		t.Fatal("SignChecksums replaced an existing signature without being asked")
+	}
+	if _, err := authority.SignChecksums(root, stage, true); err != nil {
+		t.Fatalf("SignChecksums overwrite: %v", err)
+	}
+	verify(t, stage)
+
+	t.Run("a missing manifest is refused and leaves no signature", func(t *testing.T) {
+		empty := t.TempDir()
+		if _, err := authority.SignChecksums(root, empty, false); err == nil {
+			t.Fatal("SignChecksums signed a directory without SHA256SUMS")
+		}
+		if _, err := os.Stat(filepath.Join(empty, ChecksumSignatureFile)); !os.IsNotExist(err) {
+			t.Fatal("a signature was written for a stage with no manifest")
+		}
+	})
+
+	t.Run("a malformed manifest is refused", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, ChecksumManifestFile), []byte("not a checksum manifest\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := authority.SignChecksums(root, dir, false); err == nil {
+			t.Fatal("SignChecksums signed a malformed manifest")
+		}
+	})
+
+	t.Run("a key the anchor does not trust is refused", func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(root, publicPath), []byte("other"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := authority.SignChecksums(root, stageChecksums(t), false); err == nil {
+			t.Fatal("signed with a key that computers do not trust")
+		}
+	})
 }
 
 func TestSignComponentVerifiesArchiveBeforeSigningEntry(t *testing.T) {

@@ -3,6 +3,7 @@ package buildinfo
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
+	"github.com/vrooli/vrooli/packages/proto/protogen"
 )
 
 // IsStale returns true when the embedded fingerprint differs from current sources.
@@ -102,6 +104,63 @@ func BuiltFrom(root string) (bool, error) {
 		return false, err
 	}
 	return receipt.Fingerprint() == strings.TrimSpace(Fingerprint), nil
+}
+
+// BuiltFromFiles reports whether this vrooli was built from exactly the files
+// one computer sent to another, as those files are in root. Work root holds
+// besides them does not take part: a computer given a source tree keeps
+// generated and local work of its own, and this program was not built from it.
+// It names up to a few of the sent files root does not have, so a mismatch can
+// be read rather than guessed at. It needs no Go, so the computer that received
+// the files can ask.
+func BuiltFromFiles(root string, files []string) (same bool, missing []string, err error) {
+	report, err := ComputeSourceFingerprintReport(root, FingerprintOptions{
+		RequireGoFiles: true,
+		OnlyFiles:      files,
+	}, FingerprintTargetsForExecutable("vrooli")...)
+	if err != nil {
+		return false, nil, err
+	}
+	if report.Fingerprint == strings.TrimSpace(Fingerprint) {
+		return true, nil, nil
+	}
+	return false, missingSentSourceFiles(root, files), nil
+}
+
+// missingSentSourceFiles names up to a few files a source fingerprint reads that
+// root does not have. A file the sender named that the fingerprint would not
+// read is not reported: its absence cannot explain a mismatch.
+func missingSentSourceFiles(root string, files []string) []string {
+	const reported = 5
+	var missing []string
+	for _, file := range files {
+		file = filepath.ToSlash(strings.TrimPrefix(strings.TrimSpace(file), "./"))
+		if file == "" || !sourceWalkFile(root, file) {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(file))); err != nil {
+			missing = append(missing, file)
+			if len(missing) == reported {
+				break
+			}
+		}
+	}
+	return missing
+}
+
+// sourceWalkFile says whether the fingerprint's walk would read this relative
+// file, so a report of what is missing names only files that matter.
+func sourceWalkFile(root, rel string) bool {
+	if !fingerprintSourceFile(rel) || shouldSkipDir(rel) {
+		return false
+	}
+	for dir := path.Dir(rel); dir != "." && dir != "/"; dir = path.Dir(dir) {
+		absolute := filepath.Join(root, filepath.FromSlash(dir))
+		if unusedVendorDir(root, absolute) || protogen.IsDefaultStagingOrBackupPath(root, absolute) {
+			return false
+		}
+	}
+	return true
 }
 
 // WriteSidecarFingerprint writes <executable>.fp atomically via a temp file and

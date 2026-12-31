@@ -103,7 +103,29 @@ type Descriptor struct {
 	HelpRef              string         `json:"help_ref,omitempty"`
 	EvidencePolicy       string         `json:"evidence_policy,omitempty"`
 	ProviderVersion      string         `json:"provider_version,omitempty"`
+	// Attention is an informational, operator-visible status flag. It records
+	// that a credential deserves the operator's attention — typically rotation
+	// advice — and nothing else. No component rotates, purges, or deletes a
+	// credential because this field is set; the flag is read by display
+	// surfaces only. Empty means no flag.
+	Attention string `json:"attention,omitempty"`
 }
+
+// The attention flags. They are informational status only: no rotation, purge
+// or delete action reads them.
+const (
+	// AttentionRotationAdvised records that the operator has been advised to
+	// rotate this value. It does not rotate anything.
+	AttentionRotationAdvised = "rotation-advised"
+	// AttentionReview records that the operator should look at this credential.
+	AttentionReview = "review"
+	// AttentionDeprecated records that this credential is no longer in use.
+	AttentionDeprecated = "deprecated"
+)
+
+// NeedsAttention reports whether this descriptor carries an informational
+// status flag. Display surfaces use it; no action path does.
+func (d Descriptor) NeedsAttention() bool { return strings.TrimSpace(d.Attention) != "" }
 
 // Consumer declares an owner-observed runtime use of a credential reference.
 // It may describe a literal authority call, an environment injection, or a
@@ -328,6 +350,13 @@ func (c Declaration) Validate(owner string) error {
 		} {
 			if err := validateMetadataValue(owner, identity, field, name, value, false); err != nil {
 				return err
+			}
+		}
+		if attention := strings.TrimSpace(descriptor.Attention); attention != "" {
+			switch attention {
+			case AttentionRotationAdvised, AttentionReview, AttentionDeprecated:
+			default:
+				return fmt.Errorf("%s credential %s:%s has invalid attention %q", owner, identity, field, descriptor.Attention)
 			}
 		}
 		for name, values := range map[string][]string{

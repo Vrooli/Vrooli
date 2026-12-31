@@ -27,6 +27,17 @@ prosedetect features --file draft.txt
 prosedetect features --jsonl   # {"id","text"} per line -> {"id","vector"} per line
 ```
 
+Two calibrations ship in `calibrations/`:
+
+| File | `reliability` | What it is |
+|---|---|---|
+| `prior.json` | `prior` | A documented stylometric starting point, not a measured detector. It is the binary's default and separates only strongly formulaic text. |
+| `fitted-repocorpus.json` | `fitted` | Fit on a labeled human/machine corpus. A consumer that ships this file in `calibrations/` beside the binary can select it automatically, and an `ai` band then fails acceptance rather than warning. |
+
+`scenarios/prose-studio` does exactly that: its on-host detector adapter uses a
+fitted calibration found beside the resolved binary unless
+`PROSEDETECT_CALIBRATION` names another one.
+
 ## What it is, and what it is not
 
 It is a **detector you own and can measure**. It returns a probability, a band,

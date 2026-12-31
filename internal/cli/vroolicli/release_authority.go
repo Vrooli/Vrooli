@@ -15,7 +15,7 @@ import (
 // inside Go and retained by the existing native credential authority.
 func (app *App) runReleaseAuthorityCommand(ctx *AppContext, args []string) error {
 	if len(args) == 0 || commandtree.WantsHelp(args) {
-		fmt.Fprintln(ctx.Stdout, "Usage:\n  vrooli release-authority init [--replace-trust-anchor]\n  vrooli release-authority status [--format text|json]\n  vrooli release-authority add-evidence --stage <release-directory> --source <file> --name <safe-file-name> --role <role> --provenance <source> [--os <os>] [--arch <arch>]\n  vrooli release-authority sign --stage <release-directory> [--overwrite]\n  vrooli release-authority sign-component --stage <component-stage> [--overwrite]\n  vrooli release-authority sign-app-list --stage <list-stage> [--overwrite]\n  vrooli release-authority regenerate --replace-trust-anchor\n\nThe private key is generated and retained in the native secure store. It is never written to a project file or printed. Component stages contain entry.json and component.tar.gz; signing verifies archive size, SHA-256, and extracted tree SHA-256 first. A list stage contains app-list.bin, the list of apps as the website prepared it. Adding release evidence invalidates a prior signature; sign the completed stage explicitly. Regenerating replaces the release trust root and makes artifacts signed by the prior key unverifiable unless that prior public key remains trusted.")
+		fmt.Fprintln(ctx.Stdout, "Usage:\n  vrooli release-authority init [--replace-trust-anchor]\n  vrooli release-authority status [--format text|json]\n  vrooli release-authority add-evidence --stage <release-directory> --source <file> --name <safe-file-name> --role <role> --provenance <source> [--os <os>] [--arch <arch>]\n  vrooli release-authority sign --stage <release-directory> [--overwrite]\n  vrooli release-authority sign-checksums --stage <release-directory> [--overwrite]\n  vrooli release-authority sign-component --stage <component-stage> [--overwrite]\n  vrooli release-authority sign-app-list --stage <list-stage> [--overwrite]\n  vrooli release-authority regenerate --replace-trust-anchor\n\nThe private key is generated and retained in the native secure store. It is never written to a project file or printed. `sign` authenticates a staged release-manifest.json; `sign-checksums` authenticates the installer's SHA256SUMS, writing SHA256SUMS.sig that the bootstrap shims verify against install/vrooli-release.pub. Component stages contain entry.json and component.tar.gz; signing verifies archive size, SHA-256, and extracted tree SHA-256 first. A list stage contains app-list.bin, the list of apps as the website prepared it. Adding release evidence invalidates a prior signature; sign the completed stage explicitly. Regenerating replaces the release trust root and makes artifacts signed by the prior key unverifiable unless that prior public key remains trusted.")
 		return nil
 	}
 	authority, err := app.releaseAuthority()
@@ -29,6 +29,8 @@ func (app *App) runReleaseAuthorityCommand(ctx *AppContext, args []string) error
 		return releaseAuthorityStatus(ctx, authority, args[1:])
 	case "sign":
 		return releaseAuthoritySign(ctx, authority, args[1:])
+	case "sign-checksums":
+		return releaseAuthoritySignChecksums(ctx, authority, args[1:])
 	case "sign-component":
 		return releaseAuthoritySignComponent(ctx, authority, args[1:])
 	case "sign-app-list":
@@ -176,6 +178,33 @@ func releaseAuthoritySign(ctx *AppContext, authority *releaseauthority.Authority
 		return cliout.WriteJSONValue(ctx.Stdout, envelope)
 	}
 	_, err = fmt.Fprintf(ctx.Stdout, "Signed release manifest with managed authority key %s.\n", envelope.KeyID)
+	return err
+}
+
+// releaseAuthoritySignChecksums signs the installer's SHA256SUMS manifest,
+// producing SHA256SUMS.sig that the bootstrap shims verify against
+// install/vrooli-release.pub. It is the one path that lets this controller
+// serve a signed release without a GitHub-CI signing key.
+func releaseAuthoritySignChecksums(ctx *AppContext, authority *releaseauthority.Authority, args []string) error {
+	fs := commandtree.NewFlagSet("release-authority sign-checksums")
+	stage := ""
+	overwrite := false
+	fs.StringVar(&stage, "stage", "", "staged release directory containing SHA256SUMS")
+	fs.BoolVar(&overwrite, "overwrite", false, "replace an existing SHA256SUMS.sig")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if len(fs.Args()) != 0 || strings.TrimSpace(stage) == "" {
+		return fmt.Errorf("release-authority sign-checksums requires --stage")
+	}
+	keyID, err := authority.SignChecksums(ctx.Root, stage, overwrite)
+	if err != nil {
+		return err
+	}
+	if ctx.Globals.JSON {
+		return cliout.WriteJSONValue(ctx.Stdout, map[string]any{"manifest": releaseauthority.ChecksumManifestFile, "signature": releaseauthority.ChecksumSignatureFile, "key_id": keyID})
+	}
+	_, err = fmt.Fprintf(ctx.Stdout, "Signed installer checksum manifest with managed authority key %s.\n", keyID)
 	return err
 }
 

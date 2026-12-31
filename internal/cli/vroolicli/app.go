@@ -222,7 +222,7 @@ func RegisteredLeafPaths() ([]string, error) {
 		"cleanup orphans", "cleanup locks", "cleanup template-validation",
 		"orphans list", "orphans kill", "locks list", "locks clean",
 		"release-authority init", "release-authority status", "release-authority add-evidence",
-		"release-authority sign", "release-authority sign-component", "release-authority sign-app-list", "release-authority regenerate",
+		"release-authority sign", "release-authority sign-checksums", "release-authority sign-component", "release-authority sign-app-list", "release-authority regenerate",
 	)
 	for _, spec := range topcli.CommandSpecs() {
 		if spec.Group == "Lifecycle Commands" {
