@@ -16,6 +16,8 @@ import (
 )
 
 var workspaceEndpoints = []module.EndpointDescriptor{
+	{ID: "channel_manager_planner_preview", Path: "/api/v1/workspace/planner", Method: http.MethodGet, Summary: "Preview publishing reminders for Personal Planner", Category: "channel-manager", RESTException: endpoints.BrowserRESTException("Preview the saved campaign schedule before sharing it.")},
+	{ID: "channel_manager_planner_sync", Path: "/api/v1/workspace/planner", Method: http.MethodPost, Summary: "Copy publishing reminders to Personal Planner", Category: "channel-manager", RESTException: endpoints.BrowserRESTException("Use the reviewed campaign revision to update private reminders.")},
 	{ID: "channel_manager_workspace_read", Path: "/api/v1/workspace", Method: http.MethodGet, Summary: "Read the current campaign, preferences and revision", Category: "channel-manager", RESTException: endpoints.BrowserRESTException("Loads the browser workspace document for onboarding and subsequent visits.")},
 	{ID: "channel_manager_workspace_save", Path: "/api/v1/workspace", Method: http.MethodPut, Summary: "Validate and save a campaign against its current revision", Category: "channel-manager", RESTException: endpoints.BrowserRESTException("Persists the browser workspace document with conditional replacement.")},
 }

@@ -74,7 +74,6 @@ test-genie execute my-scenario --preset comprehensive
 | Dependencies | Validates dependency readiness, governance, runtime status, release-age policy, and graph drift. | 15m |
 | Quality | Validates static quality contracts, lint and type policy, and strict config through quality-health. | 2m |
 | Documentation | Validates documentation Markdown, Mermaid, links, references, and manifests through knowledge-observatory. | 90s |
-| Long-form dictation soak | Runs the provider-owned accelerated browser qualification for the virtual-replay dictation cell and gates on its complete conformance artifact. | 15m |
 | Performance | Validates API/UI build performance and Lighthouse budgets through performance-health. | 5m |
 | Unit | Validates test execution, coverage, architecture, quality, and runtime diagnostics through unit-health. | 15m |
 | Storage | Validates storage conventions, migration hygiene, persistence seams, and test isolation through storage-manager. | 2m |
@@ -88,7 +87,7 @@ test-genie execute my-scenario --preset comprehensive
 | Programs | Validates declared program contracts, sources, and fixture evidence. | 6m |
 | Proto | Validates proto contracts through proto-health. | 2m |
 | AI Conformance | Validates AI-using scenarios for provider-neutral routing, resource boundary hygiene, embedding metadata safety, and AI Gateway adoption readiness. | 90s |
-| Branding | Validates brand identity, design tokens, typography, logos, favicons, contrast, and applied brand markers through brand-manager. | 2m |
+| Branding | Check deployed icons, tab visibility, app names, shared links and approved versions. | 2m |
 | Skill Set | Validates scenario skill declarations and their reachable sources. | 90s |
 | Launch Video Media Gates | Consumes catalog-published LV3 production-gate evidence and verifies the synthetic planted-defect matrix plus exact score-A baseline. | 10m |
 | Monetization Conformance | Validates monetization trust boundaries, declarations, and meter admission/reporting posture. | 90s |
@@ -121,7 +120,6 @@ test-genie execute my-scenario --preset comprehensive
 | Dependencies | Adaptive | Adaptive | No | Yes |
 | Quality | Adaptive | Adaptive | No | Yes |
 | Documentation | Adaptive | Adaptive | Yes | Yes |
-| Long-form dictation soak | Adaptive | Adaptive | No | Yes |
 | Performance | Adaptive | Adaptive | No | Yes |
 | Unit | Adaptive | Adaptive | No | Yes |
 | Storage | Adaptive | Adaptive | No | Yes |

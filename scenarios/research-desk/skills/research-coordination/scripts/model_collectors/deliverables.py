@@ -135,16 +135,18 @@ def version_readings(tool, entry, ws, kept):
     """The readings of one judged version for one workstream."""
     manifest = entry["manifest"]
     version = f"{manifest['deliverable_id']}@{manifest['version']}"
-    events = [event for event in tool.judgements(entry) if event.get("aspect", "overall") == "overall"]
-    scales = {tool.judge_of(event): event["scale"] for event in events if "scale" in event}
     out = []
-    for event in events:
+    for event in tool.overall_judgements(entry):
         judge = tool.judge_of(event)
         ref = str(tool.event_path(entry, event))
         base = {"at": event["at"], "ws": ws, "reading": "good", "version": version, "judge": judge}
         if "score" in event:
             score = base | {"metric": "critic_score", "value": event["score"],
-                            "unit": event.get("scale") or scales.get(judge, "unstated"), "source": source(ref)}
+                            "unit": event.get("scale", "unstated"), "source": source(ref)}
+            if correction := event.get("_scale_event"):
+                # Citing both events keeps a later return to the same scale distinct in the ledger.
+                path = tool.event_path(entry, correction)
+                score.update(at=correction["at"], source=source(f"{ref}#scale={path.name}"))
             if kept is not None:
                 score["kept"] = kept
             out.append(score)

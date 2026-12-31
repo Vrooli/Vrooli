@@ -1,12 +1,6 @@
+import { probeFragments, type VisitorNavigation } from './visitor-navigation';
 import { randomUUID } from 'node:crypto';
-import type {
-  Browser,
-  BrowserContext,
-  Locator,
-  Page,
-  Request,
-  Response,
-} from 'playwright-core';
+import type { Browser, BrowserContext, Locator, Page, Request, Response } from 'playwright-core';
 import { createPublicCaptureContext } from './public-egress';
 import { collectFrozenPageInPage, serializeFrozenPage, type FrozenFrameTile } from './frozen-page';
 import { collectOutlineInPage, type OutlineResult } from './outline';
@@ -28,6 +22,7 @@ import {
 import { applyStrictTokenSentinelInPage, type StrictTokenDiagnostic } from './strict-tokens';
 
 export type PublicPageCaptureOptions = {
+  verifyFragments?: boolean;
   url: string;
   scenario?: string;
   route?: string;
@@ -78,6 +73,7 @@ export type PublicPageCaptureResult = {
     ephemeral: boolean;
   };
   artifacts: {
+    visitor_navigation?: VisitorNavigation;
     screenshot_png_base64?: string;
     full_page_pixels_png_base64?: string;
     full_page_pixels_status?: LensResult;
@@ -157,7 +153,11 @@ export async function capturePublicPageFromURL(
   options: PublicPageCaptureOptions,
   dependencies: CapturePageDependencies = {}
 ): Promise<PublicPageCaptureResult> {
-  const opened = await createPublicCaptureContext(browser, options.url);
+  const opened = await createPublicCaptureContext(
+    browser,
+    options.url,
+    !!options.verifyFragments && (options.width ?? 1280) < 600
+  );
   try {
     return await capturePublicPageInContext(
       opened.context,
@@ -392,6 +392,7 @@ export async function capturePublicPageInContext(
   });
 
   let paint: PaintReadiness | undefined;
+  let navigation: Response | null = null;
   if (source.kind === 'file') {
     // Serve the inert document from a synthetic URL rather than setContent:
     // under playwright-core, setContent timed out for every document
@@ -416,7 +417,7 @@ export async function capturePublicPageInContext(
         }
     });
   } else {
-    await page.goto(safeUrl, {
+    navigation = await page.goto(safeUrl, {
       // Scenario showcases are local application pages whose main CSS and
       // document scripts must finish before we freeze pixels. Waiting only
       // for DOMContentLoaded can capture a transient unstyled shell.
@@ -453,6 +454,19 @@ export async function capturePublicPageInContext(
       }
     }
   }
+  const visitor =
+    source.kind === 'url' && options.verifyFragments
+      ? {
+          schema: 'visitor-navigation.v1' as const,
+          status: navigation?.status() ?? 0,
+          matches: page.url() === safeUrl,
+          redirected: !!navigation?.request().redirectedFrom(),
+          settled: !!(paint?.content && paint.settled),
+          canonicals: await page.locator('head link[rel~="canonical" i]').count(),
+          structured: await page.locator('head script[type="application/ld+json"]').count(),
+          actions: [] as VisitorNavigation['actions'],
+        }
+      : undefined;
   // Fail closed: a prepass that throws blocks every content lens.
   const redact = async (target: Page): Promise<RedactionReport> => {
     try {
@@ -1011,6 +1025,12 @@ export async function capturePublicPageInContext(
     ...(consoleSummary ? { console_summary: consoleSummary } : {}),
     ...(performanceMetrics ? { performance_metrics: performanceMetrics } : {}),
   };
+  if (visitor && redaction.status === 'safe') {
+    if (visitor.status === 200 && visitor.matches && visitor.settled && !visitor.redirected) {
+      visitor.actions = await probeFragments(context, safeUrl, width, height).catch(() => []);
+    }
+    artifacts.visitor_navigation = visitor;
+  }
   return {
     schema_version: 'ux-capture.v1',
     id: id(),

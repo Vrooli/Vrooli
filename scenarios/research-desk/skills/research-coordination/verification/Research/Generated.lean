@@ -81,7 +81,7 @@ inductive AnchorSide | above | below
 
 def AnchorSide.all : List AnchorSide := [.above, .below]
 
-/-- What a critic is calibrated on, in this order: the operator's strictly ordered pairs; else at least anchors_min scored anchors on each side; else seeded defects, which suffice only for a sound judge. null when none exists. -/
+/-- A clear pair scored on the absolute scale by both judges takes priority. Otherwise use at least anchors_min absolute scores on each side, then seeded defects for a sound judge only. Null means no basis. -/
 inductive CalibrationBasis | operator | anchors | seeded
   deriving DecidableEq, Repr
 

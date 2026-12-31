@@ -282,7 +282,7 @@ export async function createPublicEgressProxy(options: PublicEgressOptions = {})
 }
 
 /** A capture context has no API for importing profile, cookies, or auth state. */
-export async function createPublicCaptureContext(browser: Browser, rawUrl: string): Promise<{
+export async function createPublicCaptureContext(browser: Browser, rawUrl: string, hasTouch = false): Promise<{
   context: BrowserContext;
   initialUrl: string;
   close(): Promise<void>;
@@ -292,6 +292,7 @@ export async function createPublicCaptureContext(browser: Browser, rawUrl: strin
   let context: BrowserContext | undefined;
   try {
     const createdContext = await browser.newContext({
+      hasTouch,
       // Chromium bypasses proxies for loopback by default. Remove that implicit
       // exception so private subresources and redirects reach this policy.
       proxy: { server: proxy.url, bypass: '<-loopback>' },

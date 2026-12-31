@@ -18,7 +18,7 @@ func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 		"device-control", "landing-page-business-suite", "web-console", "audio-tools",
 		"git-control-tower", "agent-manager", "swarm-manager", "prompt-manager", "app-library",
 		"scenario-to-plugin", "vrooli-onboarding", "vrooli-bridge", "notification-hub",
-		"switchboard", "treasury", "system-monitor", "portal", "vrooli-memory",
+		"switchboard", "treasury", "system-monitor", "portal", "vrooli-memory", "channel-manager",
 	}
 	if got, want := keys, wantKeys; len(got) != len(want) {
 		t.Fatalf("app key count = %d, want %d", len(got), len(want))
@@ -28,6 +28,11 @@ func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 				t.Fatalf("app key %d = %q, want %q", i, got[i], want[i])
 			}
 		}
+	}
+
+	channel := apps[len(apps)-1]
+	if channel.Metadata["enabled"] != false || channel.Metadata["catalog_status"] != "planned" || len(channel.Platforms) != 0 || len(channel.Storefronts) != 0 {
+		t.Fatalf("Channel Manager has no approved offer or public distribution: %#v", channel)
 	}
 
 	control := apps[0]

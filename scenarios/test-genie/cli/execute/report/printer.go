@@ -476,20 +476,29 @@ func (p *Printer) printPhaseProgress(phasesData []execTypes.Phase) {
 
 		// Visual footer with status
 		fmt.Fprintln(p.w, phaseSeparator)
-		icon := StatusIcon(phase.Status)
-		statusText := fmt.Sprintf("%s [%d/%d] %s %s • %ds",
-			icon, idx+1, total, strings.ToUpper(key), strings.ToUpper(status), durationSec)
-		if testCount > 0 {
+		review := ScorecardEvidence(phase).needsReview(status)
+		statusText := fmt.Sprintf("[%d/%d] %s %s • %ds",
+			idx+1, total, strings.ToUpper(key), strings.ToUpper(status), durationSec)
+		if review {
+			statusText += " · see phase results"
+		} else if testCount > 0 {
 			statusText = fmt.Sprintf("%s (%d tests", statusText, testCount)
 			if warningCount > 0 {
 				statusText = fmt.Sprintf("%s, %d warnings", statusText, warningCount)
 			}
 			statusText = statusText + ")"
 		}
-		fmt.Fprintln(p.w, p.color.StatusColor(status, statusText))
+		fmt.Fprintln(p.w, p.phaseStatusLine(status, statusText, review))
 		fmt.Fprintln(p.w, phaseSeparator)
 		fmt.Fprintln(p.w)
 	}
+}
+
+func (p *Printer) phaseStatusLine(status, text string, review bool) string {
+	if review {
+		return p.color.Yellow("⚠ " + text)
+	}
+	return p.color.StatusColor(status, StatusIcon(status)+" "+text)
 }
 
 func (p *Printer) printPhaseResults(phasesData []execTypes.Phase) {
@@ -522,17 +531,18 @@ func (p *Printer) printPhaseResults(phasesData []execTypes.Phase) {
 		return
 	}
 	for _, phase := range phasesData {
-		icon := StatusIcon(phase.Status)
 		status := strings.ToUpper(textutil.FirstNonEmpty(phase.Status, "unknown"))
 		durationText := FormatPhaseDuration(phase.DurationSeconds)
-		headline := p.phaseHeadline(phase)
 		warnings := WarningObservations(phase.Observations, 3)
-
-		phaseLine := fmt.Sprintf("  %s phase-%-14s •  %-6s", icon, phase.Name, durationText)
-		if !strings.EqualFold(status, "PASSED") && headline != "" {
-			phaseLine = fmt.Sprintf("%s — %s", phaseLine, headline)
+		evidence := ScorecardEvidence(phase)
+		review := evidence.needsReview(status)
+		phaseLine := fmt.Sprintf("phase-%-14s •  %-6s", phase.Name, durationText)
+		if review {
+			phaseLine += " — passed · review details below"
+		} else if headline := p.phaseHeadline(phase); status != "PASSED" && headline != "" {
+			phaseLine += " — " + headline
 		}
-		fmt.Fprintln(p.w, p.color.StatusColor(phase.Status, phaseLine))
+		fmt.Fprintln(p.w, "  "+p.phaseStatusLine(phase.Status, phaseLine, review))
 
 		// Always show the log path for quick navigation
 		if phase.LogPath != "" {
@@ -555,7 +565,7 @@ func (p *Printer) printPhaseResults(phasesData []execTypes.Phase) {
 		// Uniform per-phase maturity scorecard (Phase Capability Contract): every
 		// phase with a standing shows more than a status row — its rung, the single
 		// next move, and a runnable doc-search topic.
-		p.PrintPhaseStanding(phase)
+		p.printPhaseStanding(phase, evidence)
 	}
 	fmt.Fprintln(p.w)
 }
@@ -567,10 +577,20 @@ func (p *Printer) printSummary(resp execTypes.Response) {
 		return
 	}
 	if resp.Success {
-		// Success celebration message (matches legacy output)
-		fmt.Fprintln(p.w, p.color.BoldGreen("🎉 All required tests passed!"))
-		fmt.Fprintf(p.w, "%s %s testing infrastructure is working correctly\n",
-			p.color.Green("✅"), p.scenario)
+		review := false
+		for _, phase := range resp.Phases {
+			if ScorecardEvidence(phase).Summary != "" {
+				review = true
+				break
+			}
+		}
+		if review {
+			fmt.Fprintln(p.w, p.color.Yellow("Run passed. Review the findings or unknowns in the phase results."))
+		} else {
+			fmt.Fprintln(p.w, p.color.BoldGreen("🎉 All required tests passed!"))
+			fmt.Fprintf(p.w, "%s %s testing infrastructure is working correctly\n",
+				p.color.Green("✅"), p.scenario)
+		}
 		if resp.PhaseSummary.Skipped > 0 {
 			// Optional phases that the runnability gate could not run in this
 			// environment. They do not gate the PASS but are surfaced honestly.

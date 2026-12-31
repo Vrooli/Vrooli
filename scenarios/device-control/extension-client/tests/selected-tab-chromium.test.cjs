@@ -94,6 +94,25 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
         if((await chrome.tabs.get(prior.id)).url!==base+'/prior') throw Error('Existing tab changed');
         await act({request_id:'nav',present:true,action:{type:'navigate',url:base+'/next'}},active);
         const contacts=[reply.activity];
+        // Dedicated agent tabs and selected personal tabs have different field
+        // grants. Verify explicit private regions on the dedicated tab, revoke
+        // it and prove the protection on an independently paired personal tab.
+        const owned = await sharedTab(active);
+        if (!active.agentTab || owned.url !== base+'/next') throw Error('Dedicated navigation failed');
+        await chrome.scripting.executeScript({target:{tabId:owned.id},func:()=>{
+          document.querySelector('#example-field').setAttribute('data-private','');
+        }});
+        await act({request_id:'private',action:{type:'type',selector:'#example-field',value:'refuse'}},active);
+        if (reply.reason !== 'input_unavailable') throw Error('Private agent field accepted input');
+        const oldLease=active;
+        await revoke();
+        if (leaseIsLive(oldLease)) throw Error('Dedicated lease survived revocation');
+        const personal=await chrome.tabs.create({url:base+'/next',active:false});
+        for(let n=0;n<100 && (await chrome.tabs.get(personal.id)).status!=='complete';n++) {
+          await new Promise(resolve=>setTimeout(resolve,25));
+        }
+        await pairSelectedTab({origin:base,pairingCode:'fixture',tabId:personal.id,tabURL:base+'/next',background:true});
+        if (active.agentTab || active.tabId!==personal.id) throw Error('Wrong selected tab');
         // Follow the real Device Control preview cadence and four-miss limit. A frame
         // overlapping navigation may be discarded by the document guard.
         for (let attempt=0; attempt<4 && !active.previewFrame; attempt++) {

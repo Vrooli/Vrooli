@@ -77,6 +77,19 @@ def dedupe_key(r: dict) -> tuple:
     return (r.get("source", {}).get("kind"), r.get("source", {}).get("ref")) + tuple(r.get(k) for k in DEDUPE_KEY)
 
 
+def collected_keys(rows: list[dict]) -> set[tuple]:
+    """A correction on an earlier version can withdraw and later restore a score's keep decision.
+    Only the current import of that score is a duplicate. Other readings retain their usual keys."""
+    seen, scores = set(), {}
+    for row in rows:
+        key = dedupe_key(row)
+        if row["metric"] == "critic_score" and row["source"]["kind"] == "deliverable-records":
+            scores[row["ws"], row["version"], row["judge"], row["source"]["ref"]] = key
+        else:
+            seen.add(key)
+    return seen.union(scores.values())
+
+
 def collectors() -> list[tuple[str, object]]:
     out = []
     for path in sorted(COLLECTORS.glob("*.py")) if COLLECTORS.is_dir() else []:
@@ -101,7 +114,7 @@ def cmd_collect(home: Path, args) -> tuple[int, dict]:
     results, code = [], 0
     for name in topics_arg(home, args):
         topic = Topic(home, name)
-        seen = {dedupe_key(r) for r in topic.readings}
+        seen = collected_keys(topic.readings)
         since = topic.readings[-1]["at"] if topic.readings else None
         for mod_name, module in mods:
             row = {"topic": name, "collector": mod_name, "appended": 0, "duplicates": 0, "rejected": [], "error": None}

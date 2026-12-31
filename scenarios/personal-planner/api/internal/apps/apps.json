@@ -1,6 +1,28 @@
 {
   "apps": [
     {
+      "id": "channel-manager",
+      "displayName": "Channel Manager",
+      "scenario": "channel-manager",
+      "colorToken": "content",
+      "placement": "auto",
+      "needsMe": false,
+      "kinds": [
+        {"id": "publishing", "label": "Publishing reminder", "defaultMinutes": 5}
+      ]
+    },
+    {
+      "id": "seo-optimizer",
+      "displayName": "SEO Optimizer",
+      "scenario": "seo-optimizer",
+      "colorToken": "content",
+      "placement": "ask",
+      "needsMe": true,
+      "kinds": [
+        {"id": "page_review", "label": "Search review", "defaultMinutes": 30}
+      ]
+    },
+    {
       "id": "portfolio",
       "displayName": "Portfolio",
       "colorToken": "portfolio",

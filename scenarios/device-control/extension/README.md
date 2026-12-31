@@ -101,6 +101,8 @@ Under **Sharing settings**, choose whether switching tabs preserves a share. Kee
 
 **Remember this browser** registers a local Web Console host. **Allow agents to open their own tabs** is a separate opt-in. It permits approved runs from that host to use signed-in sites in a new background tab in the **Vrooli** group. Group membership never authorizes a previously open tab. Disable this setting or forget the browser to end dedicated access.
 
+Dedicated tabs allow interaction with ordinary sign-in fields, including passwords and one-time codes. The protections for a manually shared personal tab are stricter. Explicit private markers such as `data-private` and file inputs remain protected on dedicated tabs. A public page check in SEO Optimizer uses an isolated browser without either of these Chrome grants.
+
 **Take over tab** revokes the agent lease before focusing the tab. A handoff to view-only mode disables further input. Dedicated agent tabs are reused by later runs in the same browser, and untouched idle tabs are kept for up to 24 hours with at most four retained. **Close unused agent tabs when a run ends** closes them at the end of each run instead. Either way, cleanup applies only to a tab this extension created as a dedicated background agent tab that stayed in its original group and was never focused, pinned or handed off. Once a person focuses, pins or takes over a tab it leaves agent bookkeeping and stays open. Manually shared tabs remain open. The owner can close a listed tab from Web Console’s existing-tab picker or close a dedicated agent tab from Device Control’s device list; these explicit closes do not depend on the run-end preference.
 
 ## Find controls on the shared page

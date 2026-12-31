@@ -324,7 +324,7 @@ describe('injected style census', () => {
     }
   });
 
-  it('classifies every published visual token family and leaves only breakpoint metadata out', () => {
+  it('classifies every published visual token family and ignores breakpoint metadata when present', () => {
     const source = path.resolve(
       process.cwd(),
       '../../react-component-library/ui/src/design-tokens.css'
@@ -343,7 +343,9 @@ describe('injected style census', () => {
     })) as unknown as typeof getComputedStyle;
     try {
       const classified = new Set(collectRclStyleTokensInPage().map((token) => token.name));
-      expect(names.filter((name) => !classified.has(name))).toEqual(['--breakpoint-md']);
+      expect(names.filter((name) => !classified.has(name))).toEqual(
+        names.filter((name) => name.startsWith('--breakpoint-'))
+      );
     } finally {
       globalThis.document = previousDocument;
       globalThis.getComputedStyle = previousStyle;

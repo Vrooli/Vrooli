@@ -1,5 +1,9 @@
 
 /* Prices: three cards. The middle one wears the app you pick; the last one is the valley itself. */
+/* Leave the pricing heading below the fixed navigation on /#plans. */
+:where(.nx) .cost {
+  scroll-margin-top:88px;
+}
 :where(.nx) .cost header {
   display:flex;
   justify-content:space-between;

@@ -60,6 +60,7 @@ const (
 )
 
 var artifactLimits = map[string]int64{
+	"visitor-navigation":           16 * 1024,
 	string(ArtifactPixels):         20 * 1024 * 1024,
 	string(ArtifactFullPagePixels): 20 * 1024 * 1024,
 	string(ArtifactRegionPixels):   5 * 1024 * 1024,

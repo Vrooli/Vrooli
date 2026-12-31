@@ -44,6 +44,7 @@ export type StyleProperty =
   | 'z-index'
   | 'transition-duration'
   | 'transition-timing-function'
+  | 'corner-shape'
   | 'radius-top-left'
   | 'radius-top-right'
   | 'radius-bottom-right'
@@ -208,6 +209,7 @@ export function collectStyleCensusInPage(options: StyleCensusOptions = {}): Styl
     add('layout', 'border-top-width', style.borderTopWidth, source);
     add('layout', 'outline-width', style.outlineWidth, source);
     add('layout', 'outline-offset', style.outlineOffset, source);
+    add('radius', 'corner-shape', style.getPropertyValue?.('corner-shape') ?? '', source);
     add('radius', 'radius-top-left', style.borderTopLeftRadius, source);
     add('radius', 'radius-top-right', style.borderTopRightRadius, source);
     add('radius', 'radius-bottom-right', style.borderBottomRightRadius, source);
@@ -356,6 +358,7 @@ export function collectRclStyleTokensInPage(): StyleToken[] {
     'border-top-width': 'border-top-width',
     'outline-width': 'outline-width',
     'outline-offset': 'outline-offset',
+    'corner-shape': 'corner-shape',
     'radius-top-left': 'border-top-left-radius',
     'radius-top-right': 'border-top-right-radius',
     'radius-bottom-right': 'border-bottom-right-radius',
@@ -416,7 +419,7 @@ export function collectRclStyleTokensInPage(): StyleToken[] {
         properties.push('foreground', 'background');
       if (/^--color-on-/.test(semantic)) properties.push('foreground');
       add(name, 'color', properties.length ? properties : colorProperties, value);
-    } else if (/^--(?:font-family|font)-(?:sans|mono)$/.test(name))
+    } else if (/^--(?:font-family|font)-(?:sans|mono|display|input)$/.test(name))
       add(name, 'typography', ['font-family'], value);
     else if (/^--(?:font-size-|text-.+-size$|text-(?:xs|wall)$)/.test(name))
       add(name, 'typography', ['font-size'], value);
@@ -457,7 +460,7 @@ export function collectRclStyleTokensInPage(): StyleToken[] {
         value
       );
     else if (
-      /^--(?:control-height(?:-.+)?|control-size-.+|icon-size-.+|tap-target-min|touch-target|content-min-height|sidebar-(?:min-|max-)?width|container-(?:content|wide)|overlay-dialog-.+|overlay-grabber-(?:block|inline)|edge-fade-width)$/.test(
+      /^--(?:control-height(?:-.+)?|control-size-.+|(?:control-)?icon-size-.+|rcl-viewport-height|tap-target-min|touch-target|content-min-height|sidebar-(?:min-|max-)?width|container-(?:content|wide)|overlay-dialog-.+|overlay-grabber-(?:block|inline)|edge-fade-width)$/.test(
         name
       )
     ) {
@@ -482,7 +485,16 @@ export function collectRclStyleTokensInPage(): StyleToken[] {
       add(name, 'layout', properties, value);
     } else if (/^--overlay-drawer-top-gap$/.test(name)) add(name, 'spacing', ['margin-top'], value);
     else if (/^--overlay-menu-align$/.test(name)) add(name, 'spacing', ['margin-left'], value);
-    else if (/^--radius-/.test(name)) add(name, 'radius', radiusProperties, value);
+    else if (name === '--corner-shape') add(name, 'radius', ['corner-shape'], value);
+    else if (/^--rcl-(?:safe-(?:top|bottom|left|right)|keyboard-inset)$/.test(name)) {
+      const side = name === '--rcl-keyboard-inset' ? 'bottom' : name.slice('--rcl-safe-'.length);
+      add(
+        name,
+        'spacing',
+        spacingProperties.filter((p) => p === 'padding-' + side || p === 'margin-' + side),
+        value
+      );
+    } else if (/^--radius-/.test(name)) add(name, 'radius', radiusProperties, value);
     else if (/^--(?:control-radius|panel-radius)$/.test(name))
       add(name, 'radius', radiusProperties, value);
     else if (/^--(?:elev-|shadow-|focus-ring$|glow-primary$)/.test(name))

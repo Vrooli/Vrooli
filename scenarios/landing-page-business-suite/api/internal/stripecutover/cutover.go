@@ -441,8 +441,14 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 
 // decisionFor returns the live mapping for a catalog plan, or ok=false when the
 // plan carries no provider price (free, variable-amount, or placeholder plans).
+// A plan the storefront does not display is not part of the public catalog
+// (BuildPricingOverview drops it too), so the cutover must not create or reuse a
+// live price for it: hidden test plans stay out of the live account.
 func decisionFor(catalog *commerce.PlansFileFormat, bundleKey string, p commerce.PlanFileFormat) (PriceDecision, bool) {
 	if p.IsVariableAmount {
+		return PriceDecision{}, false
+	}
+	if !p.DisplayEnabled {
 		return PriceDecision{}, false
 	}
 	if !strings.HasPrefix(strings.TrimSpace(p.StripePriceID), "price_") {

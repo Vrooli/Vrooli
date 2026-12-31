@@ -236,6 +236,7 @@ func registerReaderTokenRoutes(s *Server) {
 
 func registerBusinessDigestRoutes(s *Server) {
 	s.router.HandleFunc("/api/v1/metrics/shop-sales", s.requireMetricsReader(s.shopSales)).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/metrics/channel-results", s.requireMetricsReader(s.channelResults)).Methods(http.MethodGet)
 	_, handler := lpbsconnect.NewBusinessDigestServiceHandler(digesthttp.New(s.metricsService))
 	s.router.Handle(lpbsconnect.BusinessDigestServiceGetBusinessDigestProcedure, s.requireMetricsReader(http.HandlerFunc(handler.ServeHTTP))).Methods(http.MethodPost)
 }

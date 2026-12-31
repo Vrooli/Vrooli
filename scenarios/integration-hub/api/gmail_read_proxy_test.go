@@ -289,3 +289,31 @@ func TestGmailResponseBoundary(t *testing.T) {
 		})
 	}
 }
+
+// A refused Google refresh must tell an operator why, without leaking the
+// refresh token, the client secret, or provider description text.
+func TestGmailReadFailureNamesTheStageWithoutLeakingCredentials(t *testing.T) {
+	_, record, newBroker := newGmailBrokerFixture(t)
+	transport := testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusBadRequest, Body: io.NopCloser(strings.NewReader(`{"error":"invalid_grant","error_description":"Token has been expired or revoked."}`))}, nil
+	})
+	broker := newBroker(transport)
+	_, err := broker.Read(t.Context(), gmailReadRequest{Owner: record.Owner, Connection: record.ID, Binding: record.MailBindingID, Operation: "messages", MaxResults: 5})
+	if !errors.Is(err, errMailRead) {
+		t.Fatalf("read error = %v", err)
+	}
+	stage, reason := mailReadDiagnosis(err)
+	if stage != "token_refresh" || !strings.Contains(reason, "invalid_grant") || !strings.Contains(reason, "400") {
+		t.Fatalf("diagnosis = %q / %q", stage, reason)
+	}
+	if strings.Contains(err.Error(), "synthetic-refresh") || strings.Contains(err.Error(), "expired or revoked") {
+		t.Fatalf("diagnosis leaked provider text or credentials: %v", err)
+	}
+}
+
+func TestMailReadDiagnosisDefaultsForUnknownErrors(t *testing.T) {
+	stage, reason := mailReadDiagnosis(errors.New("something else"))
+	if stage != "unknown" || reason != errMailRead.Error() {
+		t.Fatalf("diagnosis = %q / %q", stage, reason)
+	}
+}

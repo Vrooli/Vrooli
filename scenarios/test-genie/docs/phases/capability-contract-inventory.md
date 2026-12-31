@@ -28,7 +28,7 @@ below is provider-delegated and declares a maturity ladder; every phase's
 | `agent-conformance` | agent-manager | 1 | provider-delegated | `scenarios/test-genie/docs/phases/agent-conformance/README.md` |
 | `api` | api-health | 6 | provider-delegated | `scenarios/test-genie/docs/phases/api/README.md` |
 | `architecture` | architecture-cartographer | 5 | provider-delegated | `scenarios/test-genie/docs/phases/architecture/README.md` |
-| `branding` | brand-manager | 6 | provider-delegated | `scenarios/test-genie/docs/phases/branding/README.md` |
+| `branding` | brand-manager | 5 | provider-delegated | `scenarios/test-genie/docs/phases/branding/README.md` |
 | `business` | business-health | 4 | provider-delegated | `scenarios/test-genie/docs/phases/business/README.md` |
 | `channel-conformance` | switchboard | 3 | provider-delegated | `scenarios/switchboard/docs/internal/PROBLEMS.md` |
 | `cloud-production-health` | landing-page-business-suite | 1 | provider-delegated | `scenarios/test-genie/docs/phases/cloud-production-health/README.md` |
@@ -54,7 +54,6 @@ below is provider-delegated and declares a maturity ladder; every phase's
 | `search` | search-hub | 4 | provider-delegated | `scenarios/test-genie/docs/phases/search/README.md` |
 | `security` | security-health | 5 | provider-delegated | `scenarios/test-genie/docs/phases/security/README.md` |
 | `skill-set` | prompt-manager | 3 | provider-delegated | `scenarios/test-genie/docs/phases/skill-set/README.md` |
-| `soak` | audio-tools | 1 | provider-delegated | `scenarios/audio-tools/docs/test-genie/soak/README.md` |
 | `stripe-test-outcomes` | landing-page-business-suite | 1 | provider-delegated | `scenarios/test-genie/docs/phases/stripe-test-outcomes/README.md` |
 | `storage` | storage-manager | 5 | provider-delegated | `scenarios/test-genie/docs/phases/storage/README.md` |
 | `structure` | structure-health | 5 | provider-delegated | `scenarios/test-genie/docs/phases/structure/README.md` |

@@ -6,10 +6,11 @@ import (
 )
 
 type PublicCaptureRequest struct {
-	URL    string `json:"url"`
-	Width  int    `json:"width,omitempty"`
-	Height int    `json:"height,omitempty"`
-	Theme  string `json:"theme,omitempty"`
+	VerifyFragments bool   `json:"verify_fragments,omitempty"`
+	URL             string `json:"url"`
+	Width           int    `json:"width,omitempty"`
+	Height          int    `json:"height,omitempty"`
+	Theme           string `json:"theme,omitempty"`
 }
 
 type FileCaptureRequest struct {

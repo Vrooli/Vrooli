@@ -48,7 +48,15 @@ func list(deps Dependencies) http.HandlerFunc {
 			writeError(w, http.StatusServiceUnavailable, "business accounts unavailable")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]interface{}{"accounts": accounts})
+		// Credit consumers must be able to compare the selected payer with the
+		// account an unqualified inference request would actually use.
+		payer, err := deps.Repository.ResolveForUser(r.Context(), userID, email, "")
+		if err != nil || payer.ID == "" {
+			writeError(w, http.StatusServiceUnavailable, "default business account unavailable")
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		writeJSON(w, http.StatusOK, map[string]interface{}{"accounts": accounts, "default_business_account_id": payer.ID})
 	}
 }
 

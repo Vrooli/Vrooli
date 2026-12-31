@@ -40,7 +40,7 @@ THEOREMS = ("PlanKernel.staleIsUnknown", "ruleTotalFirstRung", "moveAtRung", "un
             "anchorsGateGood", "operatorOutranks", "vetoUncalibrates", "readyImpliesLowerBound", "raiseIsHarder",
             "vetoNeverReady")
 BOUNDARY = ("Each workstream's reading states and requiredness, critic calibration and its basis (the operator's "
-            "pairs, then anchors, never seeded defects alone for a good critic), bar verdict (the Wilson lower bound), "
+            "absolute pairs, then anchors, never seeded defects alone for a good critic), bar verdict (the Wilson lower bound), "
             "finish state, "
             "rung, move and pace (the plan kernel's projection, basis, behind and need) are re-derived from the "
             "summarised facts; recipe totals keep each currency apart "
@@ -147,6 +147,14 @@ def _pair(render_a, render_b):
     return lambda p: f"({render_a(p[0])}, {render_b(p[1])})"
 
 
+def _rating(row):
+    # Old summaries omitted scales and carried only a number on references and anchors.
+    if not isinstance(row, list):
+        row = ["", row]
+    version, score, scale = [*row, "unstated"] if len(row) == 2 else row
+    return f"({_str(version)}, {_rat(score)}, {_str(scale)})"
+
+
 def _record(**fields):
     """Each snake_case key becomes its camelCase field."""
     def camel(key: str) -> str:
@@ -159,9 +167,9 @@ _reading = _record(kind=_enum("kind"), has_value=_bool, age_seconds=_nat, limit_
                    required=_bool, state=_kernel(RSTATES))
 _checklist_item = _record(id=_str, state=_enum("item_state"))
 _checklist_phase = _record(id=_str, gate_passed=_opt(_bool), items=_list(_checklist_item))
-_calib = _record(operator=_list(_pair(_str, _rat)), critic=_list(_pair(_str, _rat)), refs=_list(_rat),
+_calib = _record(operator=_list(_rating), critic=_list(_rating), refs=_list(_rating),
                  excepted=_list(_str), unpublishable=_list(_str), won_by=_list(_str), uncited_wins=_nat, seeded=_nat,
-                 seeded_found=_nat, good=_bool, above=_list(_rat), below=_list(_rat))
+                 seeded_found=_nat, good=_bool, above=_list(_rating), below=_list(_rating))
 _packet = _record(hash=_str, built_at=_nat, events_at_build=_nat, complete=_bool, gates_pass=_bool, asked_at=_opt(_nat))
 _closure = _record(  # Closure (L7)
     target_met=_bool, ceiling=_bool, route_exhausted=_bool, cap_reached=_bool, before_until=_bool, packet=_opt(_packet),

@@ -1,29 +1,21 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Block } from '../presentation/types';
 import { clamp, prefersCalm, visitorSystem, watchSize } from './browser';
 import { SystemMark } from './Marks';
-import type { NightModel, NightProduct } from './nightModel';
+import { bundleAccess, type NightModel, type NightProduct } from './nightModel';
 import { shortPrice, yearlySaving, type Plan, type Rate } from './offers';
+import { radioKeys } from './radioKeys';
 import { createValley, type House, type Valley } from './valley';
 import './styles/price.css';
 
 type Cycle = 'month' | 'year';
 
-/** Arrow keys move through a radio group, as they do in a native one. */
-export function radioKeys(event: KeyboardEvent<HTMLElement>) {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-  if (!step) return;
-  event.preventDefault();
-  const list = [...event.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')];
-  const next = list[(list.indexOf(document.activeElement as HTMLElement) + step + list.length) % list.length];
-  next?.click(); next?.focus();
-}
-
 /** Digits roll to the new price. A screen reader gets the plain number. */
 function Rolling({ text }: { text: string }) {
   const [calm] = useState(prefersCalm);
   if (calm) return <b>{text}</b>;
-  const characters = [...text];
+  // Animate individual digits and keep each currency or separator string intact.
+  const characters = text.match(/\d|\D+/gu) ?? [];
   return <b><span className="sr">{text}</span>{characters.map((character, index) => /\d/.test(character)
     // Counted from the right, so the units stay the units when a price gains a digit.
     ? <span key={`d${String(characters.length - index)}`} className="dg" aria-hidden="true"><i style={{ '--d': character } as CSSProperties}>{Array.from({ length: 10 }, (_, digit) => <u key={digit}>{digit}</u>)}</i></span>
@@ -68,19 +60,18 @@ function Town({ lights }: { lights: number }) {
 
 const Gets = ({ items }: { items: readonly string[] }) => <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>;
 
-function FreeCard({ model }: { model: NightModel }) {
+function DownloadsCard({ model, availability }: { model: NightModel; availability: ReturnType<typeof bundleAccess> }) {
   const [system] = useState(visitorSystem);
-  const allOpen = model.products.every(app => model.released.get(app.key) === 'open');
-  if (!allOpen) return <article className="offer free"><h3>Downloads</h3>
+  if (availability !== 'open') return <article className="offer free"><h3>Downloads</h3>
     <Gets items={model.products.map(app => {
       const access = model.released.get(app.key);
       return app.name + ' · ' + (access === 'open' ? 'Free' : access === 'plan' ? 'Plan or trial' : access === 'mixed' ? 'Check your system' : 'Waitlist');
     })} />
+    {availability === 'plan' && <p className="download-waitlist">Sign in to download.</p>}
     <a className="btn" href={model.downloadHref}>Check availability</a></article>;
-  const out = model.released.size > 0;
   return <article className="offer free"><h3>Free</h3><p className="amount"><b>$0</b></p>
     <Gets items={[model.products.length === 3 ? 'All three apps' : 'Every app', 'Your own agent accounts', 'No sign-up']} />
-    <a className="btn" href={model.downloadHref}>{out && <SystemMark system={system} />}{out ? 'Download' : 'Tell me when it’s out'}</a></article>;
+    <a className="btn" href={model.downloadHref}><SystemMark system={system} />Download</a></article>;
 }
 
 function OneApp({ model }: { model: NightModel }) {
@@ -134,11 +125,12 @@ function EveryApp({ plans, cycle, model }: { plans: readonly Plan[]; cycle: Cycl
 export function Prices({ block, model }: { block: Extract<Block, { kind: 'pricing' }>; model: NightModel }) {
   const [cycle, setCycle] = useState<Cycle>('month');
   const { suite } = model.offers, saving = yearlySaving(suite);
+  const access = bundleAccess(model);
   return <section className="cost" id={block.id} data-block={block.kind}>
-    <header><h2>{block.content.heading}</h2>{suite.some(plan => plan.month && plan.year) && <div className="cycle" role="group" aria-label="Billing">
+    <header><h2>{access === 'open' ? block.content.heading : 'Plans and downloads.'}</h2>{suite.some(plan => plan.month && plan.year) && <div className="cycle" role="group" aria-label="Billing">
       <button type="button" aria-pressed={cycle === 'month'} onClick={() => { setCycle('month'); }}>Monthly</button>
       <button type="button" aria-pressed={cycle === 'year'} onClick={() => { setCycle('year'); }}>Yearly{saving > 0 && <em> {saving}% off</em>}</button></div>}</header>
-    <div className="offers"><FreeCard model={model} /><OneApp model={model} /><EveryApp plans={suite} cycle={cycle} model={model} /></div>
+    <div className="offers"><DownloadsCard model={model} availability={access} /><OneApp model={model} /><EveryApp plans={suite} cycle={cycle} model={model} /></div>
     {block.content.description && <p className="topup">{block.content.description}</p>}
   </section>;
 }

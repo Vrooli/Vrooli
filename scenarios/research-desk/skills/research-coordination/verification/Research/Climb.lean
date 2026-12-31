@@ -19,14 +19,22 @@ def climbPolicy : ClimbPolicy :=
   { tieWidth := tieWidth, seededMin := seededMin, seededRate := seededRate, anchorsMin := anchorsMin,
     minComparisons := minComparisons, z := wilsonZ }
 
+/-- Every score retains the version, value and scale stated by the judge. -/
+abbrev Rating := String × Rat × String
+
+def absoluteScores (ratings : List Rating) : List (String × Rat) :=
+  ratings.filterMap fun (v, score, scale) => if scale == "absolute" then some (v, score) else none
+
+def absoluteValues (ratings : List Rating) : List Rat := (absoluteScores ratings).map (·.2)
+
 /-- One critic's scores beside the operator's: our versions, reference items, versions excused by a cited win,
 unpublishable (vetoed) versions, versions it gave a win or tie, its wins against a reference that cite no page or
 timestamp, seeded defects, whether it judges a `good` reading, and its scores of the lane's above- and
 below-anchors. -/
 structure Calib where
-  operator : List (String × Rat) := []
-  critic : List (String × Rat) := []
-  refs : List Rat := []
+  operator : List Rating := []
+  critic : List Rating := []
+  refs : List Rating := []
   excepted : List String := []
   unpublishable : List String := []
   wonBy : List String := []
@@ -34,17 +42,19 @@ structure Calib where
   seeded : Nat := 0
   seededFound : Nat := 0
   good : Bool := true
-  above : List Rat := []
-  below : List Rat := []
+  above : List Rating := []
+  below : List Rating := []
   deriving Repr
 
 def scoreOf (rows : List (String × Rat)) (v : String) : Option Rat := (rows.find? (·.1 == v)).map (·.2)
 
-/-- Critic scores of each pair the operator ordered by more than a tie, higher first. -/
+/-- Both judges scored both versions against real releases. The operator ordered them by more than a tie. -/
 def strictPairs (p : ClimbPolicy) (c : Calib) : List (Rat × Rat) :=
-  c.operator.flatMap fun a => c.operator.filterMap fun b =>
+  let op := absoluteScores c.operator
+  let scores := absoluteScores c.critic
+  op.flatMap fun a => op.filterMap fun b =>
     if p.tieWidth < a.2 - b.2 then
-      match scoreOf c.critic a.1, scoreOf c.critic b.1 with
+      match scoreOf scores a.1, scoreOf scores b.1 with
       | some x, some y => some (x, y)
       | _, _ => none
     else none
@@ -53,13 +63,15 @@ def strictPairs (p : ClimbPolicy) (c : Calib) : List (Rat × Rat) :=
 def operatorAgrees (p : ClimbPolicy) (c : Calib) : Bool := (strictPairs p c).all (fun x => decide (x.2 < x.1))
 
 /-- Below-anchors: the scored anchors and every vetoed version the critic scored. -/
-def belowAll (c : Calib) : List Rat := c.below ++ c.unpublishable.filterMap (scoreOf c.critic)
+def belowAll (c : Calib) : List Rat :=
+  absoluteValues c.below ++ c.unpublishable.filterMap (scoreOf (absoluteScores c.critic))
 
 def anchorsEnough (p : ClimbPolicy) (c : Calib) : Bool :=
-  decide (p.anchorsMin ≤ c.above.length) && decide (p.anchorsMin ≤ (belowAll c).length)
+  decide (p.anchorsMin ≤ (absoluteValues c.above).length) && decide (p.anchorsMin ≤ (belowAll c).length)
 
 /-- Every scored above-anchor scores above every scored below-anchor. -/
-def anchorsOrdered (c : Calib) : Bool := c.above.all fun a => (belowAll c).all fun b => decide (b < a)
+def anchorsOrdered (c : Calib) : Bool :=
+  (absoluteValues c.above).all fun a => (belowAll c).all fun b => decide (b < a)
 
 /-- Seeded defects: at least `seededMin` faced and at least `seededRate` of them found. -/
 def seededOk (p : ClimbPolicy) (c : Calib) : Bool :=
@@ -82,12 +94,14 @@ def basisSuffices (p : ClimbPolicy) (c : Calib) : Bool :=
 /-- References stay above ours: every win against a reference cites pages or timestamps, and when the critic
 scored reference items, each of our versions scores below every one of them unless a cited win excuses it. -/
 def refsAbove (c : Calib) : Bool :=
-  c.uncitedWins == 0 && c.critic.all (fun v => c.excepted.contains v.1 || c.refs.all (fun r => decide (v.2 < r)))
+  let refs := absoluteValues c.refs
+  c.uncitedWins == 0 && (absoluteScores c.critic).all fun v =>
+    c.excepted.contains v.1 || refs.all (fun r => decide (v.2 < r))
 
 def unpublishableBelow (c : Calib) : Bool :=
   c.unpublishable.all fun u => !c.wonBy.contains u &&
-    match scoreOf c.critic u with
-    | some s => c.refs.all (fun r => decide (s < r))
+    match scoreOf (absoluteScores c.critic) u with
+    | some s => (absoluteValues c.refs).all (fun r => decide (s < r))
     | none => true
 
 /-- Calibrated: a basis that suffices, and no evidence of any kind contradicts the critic. -/
@@ -181,7 +195,7 @@ theorem unpublishableNeverReady (isCritic : Bool) (c : Calib) (target : Rat) (w 
 on each side, every above-anchor scored over every below-anchor. -/
 theorem anchorsGateGood (p : ClimbPolicy) (c : Calib) (good : c.good = true)
     (noPairs : (strictPairs p c).isEmpty = true) (cal : calibratedBy p c = true) :
-    p.anchorsMin ≤ c.above.length ∧ p.anchorsMin ≤ (belowAll c).length ∧ anchorsOrdered c = true := by
+    p.anchorsMin ≤ (absoluteValues c.above).length ∧ p.anchorsMin ≤ (belowAll c).length ∧ anchorsOrdered c = true := by
   simp only [calibratedBy, Bool.and_eq_true] at cal
   obtain ⟨⟨⟨⟨suff, _⟩, ordered⟩, _⟩, _⟩ := cal
   unfold basisSuffices basisOf at suff

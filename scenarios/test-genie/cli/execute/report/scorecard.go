@@ -17,28 +17,46 @@ const maxScorecardGaps = 2
 // PrintPhaseStanding renders the concise per-phase maturity scorecard (Phase
 // Capability Contract) beneath a phase's result line. It is a tight, bounded
 // block: rung/ceiling, top gaps, the single highest-unlock next move, and a
-// runnable doc-search line. At maximum maturity the next-move and doc lines are
-// suppressed. No-op for phases with no standing (native / degraded), which keep
-// their plain status row.
+// runnable doc-search line. Clean phases at maximum maturity suppress next moves.
 func (p *Printer) PrintPhaseStanding(phase execTypes.Phase) {
+	p.printPhaseStanding(phase, ScorecardEvidence(phase))
+}
+
+func (p *Printer) printPhaseStanding(phase execTypes.Phase, evidence PhaseEvidence) {
 	st := phase.PhasePresentation
 	if st == nil {
+		if evidence.Summary != "" {
+			fmt.Fprintln(p.w, "     evidence:", evidence.Summary)
+		}
 		if phase.PresentationState == "legacy_maturity_standing" {
 			fmt.Fprintln(p.w, "     presentation: historical maturity standing (not canonical v1)")
 		}
 		return
 	}
-	fmt.Fprintf(p.w, "     %s %s\n", p.color.Bold("standing:"), scorecardRung(st))
+	rung := scorecardRung(st)
+	if evidence.Summary != "" {
+		rung += " · " + evidence.Summary
+	} else if st.GetAtMaximum() {
+		rung += " · maximum maturity"
+	}
+	fmt.Fprintf(p.w, "     %s %s\n", p.color.Bold("standing:"), rung)
 	if ns := strings.TrimSpace(st.GetNorthStar()); ns != "" {
 		fmt.Fprintf(p.w, "     North Star: %s\n", ns)
 	}
-	if st.GetAtMaximum() {
+	if st.GetAtMaximum() && evidence.Summary == "" {
 		return
 	}
-	if gaps := topGaps(st.GetBlockingFindingCodes(), maxScorecardGaps); gaps != "" {
+	codes := append([]string(nil), st.GetBlockingFindingCodes()...)
+	for _, c := range st.GetCapabilities() {
+		codes = append(codes, c.GetBlockingFindingCodes()...)
+	}
+	if gaps := topGaps(codes, maxScorecardGaps); gaps != "" {
 		fmt.Fprintf(p.w, "     gaps: %s\n", gaps)
 	}
-	if move := strings.TrimSpace(st.GetNextAction()); move != "" {
+	if evidence.Focus != "" {
+		fmt.Fprintln(p.w, "     focus:", evidence.Focus)
+	}
+	if move := textutil.FirstNonEmpty(evidence.Remediation, strings.TrimSpace(st.GetNextAction())); move != "" && move != evidence.Focus {
 		line := "     next: " + move
 		if capLabel := strings.TrimSpace(st.GetFocusCapabilityLabel()); capLabel != "" {
 			line += "  [→ " + capLabel + "]"
@@ -74,7 +92,7 @@ func scorecardRung(st *commonv1.PhasePresentation) string {
 		cur = fmt.Sprintf("%s %s", cur, label)
 	}
 	if st.GetAtMaximum() {
-		return cur + " · maximum maturity"
+		return cur
 	}
 	next := strings.TrimSpace(st.GetNextLevel())
 	if next == "" {
@@ -99,13 +117,12 @@ func topGaps(codes []string, limit int) string {
 			continue
 		}
 		seen[c] = true
-		out = append(out, c)
-		if len(out) >= limit {
-			break
+		if len(out) < limit {
+			out = append(out, c)
 		}
 	}
 	joined := strings.Join(out, ", ")
-	if remaining := len(codes) - len(out); remaining > 0 {
+	if remaining := len(seen) - len(out); remaining > 0 {
 		joined += fmt.Sprintf(" (+%d more)", remaining)
 	}
 	return joined

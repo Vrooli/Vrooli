@@ -2300,7 +2300,7 @@
                       "seeded",
                       null
                     ],
-                    "description": "What a critic is calibrated on, in this order: the operator's strictly ordered pairs; else at least anchors_min scored anchors on each side; else seeded defects, which suffice only for a sound judge. null when none exists."
+                    "description": "A clear pair scored on the absolute scale by both judges takes priority. Otherwise use at least anchors_min absolute scores on each side, then seeded defects for a sound judge only. Null means no basis."
                   },
                   "needs": {
                     "type": [

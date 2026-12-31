@@ -349,6 +349,12 @@ track('click', { element_id: 'hero-cta' });
 
 ---
 
+## Channel Manager report
+
+`GET /api/v1/metrics/channel-results?campaign=spring-launch` accepts a single campaign tag up to 128 characters and requires metrics-reader or admin access. It returns `campaign`, `through` and `days` across seven UTC calendar days including today. Each row includes `day`, `source`, `medium`, `path`, `visits` and `orders`. A report exceeding 5,000 rows fails explicitly to avoid silently truncating totals.
+
+The report recognizes the `cm-<numeric-post-id>` medium. One tagged human visitor and session pair contributes one visit at its first page view. Ambiguous placements within that campaign are excluded. Checkout must carry the same visitor, session, platform, medium, campaign and landing path and follow the visit. Only signed live payments in the configured bundle qualify. The checkout evidence rules reject conflicting live modes, amounts and currencies and collapse duplicate notifications. Counts use processing time and precede later refunds. An order can qualify from a visit before the report window. Client-side conversion events cannot establish a payment.
+
 ## See Also
 
 - [API Overview](OVERVIEW.md)

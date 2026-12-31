@@ -43,6 +43,7 @@ type api struct {
 	browser   core.BrowserDispatch
 	assets    assetstudio.Resolver
 	mu        sync.Mutex
+	plannerMu sync.Mutex
 }
 
 func Module(service *core.Service, store core.Store) module.Module {
@@ -103,6 +104,7 @@ func (h *api) mount(r *mux.Router) {
 	connectPath, connectHandler := channelmanagerconnect.NewChannelManagerServiceHandler(h)
 	connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
 	r.HandleFunc("/api/v1/workspace", h.workspace).Methods(http.MethodGet, http.MethodPut)
+	r.HandleFunc("/api/v1/workspace/planner", h.plannerSnapshot).Methods(http.MethodGet, http.MethodPost)
 	r.HandleFunc("/api/v1/results", h.results).Methods(http.MethodGet, http.MethodPost)
 	r.HandleFunc("/api/v1/released-asset", h.releasedAsset).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/content-drafts", h.contentDrafts).Methods(http.MethodGet)

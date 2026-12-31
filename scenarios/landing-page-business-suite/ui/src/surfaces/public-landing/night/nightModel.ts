@@ -53,6 +53,14 @@ export function releasedApps(downloads: readonly DownloadApp[]): ReadonlyMap<str
   return released;
 }
 
+/** A published bundle can outlive its free installers. Only promise access for the apps on this page. */
+export function bundleAccess(model: NightModel): InstallerAccess | 'waitlist' {
+  const access = model.products.map(app => model.released.get(app.key));
+  if (access.length && access.every(value => value === 'open')) return 'open';
+  if (access.some(value => value === 'mixed' || value === 'open')) return 'mixed';
+  return access.includes('plan') ? 'plan' : 'waitlist';
+}
+
 export function exhibitOf(block: LiveBlock): { name: ExhibitName; exhibit: Exhibit } {
   const name = block.content.renderer_ref;
   if (!isExhibit(name)) throw new Error(`Unknown live demo: ${name}`);

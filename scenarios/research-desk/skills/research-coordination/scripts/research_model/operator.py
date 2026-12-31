@@ -15,7 +15,7 @@ from .rules import ANCHOR_SIDES, DECIDE_CHOICES, OPERATOR_EVENTS
 from .topic import Topic, UsageError
 
 EFFECT = {
-    "rate": "joins {ws}'s critic calibration: the critic must order his clear pairs as he does, or it is uncalibrated",
+    "rate": "recorded {scale} feedback on {version}. Only pairs both judges scored against real releases calibrate a critic.",
     "veto": "{version} is unpublishable: never ready, a below-anchor, and a critic that gave it a win is uncalibrated",
     "anchor": "anchor {id} ({side}) calibrates the craft critics of lane {lane}",
     "redirect": "stance version {stance_version}: open items of {scope} re-pass their premise before a claim",
@@ -137,7 +137,8 @@ def operator_arguments(parser) -> None:
     parser.add_argument("--ws", help="rate, veto, decide, prioritise: the workstream")
     parser.add_argument("--version", help="rate, veto: the version (<work>@<version>)")
     parser.add_argument("--score", type=float, help="rate: his score")
-    parser.add_argument("--scale", choices=("relative", "absolute"), help="rate: the scale of his score")
+    parser.add_argument("--scale", choices=("relative", "absolute"),
+                        help="rate relative to earlier attempts or absolute against real releases")
     parser.add_argument("--side", choices=ANCHOR_SIDES, help="anchor: above (professional) or below (known bad)")
     parser.add_argument("--path", help="anchor: the local copy, absolute or relative to the topic folder")
     parser.add_argument("--lane", help="anchor: the climb lane it calibrates")

@@ -38,6 +38,45 @@ func TestRefreshUsesFixedEndpointAndKeepsCredentialsOutOfErrors(t *testing.T) {
 	}
 }
 
+func TestRefreshFailureReportsProviderReasonWithoutCredentials(t *testing.T) {
+	profile := Profile{Kind: WebClient, ClientID: "client", ClientSecretRef: "owner/ref", ClientSecretVersion: "version", RedirectURI: "https://example.test/callback"}
+	r := Refresher{Now: time.Now, Transport: refreshTransport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 400, Body: io.NopCloser(strings.NewReader(`{"error":"invalid_grant","error_description":"Token has been expired or revoked. synthetic-secret"}`))}, nil
+	})}
+	_, err := r.Refresh(context.Background(), profile, "synthetic-secret", "synthetic-refresh")
+	if !errors.Is(err, ErrRefreshUnavailable) {
+		t.Fatalf("must remain an ErrRefreshUnavailable: %v", err)
+	}
+	var failure *RefreshFailure
+	if !errors.As(err, &failure) || failure.Status != 400 || failure.Code != "invalid_grant" {
+		t.Fatalf("refresh failure: %+v", failure)
+	}
+	if strings.Contains(err.Error(), "synthetic-secret") || strings.Contains(err.Error(), "expired or revoked") {
+		t.Fatalf("error leaked provider text or credentials: %v", err)
+	}
+}
+
+func TestOAuthErrorCodeRejectsUnsafeBodies(t *testing.T) {
+	for name, body := range map[string]string{
+		"not json":         `not-json`,
+		"missing code":     `{"error_description":"x"}`,
+		"overlong":         `{"error":"` + strings.Repeat("a", 80) + `"}`,
+		"control chars":    "{\"error\":\"bad\\u0007code\"}",
+		"valid":            `{"error":"invalid_client"}`,
+		"trailing content": `{"error":"unauthorized_client"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := oauthErrorCode([]byte(body))
+			if got != "" && got != "invalid_client" && got != "unauthorized_client" {
+				t.Fatalf("unexpected code %q", got)
+			}
+		})
+	}
+	if oauthErrorCode([]byte(`{"error":"invalid_grant"}`)) != "invalid_grant" {
+		t.Fatal("valid code rejected")
+	}
+}
+
 func TestRefreshRejectsRedirectAndInvalidTokens(t *testing.T) {
 	profile := Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:5555/callback"}
 	for name, result := range map[string]string{"blank": `{"access_token":"","token_type":"Bearer","expires_in":1}`, "wrong type": `{"access_token":"token","token_type":"other","expires_in":1}`, "no expiry": `{"access_token":"token","token_type":"Bearer"}`} {

@@ -11,14 +11,17 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import model  # noqa: E402
 from research_model.schema import validate  # noqa: E402
-from research_model.climb import CITATION  # noqa: E402
+from research_model.climb import CITATION, kept_now  # noqa: E402
 from research_model.explain import cmd_explain  # noqa: E402
 from research_model.record import dedupe_key  # noqa: E402
+from research_model import record  # noqa: E402
 import packet  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("collector_deliverables", HERE / "model_collectors" / "deliverables.py")
@@ -79,7 +82,9 @@ class DeliverablesCollectorTest(unittest.TestCase):
         ws = self.chicken[0]
         scores = {r["version"]: r for r in self.of(readings, ws, "critic_score", judge="operator") if WORK in r["version"]}
         self.assertEqual({v: (r["value"], r["unit"], r.get("kept")) for v, r in scores.items()},
-                         {FIRST: (7, "unstated", True), GRAPHICS: (8.5, "unstated", True), REVISED: (9, "relative", True)})
+                         {FIRST: (7, "unstated", True), GRAPHICS: (8.5, "unstated", True), REVISED: (9, "relative", None)})
+        # A re-import withdraws the earlier keep even though the ledger still has that line.
+        self.assertEqual(kept_now([dict(scores[REVISED], kept=True), *scores.values()]), {FIRST: True, GRAPHICS: True})
         # The text-callout cut had his words but no score: no reading, and its keep state stays undecided.
         self.assertFalse([r for r in readings if "text-callouts" in r["version"]])
         unpublishable, = self.of(readings, ws, "publish_as_is", REVISED)
@@ -109,6 +114,40 @@ class DeliverablesCollectorTest(unittest.TestCase):
         row = {"ws": self.chicken[0], "version": GRAPHICS,
                "source": {"kind": "deliverable-records", "ref": str(event_path)}}
         self.assertFalse(overall_verdict(row, {}, self.topic))
+
+    def test_scale_corrections_follow_the_last_score_and_survive_recollection(self):
+        manifest = self.topic / ".deliverables" / WORK / GRAPHICS.split("@")[1] / "manifest.json"
+        base = {"deliverable_id": WORK, "version": GRAPHICS.split("@")[1],
+                "sha256": json.loads(manifest.read_text())["sha256"],
+                "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(), "source": "operator-chat"}
+        keys = set()
+        for day, scale in enumerate(("absolute", "relative", "absolute"), 5):
+            at = f"2026-12-{day:02d}T00:00:00Z"
+            verdict = {"decision": "rate_only", "score": 8.5} if day == 5 else {
+                "decision": "feedback_only", "note": "Clarifying the scale used for this rating."}
+            records.record_verdict(self.topic, base | verdict | {"scale": scale, "at": at, "ref": f"scale-{day}"})
+            row = self.of(self.collect(), self.chicken[0], "critic_score", GRAPHICS, "operator")[-1]
+            self.assertEqual((row["value"], row["unit"], row["at"]), (8.5, scale, at))
+            keys.add(dedupe_key(row))
+        self.assertEqual(len(keys), 3)
+
+    def test_recollecting_an_earlier_correction_can_withdraw_and_restore_a_later_keep(self):
+        self.model["references"].pop("current_tier", None)
+        (self.topic / "model" / "MODEL.json").write_text(json.dumps(self.model))
+        owner = self.topic / "runs" / "village-chicken-20261127"
+        manifest = owner / ".deliverables" / WORK / FIRST.split("@")[1] / "manifest.json"
+        base = {"deliverable_id": WORK, "version": FIRST.split("@")[1], "sha256": json.loads(manifest.read_text())["sha256"],
+                "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(), "source": "operator-chat",
+                "decision": "feedback_only", "note": "Correcting the scale of the first cut."}
+        args = SimpleNamespace(topic=TOPIC)
+        with mock.patch.object(record, "collectors", return_value=[("deliverables", collector)]):
+            for day, scale in enumerate(("relative", "absolute", "relative"), 5):
+                records.record_verdict(owner, base | {"scale": scale, "at": f"2026-12-{day:02d}T00:00:00Z", "ref": str(day)})
+                code, report = record.cmd_collect(self.home, args)
+                self.assertEqual(code, 0, report)
+                rows = self.of(model.Topic(self.home, TOPIC).readings, self.chicken[0], "critic_score")
+                self.assertIs(kept_now(rows).get(REVISED), True if scale == "relative" else None)
+                self.assertEqual(record.cmd_collect(self.home, args)[1]["results"][0]["appended"], 0)
 
     def test_component_feedback_survives_reclassification_without_scoring_whole_work(self):
         rows = self.collect()
@@ -184,7 +223,7 @@ class DeliverablesCollectorTest(unittest.TestCase):
             "decision": "revise", "note": "Clarify the takeaway.", "source": "hub",
             "ref": "optional-feedback", "at": recorded_at,
         })
-        args = type("Args", (), {"topic": TOPIC})()
+        args = type("Args", (), {"topic": TOPIC, "focused": False})()
         code, report = cmd_explain(self.home, args)
         self.assertEqual(code, 0, report.get("problems"))
         feedback, = [row for row in report["deliverable_feedback"] if row["ref"] == "optional-feedback"]

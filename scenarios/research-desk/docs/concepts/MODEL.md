@@ -36,7 +36,7 @@ The shape decides what the measure is and how work ends.
 
 | Shape | Measure | Judge | Finish line |
 |---|---|---|---|
-| `climb` | blind win rate against the current frozen reference tier, with no critical defects | a fresh critic, calibrated on the operator's ratings | none. When the rate reaches the bar, the next tier is frozen; the bar never drops |
+| `climb` | blind win rate against the current frozen reference tier, with no critical defects | a fresh critic calibrated on absolute ratings or frozen anchors | none. When the rate reaches the bar, the next tier is frozen; the bar never drops |
 | `reach` | checks passed on real targets | the checks themselves (test commands, test-genie suites, device runs) | every check passes on every target, then watch for regressions |
 | `answer` | each option's low–high range against the decision line | the proof checker, the income engine, or measured inputs | the leading option cannot be overtaken (ranges separated), or every input that could change the answer is measured |
 | `run` | output per period against its band | counted outputs, with a quality floor | held inside the band for `hold_periods`, then handed to operations |
@@ -151,18 +151,14 @@ A capability is something that can be made more than one way, such as pictures, 
 
 ## Climb judging
 
-Climb uses the following rules for judging:
-
-- **Calibration.** A critic counts only after it passes these tests:
-  - **Operator order.** Where the operator has rated versions with at least one clear difference, the critic orders them the way he did. Scores within 0.5 count as a tie.
-  - **Wins against references.** Every win or tie the critic records against a frozen reference cites the pages or timestamps (`#p=` or `#t=` in the source). Where the critic has scored the reference items themselves (version `ref:<id>`), it scores them above our versions.
-  - **Unpublishable versions.** Every version the operator called unpublishable (`publish_as_is: false`) gets no win from this critic.
-  - **No operator ratings.** Where none exist, the critic calibrates on planted defects instead: it must find at least 80% of at least 3 `seeded_defect` readings.
-
-  Status shows `calibration_basis` (`operator`, `seeded` or none). An uncalibrated critic sends the workstream to `measure`, so calibration never waits on the operator.
+- **Scale.** Both judges’ scores keep their [recorded scale](../../../../tools/deliverable-records/README.md#judges-scales-and-blind-comparisons). Use `relative` preferences to improve the next attempt within a study. Only `absolute` scores compare work with real releases. An unstated scale or a denominator such as `score/10` gives no calibration credit. A later scale correction applies to that judge’s latest score on the exact version.
+- **Calibration.** Status shows the basis in `calibration_basis`. A craft critic can calibrate without waiting on the operator.
+  - **Operator.** Count pairs both judges scored on the absolute scale. The operator’s scores within 0.5 are ties. One clear pair establishes the basis and the critic must order every clear pair correctly.
+  - **Anchors.** Without a clear pair, use at least three absolute scores on each side of the lane’s frozen anchors. Vetoed versions count on the lower side. Every scored upper anchor must outrank every scored lower anchor regardless of basis.
+  - **Seeded defects.** Finding at least 80% of at least three planted defects can calibrate a soundness judge only. Without sufficient evidence a critic sends the workstream to `measure`.
+  - **References and vetoes.** Each win or tie against a frozen reference cites pages or timestamps (`#p=` or `#t=`). Reference scores must exceed ours unless a cited result on a kept version with zero critical defects justifies an exception. An operator veto (`publish_as_is: false`) applies on every scale. A vetoed version can never be ready, win or tie against a reference, or score as high as a reference.
 - **Readiness.** A tie counts as half a win. Readiness is measured separately for each work, as `<work>@<version>`: each has its own best kept version, candidate and blind win rate against its lane's current tier, with the uncertainty shown. The workstream's measure is its best work's rate. For each key, the latest reading wins, so a keep decision or scale stated later replaces the earlier one.
 - **Raising the bar.** When the bar is met, the evaluator says `raise-bar`. The next tier is frozen by someone other than the maker, before production.
-- **Operator ratings.** His ratings keep their original scale (`relative` or `absolute`). They outrank critics and are never awaited.
 - **Scope of a verdict.** Put the works a judge scores in `judge.deliverable_ids`. Put related studies, components and comparison sets in `judge.feedback_only_ids` to keep their revision notes available in packets and explanations. This takes precedence for the same ID in both lists. A cover can inform the book owner and count toward a separate cover judge. Only verdicts on the overall work contribute to that work’s score. Checks of individual aspects such as file integrity remain in the source records. Changing scope also filters previously imported verdicts at read time, preserving the original ledger.
 - **Version anchors.** `deliverable-records anchors` lists the following, and every critic brief reads them:
   - his rated versions in his exact words;

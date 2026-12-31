@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -12,6 +13,42 @@ import (
 )
 
 var ErrRefreshUnavailable = errors.New("Google access refresh unavailable")
+
+// RefreshFailure reports why Google refused a refresh without carrying any
+// credential. Status is the provider HTTP status and Code is the OAuth error
+// code (for example "invalid_grant" or "invalid_client"). Both are safe to log;
+// neither is derived from the refresh token or client secret.
+type RefreshFailure struct {
+	Status int
+	Code   string
+}
+
+func (e *RefreshFailure) Error() string {
+	return fmt.Sprintf("%s: status %d code %q", ErrRefreshUnavailable, e.Status, e.Code)
+}
+
+func (e *RefreshFailure) Unwrap() error { return ErrRefreshUnavailable }
+
+// oauthErrorCode extracts only the provider's OAuth error code from a bounded
+// error body. Descriptions are discarded so no provider text can leak.
+func oauthErrorCode(body []byte) string {
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(body, &payload) != nil {
+		return ""
+	}
+	code := strings.TrimSpace(payload.Error)
+	if len(code) > 64 {
+		return ""
+	}
+	for _, c := range code {
+		if c < 0x20 || c > 0x7e {
+			return ""
+		}
+	}
+	return code
+}
 
 // RefreshedToken is sensitive and remains within Integration Hub. Google may
 // include combined project grants in a refreshed token, so it is not a
@@ -34,7 +71,7 @@ func (r Refresher) Refresh(ctx context.Context, profile Profile, secret, refresh
 	}
 	data, err := r.refreshResponse(ctx, profile, secret, refresh)
 	if err != nil {
-		return RefreshedToken{}, ErrRefreshUnavailable
+		return RefreshedToken{}, err
 	}
 	return decodeRefreshedToken(data, r.Now())
 }
@@ -65,7 +102,8 @@ func (r Refresher) refreshResponse(ctx context.Context, profile Profile, secret,
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, ErrRefreshUnavailable
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		return nil, &RefreshFailure{Status: resp.StatusCode, Code: oauthErrorCode(body)}
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10+1))
 	if err != nil || len(data) > 64<<10 {

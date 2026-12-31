@@ -36,10 +36,15 @@ func TestRoutesListAndCreateBusinessAccounts(t *testing.T) {
 		t.Fatalf("list status = %d: %s", listResponse.Code, listResponse.Body.String())
 	}
 	var payload struct {
+		Default  string           `json:"default_business_account_id"`
 		Accounts []domain.Account `json:"accounts"`
 	}
 	if err := json.NewDecoder(listResponse.Body).Decode(&payload); err != nil {
 		t.Fatal(err)
+	}
+	expected, err := repo.ResolveForUser(context.Background(), "user-1", "one@example.com", "")
+	if err != nil || payload.Default != expected.ID {
+		t.Fatalf("wrong default payer %q", payload.Default)
 	}
 	if len(payload.Accounts) != 2 {
 		t.Fatalf("accounts = %#v", payload.Accounts)

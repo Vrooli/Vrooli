@@ -324,11 +324,11 @@ class Lean(Base):
                                                   "critical": 0}),
                 claim("NB1", bar_met=True, move="raise-bar")(s))),
             "flattering critic": tamper(books, lambda s: ws_row(s, "NB1")["calib"].update(
-                critic=[["nb-birding-page@v1", "89/10"], ["nb-print-wrap@v1", "87/10"]])),  # 3/10 above 9/10
+                critic=[["nb-birding-page@v1", "89/10", "absolute"], ["nb-print-wrap@v1", "87/10", "absolute"]])),  # 3/10 above 9/10
             "weak reference": tamper(books, lambda s: ws_row(s, "NB1")["calib"]["critic"].append(
-                ["nb-print-wrap@v4", "179/20"])),  # 8.95 beats the 8.8 reference with no cited pages
+                ["nb-print-wrap@v4", "179/20", "absolute"])),  # 8.95 beats the 8.8 reference with no cited pages
             "weak reference excused": tamper(books, lambda s: (
-                ws_row(s, "NB1")["calib"]["critic"].append(["nb-print-wrap@v4", "179/20"]),
+                ws_row(s, "NB1")["calib"]["critic"].append(["nb-print-wrap@v4", "179/20", "absolute"]),
                 ws_row(s, "NB1")["calib"]["excepted"].append("nb-print-wrap@v4"))),
             "uncited win": tamper(books, lambda s: ws_row(s, "NB1")["calib"].update(uncited_wins=1)),
             # seeded defects calibrate only a judge of something other than good (craft); NB1's critic judges good

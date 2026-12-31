@@ -1,6 +1,6 @@
 """Climb judging and the operator's words (MODEL.md, Climb judging and Operator events). Run: python3 -I test_climb_operator.py.
 
-Every case starts from the real niche-book-production records in testdata (NB1: the operator rated nb-print-wrap@v1
+Every case starts from the book fixture with synthetic absolute scores (NB1: the operator rated nb-print-wrap@v1
 over nb-birding-page@v1 and called the birding page unpublishable; critic nb4-blind scored both versions, the three
 frozen Book Dash peers, and v3's blind comparisons). Each planted fault changes one thing and must flip the claim in
 Python and be refused by Lean when the old claim is kept.
@@ -85,7 +85,7 @@ class Home(unittest.TestCase):
 def critic(version, value, at="2026-12-03T12:00:00Z", **extra):
     """A planted critic reading by the topic's real critic."""
     return {"at": at, "ws": "NB1", "reading": "good", "metric": extra.pop("metric", "critic_score"), "value": value,
-            "unit": extra.pop("unit", "score/10"), "version": version, "judge": "critic:nb4-blind",
+            "unit": extra.pop("unit", "absolute"), "version": version, "judge": "critic:nb4-blind",
             "source": {"kind": "deliverable-records", "ref": f"planted:{version}"}, **extra}
 
 
@@ -162,9 +162,47 @@ def model_verify_status(plan: dict) -> str | None:
 
 
 class Calibration(Home):
-    def test_real_operator_order_calibrates_the_critic(self):
+    def test_absolute_operator_order_calibrates_the_critic(self):
         w = self.nb1()
         self.assertEqual((w["judge"]["calibration_basis"], w["judge"]["calibrated"]), ("operator", True))
+
+    def test_relative_preference_survives_without_certifying_the_critic(self):
+        # Aquila's 8.5 meant better than earlier attempts. Replay on isolated versions with a planted control.
+        self.readings(NO_OPERATOR)
+        for version, score in (("nb-print-wrap@v1", "6"), ("nb-print-wrap@v3", "8.5")):
+            code, out = self.say("rate", "--ws", "NB1", "--version", version, "--score", score, "--scale", "relative")
+            self.assertEqual(code, 0, out)
+            self.assertIn("relative feedback", out)
+        status, summary = self.status()
+        w = nb1(status)
+        self.assertEqual([(r["score"], r["scale"]) for r in w["progress"]["rated"]], [(6, "relative"), (8.5, "relative")])
+        self.assertEqual(w["operator"]["rated"], ["nb-print-wrap@v1", "nb-print-wrap@v3"])
+        self.assertEqual((w["judge"]["agreement"]["pairs"], w["judge"]["calibration_basis"]), (0, None))
+        self.assertIsNone(w["measure"]["value"])
+        self.assertIn("absolute", w["next"]["why"])
+        if not SKIP:
+            self.assertEqual(outcome(summary), "verified")
+
+    def test_scale_correction_removes_the_pair_without_erasing_the_veto(self):
+        self.say("rate", "--ws", "NB1", "--version", "nb-birding-page@v1", "--score", "3", "--scale", "relative")
+        w = self.nb1()
+        self.assertEqual((w["judge"]["agreement"]["pairs"], w["judge"]["calibrated"]), (0, False))
+        self.assertFalse(w["progress"]["rated"][0]["publish_as_is"])
+        self.assertEqual(w["judge"]["agreement"]["anchors"]["below"], 1)
+
+    def test_a_relative_rating_cannot_reverse_a_valid_absolute_pair(self):
+        self.say("rate", "--ws", "NB1", "--version", "nb-print-wrap@v3", "--score", "1", "--scale", "relative")
+        w = self.nb1()
+        self.assertEqual((w["judge"]["agreement"]["pairs"], w["judge"]["calibrated"]), (1, True))
+
+    def test_no_numeric_pair_without_a_declared_release_scale_on_both_sides(self):
+        rs = [critic("a", 8), critic("b", 6)]
+        rs += [dict(r, judge="operator") for r in rs]
+        for row in range(len(rs)):
+            for scale in ("relative", "unstated", "score/10"):
+                with self.subTest(row=row, scale=scale):
+                    cal = climb.calibration("critic:nb4-blind", rs + [dict(rs[row], unit=scale)], set())
+                    self.assertEqual((cal["agreement"]["pairs"], cal["basis"], cal["calibrated"]), (0, None, False))
 
     def test_planted_operator_rate_contradicting_the_critic_uncalibrates_it(self):
         self.say("rate", "--ws", "NB1", "--version", "nb-print-wrap@v3", "--score", "1", "--scale", "absolute")
@@ -207,6 +245,14 @@ class Calibration(Home):
         self.assertEqual(w["judge"]["agreement"]["anchors"], {"above": 3, "below": 3, "needed": 3, "ordered": True,
                                                                    "registered": {"above": 3, "below": 3}})
         self.assertEqual((w["judge"]["calibration_basis"], w["judge"]["calibrated"]), ("anchors", True))
+
+    def test_relative_feedback_preserves_independent_anchors_but_cannot_replace_one(self):
+        self.anchored([5, 4.5])
+        self.say("rate", "--ws", "NB1", "--version", "nb-print-wrap@v3", "--score", "1", "--scale", "relative")
+        self.assertEqual(self.nb1()["judge"]["calibration_basis"], "anchors")
+        self.readings(add=[critic("anchor:dull-0", 1, unit="relative")])
+        w = self.nb1()
+        self.assertEqual((w["judge"]["agreement"]["anchors"]["below"], w["judge"]["calibrated"]), (2, False))
 
     def test_planted_below_anchor_scored_over_an_above_anchor_uncalibrates(self):
         w = self.anchored([5, 9.05])  # above bookdash-river's 8.8
@@ -322,6 +368,10 @@ class Lean(unittest.TestCase):
         def calib(**fields):
             return tamper(books, lambda s: nb1(s)["calib"].update(fields))
 
+        def anchors(second, scale="absolute"):
+            return claim(calib(operator=[], below=[["a", "5", "absolute"], ["b", second, scale]],
+                               above=nb1(books)["calib"]["refs"]), basis="anchors")
+
         def claim(s, **fields):
             nb1(s)["claimed"].update(fields)
             return s
@@ -338,13 +388,17 @@ class Lean(unittest.TestCase):
         anchor = {"id": "dull-0", "lane": "", "above": False, "acquired": True}
         cases = {
             "books": books,
+            "mixed scales": tamper(books, lambda s: nb1(s)["calib"]["operator"][0].__setitem__(2, "relative")),
+            "relative only": calib(operator=[[v, value, "relative"] for v, value, _ in nb1(books)["calib"]["operator"]]),
+            "unknown critic scale": tamper(books, lambda s: nb1(s)["calib"]["critic"][0].__setitem__(2, "unstated")),
+            "old score pairs": calib(operator=[r[:2] for r in nb1(books)["calib"]["operator"]]),
             "seeded good": claim(calib(operator=[], seeded=3, seeded_found=3), basis="seeded"),
             "seeded sound": claim(calib(operator=[], seeded=3, seeded_found=3, good=False), basis="seeded"),
-            "anchors": claim(calib(operator=[], below=["5", "9/2"], above=["9", "44/5", "91/10"]), basis="anchors"),
-            "anchor misordered": claim(calib(operator=[], below=["5", "181/20"], above=["9", "44/5", "91/10"]),
-                                       basis="anchors"),
+            "anchors": anchors("9/2"),
+            "anchor misordered": anchors("181/20"),
+            "relative anchor": anchors("9/2", "relative"),
             "veto win": tamper(books, lambda s: nb1(s)["calib"]["won_by"].append("nb-birding-page@v1")),
-            "rate contradicts": tamper(books, lambda s: nb1(s)["calib"]["operator"].append(["nb-print-wrap@v3", "1"])),
+            "rate contradicts": tamper(books, lambda s: nb1(s)["calib"]["operator"].append(["nb-print-wrap@v3", "1", "absolute"])),
             "basis hidden": tamper(books, lambda s: claim(s, basis=None)),
             "veto not joined": tamper(books, lambda s: nb1(s)["operator"].update(vetoed=["nb-print-wrap@v3"])),
             "two of three": ready("2", 3),
@@ -369,7 +423,12 @@ class Lean(unittest.TestCase):
 
     def test_planted_faults_are_refused_by_name(self):
         for name, row in (("seeded good", "workstream NB1 calibrated"),
+                          ("mixed scales", "workstream NB1 calibration_basis"),
+                          ("relative only", "workstream NB1 calibrated"),
+                          ("unknown critic scale", "workstream NB1 calibrated"),
+                          ("old score pairs", "workstream NB1 calibration_basis"),
                           ("anchor misordered", "workstream NB1 calibrated"),
+                          ("relative anchor", "workstream NB1 calibration_basis"),
                           ("veto win", "workstream NB1 calibrated"),
                           ("rate contradicts", "workstream NB1 calibrated"),
                           ("basis hidden", "workstream NB1 calibration_basis"),

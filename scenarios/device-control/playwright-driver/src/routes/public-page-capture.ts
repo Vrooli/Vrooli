@@ -8,6 +8,7 @@ import { PublicEgressError } from '../capture/public-egress';
 import { InvalidInstructionError } from '../utils';
 
 type PublicCaptureBody = {
+  verify_fragments?: unknown;
   url?: unknown;
   width?: unknown;
   height?: unknown;
@@ -146,7 +147,8 @@ export async function handleScenarioPageCapture(
       throw new InvalidInstructionError(
         'wait_selector must be a CSS selector up to 512 characters'
       );
-    const waitHiddenSelector = body.wait_hidden_selector === undefined ? '' : body.wait_hidden_selector;
+    const waitHiddenSelector =
+      body.wait_hidden_selector === undefined ? '' : body.wait_hidden_selector;
     if (typeof waitHiddenSelector !== 'string' || waitHiddenSelector.length > 512)
       throw new InvalidInstructionError(
         'wait_hidden_selector must be a CSS selector up to 512 characters'
@@ -209,12 +211,14 @@ export async function handlePublicPageCapture(
   try {
     const body = (await parseJsonBody(req, config)) as PublicCaptureBody;
     const unknownFields = Object.keys(body).filter(
-      (key) => !['url', 'width', 'height', 'theme'].includes(key)
+      (key) => !['url', 'width', 'height', 'theme', 'verify_fragments'].includes(key)
     );
     if (unknownFields.length)
       throw new InvalidInstructionError(
         `unsupported capture request field(s): ${unknownFields.join(', ')}`
       );
+    if (body.verify_fragments !== undefined && typeof body.verify_fragments !== 'boolean')
+      throw new InvalidInstructionError('verify_fragments must be boolean');
     const url = body.url;
     if (typeof url !== 'string' || !url.trim())
       throw new InvalidInstructionError('url is required');
@@ -223,6 +227,7 @@ export async function handlePublicPageCapture(
     const theme = captureTheme(body.theme);
     const result = await sessionManager.withPublicCaptureBrowser((browser) =>
       capturePublicPageFromURL(browser, {
+        verifyFragments: body.verify_fragments === true,
         url: url.trim(),
         width,
         height,

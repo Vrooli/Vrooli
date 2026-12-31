@@ -202,6 +202,7 @@ type driverCaptureResult struct {
 		RegionPNGBase64         string          `json:"region_png_base64"`
 		AccessibilitySnapshot   json.RawMessage `json:"accessibility_snapshot"`
 		ConsoleSummary          json.RawMessage `json:"console_summary"`
+		VisitorNavigation       json.RawMessage `json:"visitor_navigation"`
 		PerformanceMetrics      json.RawMessage `json:"performance_metrics"`
 		RegionStyleSample       json.RawMessage `json:"region_style_sample"`
 	} `json:"artifacts"`
@@ -294,6 +295,7 @@ func DecodeCapture(raw []byte) (bundle.Bundle, []bundle.ArtifactPayload, error) 
 		{kind: "strict-token-diagnostic", path: "diagnostics/strict-tokens.json", mime: "application/json", raw: result.Artifacts.StrictTokens},
 		{kind: "accessibility-snapshot", path: "accessibility/snapshot.json", mime: "application/json", raw: result.Artifacts.AccessibilitySnapshot},
 		{kind: "console-summary", path: "console/summary.json", mime: "application/json", raw: result.Artifacts.ConsoleSummary},
+		{kind: "visitor-navigation", path: "navigation/visitor.json", mime: "application/json", raw: result.Artifacts.VisitorNavigation},
 		{kind: "performance-metrics", path: "performance/metrics.json", mime: "application/json", raw: result.Artifacts.PerformanceMetrics},
 		{kind: "region-style-sample", path: "style/region-sample.json", mime: "application/json", raw: result.Artifacts.RegionStyleSample},
 	} {

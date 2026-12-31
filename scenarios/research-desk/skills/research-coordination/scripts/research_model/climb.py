@@ -12,6 +12,7 @@ CITATION = re.compile(r"#(page|pages|p|t)=", re.IGNORECASE)  # a win that names 
 REF_PREFIX = "ref:"  # a critic_score on a reference item has version ref:<item id>
 ANCHOR_PREFIX = "anchor:"  # a critic_score on an anchor has version anchor:<id> (or ref:<id> for a reference item)
 OPERATOR = "operator"
+ABSOLUTE = "absolute"  # scored against real releases, as defined by deliverable-records
 ANCHOR_UNACQUIRED = "anchor without a local copy"  # Lean refuses the status, naming it
 EVENT_SOURCE = "operator.jsonl"
 
@@ -27,8 +28,10 @@ def is_reference(version: str) -> bool:
 
 
 def kept_now(rs: list[dict]) -> dict[str, bool]:
-    """A later `kept` verdict replaces an earlier one."""
-    return {v: r["kept"] for v, r in latest([r for r in rs if "version" in r and "kept" in r], lambda r: r["version"]).items()}
+    """A fresh deliverable score can also withdraw a prior keep decision when the scales became incomparable."""
+    rows = [r for r in rs if "version" in r and ("kept" in r or
+            (r["metric"] == "critic_score" and r["source"]["kind"] == "deliverable-records"))]
+    return {v: r["kept"] for v, r in latest(rows, lambda r: r["version"]).items() if "kept" in r}
 
 
 def verdicts(rs: list[dict], metric: str, judge: str) -> list[dict]:
@@ -78,10 +81,6 @@ def anchor_problems(topic) -> list[str]:
     return problems + [f"{ANCHOR_UNACQUIRED}: {a['id']} ({a['path']}); attach a copy" for a in found if not a["acquired"]]
 
 
-def anchor_score(scores: dict, anchor_id: str):
-    return scores.get(ANCHOR_PREFIX + anchor_id, scores.get(REF_PREFIX + anchor_id))
-
-
 def lower_bound_meets(wins: Fraction, n: int, bar: Fraction) -> bool:
     """The Wilson lower bound of wins/n is at least the bar, by Lean's squared rational inequality (no floats)."""
     zz = q(WILSON_Z) ** 2
@@ -90,9 +89,22 @@ def lower_bound_meets(wins: Fraction, n: int, bar: Fraction) -> bool:
 
 
 def calibration(critic: str, rs: list[dict], ref_ids: set[str], lane_anchors: list[dict] = (), good: bool = True) -> dict:
-    """Calibrated per MODEL.md (Climb judging): the operator's strict pairs outrank everything; else anchors; seeded
-    defects only for a judge of something other than `good`; no evidence may contradict it. Never waits on him."""
-    scores = {r["version"]: q(r["value"]) for r in verdicts(rs, "critic_score", critic)}
+    """Use absolute scores for calibration. Keep every latest rating for feedback and every veto regardless of scale."""
+    def absolute(rows):
+        return {v: q(r["value"]) for v, r in rows.items() if r["unit"] == ABSOLUTE}
+
+    def ratings(rows):
+        return [[v, fq(q(r["value"])), r["unit"]] for v, r in sorted(rows.items())]
+
+    reviews = {r["version"]: r for r in verdicts(rs, "critic_score", critic)}
+    ours = {v: r for v, r in reviews.items() if not is_reference(v)}
+    refs = {v: r for v, r in reviews.items() if v.startswith(REF_PREFIX) and v[len(REF_PREFIX):] in ref_ids}
+    by_side = {"above": {}, "below": {}}
+    for a in lane_anchors:
+        key = ANCHOR_PREFIX + a["id"]
+        row = reviews.get(key, reviews.get(REF_PREFIX + a["id"]))
+        if row is not None:
+            by_side[a["side"]][row["version"]] = row
     operator = {r["version"]: r for r in verdicts(rs, "critic_score", OPERATOR) if not is_reference(r["version"])}
     unpub = {r["version"]: r for r in verdicts(rs, "publish_as_is", OPERATOR)}
     unpublishable = sorted(v for v, r in unpub.items() if r["value"] == 0)
@@ -100,12 +112,10 @@ def calibration(critic: str, rs: list[dict], ref_ids: set[str], lane_anchors: li
     kept = kept_now(rs)
     cited = [r for r in won if CITATION.search(r["source"]["ref"])]
     excepted = sorted({r["version"] for r in cited if r["critical"] == 0 and kept.get(r["version"]) is True})
-    cs = {v: s for v, s in scores.items() if not is_reference(v)}
-    ref_scores = [s for v, s in sorted(scores.items()) if v.startswith(REF_PREFIX) and v[len(REF_PREFIX):] in ref_ids]
-    side = {s: [x for x in (anchor_score(scores, a["id"]) for a in lane_anchors if a["side"] == s) if x is not None]
-            for s in ("above", "below")}
+    op, cs = absolute(operator), absolute(ours)
+    ref_scores = absolute(refs).values()
+    side = {s: list(absolute(rows).values()) for s, rows in by_side.items()}
     below_all = side["below"] + [cs[u] for u in unpublishable if u in cs]
-    op = {v: q(r["value"]) for v, r in operator.items()}
     rated = sorted(v for v in op if v in cs)
     pairs = [(a, b) for i, a in enumerate(rated) for b in rated[i + 1:]]
     ties = [p for p in pairs if abs(op[p[0]] - op[p[1]]) <= TIE_WIDTH]
@@ -129,17 +139,19 @@ def calibration(critic: str, rs: list[dict], ref_ids: set[str], lane_anchors: li
                              "registered": {"above": sum(a["side"] == "above" for a in lane_anchors),
                                             "below": sum(a["side"] == "below" for a in lane_anchors) + len(unpublishable)}}}
     calibrated = suffices and concordant == len(strict) and ordered and refs_above and unpublishable_below
+
     return {
         "critic": critic, "basis": basis, "agreement": agreement, "calibrated": calibrated,
         "needs": None if calibrated else needs(basis, good, seeded_ok, agreement, len(strict)),
-        "lean": {"operator": sorted([v, fq(s)] for v, s in op.items()), "critic": sorted([v, fq(s)] for v, s in cs.items()),
-                 "refs": [fq(s) for s in ref_scores], "excepted": excepted, "unpublishable": unpublishable,
+        "lean": {"operator": ratings(operator), "critic": ratings(ours),
+                 "refs": ratings(refs), "excepted": excepted, "unpublishable": unpublishable,
                  "won_by": won_by, "uncited_wins": uncited, "seeded": len(seeded), "seeded_found": found, "good": good,
-                 "above": [fq(s) for s in side["above"]], "below": [fq(s) for s in side["below"]]},
-        "scores": [{"version": v, "critic": critic, "score": num(s)} for v, s in sorted(scores.items())],
-        "rated": [{"version": v, "score": num(op[v]), "scale": operator[v]["unit"],
-                   "publish_as_is": (None if v not in unpub else unpub[v]["value"] == 1), "ref": operator[v]["source"]["ref"]}
-                  for v in sorted(op)],
+                 "above": ratings(by_side["above"]), "below": ratings(by_side["below"])},
+        "scores": [{"version": v, "critic": critic, "score": r["value"], "scale": r["unit"]}
+                   for v, r in sorted(reviews.items())],
+        "rated": [{"version": v, "score": r["value"], "scale": r["unit"],
+                   "publish_as_is": (None if v not in unpub else unpub[v]["value"] == 1), "ref": r["source"]["ref"]}
+                  for v, r in sorted(operator.items())],
         "operator_facts": {"vetoed": [v for v in unpublishable if unpub[v]["source"]["kind"] == "operator"],
                            "rated": sorted(v for v, r in operator.items() if r["source"]["kind"] == "operator")},
     }
@@ -148,15 +160,15 @@ def calibration(critic: str, rs: list[dict], ref_ids: set[str], lane_anchors: li
 def needs(basis, good: bool, seeded_ok: bool, a: dict, strict: int) -> str:
     """Why the critic is not calibrated, in the order the rule checks it."""
     n = a["anchors"]
-    have = (f"it scored {n['above']} of {n['registered']['above']} above and {n['below']} of "
+    have = (f"it gave absolute scores to {n['above']} of {n['registered']['above']} above and {n['below']} of "
             f"{n['registered']['below']} below, vetoed versions included")
     reasons = []
     if basis is None:
         reasons.append(f"no basis: have the critic score at least {ANCHORS_MIN} above- and {ANCHORS_MIN} below-anchors "
-                       f"({have}), or record the operator's ratings")
+                       f"({have}), or match the operator on a clear pair of absolute ratings")
     elif basis == "seeded" and good:
         reasons.append(f"seeded defects cannot calibrate a craft critic: score at least {ANCHORS_MIN} anchors on each "
-                       f"side ({have}), or record the operator's ratings")
+                       f"side ({have}), or match the operator on a clear pair of absolute ratings")
     elif basis == "seeded" and not seeded_ok:
         reasons.append(f"it found {a['seeded_found']} of {a['seeded']} seeded defects")
     if a["concordant"] < strict:

@@ -132,14 +132,28 @@ func (s Summary) String() string {
 	if s.Skipped {
 		return "skipped"
 	}
-	text := fmt.Sprintf("%s status=%s blockers=%d errors=%d warnings=%d infos=%d", s.Scenario, s.Status, s.Blockers, s.Errors, s.Warnings, s.Infos)
-	if s.LocalCurrentLevel != "" || s.LocalNextLevel != "" {
-		text += fmt.Sprintf(" local=%s next=%s", s.LocalCurrentLevel, s.LocalNextLevel)
+	// The release verdict remains in Status. Lead with outstanding work
+	// when a passing phase has findings or unanswered questions.
+	verdict := "status=" + s.Status
+	if s.Status == "passed" && s.Blockers+s.Errors == 0 {
+		switch {
+		case s.Warnings > 0:
+			verdict = "review needed (nonblocking)"
+		case s.LocalUnknownCount > 0:
+			verdict = "incomplete coverage (nonblocking)"
+		}
+	}
+	text := fmt.Sprintf("%s %s blockers=%d errors=%d warnings=%d infos=%d", s.Scenario, verdict, s.Blockers, s.Errors, s.Warnings, s.Infos)
+	if s.LocalCurrentLevel != "" {
+		text += " local=" + s.LocalCurrentLevel
+	}
+	if s.LocalNextLevel != "" {
+		text += " next=" + s.LocalNextLevel
 	}
 	if s.LocalClean || s.LocalUnknownCount > 0 {
 		text += fmt.Sprintf(" clean=%t unknown=%d", s.LocalClean, s.LocalUnknownCount)
 	}
-	if s.HighestPriorityCapability != nil && s.HighestPriorityCapability.CapabilityID != "" {
+	if s.HighestPriorityCapability != nil && s.HighestPriorityCapability.CapabilityID != "" && (s.HighestPriorityCapability.NextLevel != "" || s.Blockers+s.Errors+s.Warnings > 0) {
 		text += fmt.Sprintf(" focus=%s", s.HighestPriorityCapability.CapabilityID)
 		if s.HighestPriorityCapability.NextLevel != "" {
 			text += "->" + s.HighestPriorityCapability.NextLevel
@@ -449,7 +463,7 @@ func translate(provider Provider, fallbackScenario string, resp *scenariovalidat
 	status := assessment.ReconcileValidationStatus(resp.GetStatus(), resp.GetAssessment())
 	summary := summarize(scenario, status, resp.GetAssessment())
 	findings := assessment.AssessmentToArchitectureFindings(scenario, resp.GetAssessment(), provider.FindingSource)
-	observations := observations(provider, resp.GetAssessment())
+	observations := observations(provider, resp.GetAssessment(), status)
 	if resp.GetAssessment().GetPresentation() == nil {
 		// Presentation is a provider-owned rendering projection. Older providers
 		// can still supply a structurally valid assessment whose findings must be
@@ -852,12 +866,17 @@ func authorityLabel(authority auditv1.AuthorityConfidence) string {
 	}
 }
 
-func observations(provider Provider, a *commonv1.MaturityAssessment) []shared.Observation {
+func observations(provider Provider, a *commonv1.MaturityAssessment, status scenariovalidationv1.ValidationStatus) []shared.Observation {
 	out := []shared.Observation{shared.NewSectionObservation(provider.Emoji, provider.Phase)}
-	out = append(out, capabilityObservations(a)...)
-	if len(a.GetFindings()) == 0 {
+	// A skipped or partial assessment may contain zero findings. Preserve
+	// the provider's reasons instead of reporting an all-clear.
+	if status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED && len(a.GetFindings()) == 0 && capabilitiesClear(a) {
+		if n := len(a.GetCapabilities()); n > 0 {
+			out = append(out, shared.NewSuccessObservation(fmt.Sprintf("all %d capability assessment(s) clean", n)))
+		}
 		return append(out, shared.NewSuccessObservation("No "+provider.Phase+" findings detected"))
 	}
+	out = append(out, capabilityObservations(a)...)
 	for _, finding := range a.GetFindings() {
 		if finding == nil {
 			continue
@@ -876,17 +895,22 @@ func observations(provider Provider, a *commonv1.MaturityAssessment) []shared.Ob
 	return out
 }
 
+func capabilitiesClear(a *commonv1.MaturityAssessment) bool {
+	for _, capability := range a.GetCapabilities() {
+		if !capability.GetClean() || capability.GetUnknownCount() > 0 || len(capability.GetBlockingFindingCodes()) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func capabilityObservations(a *commonv1.MaturityAssessment) []shared.Observation {
 	if a == nil || len(a.GetCapabilities()) == 0 {
 		return nil
 	}
 	out := make([]shared.Observation, 0, len(a.GetCapabilities())+1)
-	if len(a.GetFindings()) == 0 {
-		out = append(out, shared.NewSuccessObservation(fmt.Sprintf("all %d capability assessment(s) clean", len(a.GetCapabilities()))))
-		return out
-	}
 	focusID := ""
-	if focus := a.GetHighestPriorityCapability(); focus != nil && strings.TrimSpace(focus.GetCapabilityId()) != "" {
+	if focus := a.GetHighestPriorityCapability(); len(a.GetFindings()) > 0 && focus != nil && strings.TrimSpace(focus.GetCapabilityId()) != "" {
 		focusID = strings.TrimSpace(focus.GetCapabilityId())
 		label := strings.TrimSpace(focus.GetCapabilityLabel())
 		if label == "" {
@@ -907,7 +931,7 @@ func capabilityObservations(a *commonv1.MaturityAssessment) []shared.Observation
 		}
 		blockers := len(capability.GetBlockingFindingCodes())
 		unknowns := int(capability.GetUnknownCount())
-		if capability.GetId() == focusID || blockers == 0 && unknowns == 0 {
+		if unknowns == 0 && (capability.GetId() == focusID || blockers == 0) {
 			continue
 		}
 		label := strings.TrimSpace(capability.GetLabel())
@@ -917,7 +941,7 @@ func capabilityObservations(a *commonv1.MaturityAssessment) []shared.Observation
 		msg := fmt.Sprintf("%s capability: current=%s", label, emptyAs(capability.GetCurrentLevel(), "none"))
 		if next := strings.TrimSpace(capability.GetNextLevel()); next != "" {
 			msg += " next=" + next
-		} else {
+		} else if unknowns == 0 {
 			msg += " maximum maturity reached"
 		}
 		if blockers > 0 {

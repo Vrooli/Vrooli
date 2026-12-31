@@ -432,13 +432,13 @@ class Climb(ModelCase):
 
     def test_ties_within_half_a_point_accept_either_order(self):
         cal = climb.calibration("critic:a", [
-            reading("NB1", "critic_score", 7, judge="operator", version="a", unit="score/10"),
-            reading("NB1", "critic_score", 6.6, judge="operator", version="b", unit="score/10"),
-            reading("NB1", "critic_score", 2, judge="operator", version="c", unit="score/10"),
-            reading("NB1", "critic_score", 6, judge="critic:a", version="a"),
-            reading("NB1", "critic_score", 6.5, judge="critic:a", version="b"),
-            reading("NB1", "critic_score", 3, judge="critic:a", version="c"),
-            reading("NB1", "critic_score", 9, judge="critic:a", version="ref:peer")], {"peer"})
+            reading("NB1", "critic_score", 7, judge="operator", version="a", unit="absolute"),
+            reading("NB1", "critic_score", 6.6, judge="operator", version="b", unit="absolute"),
+            reading("NB1", "critic_score", 2, judge="operator", version="c", unit="absolute"),
+            reading("NB1", "critic_score", 6, judge="critic:a", unit="absolute", version="a"),
+            reading("NB1", "critic_score", 6.5, judge="critic:a", unit="absolute", version="b"),
+            reading("NB1", "critic_score", 3, judge="critic:a", unit="absolute", version="c"),
+            reading("NB1", "critic_score", 9, judge="critic:a", unit="absolute", version="ref:peer")], {"peer"})
         self.assertEqual(cal["agreement"], {"pairs": 3, "concordant": 2, "ties": 1, "order_ok": True, "seeded": 0,
                                             "seeded_found": 0, "refs_above": True, "uncited_wins": 0,
                                             "unpublishable_below": True,
@@ -471,7 +471,7 @@ class Climb(ModelCase):
 
     def test_planted_weak_reference_uncalibrates_unless_the_win_cites_pages(self):
         self.add_readings(BOOKS, reading("NB1", "critic_score", 8.95, judge="critic:nb4-blind", version="nb-print-wrap@v4",
-                                         kept=True, unit="score/10", at="2026-12-03T12:00:00Z"))
+                                         kept=True, unit="absolute", at="2026-12-03T12:00:00Z"))
         nb1 = self.ws(BOOKS, "NB1")
         self.assertFalse(nb1["judge"]["agreement"]["refs_above"], "v4 outscores the 8.8 reference with no cited pages")
         self.assertFalse(nb1["judge"]["calibrated"])
@@ -1231,7 +1231,8 @@ class Verbs(ModelCase):
         with mock.patch.dict(os.environ, {"RESEARCH_DESK_WORKER_COURIER": json.dumps(hub_offline)}):
             _, out, _ = self.run_main("plan", "--topics", BOOKS, "--hours", "8", "--owners", "1", "--json")
         disconnected = json.loads(out)
-        self.assertEqual(disconnected["rows"], baseline["rows"])
+        # Compare the two CLI plans at today's reading age. The fixed-date model baseline may still have fresh readings.
+        self.assertEqual(disconnected["rows"], json.loads(plan_out)["rows"])
         self.assertEqual(disconnected["summary"], json.loads(plan_out)["summary"])
         self.assertEqual(disconnected["pending_holds"][0]["holds"], pending["holds"])
         self.assertIn("Notification Hub was not read by the courier. notification-hub is unreachable",

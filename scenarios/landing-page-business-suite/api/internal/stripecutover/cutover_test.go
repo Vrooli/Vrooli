@@ -510,3 +510,40 @@ func hasChange(changes []FileChange, field, from, to string) bool {
 	}
 	return false
 }
+
+// A plan the storefront does not display is not part of the public catalog, so
+// the cutover must never create or reuse a live price for it. This is the guard
+// that keeps a hidden test plan (for example "Donation test only") out of the
+// live Stripe account.
+func TestDecisionForSkipsPlansTheStorefrontDoesNotDisplay(t *testing.T) {
+	dir := t.TempDir()
+	plansPath := filepath.Join(dir, "plans.json")
+	servicePath := filepath.Join(dir, "service.json")
+	plans := `{
+  "bundle": {"bundle_key": "business_suite", "name": "Vrooli Business Suite", "stripe_product_id": "prod_test_bundle", "environment": "test"},
+  "plans": [
+    {"stripe_price_id": "price_test_visible", "plan_name": "Solo", "plan_tier": "solo", "billing_interval": "month", "amount_cents": 2900, "currency": "usd", "display_enabled": true, "kind": "subscription"},
+    {"stripe_price_id": "price_test_hidden", "plan_name": "Donation test only", "plan_tier": "donation", "billing_interval": "one_time", "amount_cents": 100, "currency": "usd", "display_enabled": false, "kind": "subscription"},
+    {"stripe_price_id": "price_test_hidden_free", "plan_name": "Hidden free tier", "plan_tier": "free", "billing_interval": "month", "amount_cents": 0, "currency": "usd", "display_enabled": false, "kind": "subscription"}
+  ]
+}`
+	if err := os.WriteFile(plansPath, []byte(plans), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(servicePath, []byte(testServiceJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := DryRun(context.Background(), Options{PlansPath: plansPath, ServicePath: servicePath, ReadCredential: allCredentials, Provider: panickingProvider{}})
+	if err != nil {
+		t.Fatalf("DryRun() error = %v", err)
+	}
+	if len(plan.Prices) != 1 || plan.Prices[0].PlanName != "Solo" {
+		t.Fatalf("prices = %#v, want only the displayed plan", plan.Prices)
+	}
+	for _, decision := range plan.Prices {
+		if strings.Contains(decision.PlanName, "Donation") || strings.Contains(decision.PlanName, "Hidden") {
+			t.Fatalf("hidden plan reached the cutover: %#v", decision)
+		}
+	}
+}

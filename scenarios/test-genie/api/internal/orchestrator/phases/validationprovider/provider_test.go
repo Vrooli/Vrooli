@@ -1044,3 +1044,44 @@ func TestContradictoryExperienceVerdictsCannotPass(t *testing.T) {
 		}
 	}
 }
+
+func TestSkippedBrandingQuestionsRetainReasonWithoutSuccessClaims(t *testing.T) {
+	a := &commonv1.MaturityAssessment{
+		Provider: "brand-manager", Phase: "branding", Scenario: "books", Version: "1",
+		HighestPriorityCapability: &commonv1.PriorityFocus{CapabilityId: "ver", CurrentLevel: "L0", Reason: "No approved brand linked"},
+		Local:                     &commonv1.LocalMaturityAssessment{CurrentLevel: "L0", UnknownCount: 1},
+		Capabilities: []*commonv1.CapabilityMaturityAssessment{{
+			Id: "ver", Label: "Approved version", CurrentLevel: "L0", CurrentSummary: "No approved brand linked", UnknownCount: 1,
+			Levels: []*commonv1.LocalMaturityLevel{{Id: "L0"}},
+		}},
+	}
+	a.Presentation = assessmentpkg.BuildPhasePresentation(a)
+	result := translate(Provider{Phase: "branding", ProviderScenario: "brand-manager"}, "books", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario: "books", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_SKIPPED, Assessment: a,
+	})
+	messages := strings.Join(observationStrings(result.Observations), "\n")
+	if !result.Summary.Skipped || strings.Count(messages, "No approved brand linked") != 1 || strings.Contains(messages, "maximum maturity") {
+		t.Fatalf("skipped check lost its reason: %v, %s", result.Error, messages)
+	}
+	for _, obs := range result.Observations {
+		if obs.GetType() == shared.ObservationSuccess {
+			t.Fatalf("skip rendered as success: %s", messages)
+		}
+	}
+}
+
+func TestSummarySeparatesReleaseOutcomeFromIncompleteEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		warnings, unknowns int
+		label              string
+	}{
+		{3, 2, "review needed"},
+		{0, 1, "incomplete coverage"},
+		{0, 0, "status=passed"},
+	} {
+		s := Summary{Scenario: "books", Status: "passed", Warnings: tc.warnings, LocalUnknownCount: tc.unknowns, LocalCurrentLevel: "L2"}
+		if text := s.String(); !strings.Contains(text, tc.label) || strings.Contains(text, "next=") || s.Status != "passed" {
+			t.Fatalf("warnings=%d unknowns=%d: %s", tc.warnings, tc.unknowns, text)
+		}
+	}
+}

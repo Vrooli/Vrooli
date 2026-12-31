@@ -67,7 +67,7 @@ export function PublicLanding() {
     && isAquilaCampaignVisit(diagnostics.resolvedVariant, visitorId)
     ? presentationExposureKey(diagnostics, visitorId, pathname) : undefined;
   const pageKey = campaignScope ?? JSON.stringify([pathname, diagnostics.resolvedVariant, diagnostics.resolvedRevision, diagnostics.locale]);
-  return <ReadyPresentation key={pageKey} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvedPricing} catalog={config.pricing} downloads={config.downloads} base={base} design={design} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} campaignScope={campaignScope} />;
+  return <ReadyPresentation key={pageKey} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvedPricing} catalog={config.pricing} base={base} design={design} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} campaignScope={campaignScope} />;
 }
 
 function ReadyPresentation({ design, diagnostics: d, canonicalBaseUrl, campaignScope, ...props }: NightPageProps & { design: PageDesign; diagnostics: PresentationDiagnostics; canonicalBaseUrl?: string; campaignScope?: string }) {

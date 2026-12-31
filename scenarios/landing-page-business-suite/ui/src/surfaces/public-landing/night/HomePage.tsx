@@ -5,7 +5,7 @@ import { Foot } from './Bar';
 import { GetButton } from './GetButton';
 import { useNarrow, useScreenHeight } from './hooks';
 import { NightFrame } from './NightFrame';
-import { exhibitOf, type LiveBlock, type NightModel, type NightProduct } from './nightModel';
+import { bundleAccess, exhibitOf, type LiveBlock, type NightModel, type NightProduct } from './nightModel';
 import { Piece } from './Piece';
 import { Prices } from './Prices';
 import { EVENING_JOBS, ledger, MORNING_ASK, QUIET_NIGHT, type HandedJob, type Night, type PlannedJob } from './samples';
@@ -146,7 +146,11 @@ export function HomePage({ presentation, model }: { presentation: Presentation; 
     const product = scene.kind === 'live' ? productOf(scene.blocks[0]) : undefined;
     return scene.kind === 'live' && product ? [{ id: scene.blocks[0].id, product, time: HOURS[product.world].at }] : [];
   }), [list, productOf]);
-  const get = (label: string) => <GetButton href={model.downloadHref} released={model.released.size > 0} label={label} />;
+  const access = bundleAccess(model);
+  const get = (label: string) => <GetButton href={model.downloadHref} released={access !== 'waitlist'} label={label} />;
+  const downloadNote = access === 'plan' ? 'Sign in with an active plan or trial.'
+    : access === 'mixed' ? 'Check availability for your app and system.'
+    : access === 'waitlist' ? 'Join the waitlist for your app.' : undefined;
 
   const live = ([first, ...rest]: readonly [LiveBlock, ...LiveBlock[]]): ReactNode => {
     const product = productOf(first);
@@ -169,7 +173,7 @@ export function HomePage({ presentation, model }: { presentation: Presentation; 
       const { block } = scene;
       if (block.kind === 'bundle-hero') return <section key={block.id} className="dusk" id={block.id} data-block={block.kind} data-world="vrooli" {...during('vrooli')} aria-label={block.content.accessibility_label}>
         <h1><Lines text={block.content.title} breaks={model.display(block.id).heading_breaks} /></h1>
-        <div className="act">{get(block.content.actions[0]?.label ?? '')}<small>{block.content.description}</small></div></section>;
+        <div className="act">{get(block.content.actions[0]?.label ?? '')}<small>{downloadNote ?? block.content.description}</small></div></section>;
       if (block.kind === 'closing-action') return <footer key={block.id} className="end" id={block.id} data-block={block.kind} data-world="morning" {...during('end')}>
         <h2>{block.content.heading}</h2><div className="act">{get(block.content.actions[0]?.label ?? '')}</div><Foot {...model.foot} /></footer>;
       return null;

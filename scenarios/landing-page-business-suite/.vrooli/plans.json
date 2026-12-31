@@ -2,11 +2,11 @@
   "bundle": {
     "bundle_key": "business_suite",
     "name": "Vrooli Business Suite",
-    "stripe_product_id": "prod_VGmKQycfAJGNJP",
+    "stripe_product_id": "prod_TW3iAYT7KTKwHs",
     "credits_per_usd": 1000000,
     "display_credits_multiplier": 0.001,
     "display_credits_label": "credits",
-    "environment": "test",
+    "environment": "production",
     "metadata": {
       "credit_expiry": "never",
       "credit_policy": "Eligible monthly plans grant credits on paid invoices. Included credits and separate top-ups do not expire.",
@@ -15,7 +15,7 @@
   },
   "plans": [
     {
-      "stripe_price_id": "price_1UmwolJq1sLW02CVkkIYVaxw",
+      "stripe_price_id": "price_1UssOiJq1sLW02CVHZQfzGXh",
       "plan_name": "Aquila Plus",
       "plan_tier": "solo",
       "billing_interval": "month",
@@ -26,6 +26,7 @@
       "monthly_included_credits": 7000000,
       "one_time_bonus_credits": 0,
       "plan_rank": 1,
+      "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
       "is_variable_amount": false,
@@ -51,7 +52,7 @@
       }
     },
     {
-      "stripe_price_id": "price_1UdYOcJq1sLW02CVwSocPjrM",
+      "stripe_price_id": "price_1SZ2GWJq1sLW02CVpG4fXgtZ",
       "plan_name": "Business",
       "plan_tier": "business",
       "billing_interval": "year",
@@ -67,15 +68,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "cta_label": "Scale with Business",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "The highest limits",
-          "Priority support and help setting up"
-        ],
-        "subtitle": "For a company running the suite at scale",
-        "audience": "A company",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -111,11 +103,20 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "A company",
+        "cta_label": "Scale with Business",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "The highest limits",
+          "Priority support and help setting up"
+        ],
+        "subtitle": "For a company running the suite at scale"
       }
     },
     {
-      "stripe_price_id": "price_1UdYOcJq1sLW02CV2y3my4Te",
+      "stripe_price_id": "price_1SZ2FiJq1sLW02CVxHgjd94R",
       "plan_name": "Studio",
       "plan_tier": "studio",
       "billing_interval": "year",
@@ -131,15 +132,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "cta_label": "Choose Studio",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "Limits sized for client work",
-          "Every update"
-        ],
-        "subtitle": "For teams shipping client work every week",
-        "audience": "A team",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -175,11 +167,20 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "A team",
+        "cta_label": "Choose Studio",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for client work",
+          "Every update"
+        ],
+        "subtitle": "For teams shipping client work every week"
       }
     },
     {
-      "stripe_price_id": "price_1UdYOdJq1sLW02CV6WHt0yC5",
+      "stripe_price_id": "price_1SZ2EZJq1sLW02CVejSkpeI7",
       "plan_name": "Pro",
       "plan_tier": "pro",
       "billing_interval": "year",
@@ -195,17 +196,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "badge": "Most popular",
-        "cta_label": "Choose Pro",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "Limits sized for daily work",
-          "Priority support"
-        ],
-        "highlight": true,
-        "subtitle": "For founders running real daily volume",
-        "audience": "Every day",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -241,11 +231,22 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "Every day",
+        "badge": "Most popular",
+        "cta_label": "Choose Pro",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for daily work",
+          "Priority support"
+        ],
+        "highlight": true,
+        "subtitle": "For founders running real daily volume"
       }
     },
     {
-      "stripe_price_id": "price_1UGElZJq1sLW02CVSpEpIr8D",
+      "stripe_price_id": "price_1SZ2ChJq1sLW02CVXfPXaFPA",
       "plan_name": "Solo",
       "plan_tier": "solo",
       "billing_interval": "year",
@@ -261,15 +262,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "cta_label": "Start with Solo",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "Every update",
-          "Email support"
-        ],
-        "subtitle": "For one founder shipping alone",
-        "audience": "Just me",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -305,11 +297,20 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "Just me",
+        "cta_label": "Start with Solo",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Every update",
+          "Email support"
+        ],
+        "subtitle": "For one founder shipping alone"
       }
     },
     {
-      "stripe_price_id": "price_1UGElYJq1sLW02CVhS3vyDQp",
+      "stripe_price_id": "price_1SZ1bTJq1sLW02CVNeexXAl4",
       "plan_name": "Pro",
       "plan_tier": "pro",
       "billing_interval": "month",
@@ -325,17 +326,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "badge": "Most popular",
-        "cta_label": "Choose Pro",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "Limits sized for daily work",
-          "Priority support"
-        ],
-        "highlight": true,
-        "subtitle": "For founders running real daily volume",
-        "audience": "Every day",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -371,11 +361,22 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "Every day",
+        "badge": "Most popular",
+        "cta_label": "Choose Pro",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for daily work",
+          "Priority support"
+        ],
+        "highlight": true,
+        "subtitle": "For founders running real daily volume"
       }
     },
     {
-      "stripe_price_id": "price_1UGElYJq1sLW02CVwIwxJoZO",
+      "stripe_price_id": "price_1SZ1bSJq1sLW02CVC6vMqpTG",
       "plan_name": "Business",
       "plan_tier": "business",
       "billing_interval": "month",
@@ -391,15 +392,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "cta_label": "Scale with Business",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "The highest limits",
-          "Priority support and help setting up"
-        ],
-        "subtitle": "For a company running the suite at scale",
-        "audience": "A company",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -435,11 +427,20 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "A company",
+        "cta_label": "Scale with Business",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "The highest limits",
+          "Priority support and help setting up"
+        ],
+        "subtitle": "For a company running the suite at scale"
       }
     },
     {
-      "stripe_price_id": "price_1UGElYJq1sLW02CVuQhSGL3F",
+      "stripe_price_id": "price_1SZ1bSJq1sLW02CV62XC4pUH",
       "plan_name": "Solo",
       "plan_tier": "solo",
       "billing_interval": "month",
@@ -455,15 +456,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "cta_label": "Start with Solo",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "Every update",
-          "Email support"
-        ],
-        "subtitle": "For one founder shipping alone",
-        "audience": "Just me",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -499,11 +491,20 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "Just me",
+        "cta_label": "Start with Solo",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Every update",
+          "Email support"
+        ],
+        "subtitle": "For one founder shipping alone"
       }
     },
     {
-      "stripe_price_id": "price_1UGElYJq1sLW02CVBG1HEXGo",
+      "stripe_price_id": "price_1SZ1bSJq1sLW02CVTVes0Z7O",
       "plan_name": "Studio",
       "plan_tier": "studio",
       "billing_interval": "month",
@@ -519,15 +520,6 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "cta_label": "Choose Studio",
-        "features": [
-          "Access to released suite apps",
-          "AI credits sold separately",
-          "Limits sized for client work",
-          "Every update"
-        ],
-        "subtitle": "For teams shipping client work every week",
-        "audience": "A team",
         "app_entitlements": {
           "agent-manager": {},
           "ai-gateway": {},
@@ -563,7 +555,16 @@
               "web-console.command-generation"
             ]
           }
-        }
+        },
+        "audience": "A team",
+        "cta_label": "Choose Studio",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for client work",
+          "Every update"
+        ],
+        "subtitle": "For teams shipping client work every week"
       }
     },
     {
@@ -593,7 +594,7 @@
       }
     },
     {
-      "stripe_price_id": "price_1UGElZJq1sLW02CVtNvussYj",
+      "stripe_price_id": "price_1UssOiJq1sLW02CViJtk2Vek",
       "plan_name": "$10 credits",
       "plan_tier": "credits",
       "billing_interval": "one_time",
@@ -613,7 +614,7 @@
       }
     },
     {
-      "stripe_price_id": "price_1UGElaJq1sLW02CVdouUXDqF",
+      "stripe_price_id": "price_1UssOiJq1sLW02CVYXph29ri",
       "plan_name": "$50 credits",
       "plan_tier": "credits",
       "billing_interval": "one_time",
@@ -633,7 +634,7 @@
       }
     },
     {
-      "stripe_price_id": "price_1UGElaJq1sLW02CV7hgWmmVw",
+      "stripe_price_id": "price_1UssOiJq1sLW02CVoOW70jH2",
       "plan_name": "$100 credits",
       "plan_tier": "credits",
       "billing_interval": "one_time",
@@ -670,5 +671,5 @@
       "is_variable_amount": false
     }
   ],
-  "updated_at": "2026-12-23T07:31:22Z"
+  "updated_at": "2026-12-31T23:04:40Z"
 }

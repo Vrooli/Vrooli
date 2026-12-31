@@ -17,7 +17,7 @@ import { SystemMark } from './Marks';
 import { NightFrame } from './NightFrame';
 import { buildNightModel, installersOf, type NightModel, type NightProduct } from './nightModel';
 import { Piece } from './Piece';
-import { radioKeys } from './Prices';
+import { radioKeys } from './radioKeys';
 import { EVENING_JOBS, MORNING_ASK } from './samples';
 import type { Presentation } from '../presentation/types';
 import './styles/download.css';
@@ -30,8 +30,8 @@ export function DownloadPage() {
     if (!config?.presentation || !request) return undefined;
     try {
       const resolved = resolvePublicPresentation(config.presentation, request, base, config.downloads);
-      const model = buildNightModel({ ...resolved, authHref: publicHref('/auth/login', base), siteLinks, catalog: config.pricing, downloads: config.downloads, base });
-      return { presentation: resolved.presentation, model, downloads: config.downloads.filter(app => app.bundle_key === config.presentation.diagnostics?.bundleKey) };
+      const model = buildNightModel({ ...resolved, authHref: publicHref('/auth/login', base), siteLinks, catalog: config.pricing, base });
+      return { presentation: resolved.presentation, model, downloads: resolved.downloads };
     } catch (error) { console.error('[landing-page-business-suite] download page binding failed', error); return undefined; }
   }, [config, request, base, siteLinks]);
   useEffect(() => {
@@ -105,7 +105,7 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
   useEffect(() => { setVisited(now => now.includes(product.key) ? now : [...now, product.key]); }, [product.key]);
   useEffect(() => { reset(); setKind(0); }, [product.key, system, reset]);
 
-  const choose = (app: NightProduct) => { void navigate({ search: location.search, hash: app.slug }, { replace: true }); };
+  const choose = (app: NightProduct) => { navigate({ search: location.search, hash: app.slug }, { replace: true }); };
   const download = async (wanted = asset, app = product) => {
     if (!wanted || !await fetchInstaller(wanted)) return;
     setGot(now => [...now, app.key]);
@@ -113,7 +113,7 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
     after.current?.scrollIntoView({ block: 'center', behavior: prefersCalm() ? 'auto' : 'smooth' });
   };
   const pass = async () => { // the apps run on a computer, so a phone passes the page on
-    const url = window.location.href.split('#')[0] + `#${product.slug}`;
+    const url = new URL(`#${product.slug}`, window.location.href).href;
     try {
       if (typeof navigator.share === 'function') await navigator.share({ title: `Download ${product.name}`, url });
       else { await navigator.clipboard.writeText(url); setShared(true); window.setTimeout(() => { setShared(false); }, 2200); }
@@ -132,7 +132,9 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
           <button key={app.key} type="button" role="radio" aria-checked={app.key === product.key} tabIndex={app.key === product.key ? 0 : -1} onClick={() => { choose(app); }}><img src={app.icon} alt="" width={44} height={44} /><span>{app.name}</span></button>)}</div>
         <h1>{product.tagline}</h1>
         {!out ? <Waitlist key={product.key} product={product} /> : visitor === '' ? <div className="panel">
-          <button type="button" className="go" onClick={() => { void pass(); }}>{shared ? 'Link copied' : 'Send to my computer'}</button><p className="under">Open this link on your computer to check access.</p></div>
+          <button type="button" className="go" onClick={() => { void pass(); }}>{shared ? 'Link copied' : 'Send to my computer'}</button><p className="under">{model.released.get(product.key) === 'plan'
+            ? 'Open this link on your computer and sign in with an active plan or trial.'
+            : 'Open this link on your computer to check access.'}</p></div>
           : <div className="panel">
             <div className="sys" role="radiogroup" aria-label="Your system" onKeyDown={radioKeys}>{SYSTEMS.map(option =>
               <button key={option} type="button" role="radio" aria-checked={option === system} tabIndex={option === system ? 0 : -1} onClick={() => { setSystem(option); }}><SystemMark system={option} />{option}</button>)}</div>

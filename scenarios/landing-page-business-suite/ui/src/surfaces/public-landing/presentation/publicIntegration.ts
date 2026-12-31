@@ -133,5 +133,8 @@ export function resolvePublicPresentation(wire: ResolvedProductPresentation, req
     // Launch and commerce URLs remain opaque even if an owner uses a local path.
     if (owner?.status === 'ready' && owner.href && ['anchor', 'app-detail', 'download'].includes(action.kind)) actions[key] = { ...owner, href: scopedPresentationHref(owner.href, basename, request) };
   }
-  return { presentation: withPresentationBase(presentation, basename, request), resolvedActions: actions };
+  // Both pricing and the installer chooser must see the same release for each app.
+  const scoped = downloads.filter(app => app.bundle_key === d.bundleKey);
+  const unique = scoped.filter(app => scoped.filter(other => other.app_key === app.app_key).length === 1);
+  return { presentation: withPresentationBase(presentation, basename, request), resolvedActions: actions, downloads: unique };
 }

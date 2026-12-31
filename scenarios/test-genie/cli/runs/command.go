@@ -22,6 +22,9 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
 
+	cliexec "test-genie/cli/execute"
+	"test-genie/cli/execute/report"
+
 	runspb "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/runs"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/runs/runs_v1connect"
 )
@@ -554,12 +557,32 @@ func getRunReport(_ cliapp.OperationContext, msg *runspb.GetRunResponse) cliapp.
 	}
 	results := make([]string, 0, len(r.GetPhases())+len(r.GetPins()))
 	for _, p := range r.GetPhases() {
-		results = append(results, fmt.Sprintf("phase %-14s %s", p.GetName(), p.GetStatus()))
+		results = append(results, "phase "+phaseDetails(p, len(r.GetPhases()) == 1))
 	}
 	for _, p := range r.GetPins() {
 		results = append(results, fmt.Sprintf("pin %s (%s)", p.GetPinnedBy(), p.GetReason()))
 	}
 	return cliapp.ListReport{Summary: summary, ResultsHeading: "Details", Results: results}
+}
+
+// Retain one row per phase for suite history. A single-phase lookup also
+// has room for the provider's specific evidence and suggested repair.
+func phaseDetails(p *runspb.PhaseInfo, single bool) string {
+	line := fmt.Sprintf("%-14s %s", p.GetName(), p.GetStatus())
+	evidence := report.ScorecardEvidence(cliexec.Phase{
+		PhasePresentation: p.GetPhasePresentation(),
+		FindingsSummary:   cliexec.FindingsSummaryFromProto(p.GetFindingsSummary()),
+	})
+	if evidence.Summary != "" {
+		line += " · " + evidence.Summary
+	}
+	if single && evidence.Focus != "" {
+		line += "\n    focus: " + evidence.Focus
+	}
+	if single && evidence.Remediation != "" {
+		line += "\n    next: " + evidence.Remediation
+	}
+	return line
 }
 
 func deleteRunCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*runspb.DeleteRunResponse, error) {
@@ -912,7 +935,7 @@ func runShow(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
 	if len(r.GetPhases()) > 0 {
 		fmt.Fprintln(w, "Phases:")
 		for _, p := range r.GetPhases() {
-			fmt.Fprintf(w, "  %-14s %s\n", p.GetName(), p.GetStatus())
+			fmt.Fprintf(w, "  %s\n", phaseDetails(p, len(r.GetPhases()) == 1))
 		}
 	}
 	if len(r.GetPins()) > 0 {

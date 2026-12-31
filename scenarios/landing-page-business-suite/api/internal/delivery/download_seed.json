@@ -363,5 +363,22 @@
       ]
     },
     "platforms": []
+  },
+  {
+    "bundle_key": "business_suite",
+    "app_key": "channel-manager",
+    "name": "Channel Manager",
+    "tagline": "Plan a launch and follow up with customers",
+    "description": "Review posts, track replies and connect visits to orders. Optional Device Control reviews can use shared credits.",
+    "install_overview": "Local workspace only. No public installer is available.",
+    "install_steps": [],
+    "storefronts": [],
+    "metadata": {
+      "enabled": false,
+      "catalog_status": "planned",
+      "source": "channel-manager",
+      "feature_gates": ["ai_credits"]
+    },
+    "platforms": []
   }
 ]
