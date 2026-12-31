@@ -48,8 +48,9 @@ agents. The resource owner admits heavy jobs and the steward watches disk, memor
 
 ## Cards
 
-Give owners their whole card, current `explain` owner request and `Brief:` within the approved scope. Results stay in its run folder;
-pass outputs to the card named by `Hand-off`. Owners use `{{supervision}}` for workers and retain receipts.
+Give owners each full card, current `explain` request and scoped `Brief:`. Use `{{supervision}}` for workers.
+Keep run receipts and route outputs per `Hand-off`. For repeated builds, measure peak and retained bytes
+on two passes and bound scratch before scaling.
 
 {{cards}}
 ## Manager procedure

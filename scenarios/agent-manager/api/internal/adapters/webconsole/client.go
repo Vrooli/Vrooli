@@ -296,8 +296,13 @@ func (c *Client) CreateSession(ctx context.Context, params CreateSessionParams) 
 	if err != nil {
 		// Recover only from possibly submitted transport failures. Never
 		// resubmit Create, or convert a definitive owner refusal into success.
-		if params.RequestedSessionID != "" && ctx.Err() == nil && (connect.CodeOf(err) == connect.CodeUnknown || connect.CodeOf(err) == connect.CodeUnavailable || connect.CodeOf(err) == connect.CodeDeadlineExceeded || connect.CodeOf(err) == connect.CodeInternal) {
-			info, getErr := c.GetSession(ctx, params.RequestedSessionID)
+		if params.RequestedSessionID != "" && ambiguousCreateError(err) {
+			// The Create deadline may also have expired the caller context after
+			// Web Console committed the session. Read back under an independent,
+			// short bound so cancellation cannot erase evidence of that commit.
+			reconcileCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			info, getErr := c.GetSession(reconcileCtx, params.RequestedSessionID)
+			cancel()
 			if getErr == nil && info.ID == params.RequestedSessionID && info.Owner == expectedOwner && info.CreateFingerprint == expectedFingerprint {
 				return info.ID, nil
 			}
@@ -313,6 +318,15 @@ func (c *Client) CreateSession(ctx context.Context, params CreateSessionParams) 
 	}
 
 	return id, nil
+}
+
+func ambiguousCreateError(err error) bool {
+	switch connect.CodeOf(err) {
+	case connect.CodeUnknown, connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeInternal:
+		return true
+	default:
+		return false
+	}
 }
 
 // GetSession implements SessionController.

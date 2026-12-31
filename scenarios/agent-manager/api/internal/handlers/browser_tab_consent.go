@@ -104,7 +104,7 @@ func (h *Handler) IssueBrowserTabConsent(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	if capability.Mode != browsercapability.ModeAttached || capability.Permissions.ProfileMode != browsercapability.SessionProfileUserAttached || capability.Permissions.ProfileID != strings.TrimSpace(req.ProfileID) {
+	if !browsercapability.RequiresOperatorTabConsent(capability.Mode) || capability.Permissions.ProfileMode != browsercapability.SessionProfileUserAttached || capability.Permissions.ProfileID != strings.TrimSpace(req.ProfileID) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "selected_tab_profile_mismatch"})
 		return
 	}
@@ -149,7 +149,7 @@ func (h *Handler) VerifyBrowserTabConsent(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if capability.Mode != browsercapability.ModeAttached || capability.Permissions.ProfileMode != browsercapability.SessionProfileUserAttached {
+	if !browsercapability.RequiresOperatorTabConsent(capability.Mode) || capability.Permissions.ProfileMode != browsercapability.SessionProfileUserAttached {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "selected_tab_profile_mismatch"})
 		return
 	}

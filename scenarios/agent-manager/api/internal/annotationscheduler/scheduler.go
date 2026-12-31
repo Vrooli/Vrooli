@@ -297,7 +297,7 @@ func (r *Runner) submitIfIdle(ctx context.Context, limit int) {
 		MaxBatch:    1,
 		MaxAttempts: 3,
 	}
-	if _, err := r.store.Submit(ctx, job); err != nil {
+	if _, _, err := r.store.Submit(ctx, job); err != nil {
 		r.log.Warn("annotation scheduler submit failed", "error", err.Error())
 	}
 }

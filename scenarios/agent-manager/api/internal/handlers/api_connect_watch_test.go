@@ -11,8 +11,10 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/stretchr/testify/require"
 	coredb "github.com/vrooli/api-core/database"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 )
 
@@ -85,4 +87,18 @@ func TestCohortWatchConnectCreateGetAndInspect(t *testing.T) { // [REQ:REQ-P2-00
 	if err != nil || active.Msg.GetPolicy().GetVersion() != "supervision-v1" {
 		t.Fatalf("active policy = %+v err=%v", active, err)
 	}
+	policies.SetReplayEvaluator(supervision.TriggerEvaluator{})
+	evaluate := connect.NewRequest(&domainpb.EvaluateSupervisionPolicyRequest{Version: candidate.Msg.GetPolicy().GetVersion()})
+	evaluate.Header().Set("Authorization", "Bearer owner-token")
+	evaluate.Msg.RolloutSamples = 20
+	_, err = handler.EvaluateSupervisionPolicy(t.Context(), evaluate)
+	require.ErrorContains(t, err, "rollout_samples is owner-derived")
+	evaluate.Msg.RolloutSamples = 0
+	report, err := handler.EvaluateSupervisionPolicy(t.Context(), evaluate)
+	require.NoError(t, err)
+	require.False(t, report.Msg.ReplayPassed)
+	require.False(t, report.Msg.RolloutPassed)
+	current, err := handler.GetSupervisionPolicy(t.Context(), connect.NewRequest(&domainpb.GetSupervisionPolicyRequest{Version: evaluate.Msg.Version}))
+	require.NoError(t, err)
+	require.True(t, proto.Equal(report.Msg, current.Msg.Evaluation))
 }

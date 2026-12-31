@@ -2,6 +2,12 @@
 
 [`research_hygiene.py`](../scripts/research_hygiene.py) checks and renders [topic-layout.json](topic-layout.json). [Product and media outputs](../../research-review/references/output-placement.md) move to scenario storage and `.deliverables` review. Keep run and provenance links here.
 
+## Repeated rehearsals
+
+Before creating another full checkout, measure the current run and check free space. Reuse a clean workspace when isolation permits. For parallel or isolated builds, record which workspace holds unique changes, which outputs prove the result and how to regenerate the rest. At each handoff, retire finished disposable environments through their owner and carry forward the size and reason for each remaining copy.
+
+At closure, run `python3 -I archive.py plan --topic <topic>` from the coordination scripts directory. Review the largest entries first. Single-link bytes count allocated blocks in regular files with one link. They exclude shared Git packs and can include unique work. Moving a tree on the same disk saves space only through deduplication or later authorized retention. Follow the [research storage policy](../../../../../docs/internal/research-experimentation/STORAGE.md) for closed runs. Keep live, paused and referenced work intact.
+
 ## What goes where
 
 Require only `README.md` and `MISSION.md`. Skip empty files. Add pages in `knowledge/`.

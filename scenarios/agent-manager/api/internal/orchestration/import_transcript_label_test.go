@@ -21,8 +21,8 @@ import (
 func TestIsInjectedContextTextRejectsHarnessPreambles(t *testing.T) {
 	injected := []string{
 		"<user_instructions> # AGENTS.md You are an expert software engineer",
-		"# AGENTS.md instructions for /home/matthalloran8/Vrooli <INSTRUCTIONS>",
-		"<environment_context> <cwd>/home/matthalloran8</cwd>",
+		"# AGENTS.md instructions for /home/operator/Vrooli <INSTRUCTIONS>",
+		"<environment_context> <cwd>/home/operator</cwd>",
 		"<local-command-caveat>Caveat: The messages below were generated",
 		"",
 		"   ",
@@ -77,7 +77,7 @@ func TestReadTranscriptLabelEvidenceSkipsInjectedPreamble(t *testing.T) {
 func TestReadTranscriptLabelEvidenceLeavesPromptEmptyWhenAllInjected(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "rollout.jsonl")
 	body := `{"role":"user","content":"<environment_context> <cwd>/tmp</cwd>"}` + "\n" +
-		`{"role":"user","content":"# AGENTS.md instructions for /home/matthalloran8/Vrooli"}` + "\n"
+		`{"role":"user","content":"# AGENTS.md instructions for /home/operator/Vrooli"}` + "\n"
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}

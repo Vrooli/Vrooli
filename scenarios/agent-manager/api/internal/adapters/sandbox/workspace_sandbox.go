@@ -336,6 +336,12 @@ func (p *WorkspaceSandboxProvider) Approve(ctx context.Context, req ApproveReque
 		}
 	}
 
+	if result.Success && req.ExpectedPatchSHA256 != "" && result.AppliedPatchSHA256 != req.ExpectedPatchSHA256 {
+		return nil, &domain.SandboxError{
+			SandboxID: &req.SandboxID, Operation: "approve",
+			Cause: errors.New("workspace-sandbox did not confirm the reviewed patch"),
+		}
+	}
 	return result.toApproveResult(), nil
 }
 
@@ -1054,15 +1060,16 @@ func isDirectoryDiff(lines []string) bool {
 }
 
 type wsApproveResponse struct {
-	Success        bool      `json:"success"`
-	Applied        int       `json:"applied"`
-	Remaining      int       `json:"remaining"`
-	IsPartial      bool      `json:"isPartial"`
-	CommitHash     string    `json:"commitHash"`
-	AppliedAt      time.Time `json:"appliedAt"`
-	ErrorMsg       string    `json:"errorMsg"`
-	TotalSizeBytes int64     `json:"appliedSizeBytes"`
-	DiffPath       string    `json:"diffPath"`
+	AppliedPatchSHA256 string    `json:"appliedPatchSha256"`
+	Success            bool      `json:"success"`
+	Applied            int       `json:"applied"`
+	Remaining          int       `json:"remaining"`
+	IsPartial          bool      `json:"isPartial"`
+	CommitHash         string    `json:"commitHash"`
+	AppliedAt          time.Time `json:"appliedAt"`
+	ErrorMsg           string    `json:"errorMsg"`
+	TotalSizeBytes     int64     `json:"appliedSizeBytes"`
+	DiffPath           string    `json:"diffPath"`
 }
 
 type wsTurnCheckpointResponse struct {

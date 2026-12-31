@@ -430,8 +430,8 @@ func (r *TranscriptIndexRepository) saveTranscriptFileTx(ctx context.Context, tx
 			session_id, message_id, parent_tool_use_id, model, turn_index, input_tokens, output_tokens, cache_read_tokens,
 			cache_creation_tokens, has_cumulative, cum_input_tokens, cum_output_tokens, cum_cache_read_tokens,
 			cum_cache_creation_tokens, reconciliation_authority, images_in, images_in_user, images_in_high_detail,
-			image_bytes_in, images_out, web_searches, web_fetches, audio_in, tool_calls, tool_kinds_json, credits_balance)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			image_bytes_in, images_out, web_searches, web_fetches, audio_in, tool_calls, tool_kinds_json, credits_balance, first_token_ms, streamed_ms)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return wrapDBError("save_transcript_usage", "TranscriptUsage", file.Key, err)
 		}
@@ -452,7 +452,7 @@ func (r *TranscriptIndexRepository) saveTranscriptFileTx(ctx context.Context, tx
 				u.SessionID, u.MessageID, u.ParentToolUseID, u.Model, u.TurnIndex, u.InputTokens, u.OutputTokens, u.CacheReadTokens,
 				u.CacheCreationTokens, boolInt(u.Cumulative != nil), cumulative.InputTokens, cumulative.OutputTokens, cumulative.CacheReadTokens,
 				cumulative.CacheCreationTokens, boolInt(u.ReconciliationAuthority), f.ImagesIn, f.ImagesInUser, f.ImagesInHighDetail,
-				f.ImageBytesIn, f.ImagesOut, f.WebSearches+u.WebSearchRequests, f.WebFetches, f.AudioIn, f.ToolCalls, kinds, f.CreditsBalance); err != nil {
+				f.ImageBytesIn, f.ImagesOut, f.WebSearches+u.WebSearchRequests, f.WebFetches, f.AudioIn, f.ToolCalls, kinds, f.CreditsBalance, u.FirstTokenMS, u.StreamedMS); err != nil {
 				return wrapDBError("save_transcript_usage", "TranscriptUsage", file.Key, err)
 			}
 		}
@@ -834,6 +834,8 @@ func (r *TranscriptIndexRepository) DeleteTranscriptFile(ctx context.Context, ke
 }
 
 type transcriptUsageRow struct {
+	FirstTokenMS            int64  `db:"first_token_ms"`
+	StreamedMS              int64  `db:"streamed_ms"`
 	FileKey                 string `db:"file_key"`
 	LineOffset              int64  `db:"line_offset"`
 	Ordinal                 int    `db:"ordinal"`
@@ -903,6 +905,7 @@ func decodeTranscriptUsage(rows []transcriptUsageRow) []transcriptindex.UsageRow
 		usage := transcriptindex.UsageRow{FileKey: row.FileKey, LineOffset: row.LineOffset, Ordinal: row.Ordinal, RunID: row.RunID}
 		usage.ObservedAt, _ = time.Parse(time.RFC3339Nano, row.ObservedAt)
 		usage.Usage = domain.UsageEventData{
+			FirstTokenMS: row.FirstTokenMS, StreamedMS: row.StreamedMS,
 			PayloadKind: domain.PayloadKindUsage, SessionID: row.SessionID, MessageID: row.MessageID, ParentToolUseID: row.ParentToolUseID,
 			Model: row.Model, TurnIndex: row.TurnIndex, InputTokens: row.InputTokens, OutputTokens: row.OutputTokens,
 			CacheReadTokens: row.CacheReadTokens, CacheCreationTokens: row.CacheCreationTokens, ReconciliationAuthority: row.ReconciliationAuthority,

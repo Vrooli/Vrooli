@@ -421,6 +421,10 @@ func (h *Handler) GetRunDiff(w http.ResponseWriter, r *http.Request) {
 
 // ApproveRun approves a run's changes.
 func (h *Handler) ApproveRun(w http.ResponseWriter, r *http.Request) {
+	h.approveRun(w, r, "")
+}
+
+func (h *Handler) approveRun(w http.ResponseWriter, r *http.Request, expectedPatchSHA256 string) {
 	if h.denyRunInitiatedLifecycleOperation(w, r, "approve-run") {
 		return
 	}
@@ -451,10 +455,11 @@ func (h *Handler) ApproveRun(w http.ResponseWriter, r *http.Request) {
 
 	actor := normalizeActor(req.GetActor())
 	result, err := h.svc.ApproveRun(r.Context(), orchestration.ApproveRequest{
-		RunID:     id,
-		Actor:     actor,
-		CommitMsg: req.GetCommitMsg(),
-		Force:     req.Force,
+		ExpectedPatchSHA256: expectedPatchSHA256,
+		RunID:               id,
+		Actor:               actor,
+		CommitMsg:           req.GetCommitMsg(),
+		Force:               req.Force,
 	})
 	if err != nil {
 		writeError(w, r, err)
@@ -476,6 +481,10 @@ func (h *Handler) ApproveRun(w http.ResponseWriter, r *http.Request) {
 
 // RejectRun rejects a run's changes.
 func (h *Handler) RejectRun(w http.ResponseWriter, r *http.Request) {
+	h.rejectRun(w, r, "")
+}
+
+func (h *Handler) rejectRun(w http.ResponseWriter, r *http.Request, expectedPatchSHA256 string) {
 	if h.denyRunInitiatedLifecycleOperation(w, r, "reject-run") {
 		return
 	}
@@ -506,7 +515,12 @@ func (h *Handler) RejectRun(w http.ResponseWriter, r *http.Request) {
 
 	actor := normalizeActor(req.GetActor())
 	reason := strings.TrimSpace(req.Reason)
-	if err := h.svc.RejectRun(r.Context(), id, actor, reason); err != nil {
+	if expectedPatchSHA256 != "" {
+		err = h.svc.RejectRunWithExpectedPatch(r.Context(), id, actor, reason, expectedPatchSHA256)
+	} else {
+		err = h.svc.RejectRun(r.Context(), id, actor, reason)
+	}
+	if err != nil {
 		writeError(w, r, err)
 		return
 	}

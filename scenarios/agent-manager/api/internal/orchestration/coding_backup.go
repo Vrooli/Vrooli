@@ -51,6 +51,9 @@ func (e *RunExecutor) tryCodingBackup(ctx context.Context, selected runner.Runne
 	if ctx.Err() != nil || e.run == nil || e.run.ResolvedConfig == nil || e.result == nil || e.result.Success || e.result.CodingLimit == nil || !e.run.IsResumable() || e.run.ExecutionMode.Normalized() != domain.ExecutionModeCodecPipe || e.run.OwnerSubject == "" {
 		return false, empty
 	}
+	if startsOnCredits(e.run.ResolvedConfig) {
+		return false, empty // It is on credits already; its limit is the person's own.
+	}
 	harness := string(e.run.ResolvedConfig.RunnerType)
 	if selected == nil || string(selected.Type()) != harness {
 		if e.runners == nil {

@@ -76,12 +76,12 @@ func NewRoutedDB(routed *coredb.RoutedDB, log *logrus.Logger) *DB {
 // DataDir returns the directory holding this scenario's SQLite database.
 // It resolves through the same seam as SQLiteDSN, so the two can never
 // disagree about where the database lives.
-func DataDir() string {
+func DataDir() (string, error) {
 	path, err := storage.SQLitePath(storage.SQLiteConfig{Scenario: "agent-manager"})
 	if err != nil {
-		return "."
+		return "", fmt.Errorf("resolve agent-manager data directory: %w", err)
 	}
-	return filepath.Dir(path)
+	return filepath.Dir(path), nil
 }
 
 // SQLiteDSN resolves Agent Manager's canonical SQLite DSN for the API-core
@@ -482,6 +482,10 @@ var additiveColumnMigrations = []struct {
 	columns []columnMigration
 }{
 	{"tasks", []columnMigration{{column: "current_run_id", ddl: "ALTER TABLE tasks ADD COLUMN current_run_id TEXT"}}},
+	{"transcript_usage", []columnMigration{
+		{column: "first_token_ms", ddl: "ALTER TABLE transcript_usage ADD COLUMN first_token_ms INTEGER NOT NULL DEFAULT 0"},
+		{column: "streamed_ms", ddl: "ALTER TABLE transcript_usage ADD COLUMN streamed_ms INTEGER NOT NULL DEFAULT 0"},
+	}},
 	{"runs", runColumnMigrations},
 	{"model_pricing", []columnMigration{{column: "price_book_revision_id", ddl: "ALTER TABLE model_pricing ADD COLUMN price_book_revision_id TEXT"}}},
 	{"quota_observations", []columnMigration{{column: "account_scope", ddl: "ALTER TABLE quota_observations ADD COLUMN account_scope TEXT NOT NULL DEFAULT ''"}}},

@@ -672,6 +672,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 	upkeep := &destint.Upkeep{Destinations: destSvc, Disks: disks, Work: work, InUse: traffic.InUse, Cleans: cleans, Logger: logger}
+	if _, explicit := os.LookupEnv("DBM_CLEAN_UP"); !explicit {
+		upkeep.CleanAllowed = destint.HostMaintenancePermission(hostPolicyDir, requiredVolumeUUID)
+	}
 	traffic.upkeep = upkeep // From here on: upkeep must not wait for itself.
 	drillsSvc := drillsint.NewService(drillsint.Deps{
 		Work:          work,

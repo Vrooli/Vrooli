@@ -146,7 +146,7 @@ func TestValidateRootRejectsProcessEphemeralStorage(t *testing.T) {
 }
 
 func TestValidateRootCreatesAndSyncsDurableRoot(t *testing.T) {
-	root, err := os.MkdirTemp("/home/matthalloran8", "agent-manager-runstate-test-")
+	root, err := os.MkdirTemp(os.Getenv("HOME"), "agent-manager-runstate-test-")
 	if err != nil {
 		t.Fatalf("MkdirTemp: %v", err)
 	}

@@ -13,15 +13,6 @@ import (
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
-func TestRejectUnsupportedNodeTarget(t *testing.T) {
-	if err := rejectUnsupportedNodeTarget("no-such-node"); err == nil || !strings.Contains(err.Error(), "no-such-node") {
-		t.Fatalf("error = %v, want explicit remote node refusal", err)
-	}
-	if err := rejectUnsupportedNodeTarget(" "); err != nil {
-		t.Fatalf("empty node should remain local: %v", err)
-	}
-}
-
 // =============================================================================
 // APP INITIALIZATION TESTS
 // =============================================================================

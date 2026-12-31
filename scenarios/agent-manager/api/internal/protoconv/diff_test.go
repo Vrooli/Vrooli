@@ -104,6 +104,21 @@ func TestDiffResultToProto_EmptyDiff(t *testing.T) {
 	}
 }
 
+func TestDiffResultIdentifiesBinaryFilesAndAmbiguousPreviews(t *testing.T) {
+	const unified = "diff --git a/a/item b/a/item\nGIT binary patch\nliteral 10\n" +
+		"diff --git a/b/item b/b/item\nBinary files a/b/item and b/b/item differ\n" +
+		"diff --git a/c/item b/c/item\n@@ -1 +1 @@\n-normal\n+GIT binary patch\n"
+	out := DiffResultToProto(uuid.New(), &DiffResult{UnifiedDiff: unified, Files: []FileChange{
+		{FilePath: "a/item"}, {FilePath: "b/item"}, {FilePath: "c/item"}, {FilePath: "item"},
+	}})
+	if !out.Files[0].IsBinary || !out.Files[1].IsBinary || out.Files[2].IsBinary {
+		t.Fatal("binary markers should be read from diff metadata only")
+	}
+	if out.Files[3].Patch != "" {
+		t.Fatal("ambiguous path was associated with a different file")
+	}
+}
+
 func TestLookupPatch(t *testing.T) {
 	m := map[string]string{
 		"scenarios/foo/api/main.go":     "patch-a",

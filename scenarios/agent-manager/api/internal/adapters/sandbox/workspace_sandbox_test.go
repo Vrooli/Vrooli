@@ -615,14 +615,15 @@ func TestWorkspaceSandboxProvider_Approve(t *testing.T) {
 		}
 
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":          true,
-			"applied":          3,
-			"remaining":        0,
-			"isPartial":        false,
-			"commitHash":       "abc123",
-			"appliedSizeBytes": 1536,
-			"diffPath":         "/api/v1/sandboxes/diff",
-			"appliedAt":        time.Now().Format(time.RFC3339),
+			"success":            true,
+			"applied":            3,
+			"remaining":          0,
+			"isPartial":          false,
+			"commitHash":         "abc123",
+			"appliedSizeBytes":   1536,
+			"appliedPatchSha256": expectedPatch,
+			"diffPath":           "/api/v1/sandboxes/diff",
+			"appliedAt":          time.Now().Format(time.RFC3339),
 		})
 	}))
 
@@ -1015,5 +1016,21 @@ func TestWorkspaceSandboxProvider_PartialApprove(t *testing.T) {
 	}
 	if result.Remaining != 1 {
 		t.Errorf("expected 1 remaining, got %d", result.Remaining)
+	}
+}
+
+func TestWorkspaceSandboxProvider_ApproveVerifiesAppliedPatch(t *testing.T) {
+	for _, applied := range []string{"", strings.Repeat("b", 64)} {
+		provider := newWorkspaceSandboxTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "appliedPatchSha256": applied})
+		}))
+		result, err := provider.Approve(t.Context(), sandbox.ApproveRequest{SandboxID: uuid.New(), ExpectedPatchSHA256: strings.Repeat("a", 64)})
+		if err == nil || result != nil {
+			t.Fatal("accepted an approval without confirmation of the exact reviewed patch")
+		}
+		result, err = provider.Approve(t.Context(), sandbox.ApproveRequest{SandboxID: uuid.New()})
+		if err != nil || !result.Success {
+			t.Fatal("ordinary approval without an expected patch changed")
+		}
 	}
 }

@@ -427,6 +427,8 @@ CREATE TABLE IF NOT EXISTS transcript_usage (
     tool_calls INTEGER NOT NULL DEFAULT 0,
     tool_kinds_json TEXT NOT NULL DEFAULT '{}',
     credits_balance TEXT NOT NULL DEFAULT '',
+    first_token_ms INTEGER NOT NULL DEFAULT 0,
+    streamed_ms INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (file_key, line_offset, ordinal)
 );
 CREATE INDEX IF NOT EXISTS idx_transcript_usage_run ON transcript_usage(run_id);

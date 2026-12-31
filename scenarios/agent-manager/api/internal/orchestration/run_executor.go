@@ -545,7 +545,7 @@ func (e *RunExecutor) Execute(ctx context.Context) {
 		CurrentModelExclusions: e.currentModelExclusions,
 		CurrentModelAdmission:  e.currentModelAdmission,
 		ExecuteAgentInput: phases.ExecuteAgentInput{
-			PrepareLaunch: treasurySessionLaunchPreparer(e.treasurySessionKeys, e.run.ID, e.identityToken, e.identitySecret),
+			PrepareLaunch: withCredits(e.run, e.codingBackupReader, withProviderKey(e.runStateRoot, e.run.ID, func() *domain.RunConfig { return e.run.ResolvedConfig }, treasurySessionLaunchPreparer(e.treasurySessionKeys, e.run.ID, e.identityToken, e.identitySecret))),
 			Deps:          e.deps(),
 			Run:           e.run,
 			Task:          e.task,

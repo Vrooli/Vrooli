@@ -49,6 +49,19 @@ class ArchiveTest(unittest.TestCase):
         write(self.home, run + "/cf2-b/NOTE.md", "Replay from workspace/scenarios/y.\n")
         age(self.home)
 
+    @unittest.skipUnless(hasattr(os.stat_result, "st_blocks"), "requires allocated block counts")
+    def test_plan_ranks_single_link_bytes_even_for_live_runs(self):
+        root = self.home / "topics/t/runs/r1/app/node_modules"
+        payload = write(root, "payload", "a" * 65536)
+        shared = write(root, "shared", "b" * 131072)
+        os.link(shared, self.home / "outside")
+        result = archive.plan(self.home, "t", None, 24, {"t"})
+        self.assertEqual(result["items"], [])
+        first = result["refused"][0]
+        self.assertTrue(first["path"].endswith("node_modules"))
+        self.assertEqual(first["single_link_bytes"],
+                         (payload.stat().st_blocks + (root / "pkg/index.js").stat().st_blocks) * 512)
+
     def run_cli(self, *args: str) -> tuple[int, dict]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

@@ -3,7 +3,7 @@ import { lazy, Profiler, Suspense, useCallback, useEffect, useMemo, useState, ty
 import { Routes, Route, useNavigate, useLocation, useSearchParams, Navigate } from "react-router-dom";
 import { Play, Settings2 } from "lucide-react";
 import { AppShell, type AppShellNavItem } from "@vrooli/react-component-library/AppShell/2";
-import { useHealth, useRolePolicyCatalog, useProfiles, useRuns, useTasks, useDashboardRunCounts, type RunOrigin } from "./hooks/useApi";
+import { useHealth, useRolePolicyCatalog, useProfiles, useRuns, useTasks, useDashboardRunCounts, usePermissionPolicy, type RunOrigin } from "./hooks/useApi";
 import { useWebSocket, type WebSocketMessage } from "./hooks/useWebSocket";
 import { useRunEventStore } from "./hooks/useRunEventStore";
 import { useRunReconciliation } from "./hooks/useRunReconciliation";
@@ -75,6 +75,7 @@ export function App() {
   const runs = useRuns({ limit: runsLimit, origin: listOrigin });
   const dashboardCounts = useDashboardRunCounts({ enabled: isDashboardRoute });
 	const modelPolicy = useRolePolicyCatalog({ enabled: needsRunnerData });
+  const permissionPolicy = usePermissionPolicy({ enabled: quickRunOpen || settingsOpen });
   const runEventStore = useRunEventStore();
 
   useEffect(() => {
@@ -259,6 +260,7 @@ export function App() {
                 onOpenChange={setQuickRunOpen}
                 profiles={profiles.data || []}
                 rolePolicyCatalog={modelPolicy.data?.catalog}
+                permissionCatalog={permissionPolicy.data?.catalog?.catalog}
                 defaultProjectRoot={(() => {
                   const raw = health.data?.metrics?.default_project_root;
                   if (!raw) return undefined;

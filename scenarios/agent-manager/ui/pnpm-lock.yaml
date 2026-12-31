@@ -41,6 +41,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.90.16
         version: 5.90.16(react@18.3.1)
+      '@vrooli/agent-launch':
+        specifier: file:../../../packages/agent-launch
+        version: file:../../../packages/agent-launch(@vrooli/react-component-library@file:../../../packages/react-component-library(mermaid@11.17.2)(react-dom@18.3.1(react@18.3.1))(react-markdown@10.1.0(@types/react@18.3.27)(react@18.3.1))(react@18.3.1)(remark-gfm@4.0.1)(shiki@4.6.0))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@vrooli/api-base':
         specifier: file:../../../packages/api-base
         version: file:../../../packages/api-base(@bufbuild/protobuf@2.10.2)(@testing-library/dom@10.4.1)(express@4.22.1)(typescript@5.9.3)
@@ -1689,6 +1692,16 @@ packages:
 
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
+
+  '@vrooli/agent-launch@file:../../../packages/agent-launch':
+    resolution: {directory: ../../../packages/agent-launch, type: directory}
+    peerDependencies:
+      '@vrooli/react-component-library': '>=1.0.0'
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
+    peerDependenciesMeta:
+      '@vrooli/react-component-library':
+        optional: true
 
   '@vrooli/api-base@file:../../../packages/api-base':
     resolution: {directory: ../../../packages/api-base, type: directory}
@@ -5747,6 +5760,13 @@ snapshots:
       '@vitest/pretty-format': 4.1.12
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.1
+
+  '@vrooli/agent-launch@file:../../../packages/agent-launch(@vrooli/react-component-library@file:../../../packages/react-component-library(mermaid@11.17.2)(react-dom@18.3.1(react@18.3.1))(react-markdown@10.1.0(@types/react@18.3.27)(react@18.3.1))(react@18.3.1)(remark-gfm@4.0.1)(shiki@4.6.0))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+    dependencies:
+      react: 18.3.1
+      react-dom: 18.3.1(react@18.3.1)
+    optionalDependencies:
+      '@vrooli/react-component-library': file:../../../packages/react-component-library(mermaid@11.17.2)(react-dom@18.3.1(react@18.3.1))(react-markdown@10.1.0(@types/react@18.3.27)(react@18.3.1))(react@18.3.1)(remark-gfm@4.0.1)(shiki@4.6.0)
 
   '@vrooli/api-base@file:../../../packages/api-base(@bufbuild/protobuf@2.10.2)(@testing-library/dom@10.4.1)(express@4.22.1)(typescript@5.9.3)':
     dependencies:

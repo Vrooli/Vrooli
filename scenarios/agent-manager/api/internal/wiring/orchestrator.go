@@ -185,7 +185,11 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 	healthStore.RegisterRunners(runnerNames)
 
 	orchConfig := orchestratorConfig(levers, settingsStore)
-	identitySecret, err := identity.LoadOrCreateSecret(database.DataDir())
+	dataDir, err := database.DataDir()
+	if err != nil {
+		return OrchestratorDependencies{}, err
+	}
+	identitySecret, err := identity.LoadOrCreateSecret(dataDir)
 	if err != nil {
 		return OrchestratorDependencies{}, fmt.Errorf("initialize identity secret: %w", err)
 	}

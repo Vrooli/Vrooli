@@ -36,6 +36,8 @@ type sessionTestServer struct {
 	creatorOwner         string
 	createCalls          int
 	createErr            error
+	createWaitForCancel  bool
+	getContextLive       bool
 	fingerprint          string
 	wrongFingerprint     bool
 	wrongOwner           bool
@@ -61,13 +63,17 @@ func (s *sessionTestServer) List(_ context.Context, _ *connect.Request[sessionsv
 	return connect.NewResponse(&sessionsv1.ListResponse{Sessions: s.listed, SupportsStableCreateIdentity: s.stable, StableCreateOwner: s.creatorOwner}), nil
 }
 
-func (s *sessionTestServer) Create(_ context.Context, req *connect.Request[sessionsv1.CreateRequest]) (*connect.Response[sessionsv1.CreateResponse], error) {
+func (s *sessionTestServer) Create(ctx context.Context, req *connect.Request[sessionsv1.CreateRequest]) (*connect.Response[sessionsv1.CreateResponse], error) {
 	s.created = req.Msg
 	s.createCalls++
 	if req.Msg.RequestedSessionId != "" {
 		raw, _ := proto.MarshalOptions{Deterministic: true}.Marshal(req.Msg)
 		digest := sha256.Sum256(raw)
 		s.fingerprint = hex.EncodeToString(digest[:])
+		if s.createWaitForCancel {
+			<-ctx.Done()
+			return nil, connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+		}
 		if s.createErr != nil {
 			return nil, s.createErr
 		}
@@ -80,7 +86,8 @@ func (s *sessionTestServer) Create(_ context.Context, req *connect.Request[sessi
 	return connect.NewResponse(&sessionsv1.CreateResponse{Session: &sessionsv1.Session{Id: "session-1", Owner: OwnerAgentManager, Backend: req.Msg.Backend, Origin: sessionsv1.SessionOrigin_SESSION_ORIGIN_PROGRAMMATIC, DisplayLabel: req.Msg.DisplayLabel}}), nil
 }
 
-func (s *sessionTestServer) Get(_ context.Context, req *connect.Request[sessionsv1.GetRequest]) (*connect.Response[sessionsv1.GetResponse], error) {
+func (s *sessionTestServer) Get(ctx context.Context, req *connect.Request[sessionsv1.GetRequest]) (*connect.Response[sessionsv1.GetResponse], error) {
+	s.getContextLive = ctx.Err() == nil
 	if s.missing {
 		return nil, connect.NewError(connect.CodeNotFound, nil)
 	}
@@ -699,6 +706,23 @@ func TestReservedCreateOldPeerAndUncertainResponse(t *testing.T) {
 				t.Fatal("stable reserved Create did not carry its exact child identity")
 			}
 		})
+	}
+}
+
+func TestReservedCreateReconcilesAfterCallerDeadlineExpires(t *testing.T) {
+	owner := &sessionTestServer{stable: true, creatorOwner: "verified-service-subject", createWaitForCancel: true}
+	client := newWebConsoleTestClient(t, owner, &terminalTestServer{})
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	id, err := client.CreateSession(ctx, CreateSessionParams{
+		RequestedSessionID: "c06dce6e-c663-4898-bf98-d66f13013197",
+		LaunchCommand:      "bounded",
+	})
+	if err != nil || id != "c06dce6e-c663-4898-bf98-d66f13013197" {
+		t.Fatalf("CreateSession=%q, %v; want exact committed session after deadline", id, err)
+	}
+	if owner.createCalls != 1 || !owner.getContextLive {
+		t.Fatalf("writes=%d readback_context_live=%t; want one Create and independent live readback", owner.createCalls, owner.getContextLive)
 	}
 }
 

@@ -114,7 +114,8 @@ func TestRepositoryCatalogIsStrict(t *testing.T) {
 		t.Fatalf("catalog id = %q", catalog.Metadata.CatalogID)
 	}
 	// The shared catalog must declare the destructive-git policy, not only the
-	// filesystem rules: an agent must not stash, reset, rebase or push at all.
+	// filesystem rules: an agent must not stash, reset, rebase or push at all,
+	// while local staging and committing are the trusted agent default.
 	byID := map[string]Rule{}
 	for _, rule := range catalog.Rules {
 		byID[rule.ID] = rule
@@ -126,8 +127,8 @@ func TestRepositoryCatalogIsStrict(t *testing.T) {
 		"deny-destructive-git-checkout-discard": "deny",
 		"deny-destructive-git-rebase":           "deny",
 		"deny-destructive-git-push-force":       "deny",
-		"ask-git-add":                           "ask",
-		"ask-git-commit":                        "ask",
+		"allow-git-add":                         "allow",
+		"allow-git-commit":                      "allow",
 		"deny-git-push":                         "deny",
 	} {
 		rule, ok := byID[id]

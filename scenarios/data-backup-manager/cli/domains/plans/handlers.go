@@ -109,7 +109,7 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 		results = append(results, formatPlan(p))
 	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Found %d plan(s).", len(resp.Msg.Plans))},
+		Summary:        append([]string{fmt.Sprintf("Found %d plan(s) on this page.", len(resp.Msg.Plans))}, retentionWarnings(resp.Msg.Plans)...),
 		ResultsHeading: "Plans",
 		Results:        results,
 		RetrievalHints: []string{

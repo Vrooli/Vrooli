@@ -992,3 +992,15 @@ post-restart physical activity observer remained complete (21 executing at
 01:44 UTC). The exact workflow metering and failure-summary tests passed. This
 activates the classification fix; it does not independently prove a new sandbox
 launch or a full-selection draft.
+
+## Work ladder — ambiguous Web Console Create after caller deadline (2026-12-24)
+
+W3 implementation. Interactive launches reserve a deterministic Web Console
+session ID before submitting Create. The client already read back exact ID,
+owner, and request fingerprint after ambiguous transport errors, but skipped
+that readback when the Create deadline had also expired the caller context.
+The regression `TestReservedCreateReconcilesAfterCallerDeadlineExpires`
+failed before the fix with `deadline_exceeded`; it now passes by reading the
+reserved identity under an independent three-second context. No Create retry
+is issued. Live F3078 server-side latency remains unmeasured; its previous
+owner tested only an ordinary CLI Create, which returned in 0.12 seconds.

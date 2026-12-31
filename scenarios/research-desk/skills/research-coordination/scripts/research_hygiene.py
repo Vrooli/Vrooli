@@ -283,6 +283,22 @@ def _check_topic(report: Report, topic_dir: Path, curated: set[str], cutoff: flo
                 report.add("malformed-name", run, f"Run folder {run.name!r} breaks the name rule.", topic=name)
             if run.name in layout["caches"]:
                 continue
+            # Count outer markers without descending into generated dependency trees.
+            policy = layout["workspace_review"]
+            for relative, marker in policy["markers"].items():
+                parent = run / relative
+                if not parent.is_dir() or parent.resolve() != parent:
+                    continue
+                try:
+                    with os.scandir(parent) as entries:
+                        count = sum(1 for item in entries if item.is_dir(follow_symlinks=False)
+                                    and (Path(item.path) / marker).exists())
+                except OSError as exc:
+                    report.skip(report.rel(parent), str(exc))
+                    continue
+                if count >= policy["minimum"]:
+                    report.add("repeated-workspaces", parent, f"{count} workspaces contain {marker}.",
+                               topic=name, count=count)
             entry_points = layout["topic"]["run_entry_points"]
             if not any((run / point).is_file() for point in entry_points) and \
                     run.relative_to(report.home).as_posix() not in curated:

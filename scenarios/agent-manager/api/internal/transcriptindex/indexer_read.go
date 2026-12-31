@@ -169,6 +169,9 @@ func (ix *Indexer) readSource(ctx context.Context, row *FileRow, runID uuid.UUID
 			if !ok || usage.PayloadKind == domain.PayloadKindCharge {
 				continue
 			}
+			if usage.StreamedMS > 0 && time.UnixMilli(usage.StreamedMS).After(result.ended) {
+				result.ended = time.UnixMilli(usage.StreamedMS).UTC()
+			}
 			if keepUsage {
 				result.usage = append(result.usage, UsageRow{FileKey: row.Key, LineOffset: offset, Ordinal: ordinal, RunID: row.RunID, ObservedAt: at, Usage: *usage, Facts: state.facts.take()})
 			}

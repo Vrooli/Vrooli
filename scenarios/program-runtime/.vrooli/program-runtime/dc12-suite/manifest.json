@@ -6,7 +6,7 @@
   "created_on": "2026-12-05",
   "purpose": "Held-out candidate cohort for browser-only, device-only and genuine cross-surface agentic computer-use evaluation. Not frozen, executed, or qualified.",
   "authority": {
-    "brief": "/home/matthalloran8/.vrooli/research/topics/device-control-and-ambient-devices/work/DC12/BRIEF.md",
+    "brief": "/home/operator/.vrooli/research/topics/device-control-and-ambient-devices/work/DC12/BRIEF.md",
     "cross_surface_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
     "architecture": "docs/architecture/agentic-browser-device-control.md"
   },

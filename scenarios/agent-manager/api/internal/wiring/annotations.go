@@ -18,7 +18,11 @@ func NewRunAnnotations(ctx context.Context, db sqlcompat.DB, getenv func(string)
 	if err != nil {
 		return nil, err
 	}
+	dataDir, err := database.DataDir()
+	if err != nil {
+		return nil, err
+	}
 	return runannotations.NewDefaultService(ctx, db, runannotations.DefaultOptions{
-		PackPath: packPath, StateRoot: database.DataDir(), Parsers: parsers,
+		PackPath: packPath, StateRoot: dataDir, Parsers: parsers,
 	})
 }

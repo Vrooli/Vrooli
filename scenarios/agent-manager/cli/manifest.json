@@ -2035,6 +2035,20 @@
           }
         },
         {
+          "name": "apply",
+          "description": "Activate and project the declared permission policy in one owner-authorized command",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "doctor",
           "description": "Summarize readiness and enforcement coverage",
           "binding": {

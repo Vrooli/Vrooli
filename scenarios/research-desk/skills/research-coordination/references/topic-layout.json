@@ -63,6 +63,7 @@
   },
   "caches": ["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"],
   "skip_dirs": ["node_modules", ".git", ".venv", "venv", ".deliverables"],
+  "workspace_review": {"minimum": 5, "markers": {"lab": ".git", "night/proof/desktop": "pack.sha256"}},
   "repository_copies": [[".git"], ["AGENTS.md", "scenarios"], ["AGENTS.md", "docs"]],
   "record_dirs": ["history", "reviews", "migrations", "evidence", "receipts", "replay", "verdicts", "before-navigation", "navigation-before"],
   "hand_indexes": {
@@ -87,6 +88,7 @@
   "review_grace_days": 2,
   "review_pages": ["REVIEW.md", "README.md"],
   "findings": {
+    "repeated-workspaces": {"repair": "judgment", "plain": "Repeated rehearsal workspaces", "fix": "Review workspace sizes before another build. Reuse clean workspaces where possible. Preserve live work and proof. Run archive.py plan for closed runs."},
     "outside-layout": {"repair": "judgment", "plain": "Entry outside the topic standard", "fix": "Move it to the home the standard names (knowledge/, runs/<run>/, programs/, inputs/ or history/) with `research_hygiene.py move`, which keeps links working."},
     "malformed-name": {"repair": "judgment", "plain": "Malformed name", "fix": "Rename it to match the name rule with `research_hygiene.py move`, or archive it if it is an accident."},
     "missing-required": {"repair": "judgment", "plain": "Required file missing", "fix": "Write the missing README.md or MISSION.md (references/mission.md)."},

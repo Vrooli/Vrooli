@@ -58,7 +58,7 @@ func (f SessionBindingProofReaderFunc) ReadSessionBinding(ctx context.Context, r
 // NewCLISessionBindingProofReader uses the installed control-plane owner command
 // without a shell. Identity credentials are removed from the child environment.
 func NewCLISessionBindingProofReader() SessionBindingProofReader {
-	return SessionBindingProofReaderFunc(readCLISessionBindingProof)
+	return &bindingReader{}
 }
 
 type limitedProofOutput struct{ bytes.Buffer }
@@ -195,14 +195,7 @@ func describeSessionBindingFailure(err error) string {
 func readCLISessionBindingProof(parent context.Context, request SessionBindingRequest) (SessionBindingProof, error) {
 	ctx, cancel := context.WithTimeout(parent, sessionBindingProofTimeout)
 	defer cancel()
-	args := []string{"agent", "identity-binding", "--harness-session-id", request.HarnessSessionID, "--harness-kind", request.HarnessKind, "--json"}
-	if request.RunID != uuid.Nil {
-		args = append(args, "--run-id", request.RunID.String(), "--run-pid", strconv.Itoa(request.ProcessID))
-	}
-	if request.WebConsoleSessionID != "" {
-		args = append(args, "--web-console-session-id", request.WebConsoleSessionID)
-	}
-	cmd := exec.CommandContext(ctx, "vrooli", args...)
+	cmd := exec.CommandContext(ctx, "vrooli", bindingArgs(request)...)
 	cmd.WaitDelay = 100 * time.Millisecond
 	cmd.Env = withoutAgentIdentity(os.Environ())
 	var stdout limitedProofOutput
@@ -435,4 +428,15 @@ func attachedRenewalGeneration(anchor *identity.Claims, issuedAt time.Time, secr
 	expires := time.Unix(claims.ExpiresAt, 0).UTC()
 	token, err := identity.GenerateToken(&claims, secret)
 	return token, expires, err
+}
+
+func bindingArgs(request SessionBindingRequest) []string {
+	args := []string{"agent", "identity-binding", "--harness-session-id", request.HarnessSessionID, "--harness-kind", request.HarnessKind, "--json"}
+	if request.RunID != uuid.Nil {
+		args = append(args, "--run-id", request.RunID.String(), "--run-pid", strconv.Itoa(request.ProcessID))
+	}
+	if request.WebConsoleSessionID != "" {
+		args = append(args, "--web-console-session-id", request.WebConsoleSessionID)
+	}
+	return args
 }

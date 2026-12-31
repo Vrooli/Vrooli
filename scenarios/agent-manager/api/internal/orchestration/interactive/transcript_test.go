@@ -11,7 +11,7 @@ import (
 
 func TestSlugifyCwd(t *testing.T) {
 	cases := map[string]string{
-		"/home/matthalloran8/Vrooli": "-home-matthalloran8-Vrooli",
+		"/home/operator/Vrooli": "-home-operator-Vrooli",
 		"/work/dir":                  "-work-dir",
 		"relative/path":              "relative-path",
 		"/a.b_c":                     "-a-b-c",

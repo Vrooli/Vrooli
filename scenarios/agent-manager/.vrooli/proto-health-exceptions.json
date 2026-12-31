@@ -10,6 +10,87 @@
       ],
       "reason": "These established V1 message identities are consumed by the Agent Manager API, CLI, UI, workflow sources, and generated clients. Moving them to v1/shared changes their protobuf full names and generated symbols; that requires a separately planned, versioned compatibility migration. New shared messages must be introduced in v1/shared.",
       "expires": "V2 contract migration with a consumer inventory and compatibility plan"
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.EffortEnrollment"
+      ],
+      "reason": "Effort supervision owns enrollment and its revision. AgentManagerService.EnrollEffort, ReconcileEffortMetadata and WithdrawEffort return that same record for EffortBoardRow and ListEfforts."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.EffortDiscovery"
+      ],
+      "reason": "AgentManagerService.ReconcileEffortDiscovery returns the supervision scan that EffortBoard exposes on its next read."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.EffortSignal"
+      ],
+      "reason": "AgentManagerService.RecordEffortSignal returns the sequenced observation stored by supervision. ListEffortSignals reads those same observations."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.EffortDecision"
+      ],
+      "reason": "Supervision owns the question and its answer. AgentManagerService.AnswerEffortDecision and MarkEffortDecisionRecorded return the same decision exposed by RaiseEffortDecision and ListEffortDecisions."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.StepBackTrigger"
+      ],
+      "reason": "RunTreeNode and EffortAssignment project the same transcript trigger with its mechanism and remedy. Both read the supervision vocabulary defined in domain/effort.proto."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.ExecutionPreferences"
+      ],
+      "reason": "The profile domain defines runner, model and effort preferences. CreateRunRequest and StartWorkflowExecutionRequest take that type, and WorkflowExecution retains the workflow selection."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.AdmissionContractSnapshot",
+        "agent_manager.v1.AdmissionContractBinding"
+      ],
+      "reason": "The run owns opaque admission snapshots and the child binding to the direct parent. CreateRunRequest supplies snapshots. RunTreeNode projects the same snapshots and parent binding as Run."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.CohortWatch"
+      ],
+      "reason": "Supervision owns the watch and its revision. AgentManagerService.CreateCohortWatch, GetCohortWatch and CancelCohortWatch return the record that InspectCohortWatch and WaitCohortWatch embed."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.SupervisionReplayReport"
+      ],
+      "reason": "AgentManagerService.EvaluateSupervisionPolicy returns the policy owner's replay evidence. SupervisionPolicyRecord.evaluation exposes the stored comparison."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "agent_manager.v1.WorkflowEngagementGrant"
+      ],
+      "reason": "StartWorkflowExecutionRequest carries the workflow owner's resource and effect ceilings. WorkflowExecution retains the same grant, including the distinction between omitted and zero retries."
     }
   ]
 }

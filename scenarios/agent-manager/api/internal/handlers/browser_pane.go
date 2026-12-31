@@ -107,12 +107,13 @@ func uniquePaneRun(runs []*domain.Run, owner, session, thread string, delegated 
 }
 
 type BrowserPaneSession struct {
-	UserSelected     bool   `json:"user_selected,omitempty"`
-	Controller       bool   `json:"controller,omitempty"`
-	SessionID        string `json:"session_id"`
-	Mode             string `json:"mode"`
-	ExclusiveControl bool   `json:"-"`
-	CanControl       bool   `json:"can_control"`
+	ManagedExtensions map[string]string `json:"managed_extensions,omitzero"`
+	UserSelected      bool              `json:"user_selected,omitempty"`
+	Controller        bool              `json:"controller,omitempty"`
+	SessionID         string            `json:"session_id"`
+	Mode              string            `json:"mode"`
+	ExclusiveControl  bool              `json:"-"`
+	CanControl        bool              `json:"can_control"`
 }
 
 type BrowserPaneReceipt struct {
@@ -145,11 +146,8 @@ type browserPaneListRequest struct {
 // The Web Console requires one unambiguous target. Prefer active shared
 // previews, keeping managed sessions available when no tab is shared.
 func (h *Handler) sharedPaneSessions(ctx context.Context, runID uuid.UUID, c *browsercapability.Capability) ([]BrowserPaneSession, error) {
-	if !c.SelectedTabBrowser || c.Mode != browsercapability.ModeManaged {
-		return nil, nil
-	}
-	tab := browsercapability.ForMode(c, browsercapability.ModeAttached)
-	if tab.Mode != browsercapability.ModeAttached {
+	tab, optedIn := browsercapability.SelectedTabOptIn(c)
+	if !optedIn {
 		return nil, nil
 	}
 	sessions, err := h.browserPaneReceipts.ListBrowserPaneSessions(ctx, runID, tab.GrantReceipt, tab.Permissions.ProfileID)
@@ -257,8 +255,8 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	if pair {
-		tab := browsercapability.ForMode(capability, browsercapability.ModeAttached)
-		if !capability.SelectedTabBrowser || tab.Mode != browsercapability.ModeAttached {
+		tab, optedIn := browsercapability.SelectedTabOptIn(capability)
+		if !optedIn {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "selected_tab_permission_refused"})
 			return
 		}

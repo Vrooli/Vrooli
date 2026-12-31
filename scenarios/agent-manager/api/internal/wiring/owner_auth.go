@@ -24,3 +24,31 @@ func agentAuthentication(getenv func(string) string) (authn.Config, authn.TokenV
 	}
 	return cfg, nil, fmt.Errorf("agent-manager native owner verifier unavailable")
 }
+
+// agentHTTPAuthentication is the HTTP admission config. It adds two audiences to
+// the native owner verifier:
+//
+//   - the swarm-manager create-run caller audience, and
+//   - the installation's one owner sign-in, through the shared owner check
+//     (authn.Config.WithOwnerSignIn). That sign-in carries role "owner" and
+//     method "pwd" and is what every other owner-gated scenario accepts, so an
+//     operator who proves identity at the local CLI is admitted here too instead
+//     of dead-ending on a token minted for this one resource.
+//
+// The returned owner verifier keeps only the resource audience: broadening the
+// *admission* surface must not broaden the credential verifier the orchestrator
+// uses for run-owner operations.
+func agentHTTPAuthentication(getenv func(string) string) (authn.Config, authn.TokenVerifier, error) {
+	cfg, owner, err := agentAuthentication(getenv)
+	if err != nil {
+		return cfg, owner, err
+	}
+	// WithOwnerSignIn rebuilds the scenario-authenticator verifier and must run
+	// before WithCreateRunCallerAudience, which wraps that verifier and would
+	// otherwise hide it from the owner-sign-in seam. WithOwnerSignIn also applies
+	// WithManagedCloudflare, so the tunnel verifier set up here replaces the
+	// separate call the router used to make.
+	cfg = cfg.WithOwnerSignIn("agent-manager")
+	cfg = cfg.WithCreateRunCallerAudience("swarm-manager")
+	return cfg, owner, nil
+}

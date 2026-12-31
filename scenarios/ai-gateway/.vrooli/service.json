@@ -131,25 +131,24 @@
       {
         "name": "install-ui-deps",
         "exec": [
-          "pnpm",
-          "install",
-          "--frozen-lockfile"
+          "sh",
+          "-c",
+          "if [ -d ui ]; then cd ui && exec pnpm install --frozen-lockfile; else echo 'ai-gateway ui omitted from this bundle; skipping install-ui-deps'; fi"
         ],
-        "cwd": "ui",
-        "description": "Link the isolated UI workspace from its governed lockfile before lifecycle startup."
+        "description": "Link the isolated UI workspace from its governed lockfile before lifecycle startup. Skipped when the ui workspace is absent (dependency UIs are omitted from mini-Vrooli bundles)."
       },
         {
           "name": "provider-catalog",
           "exec": [
-            "go",
-            "run",
-            "./cmd/gen-provider-catalog"
+            "sh",
+            "-c",
+            "if [ -f ../../../resources/ollama/model-policy.json ]; then exec go run ./cmd/gen-provider-catalog; else echo 'ai-gateway resource policies omitted from this bundle; skipping provider-catalog (the prebuilt API carries its embedded catalog)'; fi"
           ],
           "cwd": "api",
           "env": {
             "GOWORK": "off"
           },
-          "description": "Embed credential-free resource policies, hosted supplier declarations, and the Gateway role catalog."
+          "description": "Embed credential-free resource policies, hosted supplier declarations, and the Gateway role catalog. Skipped when the repository's resource policies are absent (mini-Vrooli bundles ship a prebuilt API with the catalog already embedded)."
         }
       ]
     }

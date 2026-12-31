@@ -421,9 +421,16 @@ formal-model work.
 - Trigger: every 10 minutes, for each repository whose disk nothing uses and where
   no backup is due.
 - Steps:
-  1. Kopia's full maintenance, once a day, where `Upkeep.Cleans` allows it. It is
-     off until the operator has agreed (`api/main.go`). It merges index files, which every
-     command has to read, and deletes what no snapshot has needed for a day.
+  1. Full maintenance merges indexes and removes content that no snapshot has
+     needed for a day. It defaults to off. For a verified destination, the
+     operator can opt in on one host by placing a regular private file (0600)
+     named `maintenance-destinations` beside the host's `required-volume-uuid`.
+     Each line contains the required filesystem UUID, a single space and the
+     destination ID. Both must match the configured destination. Remove a line
+     to prevent future scheduling. This does not cancel a running job.
+     An explicit `DBM_CLEAN_UP=false` disables all cleanup and
+     `DBM_CLEAN_UP=true` enables it for all eligible destinations. Leave the
+     variable unset for per-destination control.
   2. Measure the repository, once a day (see Storage-limit block).
 - A backup ends either one at any moment. Maintenance goes on where it can the next
   time. After three interruptions in a row it rests for two hours.

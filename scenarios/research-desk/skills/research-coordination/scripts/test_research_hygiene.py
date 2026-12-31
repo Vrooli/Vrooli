@@ -117,6 +117,23 @@ class CleanHomeTest(unittest.TestCase):
         self.assertEqual(result["topics"], 2)
         self.assertEqual([u["what"] for u in result["unchecked"]], ["navigation/COMMISSIONS.md"])
 
+    def test_desktop_receipts_survive_disposable_caches(self):
+        base = "topics/alpha/runs/run-one-20261120/night/proof/desktop"
+        for i in range(5):
+            write(self.h.home / base / str(i) / "pack.sha256")
+        self.assertEqual(self.assertOnly("repeated-workspaces", base)["count"], 5)
+
+    def test_repeated_workspaces_require_owner_review(self):
+        base = "topics/alpha/runs/run-one-20261120/lab"
+        lab = self.h.home / base
+        for i in range(4):
+            write(lab / str(i) / ".git")
+        (lab / "alias").symlink_to(lab / "0", target_is_directory=True)
+        self.assertEqual(self.h.kinds(), [])
+        write(lab / "4" / ".git")
+        finding = self.assertOnly("repeated-workspaces", base)
+        self.assertEqual((finding["repair"], finding["count"]), ("judgment", 5))
+
     def test_entry_outside_the_layout(self):
         write(self.h.home / "topics/alpha/ARCHITECTURE.md")
         finding = self.assertOnly("outside-layout", "topics/alpha/ARCHITECTURE.md")

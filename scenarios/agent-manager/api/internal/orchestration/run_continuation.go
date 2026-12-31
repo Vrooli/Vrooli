@@ -1123,13 +1123,18 @@ func (o *Orchestrator) executeContinuation(ctx context.Context, run *domain.Run,
 	}
 	defer stopHeartbeat()
 
+	prepareLaunch := treasurySessionContinuationLaunchPreparer(o.treasurySessionKeys, run.ID, continueEnv["VROOLI_AGENT_IDENTITY_TOKEN"], o.identitySecret)
+	if root, err := o.resolveRunStateRoot(ctx); err == nil {
+		prepareLaunch = withProviderKey(root, run.ID, func() *domain.RunConfig { return run.ResolvedConfig }, prepareLaunch)
+	}
+	prepareLaunch = withCredits(run, nil, prepareLaunch)
 	// Build continue request — pass the run's ResolvedConfig and SandboxID
 	// so launcherSelector.PickFor routes the continuation through the same
 	// host-or-sandbox path as the original Execute call. Without these,
 	// protected runs would silently downgrade to host on continuation.
 	continueReq := runner.ContinueRequest{
 		EngineGoalLoop: phases.IsEngineGoalTurn(ctx),
-		PrepareLaunch:  treasurySessionContinuationLaunchPreparer(o.treasurySessionKeys, run.ID, continueEnv["VROOLI_AGENT_IDENTITY_TOKEN"], o.identitySecret),
+		PrepareLaunch:  prepareLaunch,
 		Tag:            run.GetTag(),
 		RunID:          run.ID,
 		SessionID:      run.SessionID,

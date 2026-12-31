@@ -86,3 +86,16 @@ func TestDeriveTimeAccountingUsesReportedToolDurationAndNamesResidual(t *testing
 		t.Fatalf("duration was not conserved: %+v", accounting)
 	}
 }
+
+func TestArchiveStreamsUnionAndGaps(t *testing.T) {
+	start := time.UnixMilli(10000)
+	end := start.Add(10 * time.Second)
+	event := func(a, b int64) *domain.RunEvent {
+		return &domain.RunEvent{Timestamp: start, Data: &domain.UsageEventData{FirstTokenMS: a, StreamedMS: b, InputTokens: 2}}
+	}
+	events := []*domain.RunEvent{event(14000, 17000), event(12000, 15000), event(12000, 15000), event(16000, 14000), event(19000, 21000), event(0, 0)}
+	got := DeriveTimeAccounting(events, &start, &end)
+	if got.ModelGeneratingMS != 5000 || got.UnattributableMS != 5000 || got.DurationMS() != 10000 || got.Tokens() != int64(AccountUsage(events).Total.Total()) {
+		t.Fatalf("%+v", got)
+	}
+}

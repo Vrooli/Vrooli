@@ -740,6 +740,9 @@ func (f *createRunFlow) freezeRunContract(ctx context.Context) error {
 			billing.Mode = domain.BillingModeUnknown
 		}
 	}
+	if startsOnCredits(resolvedConfig) {
+		billing = domain.BillingSnapshot{Mode: domain.BillingModeMetered, Provider: "vrooli", Source: "credits"}
+	}
 	if billing.Basis == "" {
 		billing.Basis = billing.EffectiveBasis()
 	}

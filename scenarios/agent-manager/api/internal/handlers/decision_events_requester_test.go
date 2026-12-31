@@ -232,16 +232,16 @@ func TestDeliverToleratesContinueRefusal(t *testing.T) {
 
 func TestFormatDecisionWakeMessage(t *testing.T) {
 	approved := formatDecisionWakeMessage(operatordecision.DecisionResolution{
-		State: "answered", Answer: "approve", AnswerLabel: "Approve deletion", AnsweredBy: "matthalloran8",
+		State: "answered", Answer: "approve", AnswerLabel: "Approve deletion", AnsweredBy: "operator",
 	})
-	if !strings.Contains(approved, "answered by matthalloran8") || !strings.Contains(approved, "Approve deletion") || !strings.Contains(approved, "do NOT re-raise") {
+	if !strings.Contains(approved, "answered by operator") || !strings.Contains(approved, "Approve deletion") || !strings.Contains(approved, "do NOT re-raise") {
 		t.Fatalf("answered message missing expected content: %q", approved)
 	}
 	if strings.Contains(approved, "AFTER the decision") {
 		t.Fatalf("an answer in time is not called late: %q", approved)
 	}
 	late := formatDecisionWakeMessage(operatordecision.DecisionResolution{
-		State: "answered", Answer: "approve", AnswerLabel: "Approve deletion", AnsweredBy: "matthalloran8", Late: true,
+		State: "answered", Answer: "approve", AnswerLabel: "Approve deletion", AnsweredBy: "operator", Late: true,
 	})
 	if !strings.Contains(late, "AFTER the decision had expired") || !strings.Contains(late, "reconcile") {
 		t.Fatalf("a late answer tells the agent it follows the expiry: %q", late)

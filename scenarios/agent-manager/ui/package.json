@@ -29,6 +29,7 @@
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@tanstack/react-query": "^5.90.16",
+    "@vrooli/agent-launch": "file:../../../packages/agent-launch",
     "@vrooli/api-base": "file:../../../packages/api-base",
     "@vrooli/goal-brief": "file:../../../packages/goal-brief",
     "@vrooli/iframe-bridge": "file:../../../packages/iframe-bridge",

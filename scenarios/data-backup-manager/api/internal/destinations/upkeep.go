@@ -35,7 +35,9 @@ type Upkeep struct {
 	// Cleans lets it delete what no snapshot needs. Without it repositories are
 	// only measured.
 	Cleans bool
-	Logger *log.Logger
+	// CleanAllowed narrows host opt-in to individually verified destinations.
+	CleanAllowed func(Destination) bool
+	Logger       *log.Logger
 
 	mu    sync.Mutex
 	tried map[string]attempt
@@ -60,7 +62,7 @@ type job struct {
 }
 
 // jobs come in this order: a clean repository is smaller and opens faster.
-func (u *Upkeep) jobs() []job {
+func (u *Upkeep) jobs(d Destination) []job {
 	all := []job{
 		{name: "clean up", due: func(ctx context.Context, id string) (bool, error) {
 			last, err := u.Destinations.LastMaintenance(ctx, id)
@@ -77,7 +79,7 @@ func (u *Upkeep) jobs() []job {
 			return err
 		}},
 	}
-	if !u.Cleans {
+	if !u.Cleans && (u.CleanAllowed == nil || !u.CleanAllowed(d)) {
 		return all[1:]
 	}
 	return all
@@ -105,7 +107,7 @@ func (u *Upkeep) Round(ctx context.Context) {
 		return
 	}
 	for _, d := range list {
-		for _, j := range u.jobs() {
+		for _, j := range u.jobs(d) {
 			if ctx.Err() != nil {
 				return
 			}
@@ -142,7 +144,7 @@ func (u *Upkeep) Claims(ctx context.Context, d Destination) (string, error) {
 	if working {
 		return "its stores are cleaned up or measured", nil
 	}
-	for _, j := range u.jobs() {
+	for _, j := range u.jobs(d) {
 		if due, err := u.due(ctx, j, d.ID); err != nil || due {
 			return "it is due to be cleaned up or measured", err
 		}

@@ -112,11 +112,16 @@ func (r *SemanticRuntime) bind(ctx context.Context, reason string) error {
 	// Qdrant is an optional dependency and may become available after this API
 	// starts. Keep the live retriever and indexing pipeline wired; their normal
 	// operations report transient Qdrant failures and can recover on later calls.
+	unfinishedLimit := 0
+	if r.GenerationCatalog != nil {
+		unfinishedLimit = aisearch.DefaultGenerationRetentionPolicy().MaxGenerationCount
+	}
 	aliasBoundary, _ := r.GenerationCatalog.(aisearch.FleetAliasMutationBoundary)
 	generationStore, err := aisearch.NewQdrantGenerationStore(aisearch.QdrantGenerationOptions{
 		BaseURL: r.QdrantBaseURL, APIKey: r.QdrantAPIKey, Alias: r.Collection,
 		Namespace: conversationCollectionDomain, Owner: ConversationSearchProviderID,
 		Catalog: r.GenerationCatalog, AliasBoundary: aliasBoundary, Spec: engine.Spec,
+		MaxUnfinishedCollections: unfinishedLimit,
 	})
 	if err != nil {
 		return r.failBind(err, reconcileReport, reconcileSupported, reconcileErr, activeRecord)

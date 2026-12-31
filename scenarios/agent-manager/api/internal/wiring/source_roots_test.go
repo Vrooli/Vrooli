@@ -125,3 +125,45 @@ func TestCursorStateRootPrefersLinuxConfigAndSupportsLegacyRoot(t *testing.T) {
 		t.Fatalf("preferred Cursor root = %q, want %q", got, configRoot)
 	}
 }
+
+// A new package must pass its health check before it becomes current. The
+// release on trial owns the policies, even when Vrooli also bundles the app.
+func TestPackagedPolicyCatalogsFollowTheReleaseBeingTried(t *testing.T) {
+	fixture := repocontracttest.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	fixture.WriteScenarioStub(t, "agent-manager")
+	for _, key := range []string{"PROJECT_ROOT", "VROOLI_SOURCE_ROOT", "AGENT_MANAGER_ROLE_POLICY_CATALOG_PATH", "AGENT_MANAGER_PERMISSION_POLICY_CATALOG_PATH"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("VROOLI_ROOT", fixture.Root)
+	t.Setenv("SCENARIO_NAME", "agent-manager")
+	t.Setenv("VROOLI_SCENARIO", "agent-manager")
+	packaged := t.TempDir()
+	t.Setenv("SCENARIO_PATH", packaged)
+	t.Setenv("VROOLI_SCENARIO_DIR", packaged)
+	marker := filepath.Join(packaged, repocontract.AppPackageMarker)
+	repocontracttest.WriteFile(t, marker, `{"schema_version":1,"id":"agent-manager"}`)
+	for _, name := range []string{"role-policy-catalog.json", "permission-policy-catalog.json"} {
+		source := filepath.Join(repocontracttest.ProjectRoot(t), "scenarios", "agent-manager", "config", name)
+		data, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		repocontracttest.WriteFile(t, filepath.Join(packaged, "config", name), string(data))
+	}
+	if _, err := rolepolicy.Load(rolepolicy.ResolvePath()); err != nil {
+		t.Errorf("package role policies: %v", err)
+	}
+	if _, err := permissionpolicy.Load(permissionpolicy.ResolvePath()); err != nil {
+		t.Errorf("package permission policies: %v", err)
+	}
+	t.Setenv("SCENARIO_PATH", t.TempDir())
+	if rolepolicy.ResolvePath() != "" {
+		t.Error("accepted conflicting scenario folders")
+	}
+	t.Setenv("SCENARIO_PATH", packaged)
+	repocontracttest.WriteFile(t, marker, `{"schema_version":1,"id":"another-app"}`)
+	if permissionpolicy.ResolvePath() != "" {
+		t.Error("accepted a different app's policies")
+	}
+}

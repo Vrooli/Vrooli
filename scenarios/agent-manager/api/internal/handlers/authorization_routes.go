@@ -408,7 +408,13 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		}
 		if !ok || p.Kind != identity.ActorAgent {
 			if !ok && r.Header.Get("X-Agent-Identity-Token") != "" {
-				http.Error(w, "verified agent caller required", http.StatusUnauthorized)
+				// A caller-local token that does not resolve to a verified
+				// agent is still just an unidentified local process: an agent
+				// shell that forwards ambient provenance lands here. Name it a
+				// step-up so the CLI can present a fresh human proof (the step-up
+				// retry drops the ambient agent token), instead of dead-ending on
+				// "verified agent caller required".
+				authn.WriteOwnerStepUpRequired(w, "verified agent caller required")
 				return
 			}
 			// Consent preparation remains a local, non-authoritative operation.
@@ -432,7 +438,12 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 					next.ServeHTTP(w, r)
 					return
 				}
-				http.Error(w, "verified operator required", http.StatusUnauthorized)
+				// No verified principal at all. A local CLI that presents no
+				// credential can still be a person who runs this installation,
+				// so name the refusal as a step-up rather than dead-ending:
+				// authn.WriteOwnerStepUpRequired sets the marker the shared CLI
+				// reads before it asks for a password once and retries.
+				authn.WriteOwnerStepUpRequired(w, "verified operator required")
 				return
 			}
 			if _, err := authn.RequireIndependentHuman(r.Context()); err != nil {

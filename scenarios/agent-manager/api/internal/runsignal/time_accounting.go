@@ -54,6 +54,9 @@ func DeriveTimeAccounting(events []*domain.RunEvent, startedAt, endedAt *time.Ti
 		return out
 	}
 	usage := AccountUsage(events)
+	if measured, ok := archiveStreamTime(events, usage, *startedAt, *endedAt); ok {
+		return measured
+	}
 	type indexedEvent struct {
 		event *domain.RunEvent
 		index int
@@ -183,4 +186,49 @@ func addTokens(accounting *TimeAccounting, state TimeAttributionState, tokens in
 	default:
 		accounting.UnattributableTokens += tokens
 	}
+}
+
+// Imported archives can lose their message text after recall eviction. Prefer
+// measured streaming intervals to guesses from message order in either case.
+// Leave mixed live/tool traces on the event-state path.
+func archiveStreamTime(events []*domain.RunEvent, usage UsageAccount, start, end time.Time) (TimeAccounting, bool) {
+	var out TimeAccounting
+	var spans [][2]int64
+	for i, event := range events {
+		if event == nil {
+			continue
+		}
+		switch data := event.Data.(type) {
+		case *domain.ToolCallEventData, *domain.ToolResultEventData:
+			return TimeAccounting{}, false
+		case *domain.MessageEventData:
+			if data.ProviderOrigin != "opencode" || data.ProviderEventType != "session_message" {
+				return TimeAccounting{}, false
+			}
+		case *domain.UsageEventData:
+			a, b := data.FirstTokenMS, data.StreamedMS
+			if a <= 0 || b <= a || event.Timestamp.IsZero() || event.Timestamp.Before(start) || time.UnixMilli(a).Before(event.Timestamp) || time.UnixMilli(b).After(end) {
+				out.UnattributableTokens += usage.Tokens(i)
+				continue
+			}
+			spans = append(spans, [2]int64{a, b})
+			out.ModelTokens += usage.Tokens(i)
+		}
+	}
+	if len(spans) == 0 {
+		return TimeAccounting{}, false
+	}
+	sort.Slice(spans, func(i, j int) bool { return spans[i][0] < spans[j][0] })
+	cursor := start.UnixMilli()
+	for _, span := range spans {
+		if span[1] > cursor {
+			out.ModelGeneratingMS += span[1] - max(cursor, span[0])
+			cursor = span[1]
+		}
+	}
+	out.UnattributableMS = end.Sub(start).Milliseconds() - out.ModelGeneratingMS
+	if out.UnattributableMS > 0 {
+		out.UnattributableReason = "outside measured response streams"
+	}
+	return out, true
 }

@@ -33,6 +33,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -70,19 +71,27 @@ def kind_of(d: Path) -> str | None:
     return None
 
 
-def newest_mtime(d: Path) -> float:
+def newest_mtime(d: Path, sizes: dict[Path, int] | None = None) -> float:
     """Newest mtime of a folder and everything under it (links not followed)."""
+    exclusive = 0
     newest = d.stat().st_mtime
     for root, dirs, files in os.walk(d):
         for name in dirs + files:
             try:
-                newest = max(newest, os.lstat(os.path.join(root, name)).st_mtime)
+                info = os.lstat(os.path.join(root, name))
+                newest = max(newest, info.st_mtime)
+                # Rehearsal clones often share multi-GiB Git packs. Only
+                # count regular files with one link, using allocated blocks.
+                if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                    exclusive += getattr(info, "st_blocks", 0) * 512
             except OSError:
                 continue
+    if sizes is not None and hasattr(os.stat_result, "st_blocks"):
+        sizes[d] = exclusive
     return newest
 
 
-def scan_run(run: Path) -> tuple[list[tuple[Path, str]], float]:
+def scan_run(run: Path, sizes: dict[Path, int] | None = None) -> tuple[list[tuple[Path, str]], float]:
     """Candidates in a run and the newest mtime of anything in it, candidates included:
     a write inside a repository copy or build tree means the run is still working."""
     found: list[tuple[Path, str]] = []
@@ -102,7 +111,7 @@ def scan_run(run: Path) -> tuple[list[tuple[Path, str]], float]:
                 k = kind_of(p) if e.is_dir() else None
                 if k:
                     found.append((p, k))
-                    newest = max(newest, newest_mtime(p))
+                    newest = max(newest, newest_mtime(p, sizes))
                     continue
                 newest = max(newest, e.stat().st_mtime)
                 if e.is_dir() and depth < MAX_DEPTH:
@@ -178,6 +187,7 @@ def du(paths: list[Path]) -> int:
 def plan(home: Path, topic: str | None, run: str | None, quiet_hours: float, live: set[str]) -> dict:
     now = time.time()
     items, refused = [], []
+    sizes: dict[Path, int] = {}
     topics = [home / "topics" / topic] if topic else sorted((home / "topics").iterdir())
     for t in topics:
         runs = t / "runs"
@@ -186,7 +196,7 @@ def plan(home: Path, topic: str | None, run: str | None, quiet_hours: float, liv
         for r in sorted(runs.iterdir()):
             if not r.is_dir() or (run and r.name != run):
                 continue
-            cands, newest = scan_run(r)
+            cands, newest = scan_run(r, sizes)
             if not cands:
                 continue
             why = ""
@@ -203,6 +213,12 @@ def plan(home: Path, topic: str | None, run: str | None, quiet_hours: float, liv
                     refused.append({"path": str(c.relative_to(home)), "kind": k, "why": "linked from " + refs[c]})
                 else:
                     items.append({"path": str(c.relative_to(home)), "kind": k, "topic": t.name})
+    for rows in (items, refused):
+        for row in rows:
+            path = home / row["path"]
+            if path in sizes:
+                row["single_link_bytes"] = sizes[path]
+        rows.sort(key=lambda row: -row.get("single_link_bytes", 0))
     return {"items": items, "refused": refused}
 
 
@@ -339,10 +355,15 @@ def main(argv: list[str] | None = None) -> int:
         rows = result.get("moved", result["items"])
         print(f"{verb} {len(rows)} item(s), {max(result['total_bytes'], 0) / 2**30:.1f} GiB on disk"
               + (f" (archive: {a.archive})" if a.mode == "apply" else ""))
+        def size_label(it):
+            if "single_link_bytes" not in it:
+                return ""
+            return f"{it['single_link_bytes'] / 2**20:9.1f} MiB single-link  "
+
         for it in rows:
-            print(f"  {it['kind']:<11} {it['path']}")
+            print(f"  {size_label(it)}{it['kind']:<11} {it['path']}")
         for it in result["refused"]:
-            print(f"  kept        {it['path']} — {it['why']}")
+            print(f"  {size_label(it)}kept        {it['path']} — {it['why']}")
         for kind, out in (result.get("dedupe") or {}).items():
             print(f"  dedupe {kind}: {out['saved_bytes'] / 2**20:.0f} MiB freed by hard-linking identical files")
         if note:

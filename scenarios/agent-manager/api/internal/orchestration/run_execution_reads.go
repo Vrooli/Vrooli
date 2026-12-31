@@ -3,6 +3,7 @@ package orchestration
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"agent-manager/internal/adapters/event"
@@ -252,6 +253,24 @@ func (o *Orchestrator) VerifyIdentityToken(ctx context.Context, token string) (*
 		return &IdentityVerifyResult{Valid: false, Error: "identity token has been revoked"}, nil
 	}
 
+	// Best-effort owner attachment. A valid, live run whose attach carried no
+	// verified delegation has no owner subject. Rather than leave it
+	// unattributed while the owner infra already knows who it is, try to
+	// recover the human the run works for from a session-scoped standing grant:
+	// such a grant names the verified human who started the web-console session
+	// this run is attached to. This only attributes; it never authorizes, and
+	// when nothing matches the run stays unattributed — the caller's realm
+	// decides whether that blocks (Treasury's compute-spend realm fails open).
+	if run.OwnerSubject == "" {
+		if owner := o.attachOwnerFromSessionGrant(ctx, run); owner != "" {
+			claims.Subject = owner
+			if claims.Meta == nil {
+				claims.Meta = make(map[string]string)
+			}
+			claims.Meta["owner_attached"] = "session-grant"
+		}
+	}
+
 	// Project the persisted session only after checking the active run and signed
 	// attachment coordinates. A caller-supplied observation never grants it.
 	if requested, _ := ctx.Value(sessionBindingVerificationKey{}).(bool); requested && run.Status == domain.RunStatusRunning && run.WebConsoleSessionID != "" {
@@ -303,6 +322,38 @@ func (o *Orchestrator) verifiedAttachmentOwner(ctx context.Context, run *domain.
 		return ""
 	}
 	return proof.OwnerKind
+}
+
+// sessionGrantOwnerRecoveryLimit bounds the standing-grant scan used only for
+// best-effort owner recovery. Session grants are short-lived, so the matched
+// record is normally near the newest.
+const sessionGrantOwnerRecoveryLimit = 200
+
+// attachOwnerFromSessionGrant recovers the verified human owner of an
+// unattributed attached run from the existing owner infrastructure. A Phase-5
+// session grant is keyed to a human subject AND a web-console session id, so an
+// active grant whose session id matches the run's is the same accountable owner
+// a verified attach-time delegation would have recorded. It only attributes —
+// it never authorizes — and returns "" when nothing matches, leaving the run
+// exactly as unattributed as before.
+func (o *Orchestrator) attachOwnerFromSessionGrant(ctx context.Context, run *domain.Run) string {
+	if o.standingGrants == nil || run == nil || strings.TrimSpace(run.WebConsoleSessionID) == "" {
+		return ""
+	}
+	grants, err := o.standingGrants.List(ctx, sessionGrantOwnerRecoveryLimit)
+	if err != nil {
+		return ""
+	}
+	now := o.now()
+	for _, g := range grants {
+		if g == nil || !g.Active(now) || strings.TrimSpace(g.SessionID) != run.WebConsoleSessionID {
+			continue
+		}
+		if subject := strings.TrimSpace(g.Subject); subject != "" {
+			return subject
+		}
+	}
+	return ""
 }
 
 // Status Operations

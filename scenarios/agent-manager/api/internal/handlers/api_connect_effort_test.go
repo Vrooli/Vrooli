@@ -10,20 +10,23 @@ import (
 	"agent-manager/internal/supervision"
 	"connectrpc.com/connect"
 	"github.com/jmoiron/sqlx"
+	"github.com/stretchr/testify/require"
 	coredb "github.com/vrooli/api-core/database"
+	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func TestEffortConnectBoardAndAuthenticatedEnrollment(t *testing.T) {
+func newEffortConnectClient(t *testing.T) (*AgentManagerConnectHandler, apiconnect.AgentManagerServiceClient) {
+	t.Helper()
 	ctx := context.Background()
 	db, err := sqlx.Connect("sqlite", "file:"+t.Name()+"?mode=memory&cache=shared")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	if err = coredb.EnsureSchemas(ctx, db, coredb.SchemaProviderFunc(supervision.Schema)); err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +38,13 @@ func TestEffortConnectBoardAndAuthenticatedEnrollment(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle(path, rpc)
 	server := httptest.NewServer(mux)
-	defer server.Close()
-	client := apiconnect.NewAgentManagerServiceClient(server.Client(), server.URL, connect.WithProtoJSON())
+	t.Cleanup(server.Close)
+	return handler, apiconnect.NewAgentManagerServiceClient(server.Client(), server.URL, connect.WithProtoJSON())
+}
+
+func TestEffortConnectBoardAndAuthenticatedEnrollment(t *testing.T) {
+	ctx := t.Context()
+	handler, client := newEffortConnectClient(t)
 	board, err := client.GetEffortBoard(ctx, connect.NewRequest(&pb.GetEffortBoardRequest{}))
 	if err != nil || len(board.Msg.Rows) != 0 || !board.Msg.Partial {
 		t.Fatal("fresh board must be empty and explicitly unscanned", board, err)
@@ -61,6 +69,61 @@ func TestEffortConnectBoardAndAuthenticatedEnrollment(t *testing.T) {
 	if err != nil || replay.Msg.Revision != enrolled.Msg.Revision {
 		t.Fatal("RPC retry not idempotent", replay, err)
 	}
+}
+
+func TestEffortConnectBoardReflectsAuthorizedDiscovery(t *testing.T) {
+	handler, client := newEffortConnectClient(t)
+	request := connect.NewRequest(&pb.ReconcileEffortDiscoveryRequest{})
+	_, err := client.ReconcileEffortDiscovery(t.Context(), request)
+	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+	handler.SetWatchActionAuthorizer(allowWatchAction{})
+	scan, err := client.ReconcileEffortDiscovery(t.Context(), request)
+	require.NoError(t, err)
+	board, err := client.GetEffortBoard(t.Context(), connect.NewRequest(&pb.GetEffortBoardRequest{}))
+	require.NoError(t, err)
+	require.True(t, proto.Equal(scan.Msg, board.Msg.Discovery))
+}
+
+func TestEffortConnectDecisionPreservesOperatorAnswerAndRecordFence(t *testing.T) {
+	ctx := t.Context()
+	handler, client := newEffortConnectClient(t)
+	handler.SetWatchActionAuthorizer(allowWatchAction{})
+	decision := &pb.EffortDecision{
+		GoalHome: "scenarios/example/docs/internal/goal", DecisionId: "release-window", Question: "When should we check again?",
+		Options:     []*pb.EffortDecisionOption{{Key: "today", Label: "Today"}, {Key: "tomorrow", Label: "Tomorrow"}},
+		Recommended: "today", State: supervision.DecisionAnswered, Answer: "today",
+	}
+	raised, err := client.RaiseEffortDecision(ctx, connect.NewRequest(&pb.RaiseEffortDecisionRequest{Decision: decision}))
+	require.NoError(t, err)
+	require.Equal(t, supervision.DecisionPending, raised.Msg.Decision.State)
+	require.Empty(t, raised.Msg.Decision.Answer)
+
+	answer := &pb.AnswerEffortDecisionRequest{GoalHome: decision.GoalHome, DecisionId: decision.DecisionId, Answer: "tomorrow"}
+	asRun := connect.NewRequest(answer)
+	asRun.Header().Set(cliutil.HeaderAgentIdentityToken, "test-run")
+	_, err = client.AnswerEffortDecision(ctx, asRun)
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	answered, err := client.AnswerEffortDecision(ctx, connect.NewRequest(answer))
+	require.NoError(t, err)
+	require.Equal(t, answer.Answer, answered.Msg.Answer)
+	require.NotNil(t, answered.Msg.ResolvedAt)
+	answer.Answer = "today"
+	_, err = client.AnswerEffortDecision(ctx, connect.NewRequest(answer))
+	require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+
+	mark := &pb.MarkEffortDecisionRecordedRequest{GoalHome: decision.GoalHome, DecisionId: decision.DecisionId,
+		ResolvedAt: timestamppb.New(answered.Msg.ResolvedAt.AsTime().Add(-time.Second))}
+	_, err = client.MarkEffortDecisionRecorded(ctx, connect.NewRequest(mark))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	mark.ResolvedAt = answered.Msg.ResolvedAt
+	recorded, err := client.MarkEffortDecisionRecorded(ctx, connect.NewRequest(mark))
+	require.NoError(t, err)
+	require.NotNil(t, recorded.Msg.RecordedAt)
+	require.Equal(t, "tomorrow", recorded.Msg.Answer)
+	listed, err := client.ListEffortDecisions(ctx, connect.NewRequest(&pb.ListEffortDecisionsRequest{GoalHome: decision.GoalHome}))
+	require.NoError(t, err)
+	require.Len(t, listed.Msg.Decisions, 1)
+	require.True(t, proto.Equal(recorded.Msg, listed.Msg.Decisions[0]))
 }
 
 func TestEffortAgentIdentityHeaderNeverAcquiresOperatorAuthority(t *testing.T) {

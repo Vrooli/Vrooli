@@ -109,7 +109,7 @@ func TestEffortFeedbackWritesThenSignalsAndIdenticalRetryDoesNotDuplicate(t *tes
 
 func TestEffortSignalRequestFileCarriesTypedMeasurement(t *testing.T) {
 	services, requests := feedbackFixtureServer(t, feedbackFixtureRunJSON(feedbackFixtureRun, "effort:fixture", true), "", nil)
-	request := `{"effortRef":"effort:fixture","kind":"measurement","runId":"` + feedbackFixtureRun + `","measurement":{"topicId":"experiment-operations","workstreamIds":["EO1"],"dimensionId":"computed-measures","value":1,"unit":"dimensions","targetOp":">=","targetValue":436,"observedAt":"2026-12-22T00:35:00Z","producerId":"research-desk.measurement-producer","producerRevision":"v1","sourceLocator":"/home/matthalloran8/.vrooli/research/topics","sourceSha256":"a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127","idempotencyKey":"computed-measures:fixture"}}`
+	request := `{"effortRef":"effort:fixture","kind":"measurement","runId":"` + feedbackFixtureRun + `","measurement":{"topicId":"experiment-operations","workstreamIds":["EO1"],"dimensionId":"computed-measures","value":1,"unit":"dimensions","targetOp":">=","targetValue":436,"observedAt":"2026-12-22T00:35:00Z","producerId":"research-desk.measurement-producer","producerRevision":"v1","sourceLocator":"/home/operator/.vrooli/research/topics","sourceSha256":"a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127","idempotencyKey":"computed-measures:fixture"}}`
 	path := filepath.Join(t.TempDir(), "measurement-request.json")
 	if err := os.WriteFile(path, []byte(request), 0o600); err != nil {
 		t.Fatal(err)

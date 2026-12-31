@@ -128,12 +128,10 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 	router.Use(httpmw.Logging)
 	router.Use(httpmw.SecurityHeaders)
 	router.Use(httpmw.CORS)
-	authConfig, _, err := agentAuthentication(os.Getenv)
+	authConfig, _, err := agentHTTPAuthentication(os.Getenv)
 	if err != nil {
 		panic(fmt.Errorf("authentication configuration: %w", err))
 	}
-	authConfig = authConfig.WithCreateRunCallerAudience("swarm-manager")
-	authConfig = authConfig.WithManagedCloudflare("agent-manager")
 	router.Use(authn.Middleware(authConfig))
 	var standingAuthority *handlers.StandingGrantAuthority
 	// A verified service principal's only costly-write authority is an

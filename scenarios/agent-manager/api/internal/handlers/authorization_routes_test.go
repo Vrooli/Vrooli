@@ -17,6 +17,7 @@ import (
 	"agent-manager/internal/orchestration"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/owneridentity"
@@ -900,5 +901,53 @@ func TestVerifiedAgentCanReachConnectContinueRunLineageGuard(t *testing.T) {
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusNoContent || !reached {
 		t.Fatalf("status=%d reached=%t body=%s; expected the existing handler lineage guard to run", response.Code, reached, response.Body.String())
+	}
+}
+
+// TestAnonymousOwnerGatedOperationNamesTheStepUpSeam pins the server half of the
+// operator password step-up: a POST to an owner-gated operation from a caller the
+// server cannot identify is a 401 that carries authn.OwnerStepUpHeader, so the
+// shared CLI can ask the person at the keyboard for their password once and
+// retry instead of dead-ending. The refusal stays a refusal — no principal is
+// synthesized and the handler is never reached.
+func TestAnonymousOwnerGatedOperationNamesTheStepUpSeam(t *testing.T) {
+	reached := false
+	handler := AgentOperationMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	request := httptest.NewRequest(http.MethodPost, apiconnect.AgentManagerServiceReconcilePermissionPolicyProcedure, strings.NewReader(`{"explicitlyAuthorized":true}`))
+	request.RemoteAddr = "203.0.113.9:4444"
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if reached {
+		t.Fatal("an unidentified caller reached an owner-gated handler")
+	}
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d want 401", response.Code)
+	}
+	if got := response.Header().Get(authn.OwnerStepUpHeader); got != authn.OwnerStepUpRequired {
+		t.Fatalf("%s=%q want %q", authn.OwnerStepUpHeader, got, authn.OwnerStepUpRequired)
+	}
+}
+
+// TestUnresolvedAgentTokenNamesTheStepUpSeam covers the other anonymous-refusal
+// branch: a shell that forwards an ambient agent identity token the server
+// cannot resolve must still be offered the operator password step-up (the step-up
+// retry drops the ambient token), instead of dead-ending on "verified agent
+// caller required".
+func TestUnresolvedAgentTokenNamesTheStepUpSeam(t *testing.T) {
+	reached := false
+	handler := AgentOperationMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	request := httptest.NewRequest(http.MethodPost, apiconnect.AgentManagerServiceReconcilePermissionPolicyProcedure, strings.NewReader(`{"explicitlyAuthorized":true}`))
+	request.RemoteAddr = "203.0.113.9:4444"
+	request.Header.Set("X-Agent-Identity-Token", "unresolved-agent-token")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if reached {
+		t.Fatal("an unidentified caller reached an owner-gated handler")
+	}
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d want 401", response.Code)
+	}
+	if got := response.Header().Get(authn.OwnerStepUpHeader); got != authn.OwnerStepUpRequired {
+		t.Fatalf("%s=%q want %q", authn.OwnerStepUpHeader, got, authn.OwnerStepUpRequired)
 	}
 }

@@ -1,7 +1,7 @@
 # R-1 — Non-text usage by runner (2026-10-29)
 
 Scan: 677 Codex rollouts (12 GB) and 241 Claude transcripts (212 sub-agent files), last 14
-days. Scripts and raw output: `/tmp/claude-1000/-home-matthalloran8-Vrooli/76d970de-82d0-4c52-b559-ceadb6acbf61/scratchpad/r1/` (temporary).
+days. Scripts and raw output: `/tmp/claude-1000/-home-operator-Vrooli/76d970de-82d0-4c52-b559-ceadb6acbf61/scratchpad/r1/` (temporary).
 **F** = fact (scan/code/docs), **H** = hypothesis. Serves SPEC AM-3.
 
 ## Codex

@@ -138,7 +138,7 @@ func DiffResultToProto(runID uuid.UUID, r *DiffResult) *pb.RunDiff {
 			ChangeType: string(f.ChangeType),
 			Additions:  int32(f.LinesAdded),
 			Deletions:  int32(f.LinesRemoved),
-			IsBinary:   false,
+			IsBinary:   strings.Contains(patch, "\nGIT binary patch\n") || strings.Contains(patch, "\nBinary files "),
 			Patch:      patch,
 		}
 	}
@@ -161,12 +161,18 @@ func lookupPatch(patchByPath map[string]string, filePath string) string {
 		return p
 	}
 	suffix := "/" + filePath
+	var match string
 	for k, v := range patchByPath {
 		if strings.HasSuffix(k, suffix) {
-			return v
+			// A short path must not show whichever file map iteration
+			// happened to visit first. A review requires one clear match.
+			if match != "" {
+				return ""
+			}
+			match = v
 		}
 	}
-	return ""
+	return match
 }
 
 // splitUnifiedDiff splits a unified diff string into per-file patches.

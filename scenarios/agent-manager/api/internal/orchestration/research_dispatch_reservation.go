@@ -17,6 +17,10 @@ import (
 	"github.com/vrooli/api-core/identity"
 )
 
+// One retry stays bounded by the request deadline even when SQLite's busy
+// timeout is already doing its own wait.
+const researchDispatchReservationAttempts = 2
+
 // ReserveResearchDispatch rechecks the Desk on every call, then persists the
 // approved inputs and one task identity before any task or runner effects.
 // Recovery returns a reservation, not proof that a task, run or goal exists.
@@ -48,8 +52,23 @@ func (o *Orchestrator) ReserveResearchDispatch(ctx context.Context, cfg Research
 	if checked.Sub(approval.CheckedAt) > researchApprovalMaxAge || !approval.ExpiresAt.After(checked) {
 		return empty, errors.New("managed research dispatch approval expired before reservation")
 	}
-	record, _, err := store.ReserveResearchDispatch(ctx,
-		repository.ResearchDispatchReservationPrefix+request.CommissionID, uuid.New(), binding, approval.CheckedAt)
+	taskID := uuid.New()
+	var record *domain.IdempotencyRecord
+	for attempt := range researchDispatchReservationAttempts {
+		record, _, err = store.ReserveResearchDispatch(ctx,
+			repository.ResearchDispatchReservationPrefix+request.CommissionID, taskID, binding, approval.CheckedAt)
+		if err == nil || !isTransientReservationError(err) || attempt == researchDispatchReservationAttempts-1 {
+			break
+		}
+		delay := 20 * time.Millisecond << attempt
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return empty, ctx.Err()
+		case <-timer.C:
+		}
+	}
 	if err != nil {
 		return empty, err
 	}
@@ -64,6 +83,11 @@ func (o *Orchestrator) ReserveResearchDispatch(ctx context.Context, cfg Research
 		plan.Run.researchDeadline = &deadline
 	}
 	return plan, nil
+}
+
+func isTransientReservationError(err error) bool {
+	var databaseErr *domain.DatabaseError
+	return errors.As(err, &databaseErr) && databaseErr.IsTransient
 }
 
 // Bind both authority and effect inputs. Volatile recheck timestamps may change

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "metadata": {
     "catalogId": "agent-manager-coding-permission-policy",
-    "updatedAt": "2026-12-20"
+    "updatedAt": "2026-12-30"
   },
   "targetScopes": ["user"],
   "rules": [
@@ -178,19 +178,37 @@
       "requiresHardEnforcement": false
     },
     {
-      "id": "ask-git-add",
-      "action": "ask",
-      "matcher": {"kind": "bash", "pattern": "git add*"},
-      "rationale": "Staging is a deliberate operator step; an agent asks before changing the index.",
+      "id": "deny-destructive-git-commit-amend",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git commit --amend*"},
+      "rationale": "git commit --amend rewrites the last commit. The allow rule git commit* matches it, so this deny names the canonical amend form explicitly. The broader deny below wins the projected last-match evaluation.",
       "owner": "agent-manager",
       "targetScope": "user",
       "requiresHardEnforcement": false
     },
     {
-      "id": "ask-git-commit",
-      "action": "ask",
+      "id": "deny-destructive-git-commit-amend-anywhere",
+      "action": "deny",
+      "matcher": {"kind": "bash", "pattern": "git commit*--amend*"},
+      "rationale": "The --amend flag can follow other commit flags (--no-edit --amend, -a --amend), so amending can appear anywhere in the argument list. OpenCode evaluates permission.bash last-match-wins over alphabetically-sorted keys, and git commit --amend* sorts before the git commit* allow (space < '*'), so only a pattern that sorts after the allow keeps every amend form denied.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "allow-git-add",
+      "action": "allow",
+      "matcher": {"kind": "bash", "pattern": "git add*"},
+      "rationale": "Staging only changes the local index and is reversible; a trusted local agent stages its own work by default. Publishing (git push) stays denied.",
+      "owner": "agent-manager",
+      "targetScope": "user",
+      "requiresHardEnforcement": false
+    },
+    {
+      "id": "allow-git-commit",
+      "action": "allow",
       "matcher": {"kind": "bash", "pattern": "git commit*"},
-      "rationale": "Committing writes shared history; an agent asks before committing.",
+      "rationale": "A local commit is reversible (amend/reset in the working repository) and reaches no remote; a trusted local agent commits its own work by default. Publishing (git push) and history rewrite stay denied.",
       "owner": "agent-manager",
       "targetScope": "user",
       "requiresHardEnforcement": false

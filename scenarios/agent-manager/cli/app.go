@@ -79,9 +79,6 @@ func NewApp() (*App, error) {
 		BuildTimestamp:   buildTimestamp,
 		BuildSourceRoot:  buildSourceRoot,
 		AllowAnonymous:   true,
-		Preflight: func(_ cliapp.Command, global cliapp.GlobalOptions, _ *cliapp.ScenarioApp) error {
-			return rejectUnsupportedNodeTarget(global.Node)
-		},
 		CommandGroups: func(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 			app.core = core
 			return app.customCommandGroups()
@@ -97,14 +94,6 @@ func NewApp() (*App, error) {
 	app.core = core
 	app.services = NewServices(core.APIClient)
 	return app, nil
-}
-
-func rejectUnsupportedNodeTarget(node string) error {
-	node = strings.TrimSpace(node)
-	if node == "" {
-		return nil
-	}
-	return fmt.Errorf("agent-manager does not support remote --node routing for %q; use an addressed scenario command or Web Console", node)
 }
 
 func (a *App) Run(args []string) error {

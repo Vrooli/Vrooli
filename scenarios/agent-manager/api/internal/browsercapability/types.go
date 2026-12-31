@@ -28,6 +28,21 @@ const (
 	ModeRemote    Mode = "remote"
 )
 
+// AgentDefaultMode is the single declared default browser backend for an agent
+// run. An agent opens and operates its OWN dedicated managed tab, in a fresh
+// context, with no operator consent. This is the default for every run; there
+// is no per-caller gate above it.
+const AgentDefaultMode = ModeManaged
+
+// RequiresOperatorTabConsent reports whether a browser backend drives the
+// operator's existing signed-in tab and therefore needs that person's explicit
+// consent before use. Consent is an opt-in exception: it applies only to
+// ModeAttached. Every other backend — including the default agent-managed tab —
+// needs no operator consent.
+func RequiresOperatorTabConsent(mode Mode) bool {
+	return mode == ModeAttached
+}
+
 // SessionProfileMode is the persisted Device Control permission-profile mode resolved
 // from the selected browser backend. It is stored explicitly in each run
 // capability so Device Control does not infer session isolation from a request at open.
@@ -189,13 +204,34 @@ type Capability struct {
 
 const SelectedTabProfileID = "selected-tab-default"
 
+// AgentDefaultProfileID is the stable profile ID persisted with the declared
+// agent default (AgentDefaultMode). It names the fresh, consent-free managed
+// profile the agent uses unless it opts into a different backend.
+const AgentDefaultProfileID = "managed-default"
+
+// SelectedTabOptIn reports whether a capability has opted into the sensitive
+// attached backend — the operator's own existing signed-in tab — and returns the
+// projected attached capability. It is the single check callers use for the
+// opt-in exception, so the consent path is declared once. A capability that has
+// not opted in uses its own managed tab and needs no consent.
+func SelectedTabOptIn(c *Capability) (*Capability, bool) {
+	if c == nil || !c.SelectedTabBrowser || c.Mode != ModeManaged {
+		return nil, false
+	}
+	tab := ForMode(c, ModeAttached)
+	if tab.Mode != ModeAttached {
+		return nil, false
+	}
+	return tab, true
+}
+
 // ForMode projects only the requested backend. Callers still compare the
 // returned mode and profile against the request. The bridge must independently
 // obtain consent for the specific tab before any personal content is available.
 func ForMode(c *Capability, mode Mode) *Capability {
 	projected := *c
 	projected.SelectedTabBrowser = false
-	if mode == ModeAttached && c.SelectedTabBrowser && c.Mode == ModeManaged && c.Permissions.ProfileMode == SessionProfileFresh {
+	if RequiresOperatorTabConsent(mode) && c.SelectedTabBrowser && c.Mode == ModeManaged && c.Permissions.ProfileMode == SessionProfileFresh {
 		projected.Mode = ModeAttached
 		if c.DefaultAttachedBudget {
 			projected.Budget.SessionMinutes = int64(DedicatedTabLifetime / time.Minute)

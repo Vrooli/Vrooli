@@ -192,7 +192,7 @@ func TestEffortGoalHomeProjectsRegisteredHome(t *testing.T) {
 			Value: 1, Unit: "dimensions", TargetOp: ">=", TargetValue: 436,
 			ObservedAt: timestamppb.New(time.Date(2026, 12, 22, 0, 40+i, 0, 0, time.UTC)),
 			ProducerId: "research-desk.measurement-producer", ProducerRevision: "v1",
-			SourceLocator:  "/home/matthalloran8/.vrooli/research/topics",
+			SourceLocator:  "/home/operator/.vrooli/research/topics",
 			SourceSha256:   "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127",
 			IdempotencyKey: "computed-measures:test-stable-" + string(rune('0'+i)),
 		}

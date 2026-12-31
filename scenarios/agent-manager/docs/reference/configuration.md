@@ -200,6 +200,13 @@ managing runs.
 
 ## Role-policy catalog
 
+An Agent Manager installed through Get More reads the role and permission
+catalogs bundled with the release it is running. During an update, the new
+release must load its own catalogs before Vrooli makes it current. A package
+whose identity disagrees with the launched scenario fails this check.
+In a checkout, the repository contract identifies the scenario folder.
+The catalog overrides below take precedence in either installation.
+
 Portable coding intent is declared in `config/role-policy-catalog.json`. Each
 role contains an ordered list of `(runner, resourceRole)` references only;
 Agent Manager does not keep a concrete model inventory here. At run creation,
@@ -242,7 +249,7 @@ and action authorization.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `AGENT_MANAGER_ROLE_POLICY_CATALOG_PATH` | Repository-resolved `scenarios/agent-manager/config/role-policy-catalog.json` | Selects the portable role catalog loaded and reported by Agent Manager. |
+| `AGENT_MANAGER_ROLE_POLICY_CATALOG_PATH` | `config/role-policy-catalog.json` in the running package or scenario source | Selects the portable role catalog loaded and reported by Agent Manager. |
 | `AGENT_MANAGER_WORKSPACE_ID` | `local` in the lifecycle manifest | Deployment-owned workspace binding copied into signed run identity claims. It is never taken from prompt text, labels, or caller environment. |
 
 The role catalog is a readiness dependency. A failed reload keeps the prior
@@ -274,7 +281,7 @@ policy: it is the desired state later projected by each resource's own
 
 | Variable | Default | Effect |
 |---|---|---|
-| `AGENT_MANAGER_PERMISSION_POLICY_CATALOG_PATH` | Repository-resolved `scenarios/agent-manager/config/permission-policy-catalog.json` | Selects the desired-permissions catalog. |
+| `AGENT_MANAGER_PERMISSION_POLICY_CATALOG_PATH` | `config/permission-policy-catalog.json` in the running package or scenario source | Selects the desired-permissions catalog. |
 
 The catalog records exact-byte digests and reloads atomically; a rejected
 reload preserves the active revision. Agent Manager may write a temporary

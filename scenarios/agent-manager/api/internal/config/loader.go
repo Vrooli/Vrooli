@@ -6,6 +6,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -81,6 +82,36 @@ func ScenarioSourcePath(parts ...string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(append([]string{scenario}, parts...)...), nil
+}
+
+// ScenarioAssetPath locates read-only configuration shipped with this release.
+// During a trial the app pointer still names the previous release. Only the
+// lifecycle knows which package is actually running. Mutable settings continue
+// to use their own storage paths.
+func ScenarioAssetPath(parts ...string) (string, error) {
+	dir := strings.TrimSpace(os.Getenv("VROOLI_SCENARIO_DIR"))
+	if !filepath.IsAbs(dir) || !repocontract.IsAppPackage(dir) {
+		return ScenarioSourcePath(parts...)
+	}
+	// A packaged process must never read a different release's policies.
+	const owner = "agent-manager"
+	if os.Getenv("VROOLI_SCENARIO") != owner || os.Getenv("SCENARIO_NAME") != owner || filepath.Clean(os.Getenv("SCENARIO_PATH")) != filepath.Clean(dir) {
+		return "", fmt.Errorf("conflicting lifecycle identity for packaged %s", owner)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, repocontract.AppPackageMarker))
+	if err != nil {
+		return "", err
+	}
+	var marker struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(data, &marker); err != nil {
+		return "", fmt.Errorf("read %s package identity: %w", owner, err)
+	}
+	if marker.ID != owner {
+		return "", fmt.Errorf("expected a %s package, got %q", owner, marker.ID)
+	}
+	return filepath.Join(append([]string{dir}, parts...)...), nil
 }
 
 // loadFromFile reads configuration from a JSON file.

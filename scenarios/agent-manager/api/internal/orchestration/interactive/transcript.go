@@ -105,8 +105,8 @@ func newestGlobSession(pattern, sessionID string) (string, error) {
 }
 
 // SlugifyCwd converts an absolute cwd to claude's projects-dir slug: every
-// non-alphanumeric character becomes '-'. Verified: /home/matthalloran8/Vrooli
-// → -home-matthalloran8-Vrooli (design §3).
+// non-alphanumeric character becomes '-'. Verified against a repository root
+// path (design §3).
 func SlugifyCwd(cwd string) string {
 	var b strings.Builder
 	b.Grow(len(cwd))

@@ -358,7 +358,7 @@ func TestRecordEffortSignalAcceptsOnlyCallerKindsNamingARunOfTheEffort(t *testin
 	if err != nil || feedback.Seq != worsened.Seq+1 || feedback.Kind != SignalFeedback {
 		t.Fatalf("a FEEDBACK writer could not record a feedback signal: %v %v", feedback, err)
 	}
-	measurement := &pb.ResearchMeasurement{TopicId: "experiment-operations", WorkstreamIds: []string{"EO1"}, DimensionId: "computed-measures", Value: 1, Unit: "dimensions", TargetOp: ">=", TargetValue: 436, ObservedAt: timestamppb.New(time.Date(2026, 12, 22, 0, 35, 0, 0, time.UTC)), ProducerId: "research-desk.measurement-producer", ProducerRevision: "v1", SourceLocator: "/home/matthalloran8/.vrooli/research/topics", SourceSha256: "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127", IdempotencyKey: "computed-measures:source-a:0"}
+	measurement := &pb.ResearchMeasurement{TopicId: "experiment-operations", WorkstreamIds: []string{"EO1"}, DimensionId: "computed-measures", Value: 1, Unit: "dimensions", TargetOp: ">=", TargetValue: 436, ObservedAt: timestamppb.New(time.Date(2026, 12, 22, 0, 35, 0, 0, time.UTC)), ProducerId: "research-desk.measurement-producer", ProducerRevision: "v1", SourceLocator: "/home/operator/.vrooli/research/topics", SourceSha256: "a9114bd22cda1f7db09a8c61c24d7b1db5cdd0f90d0917e7de1cf2a66922f127", IdempotencyKey: "computed-measures:source-a:0"}
 	if _, err := s.RecordCallerSignal(ctx, &pb.RecordEffortSignalRequest{EffortRef: "effort:goal", Kind: SignalMeasurement, RunId: member.String(), Measurement: measurement}); err != nil {
 		t.Fatalf("valid source-backed measurement was rejected: %v", err)
 	}

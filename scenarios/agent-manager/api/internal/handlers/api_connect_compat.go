@@ -87,6 +87,50 @@ func (h *AgentManagerConnectHandler) ApproveRun(ctx context.Context, req *connec
 	return connect.NewResponse(response), nil
 }
 
+// ApproveReviewedRun is a distinct procedure so an older server cannot
+// discard the review condition as an unknown field and approve anyway.
+// Use the same caller, lifecycle guard and orchestration as ApproveRun.
+func (h *AgentManagerConnectHandler) ApproveReviewedRun(ctx context.Context, req *connect.Request[apipb.ApproveReviewedRunRequest]) (*connect.Response[apipb.ApproveRunResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("request is required"))
+	}
+	if h.h == nil || h.h.validator == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("review validation is unavailable"))
+	}
+	if err := h.validateMessage(req.Msg); err != nil {
+		return nil, err
+	}
+	expected := req.Msg.GetExpectedPatchSha256()
+	approve := func(w http.ResponseWriter, r *http.Request) { h.h.approveRun(w, r, expected) }
+	body := &apipb.ApproveRunRequest{RunId: req.Msg.RunId, Actor: req.Msg.Actor}
+	response := &apipb.ApproveRunResponse{}
+	if err := callRESTHandlerWithVars(ctx, req.Header(), req.Peer().Addr, approve, body, response, map[string]string{"id": body.RunId}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(response), nil
+}
+
+// RejectReviewedRun preserves RejectRun's identity and refusal policy.
+func (h *AgentManagerConnectHandler) RejectReviewedRun(ctx context.Context, req *connect.Request[apipb.RejectReviewedRunRequest]) (*connect.Response[apipb.RejectRunResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("request is required"))
+	}
+	if h.h == nil || h.h.validator == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("review validation is unavailable"))
+	}
+	if err := h.validateMessage(req.Msg); err != nil {
+		return nil, err
+	}
+	expected := req.Msg.GetExpectedPatchSha256()
+	reject := func(w http.ResponseWriter, r *http.Request) { h.h.rejectRun(w, r, expected) }
+	body := &apipb.RejectRunRequest{RunId: req.Msg.RunId, Actor: req.Msg.Actor, Reason: req.Msg.GetReason()}
+	response := &apipb.RejectRunResponse{}
+	if err := callRESTHandlerWithVars(ctx, req.Header(), req.Peer().Addr, reject, body, response, map[string]string{"id": body.RunId}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(response), nil
+}
+
 func (h *AgentManagerConnectHandler) RejectRun(ctx context.Context, req *connect.Request[apipb.RejectRunRequest]) (*connect.Response[apipb.RejectRunResponse], error) {
 	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("request is required"))

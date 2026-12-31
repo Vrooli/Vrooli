@@ -398,7 +398,9 @@ func validateOpenCodeModel(modelID string, ollamaModels []string, catalogPath st
 // auth from ~/.local/share/opencode/auth.json — the same locations the
 // resource-opencode `permissions` adapter and the resource install path
 // write to. We deliberately do NOT override XDG_CONFIG_HOME/OPENCODE_CONFIG
-// here so the managed config/auth is the single source of truth.
+// here so the managed config is the single source of truth. The key of the
+// model's provider comes from the credential store when the process starts
+// (orchestration/provider_key.go), not from that auth file.
 func (c *OpenCode) BuildEnv(tag string, extras map[string]string) []string {
 	return standardBuildEnv(opencodeTagEnvKey, tag, extras, "OPENCODE_NON_INTERACTIVE=true")
 }
@@ -853,7 +855,7 @@ func (c *OpenCode) NewTranscriptParser() runner.TranscriptParser {
 
 // Version 2 verifies the full captured prefix. Native messages can finish
 // in place after a snapshot exposed their partial contents.
-func (p *opencodeTranscriptParser) TranscriptVersion() int { return 2 }
+func (p *opencodeTranscriptParser) TranscriptVersion() int { return 3 }
 
 func (p *opencodeTranscriptParser) SetTranscriptModel(model string) {
 	p.state.model = strings.TrimSpace(model)
@@ -885,7 +887,7 @@ func (p *opencodeTranscriptParser) ParseTranscriptLine(runID uuid.UUID, line str
 			ModelID   string
 			Model     struct{ ID string }
 			Tokens    *OpenCodeTokens
-			Time      struct{ Created json.RawMessage }
+			Time      struct{ Created, FirstToken, Streamed, Completed json.RawMessage }
 		}
 	}
 	if json.Unmarshal([]byte(line), &archive) == nil && archive.Info != nil && archive.Info.Role != "" {
@@ -922,6 +924,12 @@ func (p *opencodeTranscriptParser) ParseTranscriptLine(runID uuid.UUID, line str
 			usage := openCodeTokenEvent(runID, info.Tokens, model)
 			counters := usage.Data.(*domain.UsageEventData)
 			counters.SessionID, counters.MessageID = info.SessionID, info.ID
+			first := agenttranscript.ParseTimestampValue(info.Time.FirstToken)
+			end := agenttranscript.ParseTimestampValue(info.Time.Streamed)
+			completed := agenttranscript.ParseTimestampValue(info.Time.Completed)
+			if !result.Timestamp.IsZero() && !first.Before(result.Timestamp) && end.After(first) && (completed.IsZero() || !end.After(completed)) {
+				counters.FirstTokenMS, counters.StreamedMS = first.UnixMilli(), end.UnixMilli()
+			}
 			usage.Timestamp = result.Timestamp
 			result.Events = append(result.Events, usage)
 		}

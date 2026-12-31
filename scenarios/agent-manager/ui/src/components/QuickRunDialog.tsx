@@ -10,23 +10,33 @@ import {
   Paperclip,
   Play,
   Rocket,
-  Settings2,
 } from "lucide-react";
+import { AgentLaunchForm, PermissionSheet, permissionSummary, normalizePermissionCatalog, normalizeRoleCatalog } from "@vrooli/agent-launch";
 import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "./ui/label";
-import { RoleSelector } from "./RoleSelector";
 import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { ScopePathsManager } from "./ScopePathsManager";
-import { Tabs as RclTabs } from "@vrooli/react-component-library/Tabs/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { useAttachments, type PersistedAttachment } from "../hooks/useAttachments";
 import { usePersistedFormState } from "../hooks/usePersistedFormState";
 import { overlayActions } from "../lib/overlayActions";
 import { cn, networkAccessLabel, sandboxModeLabel } from "../lib/utils";
+import {
+  AGENT_LAUNCH_MODE,
+  agentManagerLaunchSchema,
+  browserPolicyHint,
+  DEFAULT_MAX_TURNS,
+  DEFAULT_TIMEOUT_MINUTES,
+  permissionSheetFor,
+  profileOptions,
+  roleOptions,
+  selectedRole,
+  type LaunchValues,
+} from "../features/agent-launch/launchSchema";
 import type { RolePolicyCatalog } from "@vrooli/proto-types/agent-manager/v1/api/service_pb";
 import type {
   AgentProfile,
@@ -42,14 +52,13 @@ interface QuickRunDialogProps {
   onOpenChange: (open: boolean) => void;
   profiles: AgentProfile[];
   rolePolicyCatalog?: RolePolicyCatalog;
+  /** Raw desired-permission catalog; the shared form derives the plain-language sheet from it. */
+  permissionCatalog?: unknown;
   defaultProjectRoot?: string;
   onCreateTask: (task: TaskFormData) => Promise<Task>;
   onCreateRun: (run: RunFormData) => Promise<Run>;
   onRunCreated?: (run: Run) => void;
 }
-
-const DEFAULT_MAX_TURNS = 500;
-const DEFAULT_TIMEOUT_MINUTES = 120;
 
 interface AgentConfigData {
   mode: "profile" | "custom";
@@ -72,18 +81,12 @@ const STEPS: { num: Step; label: string; icon: React.ReactNode }[] = [
   { num: 3, label: "Review", icon: <Rocket className="h-4 w-4" /> },
 ];
 
-function browserPolicyHint(network: AgentConfigData["networkAccess"]): string {
-  if (network === "none" || network === "localhost") {
-    return "This network limit turns off automatic browser access for the run.";
-  }
-  return "The agent can browse websites and test local apps in an isolated browser. Personal tabs need your approval. You handle passwords and sign-ins.";
-}
-
 export function QuickRunDialog({
   open,
   onOpenChange,
   profiles,
   rolePolicyCatalog,
+  permissionCatalog,
   defaultProjectRoot,
   onCreateTask,
   onCreateRun,
@@ -168,6 +171,51 @@ export function QuickRunDialog({
   const getSelectedProfile = (): AgentProfile | undefined => {
     return profiles.find((p) => p.id === agentConfig.profileId);
   };
+
+  // The shared launch form reads plain strings; the run request still wants the
+  // numeric enums, so one small adapter keeps both honest.
+  const launchValues: LaunchValues = {
+    mode: agentConfig.mode,
+    profileId: agentConfig.profileId,
+    roleRef: agentConfig.roleRef,
+    maxTurns: agentConfig.maxTurns,
+    timeoutMinutes: agentConfig.timeoutMinutes,
+    runMode: String(agentConfig.runMode),
+    executionMode: String(agentConfig.executionMode),
+    skipPermissionPrompt: agentConfig.skipPermissionPrompt,
+    networkAccess: agentConfig.networkAccess,
+    existingSandboxId,
+  };
+
+  const normalizedRoleCatalog = normalizeRoleCatalog(rolePolicyCatalog ?? {});
+  const normalizedPermissionCatalog = normalizePermissionCatalog(permissionCatalog ?? {});
+  const launchSources = {
+    profiles: profileOptions(profiles),
+    roles: roleOptions(normalizedRoleCatalog),
+    roleCatalog: normalizedRoleCatalog,
+    permissionCatalog: normalizedPermissionCatalog,
+    roleFieldId: "roleRef",
+  };
+
+  const activeRoleRef = agentConfig.mode === AGENT_LAUNCH_MODE.PROFILE ? (getSelectedProfile()?.roleRef ?? "") : agentConfig.roleRef;
+  const launchPermissions = permissionSheetFor(launchValues, selectedRole(rolePolicyCatalog ?? {}, activeRoleRef), normalizedPermissionCatalog);
+  const launchPermissionCounts = permissionSummary(launchPermissions);
+
+  const handleLaunchValuesChange = useCallback((next: Record<string, unknown>) => {
+    setAgentConfig((prev) => ({
+      ...prev,
+      mode: (next.mode as AgentConfigData["mode"]) ?? prev.mode,
+      profileId: String(next.profileId ?? ""),
+      roleRef: String(next.roleRef ?? ""),
+      maxTurns: next.maxTurns as number | string,
+      timeoutMinutes: next.timeoutMinutes as number | string,
+      runMode: Number(next.runMode) as RunMode,
+      executionMode: Number(next.executionMode) as ExecutionMode,
+      skipPermissionPrompt: next.skipPermissionPrompt === true,
+      networkAccess: (next.networkAccess as AgentConfigData["networkAccess"]) ?? "default",
+    }));
+    setExistingSandboxId(String(next.existingSandboxId ?? ""));
+  }, [setAgentConfig, setExistingSandboxId]);
 
   const clearAllPersistedState = useCallback(() => {
     clearStepStorage();
@@ -364,6 +412,61 @@ export function QuickRunDialog({
     return () => window.removeEventListener("keydown", handler);
   }, [open, handleStartRun]);
 
+  // The shared form owns the fields; these two blocks are the host's own
+  // content that hangs off a group: the selected profile's recorded details,
+  // and the run's inline warnings.
+  const profileDetails = (() => {
+    if (profiles.length === 0) {
+      return (
+        <div className="rounded-lg border border-dashed border-border p-6 text-center">
+          <Bot className="mx-auto h-10 w-10 text-muted-foreground opacity-50" />
+          <p className="mt-2 text-sm text-muted-foreground">
+            No profiles available. Switch to Custom Config to configure the agent manually.
+          </p>
+        </div>
+      );
+    }
+    const profile = getSelectedProfile();
+    if (!profile) return null;
+    const access = browserAccess(profile.features?.browserCapabilityJson);
+    return (
+      <div className="mt-4 rounded-lg border border-border bg-muted/30 p-4">
+        <h4 className="text-sm font-medium mb-2">Profile Details</h4>
+        <div className="space-y-2 text-sm">
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">{profile.roleRef}</Badge>
+            {profile.sandboxConfig?.mode != null && profile.sandboxConfig.mode !== SandboxMode.UNSPECIFIED && (
+              <Badge variant="outline">Sandbox: {sandboxModeLabel(profile.sandboxConfig.mode)}</Badge>
+            )}
+            {profile.sandboxConfig?.manualReview && <Badge variant="outline">Manual Review</Badge>}
+            {profile.networkAccess != null && <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>}
+            {access && <Badge variant="outline">{access.label}</Badge>}
+          </div>
+          {profile.description && <p className="text-muted-foreground">{profile.description}</p>}
+          {access && (
+            <p data-testid="quick-run-browser-access-summary" className="rounded-md border border-border bg-background px-3 py-2 text-xs">
+              <span className="font-medium">Browser access: </span>{access.summary}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  })();
+
+  const customConfigExtras = (
+    <div className="space-y-2">
+      {launchSources.roles.length === 0 && (
+        <p className="text-xs text-destructive">Load a valid role policy catalog before creating a profile or custom run.</p>
+      )}
+      {interactiveProtectedConflict && (
+        <p className="text-xs text-destructive" data-testid="interactive-protected-warning">
+          Interactive execution is not available for sandboxed (protected) runs. Switch Run Mode to In-place, or use Codec-pipe.
+        </p>
+      )}
+      <p className="rounded-md border border-border p-3 text-xs text-muted-foreground">{browserPolicyHint(agentConfig.networkAccess)}</p>
+    </div>
+  );
+
   return (
     <ResponsiveDialog
       open={open}
@@ -527,259 +630,21 @@ export function QuickRunDialog({
             </div>
           )}
 
-          {/* Step 2: Agent Config */}
+          {/* Step 2: Agent Config — one shared, data-driven launch form. */}
           {currentStep === 2 && (
-            <div className="space-y-4">
-              <RclTabs
-                mode="controlled"
-                active={agentConfig.mode}
-                onChange={(mode) => {
-                  if (mode === "profile" || mode === "custom") {
-                    setAgentConfig({ ...agentConfig, mode });
-                  }
-                }}
-                ariaLabel="Agent configuration mode"
-                density="compact"
-                variant="segmented"
-                items={[
-                  { id: "profile", label: "Use Profile", icon: <Settings2 className="h-4 w-4" /> },
-                  { id: "custom", label: "Custom Config", icon: <Bot className="h-4 w-4" /> },
-                ]}
-                testId="quick-run-config-tabs"
-                panels={{
-                  profile: <div className="mt-4 space-y-4">
-                  {profiles.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-border p-6 text-center">
-                      <Bot className="mx-auto h-10 w-10 text-muted-foreground opacity-50" />
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        No profiles available. Switch to Custom Config to
-                        configure the agent manually.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <Label htmlFor="profile">Agent Profile *</Label>
-                      <select
-                        id="profile"
-                        value={agentConfig.profileId}
-                        onChange={(e) =>
-                          setAgentConfig({
-                            ...agentConfig,
-                            profileId: e.target.value,
-                          })
-                        }
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      >
-                        <option value="">Select a profile...</option>
-                        {profiles.map((profile) => (
-                          <option key={profile.id} value={profile.id}>
-                            {profile.name} ({profile.roleRef})
-                          </option>
-                        ))}
-                      </select>
-
-                      {agentConfig.profileId && (
-                        <div className="mt-4 rounded-lg border border-border bg-muted/30 p-4">
-                          <h4 className="text-sm font-medium mb-2">
-                            Profile Details
-                          </h4>
-                          {(() => {
-                            const profile = getSelectedProfile();
-                            if (!profile) return null;
-                            const access = browserAccess(profile.features?.browserCapabilityJson);
-                            return (
-                              <div className="space-y-2 text-sm">
-                                <div className="flex flex-wrap gap-2">
-                                  <Badge variant="secondary">{profile.roleRef}</Badge>
-                                  {profile.sandboxConfig?.mode != null && profile.sandboxConfig.mode !== SandboxMode.UNSPECIFIED && (
-                                    <Badge variant="outline">Sandbox: {sandboxModeLabel(profile.sandboxConfig.mode)}</Badge>
-                                  )}
-                                  {profile.sandboxConfig?.manualReview && (
-                                    <Badge variant="outline">Manual Review</Badge>
-                                  )}
-                                  {profile.networkAccess != null && (
-                                    <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>
-                                  )}
-                                  {access && <Badge variant="outline">{access.label}</Badge>}
-                                </div>
-                                {profile.description && (
-                                  <p className="text-muted-foreground">
-                                    {profile.description}
-                                  </p>
-                                )}
-                                {access && (
-                                  <p data-testid="quick-run-browser-access-summary" className="rounded-md border border-border bg-background px-3 py-2 text-xs">
-                                    <span className="font-medium">Browser access: </span>{access.summary}
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  </div>,
-                  custom: <div className="mt-4 space-y-4">
-                  <RoleSelector
-                    catalog={rolePolicyCatalog}
-                    value={agentConfig.roleRef}
-                    onChange={(roleRef) => setAgentConfig({ ...agentConfig, roleRef })}
-                    label="Execution Role"
-                    id="quickRunRoleRef"
-                    testId={selectors.quickRun.role}
-                  />
-
-                  <div className="grid gap-4 grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="maxTurns">Max Turns</Label>
-                      <Input
-                        id="maxTurns"
-                        data-testid={selectors.quickRun.maxTurns}
-                        type="number"
-                        value={agentConfig.maxTurns}
-                        onChange={(e) =>
-                          setAgentConfig({
-                            ...agentConfig,
-                            maxTurns: e.target.value === "" ? "" : parseInt(e.target.value),
-                          })
-                        }
-                        onBlur={() =>
-                          setAgentConfig((prev) => ({
-                            ...prev,
-                            maxTurns:
-                              typeof prev.maxTurns === "number" && prev.maxTurns >= 1
-                                ? Math.min(prev.maxTurns, 10000)
-                                : DEFAULT_MAX_TURNS,
-                          }))
-                        }
-                        min={1}
-                        max={10000}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="timeoutMinutes">Timeout (minutes)</Label>
-                      <Input
-                        id="timeoutMinutes"
-                        data-testid={selectors.quickRun.timeoutMinutes}
-                        type="number"
-                        value={agentConfig.timeoutMinutes}
-                        onChange={(e) =>
-                          setAgentConfig({
-                            ...agentConfig,
-                            timeoutMinutes: e.target.value === "" ? "" : parseInt(e.target.value),
-                          })
-                        }
-                        onBlur={() =>
-                          setAgentConfig((prev) => ({
-                            ...prev,
-                            timeoutMinutes:
-                              typeof prev.timeoutMinutes === "number" && prev.timeoutMinutes >= 1
-                                ? Math.min(prev.timeoutMinutes, 1440)
-                                : DEFAULT_TIMEOUT_MINUTES,
-                          }))
-                        }
-                        min={1}
-                        max={1440}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                  <Label htmlFor="runMode">Run Mode *</Label>
-                  <select
-                    id="runMode"
-                    data-testid={selectors.quickRun.runMode}
-                    value={String(agentConfig.runMode)}
-                    onChange={(e) =>
-                      setAgentConfig({
-                        ...agentConfig,
-                        runMode: Number(e.target.value) as RunMode,
-                      })
-                    }
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value={RunMode.SANDBOXED}>Sandboxed — normal audit path (recommended)</option>
-                    <option value={RunMode.IN_PLACE}>In-place — operator escape hatch (bypasses provenance + review queue)</option>
-                  </select>
-                  </div>
-
-                  <div className="space-y-2">
-                  <Label htmlFor="executionMode">Execution Mode *</Label>
-                  <select
-                    id="executionMode"
-                    value={String(agentConfig.executionMode)}
-                    onChange={(e) =>
-                      setAgentConfig({
-                        ...agentConfig,
-                        executionMode: Number(e.target.value) as ExecutionMode,
-                      })
-                    }
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value={ExecutionMode.CODEC_PIPE}>Codec-pipe — agent-manager owns the CLI process (default)</option>
-                    <option value={ExecutionMode.INTERACTIVE}>Interactive — real CLI in a live web-console session (in-place runs only)</option>
-                  </select>
-                  {interactiveProtectedConflict && (
-                    <p className="text-xs text-destructive" data-testid="interactive-protected-warning">
-                      Interactive execution is not available for sandboxed (protected) runs. Switch Run Mode to In-place, or use Codec-pipe.
-                    </p>
-                  )}
-                  </div>
-
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={agentConfig.skipPermissionPrompt}
-                      onChange={(e) =>
-                        setAgentConfig({
-                          ...agentConfig,
-                          skipPermissionPrompt: e.target.checked,
-                        })
-                      }
-                      className="h-4 w-4 rounded border-input"
-                    />
-                    <span className="text-sm">Skip Permission Prompts</span>
-                  </label>
-
-                  <label className="flex items-center gap-2">
-                    <span className="text-sm">Network Access</span>
-                    <select
-                      data-testid={selectors.quickRun.network}
-                      value={agentConfig.networkAccess}
-                      onChange={(e) =>
-                        setAgentConfig({
-                          ...agentConfig,
-                          networkAccess: e.target.value as AgentConfigData["networkAccess"],
-                        })
-                      }
-                      className="h-8 rounded border border-input bg-background px-2 text-sm"
-                    >
-                      <option value="default">Default · local runner and isolated browser</option>
-                      <option value="none">None</option>
-                      <option value="localhost">Localhost</option>
-                      <option value="full">Full</option>
-                    </select>
-                  </label>
-
-                  <p className="rounded-md border border-border p-3 text-xs text-muted-foreground">{browserPolicyHint(agentConfig.networkAccess)}</p>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="existingSandboxId">Reuse Sandbox ID (optional)</Label>
-                    <Input
-                      id="existingSandboxId"
-                      value={existingSandboxId}
-                      onChange={(e) => setExistingSandboxId(e.target.value)}
-                      placeholder="UUID of an existing sandbox to reuse"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Only applies to sandboxed runs. The sandbox must match the task scope.
-                    </p>
-                  </div>
-                  </div>,
-                }}
-              />
-            </div>
+            <AgentLaunchForm
+              testId="quick-run-agent-form"
+              schema={agentManagerLaunchSchema}
+              values={launchValues}
+              onValuesChange={handleLaunchValuesChange}
+              sources={launchSources}
+              state="ready"
+              showPermissions
+              slots={{
+                profile: profileDetails,
+                custom: customConfigExtras,
+              }}
+            />
           )}
 
           {/* Step 3: Review */}
@@ -931,6 +796,15 @@ export function QuickRunDialog({
                   )}
                 </div>
               </div>
+
+              {/* The permission story, from the same catalogs the run uses. */}
+              <PermissionSheet
+                title="What this run may do"
+                description="Derived from the active coding-role and desired-permission catalogs. The run cannot act beyond this."
+                statements={launchPermissions}
+                counts={launchPermissionCounts}
+                testId="quick-run-permissions"
+              />
 
               <div className="rounded-lg border border-primary/50 bg-primary/5 p-4">
                 <p className="text-sm text-center">

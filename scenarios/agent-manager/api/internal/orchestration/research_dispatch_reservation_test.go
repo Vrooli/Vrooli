@@ -1,6 +1,7 @@
 package orchestration
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -13,6 +14,33 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/identity"
 )
+
+type transientResearchReservationStore struct {
+	repository.IdempotencyRepository
+	delegate repository.ResearchDispatchReservationRepository
+	failures int
+	calls    int
+	keys     []string
+	taskIDs  []uuid.UUID
+}
+
+func (s *transientResearchReservationStore) ReserveResearchDispatch(ctx context.Context, key string, taskID uuid.UUID, binding []byte, acceptedAt time.Time) (*domain.IdempotencyRecord, bool, error) {
+	s.calls++
+	s.keys = append(s.keys, key)
+	s.taskIDs = append(s.taskIDs, taskID)
+	if s.calls <= s.failures {
+		return nil, false, &domain.DatabaseError{Operation: "reserve_research_dispatch", IsTransient: true, Cause: errors.New("database is locked (5) (SQLITE_BUSY)")}
+	}
+	return s.delegate.ReserveResearchDispatch(ctx, key, taskID, binding, acceptedAt)
+}
+
+func (s *transientResearchReservationStore) GetResearchDispatchByCommission(ctx context.Context, commissionID string) (*domain.IdempotencyRecord, error) {
+	return s.delegate.GetResearchDispatchByCommission(ctx, commissionID)
+}
+
+func (s *transientResearchReservationStore) GetResearchDispatchByTaskID(ctx context.Context, taskID uuid.UUID) (*domain.IdempotencyRecord, error) {
+	return s.delegate.GetResearchDispatchByTaskID(ctx, taskID)
+}
 
 func TestResearchDispatchReservationSurvivesLostResponseAndExpiry(t *testing.T) {
 	db, repos, _ := testutil.SetupTestDBWithRepos(t)
@@ -150,5 +178,59 @@ func TestConcurrentResearchDispatchReservationsShareOneIdentity(t *testing.T) {
 	left, right := <-done, <-done
 	if left.err != nil || right.err != nil || left.id == uuid.Nil || left.id != right.id {
 		t.Fatalf("concurrent reservations returned different task identities: left=%+v right=%+v", left, right)
+	}
+}
+
+func TestResearchDispatchReservationRetriesTransientContention(t *testing.T) {
+	repos, _, cleanup := testutil.SetupTestRepos(t)
+	t.Cleanup(cleanup)
+	cfg, request, principal, approver, now := researchDispatchFixture(t)
+	ctx := identity.WithPrincipal(t.Context(), principal)
+	if err := repos.Profiles.Create(ctx, &domain.AgentProfile{ID: uuid.New(), ProfileKey: cfg.ProfileKey, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, Name: "bounded research manager"}); err != nil {
+		t.Fatal(err)
+	}
+	store := &transientResearchReservationStore{
+		IdempotencyRepository: repos.Idempotency,
+		delegate:              repos.Idempotency.(repository.ResearchDispatchReservationRepository),
+		failures:              1,
+	}
+	svc := New(repos.Profiles, repos.Tasks, repos.Runs, WithIdempotency(store), WithClock(now))
+	plan, err := svc.ReserveResearchDispatch(ctx, cfg, request, approver)
+	if err != nil || plan.Task.ID == uuid.Nil || store.calls != researchDispatchReservationAttempts {
+		t.Fatalf("reservation recovery: task=%s calls=%d err=%v", plan.Task.ID, store.calls, err)
+	}
+	for i := 1; i < store.calls; i++ {
+		if store.keys[i] != store.keys[0] || store.taskIDs[i] != store.taskIDs[0] {
+			t.Fatalf("retry changed reservation identity: first=%q/%s retry=%q/%s", store.keys[0], store.taskIDs[0], store.keys[i], store.taskIDs[i])
+		}
+	}
+	if tasks, err := repos.Tasks.List(ctx, repository.ListFilter{}); err != nil || len(tasks) != 0 {
+		t.Fatalf("reservation recovery created a task before dispatch: tasks=%d err=%v", len(tasks), err)
+	}
+	if runs, err := repos.Runs.ListByTask(ctx, plan.Task.ID, repository.ListFilter{}); err != nil || len(runs) != 0 {
+		t.Fatalf("reservation recovery created a run before dispatch: runs=%d err=%v", len(runs), err)
+	}
+}
+
+func TestResearchDispatchReservationBoundsPersistentContention(t *testing.T) {
+	repos, _, cleanup := testutil.SetupTestRepos(t)
+	t.Cleanup(cleanup)
+	cfg, request, principal, approver, now := researchDispatchFixture(t)
+	ctx := identity.WithPrincipal(t.Context(), principal)
+	if err := repos.Profiles.Create(ctx, &domain.AgentProfile{ID: uuid.New(), ProfileKey: cfg.ProfileKey, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, Name: "bounded research manager"}); err != nil {
+		t.Fatal(err)
+	}
+	store := &transientResearchReservationStore{IdempotencyRepository: repos.Idempotency, delegate: repos.Idempotency.(repository.ResearchDispatchReservationRepository), failures: researchDispatchReservationAttempts}
+	svc := New(repos.Profiles, repos.Tasks, repos.Runs, WithIdempotency(store), WithClock(now))
+	plan, err := svc.ReserveResearchDispatch(ctx, cfg, request, approver)
+	var databaseErr *domain.DatabaseError
+	if plan.Task.ID != uuid.Nil || store.calls != researchDispatchReservationAttempts || !errors.As(err, &databaseErr) || !databaseErr.IsTransient {
+		t.Fatalf("persistent contention was not bounded and preserved: task=%s calls=%d err=%v", plan.Task.ID, store.calls, err)
+	}
+	if tasks, err := repos.Tasks.List(ctx, repository.ListFilter{}); err != nil || len(tasks) != 0 {
+		t.Fatalf("persistent contention created a task: tasks=%d err=%v", len(tasks), err)
+	}
+	if runs, err := repos.Runs.ListByTask(ctx, uuid.New(), repository.ListFilter{}); err != nil || len(runs) != 0 {
+		t.Fatalf("persistent contention created a run: runs=%d err=%v", len(runs), err)
 	}
 }

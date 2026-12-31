@@ -230,7 +230,10 @@ func TestDataDirPrefersCanonicalStorageOverLegacyFallbackEnv(t *testing.T) {
 	t.Setenv("VROOLI_SCENARIO", "")
 	t.Setenv("VROOLI_VARIANT", "")
 
-	got := DataDir()
+	got, err := DataDir()
+	if err != nil {
+		t.Fatalf("DataDir(): %v", err)
+	}
 	want := filepath.Join(home, ".vrooli", "data", "vrooli", "agent-manager")
 	if got != want {
 		t.Fatalf("DataDir() = %q, want %q", got, want)

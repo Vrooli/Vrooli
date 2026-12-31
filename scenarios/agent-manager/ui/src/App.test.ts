@@ -26,6 +26,7 @@ vi.mock("./hooks/useApi.js", () => ({
   useRuns: () => ({ data: state.api.runs, refetch: state.api.refetch, createRun: state.api.createRun, getRun: state.api.getRun, getRunEvents: state.api.getRunEvents }),
   useDashboardRunCounts: () => ({ refetch: state.api.refetch }),
   useRolePolicyCatalog: () => ({ data: null }),
+  usePermissionPolicy: () => ({ data: undefined, loading: false, error: null }),
 }));
 vi.mock("./hooks/useWebSocket.js", () => ({ useWebSocket: (options: unknown) => { state.websocket(options); return { status: "connected", subscribe: vi.fn(), unsubscribe: vi.fn() }; } }));
 vi.mock("./hooks/useRunEventStore.js", () => ({ useRunEventStore: () => { state.events(); return { state: { runsById: state.api.snapshots }, actions: emptyActions, reconciliationIntents: state.reconciliationIntents }; } }));

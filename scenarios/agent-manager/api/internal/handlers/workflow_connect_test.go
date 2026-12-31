@@ -20,7 +20,9 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -178,6 +180,41 @@ func TestWorkflowWaitSurvivesServerWriteTimeout(t *testing.T) {
 				response.Body.Close()
 			}
 			require.Error(t, err, "ordinary responses must retain the server write deadline")
+		})
+	}
+}
+
+func TestWorkflowConnectPreservesPreferencesAndExplicitZeroRetries(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		retries *int32
+	}{
+		{"inherit", nil},
+		{"no retries", proto.Int32(0)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			execution := &domain.WorkflowExecution{ID: uuid.New(), Owner: "example", WorkflowKey: "example/check", Status: domain.WorkflowExecutionRunning}
+			stub := &workflowConnectStub{execution: execution}
+			h := NewAgentManagerConnectHandler(&Handler{svc: orchestration.HandlerServices{WorkflowService: stub}})
+			_, handler := apiconnect.NewAgentManagerServiceHandler(h)
+			server := httptest.NewServer(handler)
+			defer server.Close()
+			client := apiconnect.NewAgentManagerServiceClient(server.Client(), server.URL)
+			grant := &domainpb.WorkflowEngagementGrant{MaxTokens: 500, MaxWallTimeSeconds: 90, MaxRetries: test.retries, AllowedEffects: []string{"read"}}
+			prefs := &domainpb.ExecutionPreferences{PreferredRunner: "test-runner", Model: "test-model", Effort: "low"}
+			_, err := client.StartWorkflowExecution(t.Context(), connect.NewRequest(&apipb.StartWorkflowExecutionRequest{
+				Owner: execution.Owner, WorkflowKey: execution.WorkflowKey, Input: structpb.NewStringValue("test"),
+				IdempotencyKey: "check", EngagementGrant: grant, ExecutionPreferences: prefs,
+			}))
+			require.NoError(t, err)
+			require.NotNil(t, stub.start.EngagementGrant)
+			require.Equal(t, test.retries != nil, stub.start.EngagementGrant.RetryLimitSet)
+			execution.EngagementGrant = stub.start.EngagementGrant
+			execution.ExecutionPreferences = stub.start.ExecutionPreferences
+			got, err := client.GetWorkflowExecution(t.Context(), connect.NewRequest(&apipb.GetWorkflowExecutionRequest{ExecutionId: execution.ID.String()}))
+			require.NoError(t, err)
+			require.True(t, proto.Equal(grant, got.Msg.Execution.EngagementGrant))
+			require.True(t, proto.Equal(prefs, got.Msg.Execution.ExecutionPreferences))
 		})
 	}
 }

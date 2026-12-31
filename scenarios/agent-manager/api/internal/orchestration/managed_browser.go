@@ -14,14 +14,16 @@ import (
 	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 )
 
-// managedBrowser grants only the isolated default. Custom backends and
-// additional permissions still require explicit browser.session candidates.
+// managedBrowser grants only the declared agent default: the agent's own
+// dedicated managed tab in a fresh context, with no operator consent. Custom
+// backends and additional permissions still require explicit browser.session
+// candidates.
 func managedBrowser(runner domain.RunnerType) *browsercapability.Capability {
 	return &browsercapability.Capability{
-		Enabled: true, Mode: browsercapability.ModeManaged,
+		Enabled: true, Mode: browsercapability.AgentDefaultMode,
 		Candidates: []browsercapability.Candidate{{Harness: string(runner), ResourceRole: browsercapability.ResourceRoleSession}},
 		Permissions: browsercapability.PermissionProfileSpec{
-			ProfileID:   "managed-default",
+			ProfileID:   browsercapability.AgentDefaultProfileID,
 			ProfileMode: browsercapability.SessionProfileFresh,
 			Level:       browsercapability.ProfileAct,
 			View:        true, Control: true,

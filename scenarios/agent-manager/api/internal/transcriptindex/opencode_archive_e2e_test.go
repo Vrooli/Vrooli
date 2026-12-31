@@ -15,6 +15,7 @@ import (
 	"agent-manager/internal/conversationsearch"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/invocationreadmodel"
+	"agent-manager/internal/runsignal"
 	"agent-manager/internal/transcriptindex"
 
 	"github.com/google/uuid"
@@ -168,7 +169,7 @@ func TestOpenCodeArchiveTypedInlineUsage(t *testing.T) {
 		`CREATE TABLE session_message(id TEXT PRIMARY KEY, session_id TEXT,type TEXT,seq INTEGER,data TEXT)`,
 		`CREATE TABLE session_part(message_id TEXT,session_id TEXT,ordinal INTEGER,type TEXT,data TEXT)`,
 		`INSERT INTO session_message VALUES ('u','ses_inline','user',1,'{"text":"read the ledger","time":{"created":1763798400000}}')`,
-		`INSERT INTO session_message VALUES ('a','ses_inline','assistant',2,'{"model":{"id":"test-model"},"tokens":{"input":37,"output":12,"cache":{"read":200,"write":6}},"content":[{"type":"text","text":"one"},{"type":"text","text":"two"}],"time":{"created":1763798401000}}')`,
+		`INSERT INTO session_message VALUES ('a','ses_inline','assistant',2,'{"model":{"id":"test-model"},"tokens":{"input":37,"output":12,"cache":{"read":200,"write":6}},"content":[{"type":"text","text":"one"},{"type":"text","text":"two"}],"time":{"created":1763798401000,"firstToken":1763798401100,"streamed":1763798401850,"completed":1763798401900}}')`,
 		`INSERT INTO session_message VALUES ('b','ses_inline','assistant',3,'{"tokens":{"input":9,"output":3},"content":[],"time":{"created":1763798402000}}')`,
 		`INSERT INTO session_message VALUES ('c','ses_inline','assistant',4,'{"tokens":{"input":9,"output":3},"content":[],"time":{"created":1763798402000}}')`,
 	} {
@@ -231,6 +232,12 @@ func TestOpenCodeArchiveTypedInlineUsage(t *testing.T) {
 		t.Fatalf("projected OpenCode usage: %+v, error %v", cohort, err)
 	}
 
+	spent, found, err := r.repos.InvocationReadModel.(interface {
+		TimeAccountingForRun(context.Context, string) (runsignal.TimeAccounting, bool, error)
+	}).TimeAccountingForRun(ctx, r.row(paths[0]).RunID)
+	if err != nil || !found || spent.ModelGeneratingMS != 750 {
+		t.Fatalf("archive stream timing: %+v found %v err %v", spent, found, err)
+	}
 	// Simulate an older projection with no provider message IDs and one
 	// missing contribution. Schema initialization must queue the correction.
 	id := r.row(paths[0]).RunID

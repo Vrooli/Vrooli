@@ -643,7 +643,7 @@ func exactSiteActivation(t *testing.T, challenge *supervision.ExactActivationCha
 	t.Helper()
 	helper := os.Getenv("KEYRING_SITE_SIGN_HELPER")
 	config, _ := json.Marshal(map[string]any{"challenge": challenge, "policy": policy, "owner": policy.Owner, "issuer": policy.Issuer, "key": key, "deadline": policy.Deadline})
-	cmd := exec.Command("/home/matthalloran8/.nvm/versions/node/v22.23.2/bin/node", "--experimental-transform-types", "--experimental-loader", filepath.Join(filepath.Dir(helper), "loader.mjs"), helper)
+	cmd := exec.Command(filepath.Join(os.Getenv("HOME"), ".nvm/versions/node/v22.23.2/bin/node"), "--experimental-transform-types", "--experimental-loader", filepath.Join(filepath.Dir(helper), "loader.mjs"), helper)
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	cmd.Stdin = bytes.NewReader(config)
 	var output, stderr bytes.Buffer
@@ -793,7 +793,7 @@ func exactSiteProof(t *testing.T, challenge supervision.ExactChallenge, policy s
 	t.Helper()
 	helper := os.Getenv("KEYRING_SITE_SIGN_HELPER")
 	raw, _ := json.Marshal(map[string]any{"challenge": challenge, "owner": policy.Owner, "issuer": policy.Issuer, "key": key, "deadline": policy.Deadline})
-	cmd := exec.Command("/home/matthalloran8/.nvm/versions/node/v22.23.2/bin/node", "--experimental-transform-types", "--experimental-loader", filepath.Join(filepath.Dir(helper), "loader.mjs"), helper)
+	cmd := exec.Command(filepath.Join(os.Getenv("HOME"), ".nvm/versions/node/v22.23.2/bin/node"), "--experimental-transform-types", "--experimental-loader", filepath.Join(filepath.Dir(helper), "loader.mjs"), helper)
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	cmd.Stdin = bytes.NewReader(raw)
 	var output, stderr bytes.Buffer

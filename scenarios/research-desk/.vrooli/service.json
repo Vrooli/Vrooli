@@ -386,6 +386,22 @@
           "rationale": "750 KB measured 2026-11-15; bounded so an abnormal report writer cannot fill the data root."
         }
       },
+      "onboarding_upgrade_fixture": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_HOME/.vrooli/onboarding-build/install-trial",
+        "kind": "dir",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "The Linux upgrade rehearsal retains snapshots, the backing image and private credentials. Replay rebases a private copy against this backing image. Preserve the fixture independently of scratch cleanup.",
+        "budget": {
+          "max_bytes": "26GiB",
+          "rationale": "A 22.3 GiB allocated guest disk and 580 MiB backing image were observed on 2026-12-29. Review additional snapshots."
+        }
+      },
       "research_home": {
         "rung": "pinned",
         "kind": "dir",
@@ -396,6 +412,135 @@
         "budget": {
           "max_bytes": "120GiB",
           "rationale": "Alarm-only: 107 GiB measured 2026-11-15 before archiving; 62 GiB after 115 items (14 GiB) from closed runs and then 177 programme-four-20261108 rehearsal copies (35.7 GiB) once that run had been quiet for 24 hours. A breach means a run kept its intermediates past closure or a study outgrew the home and needs an operator decision; storage-manager never deletes research."
+        }
+      },
+      "research_archive_qualification_evening": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/evening-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Private Aquila, Agent Connect, commerce and managed browser replay binaries and their checksum manifests. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_closed_trials": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/closed-trials-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Offline qualification machine image and restoration receipts. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_device_control_fixtures": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/device-control-fixtures-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Device Control verification fixtures, binaries and coverage trees. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "4GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_onboarding_outputs": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/onboarding-outputs-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Vrooli Onboarding build outputs for historical replay. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "3GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_onboarding_planner_deps": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/onboarding-planner-deps-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Paired planner dependency trees restored together. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_onboarding_assembly": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/onboarding-assembly-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Vrooli Onboarding build assembly inputs. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_onboarding_buildcache": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/onboarding-buildcache-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Exact build cache retained for offline rehearsal. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_onboarding_toolchains": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/onboarding-toolchains-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Compiler versions and checksum-verified cross-platform release trees retained for offline rehearsal. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_qualification_historical_packaging": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/historical-packaging-20261230",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Closed desktop packaging stage and recovery receipt. Preserve the archives and their restore pointers together.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Fixed December 30 batch. Investigate growth beyond the measured archive plus rounding margin."
+        }
+      },
+      "research_archive_desktop_dependencies": {
+        "rung": "pinned",
+        "kind": "dir",
+        "path": "$USER_HOME/.vrooli/archive/research/desktop-dependencies-20261229",
+        "regenerable": false,
+        "agent_removal": "deny",
+        "rationale": "Superseded Vrooli Onboarding packages share compressed dependencies. Keep each digest until the owner retires every ARCHIVED.md restore pointer.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "A workspace shares a 33 MiB dependency archive across its copies. Review for lost sharing or new toolchains above 5 GiB."
         }
       },
       "research_archive_rehearsals": {

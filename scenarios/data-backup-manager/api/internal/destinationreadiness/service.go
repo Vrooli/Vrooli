@@ -803,12 +803,14 @@ func checkCapacity(freeBytes int64, estimate capacity.Estimate) CheckResult {
 	}
 	decision := estimate.Decide(freeBytes)
 	if !decision.Allowed {
-		return CheckResult{
-			Code:       "capacity",
-			Severity:   SeverityFail,
-			Message:    decision.Reason,
-			NextAction: "free destination space, reduce retention, or select a destination with enough headroom before enabling backup writes",
+		action := "Review the retention forecast or choose a larger destination."
+		message := decision.Reason
+		if freeBytes < estimate.AdmissionBytes {
+			gap := capacity.HumanBytes(estimate.AdmissionBytes - max(freeBytes, 0))
+			message += " (" + estimate.Basis + ")"
+			action = "Free at least " + gap + " on this destination or choose a larger one. Check first copies and repository maintenance. Changing retention alone cannot make the next write fit."
 		}
+		return CheckResult{Code: "capacity", Severity: SeverityFail, Message: message, NextAction: action}
 	}
 	if decision.Warning {
 		return CheckResult{

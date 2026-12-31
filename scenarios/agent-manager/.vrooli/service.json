@@ -68,6 +68,7 @@
       }
     },
     "version": "0.0.1",
+    "restore_first": true,
     "type": "business-application",
     "category": "ai_tools",
     "tags": [
@@ -261,6 +262,23 @@
   },
   "storage": {
     "entries": {
+      "opencode_snapshots": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_CACHE_DIR/agent-manager/opencode-archives",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Private projections of OpenCode sessions. Only the writer can retire snapshots while preserving active readers and checkpoints. The native database is separate.",
+        "budget": {
+          "max_bytes": "8GiB",
+          "rationale": "Report aggregate usage across database roots at the single-root writer limit. Keep pruning inside the owner."
+        }
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",

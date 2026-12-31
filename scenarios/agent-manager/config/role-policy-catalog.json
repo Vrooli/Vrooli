@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "metadata": {
     "catalogId": "agent-manager-coding-role-policy",
-    "updatedAt": "2026-12-18"
+    "updatedAt": "2026-12-25"
   },
   "defaultRole": "code.default",
   "roles": {
@@ -67,6 +67,84 @@
       "candidates": [
         {
           "runner": "codex",
+          "resourceRole": "code.default"
+        }
+      ]
+    },
+    "code.default.claude": {
+      "managedBrowser": false,
+      "selectedTabBrowser": false,
+      "description": "code.default on Claude Code, for a person who chose Claude Code for their own jobs.",
+      "intent": "a person's explicit choice of coding agent",
+      "orderingReason": "The person chose this agent; fail visibly instead of silently changing model or provider.",
+      "candidates": [
+        {
+          "runner": "claude-code",
+          "resourceRole": "code.default"
+        }
+      ]
+    },
+    "code.default.opencode": {
+      "managedBrowser": false,
+      "selectedTabBrowser": false,
+      "description": "code.default on OpenCode, for a person who chose OpenCode for their own jobs.",
+      "intent": "a person's explicit choice of coding agent",
+      "orderingReason": "The person chose this agent; fail visibly instead of silently changing model or provider.",
+      "candidates": [
+        {
+          "runner": "opencode",
+          "resourceRole": "code.default"
+        }
+      ]
+    },
+    "code.default.local": {
+      "managedBrowser": false,
+      "selectedTabBrowser": false,
+      "description": "A model on this computer, run by OpenCode, for a person who chose it for their own jobs. It is downloaded the first time.",
+      "intent": "a person's explicit choice of coding agent",
+      "orderingReason": "The person chose this computer; fail visibly instead of silently sending work elsewhere.",
+      "candidates": [
+        {
+          "runner": "opencode",
+          "resourceRole": "code.local"
+        }
+      ]
+    },
+    "code.default.credits": {
+      "managedBrowser": false,
+      "selectedTabBrowser": false,
+      "description": "OpenCode on Vrooli credits, from the start of the run. The person's own permission names the model, the most it may cost and when it ends.",
+      "intent": "a person's explicit choice of coding agent",
+      "orderingReason": "The person chose credits; without a valid permission the run does not start, and no other account pays.",
+      "candidates": [
+        {
+          "runner": "opencode",
+          "resourceRole": "code.default"
+        }
+      ]
+    },
+    "code.default.grok": {
+      "managedBrowser": false,
+      "selectedTabBrowser": false,
+      "description": "code.default on Grok, for a person who chose Grok for their own jobs.",
+      "intent": "a person's explicit choice of coding agent",
+      "orderingReason": "The person chose this agent; fail visibly instead of silently changing model or provider.",
+      "candidates": [
+        {
+          "runner": "grok",
+          "resourceRole": "code.default"
+        }
+      ]
+    },
+    "code.default.antigravity": {
+      "managedBrowser": false,
+      "selectedTabBrowser": false,
+      "description": "code.default on Antigravity, for a person who chose Antigravity for their own jobs.",
+      "intent": "a person's explicit choice of coding agent",
+      "orderingReason": "The person chose this agent; fail visibly instead of silently changing model or provider.",
+      "candidates": [
+        {
+          "runner": "antigravity",
           "resourceRole": "code.default"
         }
       ]

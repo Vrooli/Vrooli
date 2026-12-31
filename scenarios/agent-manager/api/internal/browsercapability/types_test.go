@@ -389,6 +389,50 @@ func TestAudioPermissionRequiresExplicitManagedControlAndCannotBeBroadened(t *te
 	}
 }
 
+func TestAgentDefaultNeedsNoConsentAndAttachedIsTheOnlyOptIn(t *testing.T) {
+	// The single declared default: the agent's own dedicated managed tab in a
+	// fresh context. It validates and needs no operator consent.
+	capability := Capability{
+		Enabled:     true,
+		Mode:        AgentDefaultMode,
+		Candidates:  []Candidate{{Harness: "claude-code", ResourceRole: ResourceRoleSession}},
+		Permissions: PermissionProfileSpec{ProfileID: AgentDefaultProfileID, ProfileMode: SessionProfileFresh, Level: ProfileAct, View: true, Control: true, AllowedOrigins: []string{"http://*", "https://*"}},
+		Budget:      Budget{SessionMinutes: 60, Actions: 1000, Bytes: 256 << 20},
+	}
+	if err := Validate(capability); err != nil {
+		t.Fatalf("agent default capability rejected: %v", err)
+	}
+	if AgentDefaultMode != ModeManaged {
+		t.Fatalf("agent default mode = %q; want managed", AgentDefaultMode)
+	}
+	if RequiresOperatorTabConsent(AgentDefaultMode) {
+		t.Fatal("the agent default must not require operator tab consent")
+	}
+	// The default is not the selected-tab opt-in: ForMode leaves it managed.
+	if projected := ForMode(&capability, ModeAttached); projected.Mode != ModeManaged || projected.Permissions.ProfileID != AgentDefaultProfileID {
+		t.Fatalf("default projected to attached without an opt-in: %+v", projected.Permissions)
+	}
+	if _, optedIn := SelectedTabOptIn(&capability); optedIn {
+		t.Fatal("the agent default must not be the selected-tab opt-in")
+	}
+	// An explicit opt-in is the only path to the attached backend.
+	opted := capability.Clone()
+	opted.SelectedTabBrowser = true
+	tab, optedIn := SelectedTabOptIn(&opted)
+	if !optedIn || tab.Mode != ModeAttached || tab.Permissions.ProfileID != SelectedTabProfileID || !RequiresOperatorTabConsent(tab.Mode) {
+		t.Fatalf("explicit selected-tab opt-in did not project to the consent-gated attached backend: %+v", tab)
+	}
+	// Consent is the opt-in exception and applies only to the operator's own tab.
+	for _, mode := range []Mode{ModeManaged, ModeInstalled, ModeRemote} {
+		if RequiresOperatorTabConsent(mode) {
+			t.Errorf("mode %q must not require operator tab consent", mode)
+		}
+	}
+	if !RequiresOperatorTabConsent(ModeAttached) {
+		t.Fatal("user-attached mode must require operator tab consent")
+	}
+}
+
 func TestProfileModeForModeIsExplicitAndStable(t *testing.T) {
 	for _, tc := range []struct {
 		mode Mode

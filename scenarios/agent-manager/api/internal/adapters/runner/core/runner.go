@@ -332,17 +332,9 @@ func (r *Runner) Execute(ctx context.Context, req runner.ExecuteRequest) (*runne
 	if _, err := r.codec.ControlArgs(req.GetConfig()); err != nil {
 		return nil, fmt.Errorf("translate runner controls: %w", err)
 	}
-	if r.codec.Type() == domain.RunnerTypeOpenCode {
-		prepareCtx := ctx
-		cancel := func() {}
-		if _, ok := ctx.Deadline(); !ok {
-			prepareCtx, cancel = context.WithTimeout(ctx, 45*time.Minute)
-		}
-		err := prepareManagedLocalOpenCode(prepareCtx, req.GetConfig(), runManagedLocalPreparation)
-		cancel()
-		if err != nil {
-			return nil, err
-		}
+	var err error
+	if req.Environment, err = r.withLocalModel(ctx, req.RunID, req.GetConfig(), req.Environment, req.EventSink); err != nil {
+		return nil, err
 	}
 
 	startTime := time.Now()
@@ -357,7 +349,7 @@ func (r *Runner) Execute(ctx context.Context, req runner.ExecuteRequest) (*runne
 	prompt := r.codec.BuildPrompt(req.Prompt, req.Attachments)
 	env := r.codec.BuildEnv(req.GetTag(), req.Environment)
 	env = withClaudeSourceRunID(env, r.codec.Type(), req.RunID)
-	args, env, err := cliutil.ResolveModelSourceEnvironment(string(r.codec.Type()), args, env)
+	args, env, err = cliutil.ResolveModelSourceEnvironment(string(r.codec.Type()), args, env)
 	if err != nil {
 		return nil, fmt.Errorf("resolve model source: %w", err)
 	}
@@ -557,6 +549,10 @@ func (r *Runner) Continue(ctx context.Context, req runner.ContinueRequest) (*run
 	if _, err := r.codec.ControlArgs(req.GetConfig()); err != nil {
 		return nil, fmt.Errorf("translate runner controls: %w", err)
 	}
+	var err error
+	if req.Environment, err = r.withLocalModel(ctx, req.RunID, req.GetConfig(), req.Environment, req.EventSink); err != nil {
+		return nil, err
+	}
 
 	startTime := time.Now()
 	state := r.codec.NewState()
@@ -587,7 +583,7 @@ func (r *Runner) Continue(ctx context.Context, req runner.ContinueRequest) (*run
 	prompt := r.codec.BuildPrompt(req.Prompt, req.Attachments)
 	env := r.codec.BuildEnv(tag, req.Environment)
 	env = withClaudeSourceRunID(env, r.codec.Type(), req.RunID)
-	args, env, err := cliutil.ResolveModelSourceEnvironment(string(r.codec.Type()), args, env)
+	args, env, err = cliutil.ResolveModelSourceEnvironment(string(r.codec.Type()), args, env)
 	if err != nil {
 		return nil, fmt.Errorf("resolve model source: %w", err)
 	}

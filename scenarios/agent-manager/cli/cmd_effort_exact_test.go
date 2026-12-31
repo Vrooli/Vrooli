@@ -331,7 +331,7 @@ func (s *exactJoinedSigner) Read(p []byte) (int, error) {
 				Key       []byte          `json:"key"`
 				Deadline  int64           `json:"deadline"`
 			}{bytes.TrimSpace(s.output.Bytes()), s.owner, s.issuer, s.key, s.deadline})
-			cmd := exec.Command("/home/matthalloran8/.nvm/versions/node/v22.23.2/bin/node", "--experimental-transform-types", "--experimental-loader", filepath.Join(filepath.Dir(helper), "loader.mjs"), helper)
+			cmd := exec.Command(filepath.Join(os.Getenv("HOME"), ".nvm/versions/node/v22.23.2/bin/node"), "--experimental-transform-types", "--experimental-loader", filepath.Join(filepath.Dir(helper), "loader.mjs"), helper)
 			cmd.Env = []string{"PATH=/usr/bin:/bin"}
 			cmd.Stdin = bytes.NewReader(config)
 			var stdout, stderr bytes.Buffer

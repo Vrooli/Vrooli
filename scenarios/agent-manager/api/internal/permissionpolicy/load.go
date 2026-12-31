@@ -64,14 +64,14 @@ func Load(path string) (*Revision, error) {
 	return Parse(data)
 }
 
-// ResolvePath returns the one repository-owned desired-permissions location.
-// Tests can override it without accessing user-owned resource configuration.
+// ResolvePath uses the policies shipped with the running release unless a
+// specific catalog was requested.
 func ResolvePath() string {
 	path, _ := os.LookupEnv("AGENT_MANAGER_PERMISSION_POLICY_CATALOG_PATH")
 	if path = strings.TrimSpace(path); path != "" {
 		return path
 	}
-	path, err := config.ScenarioSourcePath("config", "permission-policy-catalog.json")
+	path, err := config.ScenarioAssetPath("config", "permission-policy-catalog.json")
 	if err != nil {
 		// Empty is deliberately unreadable. Never fall back to a cwd-relative
 		// catalog when canonical source resolution failed.

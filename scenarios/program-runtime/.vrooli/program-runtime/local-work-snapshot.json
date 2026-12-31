@@ -204,7 +204,7 @@
     {
       "id": "live-bounded-owner-snapshot",
       "inputs": {
-        "research_root": "/home/matthalloran8/.vrooli/research",
+        "research_root": "/home/operator/.vrooli/research",
         "row_limit": 1,
         "run_statuses": [
           "running",

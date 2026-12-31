@@ -236,12 +236,11 @@ func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, p
 		return 0, fmt.Errorf("read messages: %w", err)
 	}
 	defer messageRows.Close()
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".opencode-archive-*.tmp")
+	tmp, err := agenttranscript.NewOpenCodeSnapshot(path, ".opencode-archive-*.tmp")
 	if err != nil {
 		return 0, err
 	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
+	defer tmp.Close()
 	writer := &boundedArchiveWriter{w: bufio.NewWriterSize(tmp, 64*1024), remaining: limit}
 	var currentID, currentKind string
 	var currentInfo []byte
@@ -266,18 +265,18 @@ func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, p
 	}
 	for messageRows.Next() {
 		if err := ctx.Err(); err != nil {
-			tmp.Close()
+
 			return 0, err
 		}
 		var messageID, messageKind string
 		var data, partData []byte
 		if err := messageRows.Scan(&messageID, &data, &partData, &messageKind); err != nil {
-			tmp.Close()
+
 			return 0, err
 		}
 		if currentID != messageID {
 			if err := flush(); err != nil {
-				tmp.Close()
+
 				return 0, err
 			}
 			currentKind = messageKind
@@ -285,39 +284,27 @@ func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, p
 		}
 		if len(partData) > 0 {
 			if !json.Valid(partData) {
-				tmp.Close()
+
 				return 0, fmt.Errorf("OpenCode part for message %s is not JSON", messageID)
 			}
 			parts = append(parts, append(json.RawMessage(nil), partData...))
 		}
 	}
 	if err := messageRows.Err(); err != nil {
-		tmp.Close()
+
 		return 0, err
 	}
 	if err := flush(); err != nil {
-		tmp.Close()
+
 		return 0, err
 	}
 	if err := writer.Flush(); err != nil {
-		tmp.Close()
+
 		return 0, err
 	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return 0, err
-	}
-	info, err := tmp.Stat()
-	if err != nil {
-		tmp.Close()
-		return 0, err
-	}
-	newSize := info.Size()
-	if err := tmp.Close(); err != nil {
-		return 0, err
-	}
-	if equalFiles(path, tmpPath) {
-		return newSize, nil
+	tmpPath, newSize, err := tmp.Finish()
+	if err != nil || tmpPath == "" {
+		return newSize, err
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
 		return 0, err
@@ -379,35 +366,6 @@ func (w *boundedArchiveWriter) Flush() error {
 		return flusher.Flush()
 	}
 	return nil
-}
-
-func equalFiles(first, second string) bool {
-	firstFile, err := os.Open(first)
-	if err != nil {
-		return false
-	}
-	defer firstFile.Close()
-	secondFile, err := os.Open(second)
-	if err != nil {
-		return false
-	}
-	defer secondFile.Close()
-	firstInfo, err := firstFile.Stat()
-	if err != nil {
-		return false
-	}
-	secondInfo, err := secondFile.Stat()
-	if err != nil || firstInfo.Size() != secondInfo.Size() {
-		return false
-	}
-	firstHash, secondHash := sha256.New(), sha256.New()
-	if _, err := io.Copy(firstHash, firstFile); err != nil {
-		return false
-	}
-	if _, err := io.Copy(secondHash, secondFile); err != nil {
-		return false
-	}
-	return string(firstHash.Sum(nil)) == string(secondHash.Sum(nil))
 }
 
 // projectTypedMessage converts V2 inline content into the archive dialect.

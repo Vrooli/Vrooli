@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 
@@ -26,6 +27,8 @@ func (a *App) cmdPermissionPolicy(args []string) error {
 		return a.permissionPolicyPlan(args[1:])
 	case "reconcile":
 		return a.permissionPolicyReconcile(args[1:])
+	case "apply":
+		return a.permissionPolicyApply(args[1:])
 	case "doctor":
 		return a.permissionPolicyDoctor(args[1:])
 	case "help", "-h", "--help":
@@ -168,6 +171,53 @@ func (a *App) permissionPolicyReconcile(args []string) error {
 	}
 	printPermissionPolicyReconcile(response.Result)
 	if response.Result == nil || !response.Result.Success {
+		return fmt.Errorf("permission policy reconcile did not complete globally; inspect per-resource outcomes")
+	}
+	return nil
+}
+
+// permissionPolicyApply is the whole owner-authorized projection in ONE command
+// and ONE step-up prompt: activate the declared catalog, then project it through
+// every resource. Both calls share the same API client, so the operator password
+// step-up (when the caller is not already verified) runs once for the whole
+// operation and the credential is reused for the second call. The password
+// prompt is itself the explicit human authorization the reconcile handler
+// requires; a non-interactive caller can still pass --i-was-explicitly-authorized
+// with an owner token.
+func (a *App) permissionPolicyApply(args []string) error {
+	jsonOutput, _, err := parsePermissionPolicyFlags("permission-policy apply", args, false)
+	if err != nil {
+		return err
+	}
+	reloadBody, reloaded, err := a.services.PermissionPolicy.Reload()
+	if err != nil {
+		return err
+	}
+	if reloaded == nil || !reloaded.Activated {
+		if !*jsonOutput && reloaded != nil {
+			printPermissionPolicyStatus(reloaded.Status)
+			printPermissionPolicyDiagnostic(reloaded.Diagnostic)
+		}
+		return fmt.Errorf("permission policy catalog was not activated; the previous revision remains active")
+	}
+	reconcileBody, reconciled, err := a.services.PermissionPolicy.Reconcile(&apipb.ReconcilePermissionPolicyRequest{ExplicitlyAuthorized: true})
+	if err != nil {
+		return err
+	}
+	if *jsonOutput {
+		combined, marshalErr := json.Marshal(map[string]json.RawMessage{
+			"reload":    json.RawMessage(reloadBody),
+			"reconcile": json.RawMessage(reconcileBody),
+		})
+		if marshalErr != nil {
+			return fmt.Errorf("encode combined result: %w", marshalErr)
+		}
+		cliutil.PrintJSON(combined)
+		return nil
+	}
+	printPermissionPolicyStatus(reloaded.Status)
+	printPermissionPolicyReconcile(reconciled.Result)
+	if reconciled.Result == nil || !reconciled.Result.Success {
 		return fmt.Errorf("permission policy reconcile did not complete globally; inspect per-resource outcomes")
 	}
 	return nil

@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -16,7 +15,6 @@ import (
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
 
 	"github.com/google/uuid"
-	repocontract "github.com/vrooli/repo-contract-go"
 
 	"agent-manager/internal/adapters/database"
 	"agent-manager/internal/annotationscheduler"
@@ -192,11 +190,11 @@ func serverConfigurationPaths() (string, string, error) {
 	if err != nil {
 		return "", "", fmt.Errorf("resolve canonical configuration root: %w", err)
 	}
-	scenario, err := repocontract.ResolveScenarioPath(root, "agent-manager")
+	search, err := agentconfig.ScenarioAssetPath(".vrooli", "search.json")
 	if err != nil {
 		return "", "", err
 	}
-	return root, filepath.Join(scenario, ".vrooli", "search.json"), nil
+	return root, search, nil
 }
 
 // NewServer builds the graph and routes before launching observable recovery.

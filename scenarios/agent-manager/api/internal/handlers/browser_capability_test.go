@@ -793,6 +793,30 @@ func TestBrowserTabConsentRejectsMissingIdentityAndForeignGrant(t *testing.T) {
 	}
 }
 
+func TestBrowserTabConsentRefusesTheAgentManagedDefault(t *testing.T) {
+	id := uuid.New()
+	server := browserHandlerForTest(id)
+	// The declared agent default is the agent's own managed tab, not the
+	// selected-tab opt-in, so no operator consent can be issued for it.
+	server.svc.RunService = browserRunFake{run: &domain.Run{ID: id, Status: domain.RunStatusRunning, ResolvedConfig: &domain.RunConfig{
+		RunnerType: domain.RunnerTypeClaudeCode, Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{
+			Enabled: true, GrantReceipt: browserTestGrantReceipt(id), Mode: browsercapability.AgentDefaultMode,
+			Candidates:  []browsercapability.Candidate{{Harness: "claude-code", ResourceRole: "browser.session"}},
+			Permissions: browsercapability.PermissionProfileSpec{ProfileID: browsercapability.AgentDefaultProfileID, ProfileMode: browsercapability.SessionProfileFresh, Level: browsercapability.ProfileAct, View: true, Control: true, AllowedOrigins: []string{"https://example.test"}},
+		}},
+	}}}
+	body := `{"session_id":"session-1","lease_id":"lease-1","owner_id":"run:` + id.String() + `","profile_id":"selected-tab-default","tab_id":"tab-5","url":"https://example.test/","pairing_nonce":"nonce-1","expires_at":"` + time.Now().UTC().Add(time.Minute).Format(time.RFC3339Nano) + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/tab-consent/issue", strings.NewReader(body))
+	req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	req.Header.Set(browserGrantReceiptHeader, browserTestGrantReceipt(id))
+	req = withBrowserTabConsentBroker(req)
+	response := httptest.NewRecorder()
+	server.IssueBrowserTabConsent(response, req)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("consent for the agent-managed default must be refused, got %d %s", response.Code, response.Body.String())
+	}
+}
+
 func TestResolveBrowserCallerDerivesRunPrincipalFromVerifiedIdentity(t *testing.T) {
 	id := uuid.New()
 	server := browserHandlerForTest(id)

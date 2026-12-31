@@ -505,6 +505,9 @@ const (
 // UsageEventData contains provider-independent consumption. It is emitted
 // even when pricing is unavailable or the run is free under its billing mode.
 type UsageEventData struct {
+	// Provider stream boundaries, Unix milliseconds. Zero means unobserved.
+	FirstTokenMS        int64  `json:"firstTokenMs,omitempty"`
+	StreamedMS          int64  `json:"streamedMs,omitempty"`
 	PayloadKind         string `json:"payloadKind"`
 	InputTokens         int    `json:"inputTokens"`
 	OutputTokens        int    `json:"outputTokens"`

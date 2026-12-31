@@ -94,6 +94,7 @@ type RunWorkloadAssignmentService interface {
 type ApprovalService interface {
 	ApproveRun(context.Context, ApproveRequest) (*ApproveResult, error)
 	RejectRun(context.Context, uuid.UUID, string, string) error
+	RejectRunWithExpectedPatch(context.Context, uuid.UUID, string, string, string) error
 	PartialApprove(context.Context, PartialApproveRequest) (*ApproveResult, error)
 	SyncRunFromSandbox(context.Context, SandboxSyncRequest) (*domain.Run, error)
 }
