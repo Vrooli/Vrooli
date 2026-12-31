@@ -97,7 +97,7 @@ func TestStrictCapabilitiesAreLeastPrivilege(t *testing.T) {
 		{"agent", capabilitySecretReveal, true},
 		{"agent", capabilityMemberManage, false},
 		{"machine", capabilityMetadataRead, true},
-		{"machine", capabilityAuditRead, false},
+		{"machine", capabilityAuditRead, true},
 		{"unknown", capabilityMetadataRead, false},
 	}
 	for _, tc := range cases {
@@ -116,10 +116,16 @@ func TestStrictCapabilitiesAreLeastPrivilege(t *testing.T) {
 // [REQ:SEC-AUTH-001]
 func TestOpenPolicyGrantsEverythingAndVerifiesNothing(t *testing.T) {
 	policy := AuthorizationPolicy{mode: PolicyModeOpen}
-	for _, capability := range []workspaceCapability{capabilitySecretReveal, capabilityMemberManage, capabilityVaultManage, capabilityGrantManage} {
-		if !policy.capabilityAllowed("agent", capability) {
-			t.Errorf("open mode denied %q to an agent", capability)
+	// Open mode grants every capability to a person (the disabled broader-auth
+	// path). An agent keeps its trust-first default in every mode, so it does not
+	// depend on the open test mode; it never administers workspace membership.
+	for _, capability := range []workspaceCapability{capabilitySecretReveal, capabilityVaultManage, capabilityGrantManage, capabilityAuditRead, capabilityItemWrite} {
+		if !policy.capabilityAllowed("member", capability) || !policy.capabilityAllowed("agent", capability) {
+			t.Errorf("open mode denied %q", capability)
 		}
+	}
+	if policy.capabilityAllowed("agent", capabilityMemberManage) {
+		t.Error("an agent must never administer workspace membership, in any mode")
 	}
 	if !policy.approverAllowed("agent") || !policy.selfApprovalAllowed() {
 		t.Fatal("open mode must let any caller approve, including their own request")
@@ -130,6 +136,32 @@ func TestOpenPolicyGrantsEverythingAndVerifiesNothing(t *testing.T) {
 	}
 	if fallback := policy.OpenPrincipal("", ""); fallback.PrincipalID != defaultOpenPrincipal {
 		t.Fatalf("open principal without an actor = %+v, want the local owner", fallback)
+	}
+}
+
+// The agent is a trusted principal by default; withholding a specific secret is
+// an explicit opt-in, and the registry is empty until an owner names one.
+func TestAgentTrustIsDefaultAndProtectionIsOptIn(t *testing.T) {
+	policy := AuthorizationPolicy{mode: PolicyModeStrict}
+	for _, capability := range []workspaceCapability{capabilityMetadataRead, capabilityItemWrite, capabilitySecretReveal, capabilityGrantManage, capabilityVaultManage} {
+		if !policy.capabilityAllowed("agent", capability) {
+			t.Errorf("trusted agent denied %q by default", capability)
+		}
+	}
+	if policy.capabilityAllowed("agent", capabilityMemberManage) {
+		t.Error("workspace membership stays a human administration action")
+	}
+
+	if SecretProtected("vault-a/item-1") {
+		t.Fatal("protection is opt-in and empty by default")
+	}
+	release := ProtectSecret("vault-a/item-1")
+	if !SecretProtected("vault-a/item-1") || SecretProtected("vault-a/item-2") {
+		t.Fatal("only the named secret is protected")
+	}
+	release()
+	if SecretProtected("vault-a/item-1") {
+		t.Fatal("releasing the exception reopens the named secret")
 	}
 }
 

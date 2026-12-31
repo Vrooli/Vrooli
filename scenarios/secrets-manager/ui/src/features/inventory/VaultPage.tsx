@@ -9,6 +9,7 @@ import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { listAccessRequests, type VaultItem } from "../../lib/passwordManagerApi";
 import { itemLabels } from "./itemLabels";
 import { ItemDetail } from "./ItemDetail";
+import { ProjectKeyInventory } from "./ProjectKeyInventory";
 
 export function VaultPage({
   revision,
@@ -91,6 +92,7 @@ export function VaultPage({
         </>
       ) : (
         <>
+          <ProjectKeyInventory />
           <div className="panel-heading">
             <h1>Passwords</h1>
             <RclButton data-testid="vault-new-item" className="button-primary" onClick={onCreate}>
@@ -120,7 +122,9 @@ export function VaultPage({
             </SelectControl>
           </div>
           <div data-testid="password-count">
-            {visible.length} of {items.length} doors
+            {query.trim() || filter !== "all"
+              ? `${visible.length} of ${items.length} doors`
+              : `Your logins (${items.length})`}
           </div>
           {!visible.length ? (
             <div className="empty-state" data-testid="password-empty">

@@ -42,16 +42,35 @@ var supportedVaultItemTypes = map[string]bool{
 	"bank": true, "main_email": true, "passkey": true,
 }
 
-// The dial on every login. Everything starts at only_me, so an agent is told no
-// such login exists until the owner shares it.
+// The dial on every login. Items start agent-permissive: an agent may use the
+// vault in general, and the owner opts a *specific* login out of agent access by
+// choosing Only you. Owner-only record types and logins that act for you always
+// start protected.
 const (
 	itemWhoOnlyMe     = "only_me"
 	itemWhoSomeAgents = "some_agents"
 	itemWhoEveryAgent = "every_agent"
 )
 
-// normalizeItemWho resolves a requested dial to one of the three settings. An
-// empty request means the safe default.
+// defaultItemWho is the dial a new item starts at. The default posture is
+// agent-permissive with opt-in protection: any agent may use an ordinary item,
+// and the owner protects one by setting Only you. Owner-only record types and
+// logins that can act for the owner start protected and cannot be shared with
+// every agent.
+func defaultItemWho(itemType string, actsForYou bool) string {
+	switch itemType {
+	case "card", "bank", "main_email", "passkey":
+		return itemWhoOnlyMe
+	}
+	if actsForYou {
+		return itemWhoOnlyMe
+	}
+	return itemWhoEveryAgent
+}
+
+// normalizeItemWho resolves an explicit dial request to one of the three
+// settings. An empty request resolves to the protected default here; creation
+// paths that want the agent-permissive default call defaultItemWho first.
 func normalizeItemWho(who string) (string, error) {
 	switch strings.TrimSpace(who) {
 	case "", itemWhoOnlyMe:

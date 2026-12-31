@@ -11,7 +11,8 @@ import (
 	"secrets-manager-api/internal/testutil/mocks"
 )
 
-// The dial on every login: Only you (the default), Some agents, Every agent.
+// The dial on every login: Every agent (the default), Some agents, Only you
+// (opt-in protection).
 
 func newLogin(t *testing.T, manager *PasswordManager, name string, input createItemInput) VaultItem {
 	t.Helper()
@@ -27,22 +28,30 @@ func newLogin(t *testing.T, manager *PasswordManager, name string, input createI
 }
 
 // [REQ:SEC-WHO-001]
-func TestLoginsStartAtOnlyYou(t *testing.T) {
+func TestLoginsStartAgentPermissive(t *testing.T) {
 	manager := newPasswordManager(nil)
-	if item := newLogin(t, manager, "Bank", createItemInput{}); item.Who != itemWhoOnlyMe {
-		t.Fatalf("new login who = %q, want %q", item.Who, itemWhoOnlyMe)
+	// The default posture is agent-permissive: any agent may use a new login.
+	if item := newLogin(t, manager, "Bank", createItemInput{}); item.Who != itemWhoEveryAgent {
+		t.Fatalf("new login who = %q, want %q", item.Who, itemWhoEveryAgent)
+	}
+	// Protection is an opt-in exception chosen at creation.
+	protected, err := manager.createItem(context.Background(), "local", "personal", "owner-a", "", createItemInput{
+		Type: "login", Name: "Protected", Who: itemWhoOnlyMe, Fields: map[string]string{"password": "x"},
+	})
+	if err != nil || protected.Who != itemWhoOnlyMe {
+		t.Fatalf("protected login who = %q, %v, want %q", protected.Who, err, itemWhoOnlyMe)
 	}
 }
 
 // [REQ:SEC-WHO-001]
-func TestAgentCannotAskForAnOnlyYouLogin(t *testing.T) {
+func TestAgentCannotAskForAProtectedLogin(t *testing.T) {
 	manager := newPasswordManager(nil)
 	ctx := context.Background()
-	item := newLogin(t, manager, "Mail", createItemInput{})
+	item := newLogin(t, manager, "Mail", createItemInput{Who: itemWhoOnlyMe})
 
-	// Told no such login exists, the same way a missing login is reported.
+	// A protected (Only you) login is refused the same way a missing login is.
 	if _, err := manager.createAccessRequest(ctx, "local", "agent-echo", createAccessRequestInput{ItemID: item.ID, Operation: "use"}); !errors.Is(err, errAccessDenied) {
-		t.Fatalf("ask for an Only-you login error = %v, want access denied", err)
+		t.Fatalf("ask for a protected login error = %v, want access denied", err)
 	}
 	// Once shared, the same ask is allowed.
 	if _, err := manager.setItemWho(ctx, "local", "personal", "owner-a", item.ID, itemWhoSomeAgents); err != nil {
@@ -61,7 +70,7 @@ func TestOpenModeAsksForAnOnlyYouLogin(t *testing.T) {
 	withPolicyMode(t, store)
 	manager := newPasswordManager(nil)
 	ctx := context.Background()
-	item := newLogin(t, manager, "Mail", createItemInput{})
+	item := newLogin(t, manager, "Mail", createItemInput{Who: itemWhoOnlyMe})
 
 	// Open mode unlocks everything for any agent, so even an Only-you login can
 	// be asked for. This is never the default and is recorded.
@@ -121,5 +130,30 @@ func TestSetItemWhoRejectsAMisspelling(t *testing.T) {
 	item := newLogin(t, manager, "Mail", createItemInput{})
 	if _, err := manager.setItemWho(context.Background(), "local", "personal", "owner-a", item.ID, "everyone"); err == nil {
 		t.Fatal("a misspelled dial must be refused, not silently treated as Only you")
+	}
+}
+
+// [REQ:SEC-WHO-001]
+// The topology: the default is agent-permissive, protection is opt-in, and the
+// records that can never be shared with agents still start protected.
+func TestDefaultItemWhoTopology(t *testing.T) {
+	cases := []struct {
+		itemType   string
+		actsForYou bool
+		want       string
+	}{
+		{"login", false, itemWhoEveryAgent},
+		{"api_credential", false, itemWhoEveryAgent},
+		{"secure_note", false, itemWhoEveryAgent},
+		{"login", true, itemWhoOnlyMe},
+		{"card", true, itemWhoOnlyMe},
+		{"bank", true, itemWhoOnlyMe},
+		{"main_email", false, itemWhoOnlyMe},
+		{"passkey", false, itemWhoOnlyMe},
+	}
+	for _, c := range cases {
+		if got := defaultItemWho(c.itemType, c.actsForYou); got != c.want {
+			t.Errorf("defaultItemWho(%q, %v) = %q, want %q", c.itemType, c.actsForYou, got, c.want)
+		}
 	}
 }

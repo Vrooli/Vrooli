@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AccessRequest, Agent, Grant, VaultItem } from "../../lib/passwordManagerApi";
-import { buildPicture, buildStarPicture, doorShape, filterDoors, planetKind } from "./picture";
+import type { AccessRequest, Agent, Grant, ProjectCredential, VaultItem } from "../../lib/passwordManagerApi";
+import { buildPicture, buildStarPicture, doorShape, filterDoors, planetKind, starDoors } from "./picture";
 
 function item(overrides: Partial<VaultItem>): VaultItem {
   return {
@@ -218,6 +218,61 @@ describe("buildPicture", () => {
     expect(model.star.doors.map((door) => door.name)).toEqual(["GitHub", "Visa", "Shared key"]);
     expect(model.train.map((key) => key.name)).toEqual(["Shared key"]);
     expect(model.planets).toEqual([]);
+  });
+});
+
+// The world must reflect the full credential set: with an empty personal vault
+// the star still holds the project credentials, and they are kept apart from
+// "your logins" rather than merged into them.
+describe("the project credentials on the star", () => {
+  const CREDENTIALS: ProjectCredential[] = [
+    {
+      identity: "vrooli/beta",
+      field: "api-key",
+      label: "Beta key",
+      required: false,
+      configured: false,
+      state: "missing",
+      attention: "rotation-advised",
+    },
+    {
+      identity: "vrooli/alpha",
+      field: "api-key",
+      label: "Alpha key",
+      required: true,
+      configured: true,
+      state: "configured",
+    },
+  ];
+
+  it("puts the declared project credentials on the star, values first", () => {
+    const model = buildPicture({
+      items: [],
+      grants: [],
+      requests: [],
+      planets: [],
+      itemNames: new Map(),
+      credentials: CREDENTIALS,
+    });
+    expect(model.star.doors).toEqual([]);
+    expect(model.star.credentials?.map((door) => door.name)).toEqual(["Alpha key", "Beta key"]);
+    expect(model.star.credentials?.every((door) => door.from === "credential")).toBe(true);
+    expect(model.star.credentials?.find((door) => door.name === "Beta key")?.attention).toBe(
+      "rotation-advised",
+    );
+    expect(model.star.credentials?.find((door) => door.name === "Alpha key")?.configured).toBe(true);
+  });
+
+  it("counts your logins and the project credentials together on the star", () => {
+    const model = buildStarPicture(ITEMS, CREDENTIALS);
+    expect(model.star.doors).toHaveLength(3);
+    expect(starDoors(model).map((door) => door.name)).toEqual([
+      "GitHub",
+      "Visa",
+      "Shared key",
+      "Alpha key",
+      "Beta key",
+    ]);
   });
 });
 

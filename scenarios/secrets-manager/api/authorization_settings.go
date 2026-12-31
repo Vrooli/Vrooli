@@ -20,16 +20,23 @@ type authorizationSettingsView struct {
 	// screen can present it as anything softer than it is.
 	OpenModeAvailable bool     `json:"open_mode_available"`
 	Modes             []string `json:"modes"`
+	// AgentTrustedByDefault states the first-class agent default: a verified
+	// agent is trusted in every mode, independent of open. ProtectedSecrets
+	// names the specific items that stay withheld (IDs only, never values).
+	AgentTrustedByDefault bool     `json:"agent_trusted_by_default"`
+	ProtectedSecrets      []string `json:"protected_secrets,omitempty"`
 }
 
 func currentAuthorizationSettingsView() authorizationSettingsView {
 	policy := authorizationPolicy.Current()
 	return authorizationSettingsView{
-		Mode:              policy.Mode(),
-		Source:            authorizationPolicy.Source(),
-		SettingsPath:      authorizationPolicy.Path(),
-		OpenModeAvailable: true,
-		Modes:             []string{string(PolicyModeStrict), string(PolicyModeOpen)},
+		Mode:                  policy.Mode(),
+		Source:                authorizationPolicy.Source(),
+		SettingsPath:          authorizationPolicy.Path(),
+		OpenModeAvailable:     true,
+		Modes:                 []string{string(PolicyModeStrict), string(PolicyModeOpen)},
+		AgentTrustedByDefault: true,
+		ProtectedSecrets:      ProtectedSecrets(),
 	}
 }
 

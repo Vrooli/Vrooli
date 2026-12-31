@@ -2,6 +2,7 @@ import { arrangeLabels } from "./labels";
 import { motion } from "./motion";
 import * as T from "three";
 import type { PictureModel, PictureDoor } from "./picture";
+import { starDoors } from "./picture";
 import { wilderness, type World } from "./worlds";
 
 // The orthographic camera and the HTML buttons share a 100 × 100 plane.
@@ -91,7 +92,7 @@ export function renderWorlds(
     orange = "#ff813b";
   const palette = ["#c36250", "#375180", "#267970", "#9f67a3", "#2a9cca", "#445565"];
   const winter = [11, 0, 1].includes(new Date().getMonth());
-  function door(p: T.Object3D, shape: PictureDoor["shape"], color: string, ring = false, inside = false) {
+  function door(p: T.Object3D, shape: PictureDoor["shape"], color: string, ring = false, inside = false, attention = false) {
     if (shape === "wide") p.scale.multiply(new T.Vector3(1.4, 0.65, 1));
     for (const edge of [true, false]) {
       const c = edge ? ivory : inside ? "#ffdf55" : color,
@@ -108,6 +109,9 @@ export function renderWorlds(
     add(p, "box", ivory, 0, 0.02, 0.2, 1.15, 0.08, 0.42);
     if (shape === "folded") add(p, "box", ivory, 0.31, 0.88, 0.19, 0.22, 0.22, 0.04);
     if (ring) add(p, "bead", "#ef4422", 0.55, 0.59, 0.16, 0.18);
+    // An informational status flag, marked on the door itself. It is a display
+    // cue only: nothing here rotates, purges or deletes the credential.
+    if (attention) add(p, "bead", "#f2c14e", -0.55, 0.59, 0.16, 0.19);
   }
   // Landmarks grow with completed work. They never change permissions.
   function landmark(p: T.Object3D, index: number, working: boolean) {
@@ -156,7 +160,7 @@ export function renderWorlds(
   front.scale.setScalar(0.44);
   door(front, "arched", "#116774");
   if (winter) add(front, "ring", pine, 0, 0.7, 0.22, 0.26);
-  const doors = model.star.doors.slice(0, 240);
+  const doors = starDoors(model).slice(0, 240);
   const rows = Math.max(1, Math.ceil(Math.sqrt(doors.length / 3)));
   let i = 0;
   for (let row = 0; row < rows; row++) {
@@ -167,7 +171,7 @@ export function renderWorlds(
       const p = part(sun, 0, 0, 0, -lat, (j * 2 * Math.PI) / count + row * 0.27);
       const hinge = part(p, 0, 0, 0.99);
       hinge.scale.setScalar(size);
-      door(hinge, doors[i]?.shape ?? "arched", palette[i % palette.length] ?? pine);
+      door(hinge, doors[i]?.shape ?? "arched", palette[i % palette.length] ?? pine, false, false, Boolean(doors[i]?.attention));
       i++;
     }
   }

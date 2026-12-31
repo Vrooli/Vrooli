@@ -120,7 +120,7 @@ export function whereTheAgentIs(agent: AgentView): string {
 
 // The rules, in plain words, as the design's Rules view.
 export const agentRules: string[] = [
-  "In strict mode, everything starts at Only you. An agent asking for a login you have not shared is told no such login exists.",
+  "In strict mode, a new login is agent-permissive: an agent may use it unless you protect it by choosing Only you. An agent asking for a protected login is told no such login exists.",
   "An agent is a planet: the same tool on the same project is the same agent every day, so what you allow lasts beyond one run.",
   "A login that can act for you — one that can send, publish, delete or buy, or is a main email, bank or card — is restricted in strict mode.",
   "A yes applies to the places and time you chose.",

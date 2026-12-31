@@ -55,6 +55,7 @@ vi.mock("./lib/passwordManagerApi", () => ({
   hasPersonalSession: () => false,
   registerPasswordPrompt: vi.fn(),
   getSharedItems: async () => [{id:"shared",name:"Team calendar",type:"login",who:"every_agent"}],
+  getSharedCredentialInventory: async () => ({ credentials: [] }),
   listVaultItems: api.items,
   listAccessRequests: api.accessRequests,
   listVaultItemHistory: api.history,

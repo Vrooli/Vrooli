@@ -238,7 +238,7 @@ func (p *PasswordManager) applyNativeSaveAction(r *http.Request, actor string, i
 		return err
 	}
 	item, err := p.metadata(ctx, ws, "personal", in.Item)
-	if err != nil || item.Revision != in.Revision || item.Who != itemWhoOnlyMe || !nativeItemMatches(item, in.Origin) {
+	if err != nil || item.Revision != in.Revision || !nativeItemMatches(item, in.Origin) {
 		return errAccessDenied
 	}
 	switch in.Action {

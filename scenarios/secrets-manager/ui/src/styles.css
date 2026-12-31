@@ -1045,6 +1045,26 @@ body {
 .plain-picture .picture-dot.star {
   color: #eb6137;
 }
+/* An informational status flag. Amber, never red: it asks for a look, and
+   nothing in the app rotates, purges or deletes a credential because of it. */
+.pm-app .attention-note {
+  color: #8a5a00;
+  background: #fff4d6;
+  border: 1px solid #e8c26a;
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin: 6px 0;
+}
+.plain-picture .picture-group {
+  margin: 10px 0 4px;
+  font-size: 0.95rem;
+}
+.pm-app .status-chip.attention,
+.pm-app .door .status-chip.attention {
+  color: #8a5a00;
+  background: #fff4d6;
+  border: 1px solid #e8c26a;
+}
 .pm-app .picture-asking {
   color: #943019;
 }

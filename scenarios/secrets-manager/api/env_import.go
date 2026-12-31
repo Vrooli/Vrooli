@@ -114,7 +114,7 @@ func (h *passwordManagerHandlers) commitEnvironment(r *http.Request, entries []e
 	for i, entry := range entries {
 		// An interrupted batch can be retried without duplicating entries.
 		key := "env/" + h.manager.passwordFingerprint(vault+"\x00"+entry.Name+"\x00"+entry.value)
-		item, err := h.manager.createItem(r.Context(), workspace, vault, actor, key, createItemInput{Type: "api_credential", Name: entry.Name, Fields: map[string]string{"token": entry.value}})
+		item, err := h.manager.createItem(r.Context(), workspace, vault, actor, key, createItemInput{Type: "api_credential", Name: entry.Name, Who: itemWhoOnlyMe, Fields: map[string]string{"token": entry.value}})
 		if err != nil {
 			return err
 		}

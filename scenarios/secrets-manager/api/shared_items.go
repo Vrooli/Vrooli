@@ -32,7 +32,20 @@ func (h *passwordManagerHandlers) sharedItems(w http.ResponseWriter, r *http.Req
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "shared_items_unavailable"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	// The inventory carries identity, field, label, requirement, configured
+	// flag, provider and consumers. In open testing mode each configured row
+	// also carries its credential value so the operator can see and manage
+	// everything; in strict mode the value is left empty. The list is identical
+	// on every origin — direct or tunnel — so there is no origin-specific logic.
+	// When the host authority is unavailable the list stays empty rather than
+	// failing the whole discovery response.
+	credentials := make([]projectCredential, 0)
+	if h.hostCredentials != nil {
+		if rows, credErr := h.hostCredentials(r.Context()); credErr == nil {
+			credentials = rows
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "credentials": credentials})
 }
 
 // Discovery uses only the personal vault. Caller-supplied workspace, actor,

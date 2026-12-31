@@ -1,6 +1,7 @@
 import { askPlaces } from "../asking/askWords";
-import type { AccessRequest, Agent, Grant, VaultItem } from "../../lib/passwordManagerApi";
+import type { AccessRequest, Agent, Grant, ProjectCredential, VaultItem } from "../../lib/passwordManagerApi";
 import { activeGrants, groupAgents, whereTheAgentIs } from "../agents/agents";
+import { credentialConfigured } from "../../lib/credentialStatus";
 
 // The design's picture, as data. The plain picture "shows the same facts as
 // cards"; the 3D scene draws this same model. Nothing here reads the DOM or
@@ -33,7 +34,23 @@ export function doorShape(type: string): DoorShape {
   }
 }
 
-export type PictureDoor = { id?: string; inside?: boolean; name: string; shape: DoorShape; rings: boolean };
+export type PictureDoor = {
+  id?: string;
+  inside?: boolean;
+  name: string;
+  shape: DoorShape;
+  rings: boolean;
+  // Where the door comes from. A door with no `from` is one of your own logins
+  // in the personal vault; `from: "credential"` is a project credential
+  // declared by the host authority. The picture keeps the two apart so the
+  // star never presents a project key as one of your personal logins.
+  from?: "credential";
+  // Set on a project credential: whether the authority holds a value for it.
+  configured?: boolean;
+  // The informational status flag carried by the declaration, shown as a chip.
+  // It never causes any rotation, purge or delete.
+  attention?: string;
+};
 export type PicturePlanet = {
   helpers?: string[];
   finishedJobs?: number;
@@ -58,8 +75,11 @@ export function planetKind(status: string): PlanetKind {
 }
 
 export type PictureModel = {
-  // The star: your own logins and keys.
-  star: { doors: PictureDoor[] };
+  // The star: your own logins and keys, and the project credentials declared by
+  // the host authority. Both are yours, so both are on the star; the picture
+  // still shows them as separate groups so "your logins" and "project
+  // credentials" are never confused.
+  star: { doors: PictureDoor[]; credentials?: PictureDoor[] };
   // The train: keys every agent may use.
   train: PictureDoor[];
   apps?: { name: string; place: string }[];
@@ -69,21 +89,49 @@ export type PictureModel = {
   asking: PictureAsk[];
 };
 
+// starDoors is every door on the star, in the order the world draws them:
+// your own logins first, then the project credentials. Every star count uses
+// this so a surface can never report "0" while project credentials exist.
+export function starDoors(model: PictureModel): PictureDoor[] {
+  return [...model.star.doors, ...(model.star.credentials ?? [])];
+}
+
+// A project credential as the picture draws it: a square key on the star, with
+// the informational status flag it carries.
+export function credentialDoor(row: ProjectCredential): PictureDoor {
+  return {
+    name: row.label || `${row.identity} · ${row.field}`,
+    shape: "square",
+    rings: false,
+    from: "credential",
+    configured: credentialConfigured(row),
+    ...(row.attention ? { attention: row.attention } : {}),
+  };
+}
+
 // buildPicture turns the real logins, grants, asks and planets into the picture.
 // It never invents an agent, a door or an ask; with nothing shared, the star
-// still holds your own doors and the sky is empty.
+// still holds your own doors and the sky is empty. Project credentials declared
+// by the host authority are drawn as their own group on the star, so the world
+// reflects the full credential set even when the personal vault is empty.
 export function buildPicture(input: {
   items: VaultItem[];
   grants: Grant[];
   requests: AccessRequest[];
   planets: Agent[];
   itemNames: Map<string, string>;
+  credentials?: ProjectCredential[];
 }): PictureModel {
   const live = input.items.filter((item) => !item.trashed);
 
   const star: PictureDoor[] = [...live]
     .sort((a, b) => (b.use_count ?? 0) - (a.use_count ?? 0))
     .map((item) => ({ id: item.id, name: item.name, shape: doorShape(item.type), rings: false }));
+  // Project credentials have values first, then the ones the authority has not
+  // been given a value for, so the list leads with what is actually usable.
+  const credentials: PictureDoor[] = [...(input.credentials ?? [])]
+    .sort((a, b) => Number(credentialConfigured(b)) - Number(credentialConfigured(a)))
+    .map(credentialDoor);
   const train: PictureDoor[] = live
     .filter((item) => item.who === "every_agent")
     .map((item) => ({ id: item.id, name: item.name, shape: doorShape(item.type), rings: false }));
@@ -158,14 +206,16 @@ export function buildPicture(input: {
         ),
     }));
 
-  return { star: { doors: star }, train, planets, asking, apps };
+  return { star: { doors: star, credentials }, train, planets, asking, apps };
 }
 
-// The star alone — your own logins and the keys every agent may use — for the
-// Passwords page, where the design shows "the star". No grants are needed: the
-// star is drawn from your items, so this asks nothing of the authority.
-export function buildStarPicture(items: VaultItem[]): PictureModel {
-  return buildPicture({ items, grants: [], requests: [], planets: [], itemNames: new Map() });
+// The star alone — your own logins, the project credentials, and the keys every
+// agent may use — for the Passwords page, where the design shows "the star". No
+// grants are needed: the star is drawn from your items and the declared
+// project credentials, so this asks nothing of the authority beyond the public
+// inventory every surface already reads.
+export function buildStarPicture(items: VaultItem[], credentials: ProjectCredential[] = []): PictureModel {
+  return buildPicture({ items, credentials, grants: [], requests: [], planets: [], itemNames: new Map() });
 }
 
 // "Doors that don't match the search fold away": keep the doors whose name holds

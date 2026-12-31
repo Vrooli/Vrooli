@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -105,21 +106,90 @@ var roleCapabilities = map[string]map[workspaceCapability]bool{
 	},
 }
 
-// agentCapabilities is the capability table for agent and machine principals.
-// Agents read metadata and reveal values through a granted use; they never
-// administer the workspace.
+// agentCapabilities is the trust-first default for agent and machine
+// principals: a verified local agent reads metadata and reveals values, writes
+// items, self-serves grants, reads audit, and manages its vault by default.
+// Only workspace membership administration stays a human decision. This is the
+// one declared agent authority; it no longer depends on the open test mode.
 var agentCapabilities = map[workspaceCapability]bool{
-	capabilityMetadataRead: true, capabilitySecretReveal: true,
+	capabilityMetadataRead: true, capabilityItemWrite: true, capabilitySecretReveal: true,
+	capabilityGrantManage: true, capabilityAuditRead: true, capabilityVaultManage: true,
+}
+
+// ProtectedSecretEnvironment names the comma-separated secret item IDs that stay
+// protected from an agent even though an agent is otherwise trusted by default.
+// It is empty by default: protection is an explicit opt-in on a specific
+// resource, never a default gate. Item IDs are matched exactly.
+const ProtectedSecretEnvironment = "SECRETS_MANAGER_AGENT_PROTECTED_SECRETS"
+
+// protectedSecrets is the one declared opt-in exception registry for the
+// trust-first agent default. An owner names specific secrets here; everything
+// else stays open to a trusted agent. Do not add a second exception list.
+var protectedSecrets sync.Map // secret item ID -> struct{}
+
+// ProtectSecret names specific secret item IDs that stay refused to an agent.
+// Calling it with no IDs (the default) leaves the whole vault open to agents.
+// The returned function removes the named entries again.
+func ProtectSecret(ids ...string) func() {
+	added := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if trimmed := strings.TrimSpace(id); trimmed != "" {
+			protectedSecrets.Store(trimmed, struct{}{})
+			added = append(added, trimmed)
+		}
+	}
+	return func() {
+		for _, id := range added {
+			protectedSecrets.Delete(id)
+		}
+	}
+}
+
+// SecretProtected reports whether an owner opted a secret item ID out of the
+// agent default.
+func SecretProtected(id string) bool {
+	if strings.TrimSpace(id) == "" {
+		return false
+	}
+	_, ok := protectedSecrets.Load(strings.TrimSpace(id))
+	return ok
+}
+
+// ProtectedSecrets lists the declared opt-in exceptions, sorted, so an operator
+// or agent can query which specific secrets stay withheld from the default.
+func ProtectedSecrets() []string {
+	ids := make([]string, 0, 8)
+	protectedSecrets.Range(func(key, _ any) bool {
+		if id, ok := key.(string); ok {
+			ids = append(ids, id)
+		}
+		return true
+	})
+	sort.Strings(ids)
+	return ids
+}
+
+// seedProtectedSecrets loads the declared opt-in exceptions from configuration.
+func seedProtectedSecrets(raw string) {
+	for _, id := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(id); trimmed != "" {
+			protectedSecrets.Store(trimmed, struct{}{})
+		}
+	}
 }
 
 // capabilityAllowed reports whether a role may exercise a capability under the
-// current mode. Open mode grants every capability to every principal.
+// current mode. A verified agent or machine is a trusted principal by default
+// under every mode, so its authority no longer rides on the open test mode;
+// role tables for people stay least-privilege in strict mode, and open mode
+// still treats an anonymous local caller as the owner (the disabled broader
+// auth path).
 func (p AuthorizationPolicy) capabilityAllowed(role string, capability workspaceCapability) bool {
-	if p.Open() {
-		return true
-	}
 	if role == "agent" || role == "machine" {
 		return agentCapabilities[capability]
+	}
+	if p.Open() {
+		return true
 	}
 	return roleCapabilities[role][capability]
 }
@@ -186,6 +256,7 @@ func newPolicyStore(reader envx.Reader) *PolicyStore {
 		}
 	}
 	store.path = resolveAuthorizationSettingsPath(reader)
+	seedProtectedSecrets(reader.Getenv(ProtectedSecretEnvironment))
 	store.baseline, store.baselineSource = store.policy, store.source
 	store.reloadFromDisk()
 	return store

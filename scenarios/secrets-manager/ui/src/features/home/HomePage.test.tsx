@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   deny: vi.fn(),
   grants: vi.fn(),
   agents: vi.fn(),
+  projectKeys: vi.fn(),
 }));
 vi.mock("../../lib/passwordManagerApi", () => ({
   getAccessSummary: api.summary,
@@ -23,6 +24,7 @@ vi.mock("../../lib/passwordManagerApi", () => ({
   denyAccessRequest: api.deny,
   listGrants: api.grants,
   listAgents: api.agents,
+  getSharedCredentialInventory: api.projectKeys,
 }));
 
 function item(overrides: Partial<VaultItem> = {}): VaultItem {
@@ -64,6 +66,7 @@ afterEach(() => {
 beforeEach(() => {
   api.grants.mockResolvedValue({ grants: [] });
   api.agents.mockResolvedValue({ agents: [] });
+  api.projectKeys.mockResolvedValue({ credentials: [] });
 });
 
 describe("the home page", () => {
@@ -84,6 +87,23 @@ describe("the home page", () => {
     renderWithProviders(<HomePage items={[]} unlocked onOpenPage={() => undefined} />);
     expect(await screen.findByTestId("home-headline")).toHaveTextContent("No one needs you right now");
     expect(screen.getByTestId("home-quiet")).toBeInTheDocument();
+  });
+
+  // The host credential authority is the project's credentials; an empty
+  // personal vault must not make the app read as "0 credentials".
+  it("shows how many project keys are configured", async () => {
+    api.summary.mockResolvedValue({ pending_asks: 0, active_grants: 0, open_sessions: 0 });
+    api.requests.mockResolvedValue({ requests: [] });
+    api.projectKeys.mockResolvedValue({
+      credentials: [
+        { identity: "a", field: "k", label: "A", required: false, configured: true, state: "configured" },
+        { identity: "b", field: "k", label: "B", required: false, configured: false, state: "missing" },
+      ],
+    });
+    renderWithProviders(<HomePage items={[]} unlocked onOpenPage={() => undefined} />);
+    expect(await screen.findByTestId("home-project-keys")).toHaveTextContent(
+      "Your project credentials (1)",
+    );
   });
 
   // [REQ:SEC-HOME-001]

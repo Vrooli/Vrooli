@@ -4,12 +4,7 @@ import {
   listProjectCredentials,
   type ProjectCredential,
 } from "./lib/passwordManagerApi";
-
-const stateLabel = {
-  configured: "Configured",
-  missing: "Not set",
-  unavailable: "Couldn’t check",
-};
+import { credentialAttention, credentialConfigured, credentialNeedsAttention, credentialStateLabel } from "./lib/credentialStatus";
 
 export function ProjectCredentials() {
   const [rows, setRows] = useState<ProjectCredential[]>();
@@ -32,10 +27,11 @@ export function ProjectCredentials() {
 
   return (
     <section aria-label="Project keys" className="panel">
-      <h3>Project keys</h3>
+      <h3>Project credentials</h3>
       <p>
-        Check the keys declared by this Vrooli project. Values stay in the key
-        store on this computer.
+        The credentials declared by this Vrooli project, held by this computer.
+        Your own logins live in your personal vault; these are the project’s
+        keys. Values stay in the key store on this computer.
       </p>
       <Button
         className="button button-quiet"
@@ -58,8 +54,8 @@ export function ProjectCredentials() {
         <div aria-live="polite">
           <p>
             {rows.length === 0
-              ? "This project declares no keys."
-              : `${rows.filter((row) => row.state === "configured").length} of ${rows.length} configured`}
+              ? "This project declares no credentials."
+              : `Your project credentials (${rows.filter(credentialConfigured).length})`}
           </p>
           {rows.map((row) => (
             <div
@@ -75,8 +71,19 @@ export function ProjectCredentials() {
                 {!!row.consumers?.length && (
                   <p>Declared for {row.consumers.join(", ")}</p>
                 )}
+                {row.provider && <p className="muted">{row.provider}</p>}
+                {credentialNeedsAttention(row) && (
+                  <p className="attention-note" data-testid="project-credential-attention">
+                    Needs attention · {credentialAttention(row)} · nothing is changed automatically
+                  </p>
+                )}
+                {row.value !== undefined && (
+                  <p className="project-key-value">
+                    <code>{row.value || "— not set —"}</code>
+                  </p>
+                )}
               </div>
-              <span>{stateLabel[row.state]}</span>
+              <span>{credentialStateLabel(row)}</span>
             </div>
           ))}
         </div>

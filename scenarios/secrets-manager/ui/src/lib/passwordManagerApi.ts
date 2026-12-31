@@ -333,9 +333,10 @@ export function getVaultStatus(vault = "personal") {
 export type SharedItem = Pick<VaultItem, "id" | "name" | "type"> & {who:"every_agent"};
 
 export async function getSharedItems() {
-  // Discovery is public even in a browser with an active owner session.
+  // Discovery is public even in a browser with an active owner session. Keep
+  // the browser's own credentials so the Cloudflare Access session in front of
+  // the tunnel is presented on the API path too.
   const response = await fetch(buildApiUrl("/shared/items", { baseUrl: baseUrl() }), {
-    credentials: "omit",
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Couldn’t load shared items.");
@@ -350,7 +351,6 @@ type SharedBrowserAction =
 export async function sharedBrowser(input: SharedBrowserAction) {
   const response = await fetch(buildApiUrl("/shared/browser", { baseUrl: baseUrl() }), {
     method: "POST",
-    credentials: "omit",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -899,11 +899,44 @@ export type ProjectCredential = {
   field: string;
   label: string;
   required: boolean;
+  configured?: boolean;
+  provider?: string;
   state: "configured" | "missing" | "unavailable";
+  // Present only in open testing mode, where the operator sees and manages
+  // every credential value. Absent (metadata only) in strict mode.
+  value?: string;
+  // The informational status flag declared on the credential. It is shown to
+  // the operator and never causes a rotation, purge or delete.
+  attention?: string;
 };
 
 export function listProjectCredentials() {
   return request<{ credentials: ProjectCredential[] }>("/project-credentials");
+}
+
+// Write one project credential value back to the host authority. Open testing
+// mode lets any caller reaching the surface do this; there is no reveal
+// ceremony or owner dial.
+export function setProjectCredentialValue(identity: string, field: string, value: string) {
+  return request<{ identity: string; field: string; status: string }>("/project-credentials/value", {
+    method: "PUT",
+    body: JSON.stringify({ identity, field, value }),
+  });
+}
+
+// Read the host credential inventory from the public discovery surface. The
+// list is identical on every origin (direct or tunnel) and in every mode. In
+// open testing mode each configured row also carries its credential value; in
+// strict mode it is metadata only. The fetch keeps the browser's own
+// credentials (same-origin cookies) so the Cloudflare Access session that
+// fronts the tunnel is presented on the API path as well as the document.
+export async function getSharedCredentialInventory(): Promise<{ credentials: ProjectCredential[] }> {
+  const response = await fetch(buildApiUrl("/shared/items", { baseUrl: baseUrl() }), {
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Couldn’t load the project key inventory.");
+  const body = (await response.json()) as { credentials?: ProjectCredential[] };
+  return { credentials: body.credentials ?? [] };
 }
 
 export interface Rotation {

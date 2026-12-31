@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import type { PictureModel } from "./picture";
+import { starDoors } from "./picture";
 import { layout, orbits, wilderness } from "./worlds";
 import { PlainPicture } from "./PlainPicture";
+import { attentionWords } from "../../lib/credentialStatus";
 
 export function PlanetScene({
   closeUp = false,
@@ -20,6 +22,9 @@ export function PlanetScene({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const worlds = useMemo(() => layout(model.planets, slots.current), [model.planets]);
+  // Doors on the star carrying an informational status flag. The world names
+  // them so the flag is visible even when the plain picture is off screen.
+  const attention = starDoors(model).filter((door) => door.attention);
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const [focus, setFocus] = useState(focusAgent);
   useEffect(() => setFocus(focusAgent), [focusAgent]);
@@ -131,7 +136,7 @@ export function PlanetScene({
           }}
           onClick={() => inspect("star:")}
         >
-          Only you · {model.star.doors.length}
+          Only you · {starDoors(model).length}
         </button>
         {model.train.length > 0 && (
           <button
@@ -209,6 +214,14 @@ export function PlanetScene({
           ? target.title + (focus.startsWith("bare:") ? " · No agent here yet" : "")
           : "Drag to turn · Tap to explore"}
       </div>
+      {attention.length > 0 && (
+        <p className="attention-note" data-testid="world-attention">
+          {attention.length} project{" "}
+          {attention.length === 1 ? "credential" : "credentials"} need attention ·{" "}
+          {attention.map((door) => `${door.name} (${attentionWords(door.attention)})`).join(", ")} ·
+          shown only, nothing is changed automatically
+        </p>
+      )}
     </section>
   );
 }

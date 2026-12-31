@@ -147,6 +147,16 @@ func TestProofConcurrentConsumption(t *testing.T) {
 	}
 }
 
+// The isolated vault must resolve the same metadata-only host credential
+// inventory as the public surface; without this wiring the tunnel shows an
+// empty "Project keys" list while the direct origin shows it populated.
+func TestPrivateVaultHandlersResolveHostCredentialInventory(t *testing.T) {
+	h := newPrivateVaultHandlers(newPasswordManager(nil))
+	if h.hostCredentials == nil {
+		t.Fatal("private vault handlers must resolve the host credential inventory")
+	}
+}
+
 // [REQ:SEC-PROOF-001]
 func TestPrivateVaultStartsLocked(t *testing.T) {
 	withPolicyMode(t, newPolicyStore(mocks.FakeEnv{PolicySettingsEnvironment: filepath.Join(t.TempDir(), "policy")}))

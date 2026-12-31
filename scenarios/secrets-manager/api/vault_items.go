@@ -194,9 +194,15 @@ func (p *PasswordManager) prepareItem(workspace, vaultID string, input createIte
 	if err := validateItemInput(input.Type, input.Name, input.Fields); err != nil {
 		return vaultRecord{}, err
 	}
-	who, err := normalizeItemWho(input.Who)
-	if err != nil {
-		return vaultRecord{}, err
+	who := strings.TrimSpace(input.Who)
+	if who == "" {
+		who = defaultItemWho(input.Type, input.ActsForYou)
+	} else {
+		normalized, err := normalizeItemWho(who)
+		if err != nil {
+			return vaultRecord{}, err
+		}
+		who = normalized
 	}
 	who, actsForYou, err := applyItemTypeRules(input.Type, who, input.ActsForYou)
 	if err != nil {

@@ -70,7 +70,7 @@ describe("password manager API client", () => {
     const item = {id:"shared", name:"Calendar", type:"login", who:"every_agent"};
     fetchMock.mockResolvedValueOnce(response({items:[item, {...item, who:"some_agents"}]}));
     expect(await getSharedItems()).toEqual([item]);
-    expect(fetchMock).toHaveBeenCalledWith("/api/shared/items", {credentials:"omit", cache:"no-store"});
+    expect(fetchMock).toHaveBeenCalledWith("/api/shared/items", {cache:"no-store"});
   });
 
   it("uses the personal session in memory and keeps skipped entry password-free", async () => {

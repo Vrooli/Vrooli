@@ -1,4 +1,5 @@
-import { filterDoors, type DoorShape, type PictureDoor, type PictureModel } from "./picture";
+import { filterDoors, starDoors, type DoorShape, type PictureDoor, type PictureModel } from "./picture";
+import { attentionWords } from "../../lib/credentialStatus";
 
 // The plain picture: "the same facts as cards", for when the 3D scene is off or
 // has not loaded. All navigation stays available as ordinary buttons
@@ -41,6 +42,21 @@ function Doors({
             door.name
           )}
           {door.inside && <span className="inside">Inside</span>}
+          {door.from === "credential" && door.configured === false && (
+            <span className="muted" data-testid="door-unset">
+              {" "}
+              · not set
+            </span>
+          )}
+          {door.attention && (
+            <span
+              className="status-chip attention"
+              data-testid="door-attention"
+              data-attention={door.attention}
+            >
+              Needs attention · {attentionWords(door.attention)}
+            </span>
+          )}
           {door.rings ? " · asks first" : ""}
         </li>
       ))}
@@ -59,10 +75,14 @@ export function PlainPicture({
   view?: "all" | "planets" | "star";
   query?: string;
 }) {
-  const starDoors = filterDoors(model.star.doors, query);
+  const personalDoors = filterDoors(model.star.doors, query);
+  const credentialDoors = filterDoors(model.star.credentials ?? [], query);
+  const total = personalDoors.length + credentialDoors.length;
+  const allDoors = starDoors(model);
   const showStar = view === "all" || view === "star";
   const showPlanets = view === "all" || view === "planets";
-  const folded = query.trim() ? ` · ${starDoors.length}/${model.star.doors.length}` : "";
+  const folded = query.trim() ? ` · ${total}/${allDoors.length}` : "";
+  const attention = allDoors.filter((door) => door.attention).length;
 
   return (
     <section
@@ -76,7 +96,7 @@ export function PlainPicture({
       {onOpenPage && (
         <div className="inline-actions">
           <button type="button" onClick={() => onOpenPage("vault")}>
-            Passwords · {starDoors.length}
+            Passwords · {total}
           </button>
           <button type="button" onClick={() => onOpenPage("agents")}>
             Agents · {model.planets.length}
@@ -96,15 +116,41 @@ export function PlainPicture({
             </span>
             <div>
               <strong>Only you</strong>
-              <span className="muted">Your own logins and keys{folded}</span>
+              <span className="muted">Your logins and your project’s credentials{folded}</span>
             </div>
           </div>
-          {starDoors.length === 0 ? (
+          {attention > 0 && (
+            <p className="attention-note" data-testid="star-attention">
+              {attention} {attention === 1 ? "credential needs" : "credentials need"} attention ·
+              shown only, nothing is changed automatically
+            </p>
+          )}
+          <p className="picture-group">
+            <strong>Your logins ({personalDoors.length})</strong>
+          </p>
+          {personalDoors.length === 0 ? (
             <p className="muted" data-testid="star-empty">
-              {model.star.doors.length > 0 ? "No door matches the search." : "No logins yet."}
+              {model.star.doors.length > 0
+                ? "No door matches the search."
+                : "No logins of your own yet."}
             </p>
           ) : (
-            <Doors onOpenPage={onOpenPage} doors={starDoors} testid="star-door" />
+            <Doors onOpenPage={onOpenPage} doors={personalDoors} testid="star-door" />
+          )}
+          {(model.star.credentials?.length ?? 0) > 0 && (
+            <>
+              <p className="picture-group">
+                <strong>Project credentials ({credentialDoors.length})</strong>
+              </p>
+              <p className="muted">Declared by this project and held by this computer.</p>
+              {credentialDoors.length === 0 ? (
+                <p className="muted" data-testid="credentials-empty">
+                  No project credential matches the search.
+                </p>
+              ) : (
+                <Doors onOpenPage={onOpenPage} doors={credentialDoors} testid="credential-door" />
+              )}
+            </>
           )}
         </div>
       )}

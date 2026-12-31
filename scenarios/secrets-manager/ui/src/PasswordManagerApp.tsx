@@ -42,6 +42,7 @@ import {
 } from "./lib/passwordManagerApi";
 import { getAudit, type AuditEvent } from "./lib/passwordManagerApi";
 import { buildStarPicture } from "./features/picture/picture";
+import { useCredentialInventory } from "./lib/useCredentialInventory";
 import { PassersBy } from "./features/passers/PassersBy";
 import { usePassers } from "./features/passers/usePassers";
 import {
@@ -185,9 +186,16 @@ function PasswordManagerContent({
     setQuery("");
     setStatus("locked");
   }, []);
+  // The host credential inventory, read once here so the orrery star on the
+  // Passwords page and Home show the same full credential set.
+  const { rows: credentials } = useCredentialInventory();
   const star = useMemo(
-    () => buildStarPicture(items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()))),
-    [items, query],
+    () =>
+      buildStarPicture(
+        items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())),
+        credentials,
+      ),
+    [items, query, credentials],
   );
   const refresh = useCallback(async function refresh(connecting = false, resume = true): Promise<void> {
     const current = ++epoch.current;
@@ -433,6 +441,7 @@ function PasswordManagerContent({
       plain={plain}
       revision={atDoor}
       skyOnly={page !== "home"}
+      credentials={credentials}
       onOpenPage={open}
       onAnswer={answer}
       onAdd={() => setShowCreate(true)}

@@ -14,7 +14,7 @@ vrooli scenario wait secrets-manager
 make open
 ```
 
-On your first visit, choose a vault password or **Skip for now**. Both start the walkthrough. You can add a password later in Settings. A trusted browser opens an unlocked personal vault automatically. Protected actions and explicit unlocks can ask for your password. Skipping leaves the vault accessible to anyone with access to your trusted personal installation. Start with a login at a test address. Leave it at Only you until an agent needs it.
+On your first visit, choose a vault password or **Skip for now**. Both start the walkthrough. You can add a password later in Settings. A trusted browser opens an unlocked personal vault automatically. Protected actions and explicit unlocks can ask for your password. Skipping leaves the vault accessible to anyone with access to your trusted personal installation. Start with a login at a test address. New logins are agent-permissive by default; choose Only you on a specific login to protect it from agents.
 
 On the first quiet Home visit after unlock, **Getting started** walks you through a practice decision. Echo is fictional. Approving or declining the practice request leaves the vault unchanged. Finish or skip to return to live data. The private service then offers vault setup, where changes are real. Each browser remembers completion. Use **Settings → Replay walkthrough** to practice again. Pending requests take priority.
 
@@ -53,7 +53,7 @@ The CLI also accepts `secrets-manager authorization set open` or `secrets-manage
 | Code scanning and findings | [Security Health](../security-health/README.md) |
 | Deployment strategies and tier manifests | [Deployment Manager](../deployment-manager/README.md) |
 
-Check project keys on demand from the app. Missing means the host store answered and has no configured value. If the check fails, investigate that account’s store before provisioning anything. The API reads project declarations from the root service manifest and returns only status metadata. The normal vault key resolves through the scenario's own declaration. The private account has separate custody.
+Check project credentials on demand from the app. The world (the star) and the lists show the **full credential set**: your personal logins and the project credentials declared under this host account, kept as separate groups so the two are never confused. A project credential that has a value comes first; "not set" means the host store answered and has no configured value. If the check fails, investigate that account’s store before provisioning anything. The API reads project declarations from the project, scenario and resource manifests and returns identity, field, label, requirement, configured state and the informational `attention` flag (a declared status shown to the operator — nothing in the app rotates, purges or deletes a credential because of it). In Open testing mode it also returns each configured credential's value. The normal vault key resolves through the scenario's own declaration. The private account has separate custody.
 
 ## Validation
 

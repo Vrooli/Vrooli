@@ -105,7 +105,7 @@
       "status": "complete",
       "prd_ref": "OT-P0-012",
       "category": "credentials",
-      "description": "The system shall resolve its own authority credentials, including the vault encryption key, through the shared project credentials system, preferring the configured environment value and otherwise reading the authority address declared in its own manifest. Project key status shall reflect active authority versions and distinguish a failed check from a missing key without exposing values.",
+      "description": "The system shall resolve its own authority credentials, including the vault encryption key, through the shared project credentials system, preferring the configured environment value and otherwise reading the authority address declared in its own manifest. Project credential status shall reflect active authority versions, distinguish a failed check from a missing key, and report a declaration's informational attention flag (rotation advised, review or deprecated) to the operator without exposing values and without rotating, purging or deleting anything.",
       "validation": [
         {
           "type": "test",
@@ -363,7 +363,7 @@
       "status": "complete",
       "prd_ref": "OT-P0-015",
       "category": "sharing",
-      "description": "Every login shall carry a dial: Only you (the default), Some agents or Every agent. An agent asking for an Only-you login shall be told no such login exists, and turning a login back to Only you shall end every agent grant on it.",
+      "description": "Every login shall carry a dial: Every agent (the default), Some agents or Only you. The default posture is agent-permissive: an agent may use a login unless the owner protects it by choosing Only you, in which case the agent is told no such login exists, and turning a login back to Only you shall end every agent grant on it.",
       "validation": [
         {
           "type": "test",
@@ -707,7 +707,7 @@
       "status": "complete",
       "prd_ref": "OT-P0-027",
       "category": "picture",
-      "description": "The system shall draw the design's picture from real data only: the star holds your own logins and keys as doors (rounded for a login, square for a key, wide for a card, folded for a note); the train holds the keys every agent may use; each agent is one planet whose doors are the logins it may open; and an agent that is asking raises a saucer naming the doors it wants. Home shall show the planets above its headline, and Passwords shall show the star, folding away the doors that do not match the search. It shall invent no agent, door or ask, and shall be decided by a pure module drawn without a renderer.",
+      "description": "The system shall draw the design's picture from real data only: the star holds your own logins and keys as doors (rounded for a login, square for a key, wide for a card, folded for a note), and it also holds the project credentials declared under this host account as their own group, so the world reflects the full credential set even when the personal vault is empty; the train holds the keys every agent may use; each agent is one planet whose doors are the logins it may open; and an agent that is asking raises a saucer naming the doors it wants. Home shall show the planets above its headline, and Passwords shall show the star, folding away the doors that do not match the search. A credential's declared attention flag shall be shown as plain words and shall change nothing. It shall invent no agent, door or ask, and shall be decided by a pure module drawn without a renderer.",
       "validation": [
         {
           "type": "test",

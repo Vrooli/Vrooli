@@ -115,6 +115,45 @@ describe("the plain picture", () => {
     expect(door).toHaveAttribute("data-rings", "true");
   });
 });
+// The world shows the full credential set: project credentials sit on the star
+// as their own group, never merged into "your logins", and a credential's
+// informational status flag is visible. Nothing is rotated by showing it.
+describe("the project credentials on the plain picture", () => {
+  const credentials = [
+    { name: "Alpha key", shape: "square" as const, rings: false, from: "credential" as const, configured: true },
+    {
+      name: "Beta key",
+      shape: "square" as const,
+      rings: false,
+      from: "credential" as const,
+      configured: true,
+      attention: "rotation-advised",
+    },
+  ];
+
+  it("keeps your logins apart from the project credentials and counts them together", () => {
+    renderWithProviders(
+      <PlainPicture model={model({ star: { doors: [], credentials } })} onOpenPage={() => undefined} />,
+    );
+    expect(screen.getByText("Your logins (0)")).toBeInTheDocument();
+    expect(screen.getByText("Project credentials (2)")).toBeInTheDocument();
+    expect(screen.getAllByTestId("credential-door")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Passwords · 2" })).toBeInTheDocument();
+  });
+
+  it("shows the status flag and says nothing is changed automatically", () => {
+    renderWithProviders(
+      <PlainPicture model={model({ star: { doors: [], credentials } })} onOpenPage={() => undefined} />,
+    );
+    const chip = screen.getByTestId("door-attention");
+    expect(chip).toHaveTextContent("Needs attention · rotation advised");
+    expect(chip).toHaveAttribute("data-attention", "rotation-advised");
+    expect(screen.getByTestId("star-attention")).toHaveTextContent(
+      "1 credential needs attention · shown only, nothing is changed automatically",
+    );
+  });
+});
+
 it("opens the selected account or agent by ID even if titles repeat", () => {
   const open = vi.fn();
   const data = model({

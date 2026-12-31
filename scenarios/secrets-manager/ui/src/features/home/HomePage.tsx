@@ -12,9 +12,15 @@ import {
   type AccessSummary,
   type Agent,
   type Grant,
+  type ProjectCredential,
 } from "../../lib/passwordManagerApi";
+import {
+  credentialConfigured,
+  credentialNeedsAttention,
+} from "../../lib/credentialStatus";
+import { useCredentialInventory } from "../../lib/useCredentialInventory";
 import { PlanetScene } from "../picture/PlanetScene";
-import { buildPicture } from "../picture/picture";
+import { buildPicture, starDoors } from "../picture/picture";
 import { askTitle, invitationDeadline, waitingByDeadline } from "../asking/askWords";
 import { colourFor } from "../picture/scene";
 
@@ -30,6 +36,7 @@ export function HomePage({
   onAdd,
   revision = 0,
   skyOnly = false,
+  credentials: suppliedCredentials,
 }: {
   onFinishTour?: () => void;
   focusAgent?: string;
@@ -42,21 +49,46 @@ export function HomePage({
   onAdd?: () => void;
   revision?: number;
   skyOnly?: boolean;
+  credentials?: ProjectCredential[];
 }) {
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [summary, setSummary] = useState<AccessSummary | null>(null);
+  // The host credential authority. It is readable while the personal vault is
+  // locked, so the world shows the real credential set even before the operator
+  // adds any logins of their own. The page owner may already hold the inventory
+  // (PasswordManagerApp), in which case it is passed down and not fetched twice.
+  const { rows: fetchedCredentials } = useCredentialInventory(
+    revision,
+    suppliedCredentials === undefined,
+  );
+  const credentials = suppliedCredentials ?? fetchedCredentials;
+  const projectKeys = useMemo(() => {
+    const rows = credentials ?? [];
+    return {
+      configured: rows.filter(credentialConfigured).length,
+      total: rows.length,
+      attention: rows.filter(credentialNeedsAttention).length,
+    };
+  }, [credentials]);
   const [error, setError] = useState("");
   const names = useMemo(() => new Map(items.map((i) => [i.id, i.name])), [items]);
   const picture = useMemo(() => {
-    const result = buildPicture({ items, requests, grants, planets: agents, itemNames: names });
+    const result = buildPicture({
+      items,
+      requests,
+      grants,
+      planets: agents,
+      itemNames: names,
+      credentials,
+    });
     const joined = new Map(agents.map((a) => [a.principal_id, a.created_at]));
     result.planets.sort(
       (a, b) => (joined.get(a.id) || "").localeCompare(joined.get(b.id) || "") || a.id.localeCompare(b.id),
     );
     return result;
-  }, [items, requests, grants, agents, names]);
+  }, [items, requests, grants, agents, names, credentials]);
   const load = useCallback(async () => {
     try {
       if (!unlocked) {
@@ -82,6 +114,10 @@ export function HomePage({
     void load();
   }, [load, revision]);
   const pending = waitingByDeadline(requests);
+  // Every door on the star: your own logins plus the project credentials. The
+  // "See your passwords" action is offered whenever there is anything to see,
+  // so an empty personal vault no longer hides the project's credentials.
+  const starTotal = starDoors(picture).length;
   const count = Math.max(summary?.pending_asks ?? 0, pending.length);
   const answer = (id: string) => (onAnswer ? onAnswer(id) : onOpenPage("access"));
   if (!unlocked) return <p data-testid="home-locked">Locked</p>;
@@ -141,10 +177,20 @@ export function HomePage({
               <div data-testid="home-quiet">
                 <Button
                   className="main-action"
-                  onClick={() => (items.length ? onOpenPage("vault") : onAdd?.())}
+                  onClick={() => (starTotal ? onOpenPage("vault") : onAdd?.())}
                 >
-                  {items.length ? "See your passwords" : "Add your first login"}
+                  {starTotal ? "See your passwords" : "Add your first login"}
                 </Button>
+                {projectKeys.total > 0 && (
+                  <Button
+                    className="button-quiet"
+                    data-testid="home-project-keys"
+                    onClick={() => onOpenPage("vault")}
+                  >
+                    Your project credentials ({projectKeys.configured})
+                    {projectKeys.attention > 0 && ` · ${projectKeys.attention} need attention`}
+                  </Button>
+                )}
               </div>
             )}
           </>

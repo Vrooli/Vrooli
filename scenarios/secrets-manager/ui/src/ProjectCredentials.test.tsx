@@ -15,7 +15,7 @@ it("checks project keys on demand and clears outdated results after a store fail
     field: state,
     consumers: state === "configured" ? ["Calendar", "Mail"] : [],
     state,
-    value: "must-never-render",
+    value: "synthetic-open-value",
   }));
   const fetch = vi
     .fn()
@@ -25,12 +25,13 @@ it("checks project keys on demand and clears outdated results after a store fail
   renderWithProviders(<ProjectCredentials />);
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Check project keys"));
-  await screen.findByText("1 of 3 configured");
+  await screen.findByText("Your project credentials (1)");
   expect(String(fetch.mock.calls[0]?.[0])).toContain("/project-credentials");
   screen.getByText("Not set");
   screen.getByText("Declared for Calendar, Mail");
   screen.getByText("Couldn’t check");
-  expect(screen.queryByText(/must-never-render/)).toBeNull();
+  // Open mode: the value is shown for the operator.
+  expect(screen.getAllByText("synthetic-open-value").length).toBeGreaterThan(0);
   fireEvent.click(screen.getByText("Check again"));
   await screen.findByRole("alert");
   expect(screen.queryByText("Configured")).toBeNull();

@@ -113,6 +113,19 @@ func loadCustody(path, account string) (vaultCustody, error) {
 	return c, nil
 }
 
+// newPrivateVaultHandlers wires the isolated vault's handlers. It mirrors the
+// public handlers, including the host credential inventory, so the
+// "Project keys" list is identical on every origin and in every mode. In open
+// testing mode the inventory includes the credential values; in strict mode it
+// is metadata only.
+func newPrivateVaultHandlers(manager *PasswordManager) *passwordManagerHandlers {
+	return &passwordManagerHandlers{
+		manager:         manager,
+		backupEvidence:  productionRecoveryEvidence,
+		hostCredentials: hostCredentialInventory,
+	}
+}
+
 func isolatedVaultHandler(db *database.RoutedDB, c vaultCustody) (http.Handler, error) {
 	ctx := context.Background()
 	// A saved unlocked flag or outstanding proof never survives a restart.
@@ -137,7 +150,7 @@ func isolatedVaultHandler(db *database.RoutedDB, c vaultCustody) (http.Handler, 
 	}
 	manager := passwordManagerWithKey(db, c.Key, []byte(c.Verifier))
 	manager.SetTrustedBrowserExecutor(newBrowserDriverExecutor())
-	h := &passwordManagerHandlers{manager: manager, backupEvidence: productionRecoveryEvidence}
+	h := newPrivateVaultHandlers(manager)
 	router := mux.NewRouter()
 	api := router.PathPrefix("/api/v1").Subrouter()
 	h.RegisterRoutes(api)

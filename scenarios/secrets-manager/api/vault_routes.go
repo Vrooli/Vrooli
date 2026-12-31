@@ -12,12 +12,18 @@ type passwordManagerHandlers struct {
 	manager        *PasswordManager
 	backupEvidence func(context.Context) recoveryEvidenceSnapshot
 	mailCodes      mailCodeClient
+	// hostCredentials resolves the host credential inventory for the public
+	// discovery surface. In open testing mode the rows include the credential
+	// value; in strict mode they are metadata only. It is nil in tests that do
+	// not want to read the machine authority, and a nil resolver yields an
+	// empty list.
+	hostCredentials func(context.Context) ([]projectCredential, error)
 }
 
 func newPasswordManagerHandlers(db *database.RoutedDB) *passwordManagerHandlers {
 	manager := newPasswordManager(db)
 	manager.SetTrustedBrowserExecutor(newBrowserDriverExecutor())
-	return &passwordManagerHandlers{manager: manager}
+	return &passwordManagerHandlers{manager: manager, hostCredentials: hostCredentialInventory}
 }
 
 func (h *passwordManagerHandlers) RegisterRoutes(r *mux.Router) {
@@ -79,6 +85,7 @@ func (h *passwordManagerHandlers) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/sources", h.confirmPassword(h.createSource)).Methods(http.MethodPost)
 	r.HandleFunc("/sources", h.listSources).Methods(http.MethodGet)
 	r.HandleFunc("/project-credentials", h.projectCredentials).Methods(http.MethodGet)
+	r.HandleFunc("/project-credentials/value", h.setProjectCredentialValue).Methods(http.MethodPut)
 	r.HandleFunc("/sources/{id}/health", h.sourceHealth).Methods(http.MethodGet)
 	r.HandleFunc("/vaults/{vault}/items/{id}/source-binding", h.confirmPassword(h.bindSource)).Methods(http.MethodPost)
 	h.brokerRegisterRoutes(r)

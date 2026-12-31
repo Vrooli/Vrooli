@@ -30,7 +30,7 @@ it.each(["clear", "submit"] as const)("fills a shared login and waits for explic
   await screen.findByText("Submit form");
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fetch).toHaveBeenLastCalledWith("/api/v1/shared/browser", {
-    credentials: "omit", cache: "no-store", method: "POST",
+    cache: "no-store", method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({ action: "fill", item_id: "1", origin: "https://example.test" }),
   });
@@ -38,6 +38,6 @@ it.each(["clear", "submit"] as const)("fills a shared login and waits for explic
   fireEvent.click(screen.getByText(action === "clear" ? "Clear form" : "Submit form"));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(action === "clear" ? "Form cleared" : "wasn’t verified"));
   expect(fetch).toHaveBeenLastCalledWith("/api/v1/shared/browser", expect.objectContaining({
-    credentials: "omit", body: JSON.stringify({action, session: "opaque-session"}),
+    body: JSON.stringify({action, session: "opaque-session"}),
   }));
 });

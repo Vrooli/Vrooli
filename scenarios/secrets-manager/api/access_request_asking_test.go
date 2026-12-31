@@ -15,8 +15,8 @@ import (
 // real place to name.
 func seedAskingItem(t *testing.T, manager *PasswordManager) VaultItem {
 	t.Helper()
-	// The item is agent-visible: "everything starts at Only you", so a test
-	// that exercises asking must first share the login with agents.
+	// A login is agent-permissive by default, but this fixture pins Some agents
+	// so an asking test states the shared scope it exercises.
 	item, err := manager.createItem(context.Background(), "local", "personal", "owner-a", "", createItemInput{
 		Type: "login", Name: "GitHub", Username: "alice", URI: "https://github.com/login",
 		Who: "some_agents", Fields: map[string]string{"password": "s3cret"},

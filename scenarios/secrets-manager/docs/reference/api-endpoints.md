@@ -8,13 +8,23 @@ Returns lifecycle and dependency posture. `GET /api/v1/health` is the API-prefix
 
 ### `GET /api/v1/shared/items`
 
-Anyone who can reach this endpoint can read the names, IDs and types of active items explicitly shared with **Every agent**. Keep private information out of those names. Discovery works while the vault is locked and grants no permission to reveal or use a value.
+Anyone who can reach this endpoint can read the names, IDs and types of active items explicitly shared with **Every agent**, plus the host credential inventory. Keep private information out of those names. Discovery works while the vault is locked. In Open testing mode each configured credential row also carries its value; in Strict mode the response is metadata only.
 
 ```json
-{"items":[{"id":"example-id","name":"Example service","type":"login","who":"every_agent"}]}
+{"items":[{"id":"example-id","name":"Example service","type":"login","who":"every_agent"}],"credentials":[{"identity":"vrooli/compute-manager","field":"digitalocean-api-token","label":"DigitalOcean token","required":false,"configured":true,"state":"configured","provider":"encrypted-file (host-bound/tpm2)"}]}
 ```
 
-The list is limited to the local personal vault, even in Open mode. Workspace headers and query parameters cannot change its scope. Trashing an item or reducing sharing removes it from subsequent responses. An empty list returns `{"items":[]}`.
+The `items` list is limited to the local personal vault, even in Open mode. Workspace headers and query parameters cannot change its scope. Trashing an item or reducing sharing removes it from subsequent responses. An empty list returns `{"items":[]}`. The `credentials` list reports the declaration identity, field, label, required flag, configured state and provider. A declaration may also carry the informational status flag `attention` (`rotation-advised`, `review` or `deprecated`), which the display surfaces show to the operator; it never causes a rotation, purge or delete. In **Open testing mode** the list also carries the `value` of every configured credential, so the operator can see and manage the real project keys from the same surface with no reveal ceremony. In **Strict mode** the `value` field is omitted and the response is metadata only. The list is identical on every origin — direct or through the secure tunnel — because the same host authority backs it; there is no origin-specific logic. When the host authority is unavailable, `credentials` is empty and `items` is unaffected.
+
+### `PUT /api/v1/project-credentials/value`
+
+Write one host credential value back to the host authority.
+
+```json
+{"identity":"vrooli/compute-manager","field":"digitalocean-api-token","value":"…"}
+```
+
+Open testing mode lets any caller who reaches the surface change a value; in Strict mode the surrounding owner-auth boundary still applies. The response never echoes the value: `{"identity":"…","field":"…","status":"configured"}`.
 
 ### `POST /api/v1/shared/browser`
 
@@ -45,7 +55,7 @@ custom selectors and authorized post-login operations.
 | Area | Routes | Purpose |
 |---|---|---|
 | Credentials | `/api/v1/credentials/secrets/status`, `/validate`, `/provision` | Metadata-only coverage, validation, and declared-key provisioning through the credential authority |
-| Project credentials | `GET /api/v1/project-credentials` | Check required and optional root manifest declarations under the current host account. Returns identity, field, label, requirement, declared consumers and state. Declarations do not establish that an app has read the current value. A failed check is distinct from a missing key. |
+| Project credentials | `GET /api/v1/project-credentials` | Check the declared host credential inventory the CLI prints with `credentials list`: every project, scenario and resource declaration under the current host account. Returns identity, field, label, requirement, configured flag, declared consumers, state and the informational `attention` flag. Declarations do not establish that an app has read the current value. A failed check is distinct from a missing key. |
 | Lock | `GET /api/v1/vaults/{vault}/status`, `POST /api/v1/vaults/{vault}/lock`, `POST /api/v1/vaults/{vault}/unlock` | Strict unlock requires a passphrase. Counts and Everyone out remain available while locked. |
 | Password manager | `/api/v1/vaults`, `/api/v1/grants`, `/api/v1/access-requests`, `/api/v1/assurance`, `/api/v1/audit`, `/api/v1/recovery/status`, `/api/v1/recovery/activate` | Encrypted vault metadata, bounded delegation, one-time assurance, safe activity, recovery evidence, and epoch-bound recovery activation. Item types are `login`, `password`, `api_credential`, `secure_note`, `totp`, `ssh`, `card`, `bank`, `main_email` and `passkey`. The last four are owner-only. A passkey record references an authenticator by credential ID. The authenticator retains the signing key. |
 | Versions | `GET /api/v1/vaults/{vault}/items/{id}/history`, `POST /api/v1/vaults/{vault}/items/{id}/history/{version}/restore` | Send the current `revision` to restore encrypted fields as a new revision of the same account and address. |
@@ -101,12 +111,15 @@ old caller can no longer create a grant that lasts a hundred years.
 
 Every login carries a dial, `GET` on the item and set with `PUT
 /vaults/{vault}/items/{id}/who` (`{"who":"only_me"|"some_agents"|"every_agent"}`).
-A new login starts at `only_me`: an agent asking for it is refused the same way
-a missing login is, so it cannot even tell it exists. `some_agents` allows a
-grant to a named agent; `every_agent` allows any agent but is refused for a login
-marked `acts_for_you` (one that can send, publish, delete or buy for you, or is a
-main email, bank or card). Turning a login back to `only_me` revokes every agent
-grant on it. Open mode bypasses the dial for credential access. Public discovery always honors the dial.
+A new login starts agent-permissive at `every_agent`: the default posture is that
+an agent may use the vault in general, and the owner protects a *specific* login
+by choosing `only_me`. A protected (`only_me`) login is refused to an agent the
+same way a missing login is, so it cannot even tell it exists. `some_agents`
+allows a grant to a named agent; `every_agent` allows any agent but is refused for
+a login marked `acts_for_you` (one that can send, publish, delete or buy for you,
+or is a main email, bank or card), and such a login plus owner-only record types
+start at `only_me`. Turning a login back to `only_me` revokes every agent grant on
+it. Open mode bypasses the dial for credential access. Public discovery always honors the dial.
 
 Credential-use sessions require an `inject` grant for browser login and a
 `sign` grant for SSH. Browser sessions bind the exact normalized origin,
