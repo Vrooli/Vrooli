@@ -37,6 +37,7 @@ type analysisStore interface {
 }
 
 type RunAnalysis struct {
+	Account    Account
 	Executions executionReader
 	DB         analysisStore
 	Gateway    *gatewayRolePromptClient
@@ -49,6 +50,8 @@ type analysisQuery struct {
 }
 
 type analysisRequest struct {
+	Payer  string `json:"expected_payer,omitempty"`
+	Issuer string `json:"expected_issuer,omitempty"`
 	analysisQuery
 	Fingerprint string `json:"fingerprint"`
 	Source      string `json:"source"`
@@ -89,6 +92,7 @@ func (a RunAnalysis) Mount(mux *http.ServeMux, owner, account func(http.Handler)
 			h.ServeHTTP(w, r)
 		})))
 	}
+	bind(analysisPath+"/receipt", account(http.HandlerFunc(a.receipt)))
 	bind(analysisPath+"/preview", http.HandlerFunc(a.preview))
 	bind(analysisPath, PrivacyConsentContextMiddleware(OnlineOnly(account)(http.HandlerFunc(a.analyze))))
 }
@@ -198,6 +202,10 @@ func (a RunAnalysis) analyze(w http.ResponseWriter, r *http.Request) {
 		accountError(w, 403, "access_denied")
 		return
 	}
+	if !a.Account.matchesPayer(ctx, in) {
+		accountError(w, 403, "payer_changed")
+		return
+	}
 	route.MaxCostMicros = in.Limit
 	view, ok := a.evidence(ctx, in.analysisQuery)
 	if !ok || in.Fingerprint != view.Fingerprint {
@@ -263,4 +271,53 @@ func (a RunAnalysis) recover(w http.ResponseWriter, r *http.Request, key, digest
 		return
 	}
 	accountJSON(w, int(code.Int64), json.RawMessage(data.String))
+}
+
+// The credit route defaults to the authenticated user's LPBS account. When
+// an embedding app selects a payer, verify it with the very bearer used by
+// the Gateway. Never substitute the default for another selected account.
+func (a Account) matchesPayer(ctx context.Context, in analysisRequest) bool {
+	if in.Payer == "" && in.Issuer == "" {
+		return true
+	}
+	if in.Source != "vrooli-credits" || in.Payer == "" || in.Issuer == "" || in.Issuer != a.issuer() {
+		return false
+	}
+	token := monetization.AccessTokenFromContext(ctx)
+	if token == "" || monetization.UserIdentityFromContext(ctx) == "" {
+		return false
+	}
+	var list struct {
+		Default  string `json:"default_business_account_id"`
+		Accounts []struct {
+			ID   string `json:"id"`
+			Role string `json:"role"`
+		} `json:"accounts"`
+	}
+	status, _, _ := accountCall(ctx, a.issuer(), "/api/v1/business-accounts", http.MethodGet, token, nil, &list)
+	if status != 200 || list.Default != in.Payer {
+		return false
+	}
+	for _, account := range list.Accounts {
+		if account.ID == in.Payer && account.Role == "owner" {
+			return true
+		}
+	}
+	return false
+}
+
+// A lost response may be checked without requesting another consent grant,
+// recreating a reservation or dispatching inference.
+func (a RunAnalysis) receipt(w http.ResponseWriter, r *http.Request) {
+	var in analysisRequest
+	if !accountInput(w, r, &in) {
+		return
+	}
+	key := r.Header.Get("Idempotency-Key")
+	id, err := uuid.Parse(key)
+	if err != nil || id == uuid.Nil || id.String() != key || !in.valid() || in.Payer == "" || !a.Account.matchesPayer(r.Context(), in) {
+		accountError(w, 403, "access_denied")
+		return
+	}
+	a.recover(w, r, key, analysisDigest([]any{in, monetization.UserIdentityFromContext(r.Context())}))
 }

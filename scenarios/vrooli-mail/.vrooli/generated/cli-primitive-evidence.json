@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-mail",
   "generator": "v1.0.0",
-  "manifest_hash": "10dae2d666cc67b165538c77dfd340405f9b30c3b0426a0750ab38f55c464825",
+  "manifest_hash": "a1aa88df070a9ee5abd0729e6d394030d5e8f100d7a0ef4639c53093c6945a27",
   "commands": [
     {
       "path": "accounts access-settings",
@@ -376,6 +376,14 @@
       "binding": "vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "phone sync-reader",
+      "group": "phone",
+      "command": "sync-reader",
+      "binding": "vrooli.vrooli_mail.v1.phone.PhoneService.SyncPhoneReader",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "phone wait-code",

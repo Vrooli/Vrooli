@@ -19,6 +19,7 @@ type Handler struct {
 	Accounts   internalphone.Repository
 	Messages   internalphone.MessageStore
 	Codes      internalphone.PhoneCodeService
+	Sync       internalphone.SyncService
 	Authorizer Authorizer
 	Setup      func(context.Context, string, string) (internalphone.SetupStatus, error)
 }
@@ -106,6 +107,40 @@ func (h Handler) WaitForPhoneCode(ctx context.Context, req *connect.Request[phon
 		Sender:       result.Sender,
 		ReceivedUnix: result.ReceivedAt,
 		SearchScope:  result.SearchScope,
+	}), nil
+}
+
+// SyncPhoneReader runs the macOS Messages reader on the phone's bridge node and
+// ingests its report. It needs the owner's phone read authority, never the
+// separate code permission: it captures message text, and codes are extracted
+// on demand by WaitForPhoneCode.
+func (h Handler) SyncPhoneReader(ctx context.Context, req *connect.Request[phonev1.SyncPhoneReaderRequest]) (*connect.Response[phonev1.SyncPhoneReaderResponse], error) {
+	if _, err := h.Authorizer.AuthorizeRead(ctx); err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("phone reader sync unavailable"))
+	}
+	if !h.Sync.Configured() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, internalphone.ErrReaderSyncUnconfigured)
+	}
+	result, err := h.Sync.Sync(ctx, req.Msg.GetAccountId(), int(req.Msg.GetLimit()))
+	if errors.Is(err, internalphone.ErrReaderSyncUnconfigured) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	if errors.Is(err, internalphone.ErrReaderSyncInvalid) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if errors.Is(err, internalphone.ErrReaderSyncUnavailable) {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("phone reader sync failed"))
+	}
+	return connect.NewResponse(&phonev1.SyncPhoneReaderResponse{
+		AccountId:         result.AccountID,
+		NodeId:            result.NodeID,
+		ReaderAvailable:   result.ReaderAvailable,
+		MessagesRead:      int32(result.MessagesRead),
+		MessagesIngested:  int32(result.MessagesIngested),
+		MessagesDuplicate: int32(result.MessagesDuplicate),
 	}), nil
 }
 

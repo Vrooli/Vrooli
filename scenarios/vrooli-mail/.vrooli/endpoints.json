@@ -353,6 +353,14 @@
       "category": "phone"
     },
     {
+      "id": "phone_sync_reader",
+      "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/SyncPhoneReader",
+      "method": "POST",
+      "summary": "Sync the phone channel from the macOS reader",
+      "description": "Runs the macOS Messages reader on the phone's bridge node and ingests its report: the host diagnosis updates the stored readiness, and each message is captured (deduplicated by message id). Bodies are captured text; codes are extracted on demand and never stored.",
+      "category": "phone"
+    },
+    {
       "id": "phone_setup_status",
       "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/GetSetupStatus",
       "method": "POST",

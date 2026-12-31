@@ -56,6 +56,31 @@ func TestAccountRepositoryRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAccountRepositorySetAddress(t *testing.T) {
+	ctx := context.Background()
+	repo := NewSQLRepository(newTestDB(t))
+	if err := repo.Create(ctx, Account{ID: "p1", Provider: "phone", ProviderAccountID: "+15555550100", BindingID: "b1", Address: "+15555550100", Platform: PlatformIOS}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := repo.SetAddress(ctx, "p1", "+16095796202"); err != nil {
+		t.Fatalf("set address: %v", err)
+	}
+	got, err := repo.Get(ctx, "p1")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	// Only the address changes: identity and binding are untouched.
+	if got.Address != "+16095796202" {
+		t.Fatalf("address not corrected: %+v", got)
+	}
+	if got.ProviderAccountID != "+15555550100" || got.BindingID != "b1" || got.ID != "p1" {
+		t.Fatalf("set address altered account identity: %+v", got)
+	}
+	if err := repo.SetAddress(ctx, "p1", "  "); !errors.Is(err, ErrInvalidAddress) {
+		t.Fatalf("empty address accepted: %v", err)
+	}
+}
+
 func TestMessageIngestDeduplicatesByMessageID(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDB(t)

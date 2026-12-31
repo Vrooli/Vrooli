@@ -1715,6 +1715,42 @@
           }
         },
         {
+          "name": "sync-reader",
+          "description": "Run the macOS Messages reader on the phone's bridge node and ingest its report: the host diagnosis updates the stored readiness, and each recent message is captured (deduplicated by message id). Codes are captured as text only and extracted on demand, never stored as credentials.",
+          "flags": [
+            {
+              "name": "account",
+              "required": false,
+              "bind": {
+                "field": "account_id"
+              },
+              "description": "Defaults to the single registered phone account"
+            },
+            {
+              "name": "limit",
+              "default": "50",
+              "bind": {
+                "field": "limit"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.phone.PhoneService",
+            "method": "SyncPhoneReader"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
           "name": "setup-status",
           "description": "Read the phone channel guided-setup status",
           "flags": [

@@ -92,6 +92,11 @@ func TestAccountSignInRotationConsentAndDisconnect(t *testing.T) {
 				t.Error("lease binding mismatch")
 			}
 			out(map[string]string{"lease": lease})
+		case "/api/v1/business-accounts":
+			if r.Header.Get("Authorization") != principal {
+				t.Error("payer check missing verified principal")
+			}
+			out(map[string]any{"default_business_account_id": "payer", "accounts": []map[string]string{{"id": "payer", "role": "owner"}}})
 		case consentPath, consentPath + "/C1":
 			if r.Header.Get("Authorization") != principal {
 				t.Error("grant missing verified principal")
@@ -188,6 +193,8 @@ func TestAccountSignInRotationConsentAndDisconnect(t *testing.T) {
 	call("POST", consentPath, `{"source":"own-key","lifetime_days":1}`, 403)
 	call("POST", consentPath, `{"source":"vrooli-credits","lifetime_days":30}`, 400)
 	call("POST", consentPath, `{"source":"vrooli-credits","lifetime_days":1,"subject":"fake"}`, 400)
+	call("POST", consentPath, `{"source":"vrooli-credits","lifetime_days":1,"expected_payer":"other","expected_issuer":"`+authority.URL+`"}`, 403)
+	require.Contains(t, call("POST", consentPath, `{"source":"vrooli-credits","lifetime_days":1,"expected_payer":"payer","expected_issuer":"`+authority.URL+`"}`, 201), "just-once")
 	require.Contains(t, call("POST", consentPath, `{"source":"vrooli-credits","lifetime_days":1}`, 201), "just-once")
 	call("DELETE", consentPath+"/C1", "", 204)
 	require.Empty(t, status().Grants)

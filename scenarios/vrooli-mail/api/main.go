@@ -109,6 +109,23 @@ func notesMeasuresHandler(db *database.RoutedDB) (http.Handler, error) {
 	return notesH.MeasuresHandler(db, schedule.System())
 }
 
+// phoneReaderSyncLoop builds the optional background reader sync. It is off
+// unless VROOLI_MAIL_PHONE_SYNC_INTERVAL names a positive duration, so the
+// control plane never dispatches to the phone's node unless the operator asks.
+// The interval is clamped up by ReaderSyncLoop, so it can never spin.
+func phoneReaderSyncLoop(sync internalphone.SyncService, allowed func(context.Context) (bool, error)) (internalphone.ReaderSyncLoop, bool) {
+	raw := strings.TrimSpace(os.Getenv("VROOLI_MAIL_PHONE_SYNC_INTERVAL"))
+	if raw == "" {
+		return internalphone.ReaderSyncLoop{}, false
+	}
+	interval, err := time.ParseDuration(raw)
+	if err != nil || interval <= 0 {
+		log.Printf("phone reader sync disabled: VROOLI_MAIL_PHONE_SYNC_INTERVAL is not a positive duration: %q", raw)
+		return internalphone.ReaderSyncLoop{}, false
+	}
+	return internalphone.ReaderSyncLoop{Sync: sync, Interval: interval, Allowed: allowed, Log: log.Printf}, true
+}
+
 func main() {
 	if preflight.Run(preflight.Config{ScenarioName: "vrooli-mail"}) {
 		return
@@ -265,7 +282,19 @@ func run(deps runtimeDeps) error {
 	}
 	phoneIngestToken := strings.TrimSpace(os.Getenv("VROOLI_MAIL_PHONE_INGEST_TOKEN"))
 	phoneWebhookURL := strings.TrimSpace(os.Getenv("VROOLI_MAIL_PHONE_WEBHOOK_URL"))
-	phoneModule := phoneH.Module(db, phoneAuthorizer, internalphone.BearerAuthorizer{Token: phoneIngestToken}, phoneCodes, phoneIngestToken != "", phoneWebhookURL)
+	// The reader runs on the phone's bridge node (the macOS machine whose
+	// Messages database holds the phone's messages). Its node id is the phone
+	// channel's one piece of bridge configuration; unset means the reader sync
+	// fails closed with a clear message rather than guessing a node.
+	phoneSync := internalphone.SyncService{
+		Relay:    internalphone.NewBridgeRelay(),
+		Accounts: internalphone.NewSQLRepository(db),
+		Messages: phoneMessages,
+		Statuses: internalphone.ReaderStatusStore{DB: db, Now: time.Now},
+		NodeID:   strings.TrimSpace(os.Getenv("VROOLI_MAIL_PHONE_NODE_ID")),
+		Now:      time.Now,
+	}
+	phoneModule := phoneH.Module(db, phoneAuthorizer, internalphone.BearerAuthorizer{Token: phoneIngestToken}, phoneCodes, phoneSync, phoneIngestToken != "", phoneWebhookURL)
 
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
@@ -342,7 +371,7 @@ func run(deps runtimeDeps) error {
 	go func() {
 		defer close(workerDone)
 		var workers sync.WaitGroup
-		workers.Add(3)
+		workers.Add(4)
 		credential := credentialauthority.ServiceCredential(serviceprincipal.CredentialIdentity(accounts.BackgroundPrincipal, scenarioName), serviceprincipal.CredentialField)
 		tokens := servicetoken.New(servicetoken.Config{Name: "Mail background", Credential: credential, Expect: servicetoken.ExpectIdentity(accounts.BackgroundPrincipal, "scenario-authenticator:vrooli-mail", "vrooli-mail:write")})
 		verifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: "scenario-authenticator:vrooli-mail"})
@@ -367,6 +396,17 @@ func run(deps runtimeDeps) error {
 			defer workers.Done()
 			worker := replycapture.NoticeWorker{DB: db.Primary(), Processor: notifier, Authority: authority, Now: time.Now, Principal: principal, OnError: func(err error) { log.Printf("background reply notice deferred: %v", err) }}
 			worker.Run(workerCtx)
+		}()
+		go func() {
+			defer workers.Done()
+			// The optional phone reader sync keeps the phone channel current so a
+			// texted verification code arrives without a caller. It is off unless
+			// the operator sets VROOLI_MAIL_PHONE_SYNC_INTERVAL.
+			loop, enabled := phoneReaderSyncLoop(phoneSync, func(ctx context.Context) (bool, error) { return phonePolicy(ctx, false) })
+			if !enabled {
+				return
+			}
+			loop.Run(workerCtx)
 		}()
 		workers.Wait()
 	}()

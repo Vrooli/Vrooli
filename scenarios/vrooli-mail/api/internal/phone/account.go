@@ -47,11 +47,17 @@ type Account struct {
 
 var ErrInvalidAccount = errors.New("phone account identity and binding are required")
 
+// ErrInvalidAddress means a caller tried to store an empty account address.
+var ErrInvalidAddress = errors.New("phone account address is required")
+
 // Repository deliberately exposes no token or credential operations.
 type Repository interface {
 	Create(context.Context, Account) error
 	Get(context.Context, string) (Account, error)
 	List(context.Context) ([]Account, error)
+	// SetAddress corrects the account's address (the channel's own number) in
+	// place. It carries no credential: an address is public routing metadata.
+	SetAddress(ctx context.Context, id, address string) error
 }
 
 // SQLExecutor accepts both a routed runtime database and a fixture database.
@@ -86,6 +92,19 @@ func scanAccount(row interface{ Scan(...any) error }) (Account, error) {
 
 func (r *SQLRepository) Get(ctx context.Context, id string) (Account, error) {
 	return scanAccount(r.db.QueryRowContext(ctx, `SELECT id, provider, provider_account_id, binding_id, display_name, address, platform FROM phone_accounts WHERE id = ?`, id))
+}
+
+// SetAddress corrects the account's stored address (the channel's own number)
+// in place. It touches only the address column, so it cannot alter the account
+// identity or its credential binding.
+func (r *SQLRepository) SetAddress(ctx context.Context, id, address string) error {
+	if strings.TrimSpace(id) == "" || strings.TrimSpace(address) == "" {
+		return ErrInvalidAddress
+	}
+	if _, err := r.db.ExecContext(ctx, `UPDATE phone_accounts SET address = ? WHERE id = ?`, address, id); err != nil {
+		return fmt.Errorf("set phone account address: %w", err)
+	}
+	return nil
 }
 
 func (r *SQLRepository) List(ctx context.Context) ([]Account, error) {

@@ -73,6 +73,9 @@ func TestOwnerAgentPolicyAddsConfiguredCapabilitiesAndInfersLocalOwner(t *testin
 	if !contains(got.Scopes, "vrooli-mail:read") || contains(got.Scopes, "vrooli-mail:write") {
 		t.Fatalf("scopes = %v, want read capability only", got.Scopes)
 	}
+	if !contains(got.Scopes, "vrooli-mail:phone.read") {
+		t.Fatalf("phone read capability not granted alongside mail read: %v", got.Scopes)
+	}
 	if !contains(got.Scopes, "agent-manager:read") {
 		t.Fatalf("existing scope lost: %v", got.Scopes)
 	}

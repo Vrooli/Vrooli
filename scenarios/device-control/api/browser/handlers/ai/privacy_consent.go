@@ -56,12 +56,18 @@ func (a Account) grant(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Source string `json:"source"`
 		Days   int    `json:"lifetime_days"`
+		Payer  string `json:"expected_payer,omitempty"`
+		Issuer string `json:"expected_issuer,omitempty"`
 	}
 	if !accountInput(w, r, &input) {
 		return
 	}
 	if input.Days != 1 || (input.Source != "own-key" && input.Source != "vrooli-credits") {
 		accountError(w, 400, "invalid_request")
+		return
+	}
+	if !a.matchesPayer(r.Context(), analysisRequest{Payer: input.Payer, Issuer: input.Issuer, Source: input.Source}) {
+		accountError(w, 403, "payer_changed")
 		return
 	}
 	if (input.Source == "own-key" && !a.ownKey(r.Context())) || (input.Source == "vrooli-credits" && !CanUseBrowserCredits(r.Context())) {
@@ -72,7 +78,9 @@ func (a Account) grant(w http.ResponseWriter, r *http.Request) {
 		Grant   permission `json:"grant"`
 		Receipt string     `json:"receipt"`
 	}
-	status := a.consent(r.Context(), http.MethodPost, "", input, &result)
+	// Payer and issuer belong to this owner check. The Gateway receives
+	// only its declared source and lifetime consent contract.
+	status := a.consent(r.Context(), http.MethodPost, "", map[string]any{"source": input.Source, "lifetime_days": input.Days}, &result)
 	if status == 401 || status == 403 {
 		accountError(w, status, "access_denied")
 		return

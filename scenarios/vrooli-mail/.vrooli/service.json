@@ -79,7 +79,10 @@
       }
     }
   },
-  "environment": {},
+  "environment": {
+    "VROOLI_MAIL_PHONE_NODE_ID": "58a4f1d0-2846-46b9-9f9b-4e1ddca963f0",
+    "VROOLI_MAIL_PHONE_SYNC_INTERVAL": "1m"
+  },
   "generation": {
     "content_sha": "86224434d82c8fb6bfb1437816f48d63a242a3d89fdee6bbb8993e4a4dd76b8d",
     "design": {

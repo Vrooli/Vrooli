@@ -29,6 +29,7 @@ type Deps struct {
 	Statuses         internalphone.ReaderStatusStore
 	Codes            internalphone.PhoneCodeService
 	Ingest           internalphone.IngestService
+	Sync             internalphone.SyncService
 	Authorizer       Authorizer
 	IngestConfigured bool
 	// WebhookURL, when set, is published in the setup-status payload so the UX
@@ -47,13 +48,14 @@ func (d Deps) now() time.Time {
 // Module builds the phone module with every seam backed by the routed
 // database. Ingest authorization and installation policy are injected by the
 // caller (main.go) so an unconfigured channel fails closed.
-func Module(db *database.RoutedDB, authorizer Authorizer, ingestAuth internalphone.IngestAuthorizer, codes internalphone.PhoneCodeService, ingestConfigured bool, webhookURL string) module.Module {
+func Module(db *database.RoutedDB, authorizer Authorizer, ingestAuth internalphone.IngestAuthorizer, codes internalphone.PhoneCodeService, sync internalphone.SyncService, ingestConfigured bool, webhookURL string) module.Module {
 	return ModuleWithDeps(Deps{
 		Accounts:         internalphone.NewSQLRepository(db),
 		Messages:         internalphone.MessageStore{DB: db, Now: time.Now},
 		Statuses:         internalphone.ReaderStatusStore{DB: db, Now: time.Now},
 		Codes:            codes,
 		Ingest:           internalphone.IngestService{Accounts: internalphone.NewSQLRepository(db), Messages: internalphone.MessageStore{DB: db, Now: time.Now}, Auth: ingestAuth, Now: time.Now},
+		Sync:             sync,
 		Authorizer:       authorizer,
 		IngestConfigured: ingestConfigured,
 		WebhookURL:       webhookURL,
@@ -67,6 +69,7 @@ func ModuleWithDeps(deps Deps) module.Module {
 		Accounts:   deps.Accounts,
 		Messages:   deps.Messages,
 		Codes:      deps.Codes,
+		Sync:       deps.Sync,
 		Authorizer: deps.Authorizer,
 		Setup:      deps.setupStatus,
 	}

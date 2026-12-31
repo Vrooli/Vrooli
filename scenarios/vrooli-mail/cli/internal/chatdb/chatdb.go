@@ -53,7 +53,10 @@ type Diagnosis struct {
 	ForwardingEnabled bool
 	FDAGranted        bool
 	LastMessageUnixMS int64
-	Detail            string
+	// SelfNumber is the device's own phone number, derived from chat.db (see
+	// selfNumber). It is empty when it cannot be derived; that is not an error.
+	SelfNumber string
+	Detail     string
 }
 
 // Reader reads chat.db. DBPath overrides the default location (tests, or a
@@ -146,6 +149,7 @@ func (r Reader) Diagnose(ctx context.Context) Diagnosis {
 	if err := db.QueryRowContext(ctx, `SELECT MAX(date) FROM message WHERE is_from_me = 0`).Scan(&last); err == nil && last.Valid {
 		d.LastMessageUnixMS = cocoaToUnixMS(last.Int64)
 	}
+	d.SelfNumber = selfNumber(ctx, db)
 	switch {
 	case !d.MessagesSignedIn:
 		d.Detail = "Messages has no synced handles; sign in to Messages on this Mac"
@@ -153,6 +157,70 @@ func (r Reader) Diagnose(ctx context.Context) Diagnosis {
 		d.Detail = "no forwarded SMS rows; enable Text Message Forwarding on the paired iPhone"
 	}
 	return d
+}
+
+// selfNumber derives the device's own phone number from chat.db. The reliable
+// self signal is a handle that appears BOTH as a recipient (is_from_me = 1) and
+// as a sender (is_from_me = 0) for a message with the same date: that is a
+// text-to-self. A handle used for a normal conversation appears on only one
+// side, so it is excluded. The lookup is bounded, read-only, and returns "" on
+// any failure — a diagnosis must never fail because the number was not found.
+func selfNumber(ctx context.Context, db *sql.DB) string {
+	rows, err := db.QueryContext(ctx, `
+		SELECT h.id
+		FROM message m
+		JOIN handle h ON m.handle_id = h.ROWID
+		WHERE m.is_from_me = 1
+		  AND EXISTS (
+		    SELECT 1 FROM message m2
+		    JOIN handle h2 ON m2.handle_id = h2.ROWID
+		    WHERE m2.is_from_me = 0 AND h2.id = h.id AND m2.date = m.date
+		  )
+		GROUP BY h.id
+		ORDER BY MAX(m.date) DESC
+		LIMIT 10`)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	fallback := ""
+	for rows.Next() {
+		var handle string
+		if err := rows.Scan(&handle); err != nil {
+			return fallback
+		}
+		handle = strings.TrimSpace(handle)
+		if handle == "" {
+			continue
+		}
+		// Prefer a phone-like handle so an email self-message cannot mask the
+		// device's number; fall back to any self handle if none is phone-like.
+		if looksLikePhoneNumber(handle) {
+			return handle
+		}
+		if fallback == "" {
+			fallback = handle
+		}
+	}
+	return fallback
+}
+
+// looksLikePhoneNumber reports whether a handle is a phone number: an optional
+// leading '+' followed by at least seven digits and nothing else.
+func looksLikePhoneNumber(handle string) bool {
+	h := strings.TrimSpace(handle)
+	if strings.HasPrefix(h, "+") {
+		h = h[1:]
+	}
+	if len(h) < 7 {
+		return false
+	}
+	for _, r := range h {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // Read returns the newest inbound messages from chat.db, newest first.

@@ -83,9 +83,10 @@ vrooli-mail phone reader [--diagnose-only] [--limit N] [--redact-codes=true]
 ```
 
 Runs on the macOS node (`minimouse`). It diagnoses readiness and reads recent
-messages from `~/Library/Messages/chat.db` read-only and immutable, decoding the
-`attributedBody` typedstream blob (it never gates on `text IS NOT NULL`). Codes
-are redacted by default so a diagnostic never prints a live verification code.
+messages from `~/Library/Messages/chat.db` read-only, reading the write-ahead
+log so the newest rows are visible, and decoding the `attributedBody`
+typedstream blob (it never gates on `text IS NOT NULL`). Codes are redacted by
+default so a diagnostic never prints a live verification code.
 
 Bridge dispatch (verb `vrooli-mail phone reader`):
 
@@ -98,6 +99,31 @@ vrooli-bridge relay call \
 ```
 
 The node must hold `vrooli-mail:read` and `vrooli-bridge:read`.
+
+## Reader sync (the control plane ingests the reader)
+
+The node cannot reach this API — it is localhost-bound — so the **control
+plane** runs the reader and ingests the result. It dispatches the verb above
+through Bridge, stores the diagnosis as reader status (so
+`/api/v1/channels/setup/status` describes the Mac), and captures every message
+it read, deduplicated by message id.
+
+```
+vrooli-mail phone sync-reader [--account ID] [--limit N] [--json]
+```
+
+Typed form: `vrooli.vrooli_mail.v1.phone.PhoneService/SyncPhoneReader`.
+
+Configuration (scenario environment, `.vrooli/service.json`):
+
+| Variable | Meaning |
+|---|---|
+| `VROOLI_MAIL_PHONE_NODE_ID` | The bridge node that hosts the reader. **Unset fails closed**: the sync returns a clear error instead of guessing a node. |
+| `VROOLI_MAIL_PHONE_SYNC_INTERVAL` | Optional. When set to a duration (e.g. `1m`), the API also syncs on that interval so a texted code arrives without a caller. Off when unset; the interval is clamped to a 15-second floor so it can never spin. |
+
+The reader is dispatched with `--redact-codes false`: the store answers
+`WaitForPhoneCode` from captured bodies, and a body is untrusted text, never a
+credential. Nothing about a code is stored as its own field.
 
 ## persona adapter
 

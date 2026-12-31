@@ -59,8 +59,8 @@ func TestModuleShapeAndEndpoints(t *testing.T) {
 	if m.Name != "phone" {
 		t.Fatalf("module name: %q", m.Name)
 	}
-	if len(m.Endpoints) != 8 {
-		t.Fatalf("phone ships 5 connect + 3 rest endpoints, got %d", len(m.Endpoints))
+	if len(m.Endpoints) != 9 {
+		t.Fatalf("phone ships 6 connect + 3 rest endpoints, got %d", len(m.Endpoints))
 	}
 	if !strings.HasSuffix(Endpoints[0].Path, "PhoneService/ListPhoneAccounts") {
 		t.Fatalf("first endpoint is not the accounts RPC: %q", Endpoints[0].Path)
@@ -173,5 +173,56 @@ func TestRESTIngestRequiresTokenAndStores(t *testing.T) {
 	items, err := deps.Messages.Recent(context.Background(), "p1", 0, 10)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("message not stored: %v %+v", err, items)
+	}
+}
+
+// fakeSyncRelay stands in for the bridge relay in the handler test.
+type fakeSyncRelay struct{ data string }
+
+func (f fakeSyncRelay) Call(context.Context, internalphone.RelayRequest) (internalphone.RelayResult, error) {
+	return internalphone.RelayResult{Outcome: internalphone.RelayOutcomeCompleted, Data: []byte(f.data)}, nil
+}
+
+func TestConnectSyncPhoneReader(t *testing.T) {
+	deps := testDeps(t, "tok")
+	now := time.Now()
+	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "agent", Owner: "owner-a", Issuer: "issuer", Source: identity.SourceAgentProvenance, Verified: true, Scopes: []string{internalphone.PhoneReadScope}, ExpiresAt: now.Add(time.Hour)}
+	ctx := identity.WithPrincipal(context.Background(), agent)
+	if err := deps.Accounts.Create(ctx, internalphone.Account{ID: "p1", Provider: "phone", ProviderAccountID: "+1", BindingID: "b1", Address: "+1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// No node configured: the sync fails closed rather than guessing a node.
+	unconfigured := Handler{Accounts: deps.Accounts, Messages: deps.Messages, Codes: deps.Codes, Sync: internalphone.SyncService{Accounts: deps.Accounts, Messages: deps.Messages, Statuses: deps.Statuses, Now: time.Now}, Authorizer: deps.Authorizer, Setup: deps.setupStatus}
+	if _, err := unconfigured.SyncPhoneReader(ctx, connect.NewRequest(&phonev1.SyncPhoneReaderRequest{})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("unconfigured sync should fail closed: %v", err)
+	}
+	readerJSON := `{"diagnosis":{"reader_available":true,"messages_signed_in":true,"forwarding_enabled":true,"fda_granted":true,"last_message_unix_ms":1,"detail":"ready"},` +
+		`"messages":[{"message_id":"GUID-1","source":"sms","sender":"22395","received_unix_ms":1,"body":"Your verification code is 482913","platform":"ios"}]}`
+	h := Handler{
+		Accounts: deps.Accounts, Messages: deps.Messages, Codes: deps.Codes,
+		Sync: internalphone.SyncService{
+			Relay: fakeSyncRelay{data: readerJSON}, Accounts: deps.Accounts,
+			Messages: deps.Messages, Statuses: deps.Statuses, NodeID: "node-minimouse", Now: time.Now,
+		},
+		Authorizer: deps.Authorizer, Setup: deps.setupStatus,
+	}
+	resp, err := h.SyncPhoneReader(ctx, connect.NewRequest(&phonev1.SyncPhoneReaderRequest{Limit: 10}))
+	if err != nil {
+		t.Fatalf("sync reader: %v", err)
+	}
+	if resp.Msg.GetAccountId() != "p1" || resp.Msg.GetNodeId() != "node-minimouse" || resp.Msg.GetMessagesIngested() != 1 || !resp.Msg.GetReaderAvailable() {
+		t.Fatalf("unexpected sync response: %+v", resp.Msg)
+	}
+
+	// The captured message is visible through the ordinary read surface.
+	list, err := h.ListPhoneMessages(ctx, connect.NewRequest(&phonev1.ListPhoneMessagesRequest{AccountId: "p1", Limit: 10}))
+	if err != nil || len(list.Msg.Messages) != 1 || list.Msg.Messages[0].GetMessageId() != "GUID-1" {
+		t.Fatalf("captured message not listed: %v %+v", err, list.Msg)
+	}
+
+	// An account the channel cannot resolve is the caller's mistake.
+	if _, err := h.SyncPhoneReader(ctx, connect.NewRequest(&phonev1.SyncPhoneReaderRequest{AccountId: "missing"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("unknown account should be invalid argument: %v", err)
 	}
 }

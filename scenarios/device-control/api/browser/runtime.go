@@ -393,7 +393,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 
 	// Only the human owner may supply account or BYOK material. In particular,
 	// never forward a delegation credential to the account service.
-	aihandlers.RunAnalysis{Executions: deps.ExecutionService, DB: db, Gateway: aihandlers.NewGatewayRolePromptClient()}.Mount(mux, privateOwner, accountContext)
+	aihandlers.RunAnalysis{Account: aihandlers.Account{Session: sessionModule}, Executions: deps.ExecutionService, DB: db, Gateway: aihandlers.NewGatewayRolePromptClient()}.Mount(mux, privateOwner, accountContext)
 	ownerContext := chi.Chain(aihandlers.PrivacyConsentContextMiddleware, aihandlers.OnlineOnly(accountContext))
 
 	// Correlation ID middleware - generates and propagates correlation IDs for request tracing

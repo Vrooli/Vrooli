@@ -40,6 +40,10 @@ func OwnerAgentPolicy(next http.Handler, repo settings.Repository, resolveOwner 
 		scopes := append([]string(nil), principal.Scopes...)
 		if read {
 			scopes = appendScope(scopes, "vrooli-mail:read")
+			// The phone channel is part of the owner's readable communications,
+			// so its read scope is granted alongside mail read. Reading
+			// verification codes stays separately gated by the code setting.
+			scopes = appendScope(scopes, "vrooli-mail:phone.read")
 		}
 		if draft {
 			scopes = appendScope(scopes, "vrooli-mail:write")

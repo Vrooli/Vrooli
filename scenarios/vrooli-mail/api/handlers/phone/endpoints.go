@@ -43,6 +43,14 @@ var Endpoints = []module.EndpointDescriptor{
 		Category:    "phone",
 	},
 	{
+		ID:          "phone_sync_reader",
+		Path:        phoneconnect.PhoneServiceSyncPhoneReaderProcedure,
+		Method:      "POST",
+		Summary:     "Sync the phone channel from the macOS reader",
+		Description: "Runs the macOS Messages reader on the phone's bridge node and ingests its report: the host diagnosis updates the stored readiness, and each message is captured (deduplicated by message id). Bodies are captured text; codes are extracted on demand and never stored.",
+		Category:    "phone",
+	},
+	{
 		ID:          "phone_setup_status",
 		Path:        phoneconnect.PhoneServiceGetSetupStatusProcedure,
 		Method:      "POST",

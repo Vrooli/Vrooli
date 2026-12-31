@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	credential "github.com/vrooli/vrooli/packages/credentialclient-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
@@ -81,7 +82,7 @@ func (g *analysisFixture) Run(ctx context.Context, req *connect.Request[inferenc
 	return connect.NewResponse(response), nil
 }
 
-func analysisHandler(t *testing.T, client *gatewayRolePromptClient) (http.Handler, *database.ExecutionIndex) {
+func analysisHandler(t *testing.T, client *gatewayRolePromptClient, issuer ...string) (http.Handler, *database.ExecutionIndex) {
 	t.Helper()
 	completed := time.Now().UTC()
 	run := &database.ExecutionIndex{ID: uuid.New(), Status: database.ExecutionStatusFailed, StartedAt: completed.Add(-time.Second), CompletedAt: &completed, UpdatedAt: completed, ErrorMessage: "step 2 failed: restricted-credential on https://restricted.example.test"}
@@ -97,6 +98,9 @@ func analysisHandler(t *testing.T, client *gatewayRolePromptClient) (http.Handle
 	_, err = db.Exec("INSERT INTO executions(id,workflow_id,status) VALUES(?,'triage','failed')", run.ID.String())
 	require.NoError(t, err)
 	handler := RunAnalysis{DB: db, Executions: failureReader{row: run}, Gateway: client}
+	if len(issuer) > 0 {
+		handler.Account = Account{Session: &monetization.SessionModule{Resolver: &credential.ConsumerSessionResolver{LPBSBaseURL: issuer[0]}}}
+	}
 	mux := http.NewServeMux()
 	signed := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -215,4 +219,41 @@ func TestLocalRunAnalysisLive(t *testing.T) {
 	require.Equal(t, "local", result.Source)
 	require.Nil(t, result.Credits)
 	t.Logf("local summary in %s, %d checks, model %s", time.Since(start), len(result.Checks), result.Model)
+}
+
+func TestSelectedPayerApprovalAndReadOnlyRecovery(t *testing.T) {
+	payer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer consumer" || r.URL.Path != "/api/v1/business-accounts" {
+			t.Error("wrong issuer request")
+		}
+		_, _ = w.Write([]byte(`{"default_business_account_id":"selected","accounts":[{"id":"selected","role":"owner"},{"id":"other","role":"owner"}]}`))
+	}))
+	defer payer.Close()
+	g := &analysisFixture{t: t, first: make(chan struct{}), release: make(chan struct{})}
+	close(g.release)
+	path, handler := inferenceconnect.NewInferenceServiceHandler(g)
+	routes := http.NewServeMux()
+	routes.Handle(path, handler)
+	gateway := httptest.NewServer(routes)
+	defer gateway.Close()
+	client := NewGatewayRolePromptClientWithResolver(func(context.Context) (string, error) { return gateway.URL, nil }, gateway.Client())
+	client.resolveCreditCallerAuthorization = func(context.Context) (string, error) { return "caller", nil }
+	h, run := analysisHandler(t, client, payer.URL)
+	q := reviewQuery(t, h, run)
+	q.Source, q.Limit, q.Payer, q.Issuer = "vrooli-credits", 41000, "other", payer.URL
+	key := uuid.NewString()
+	require.Equal(t, 403, analysisPost(h, "", key, q.Source, q).Code)
+	q.Payer = "selected"
+	q.Issuer = "https://unknown.invalid"
+	require.Equal(t, 403, analysisPost(h, "", key, q.Source, q).Code)
+	q.Issuer = payer.URL
+	require.Equal(t, 502, analysisPost(h, "/receipt", key, "", q).Code)
+	require.Zero(t, g.count.Load())
+	result := analysisPost(h, "", key, q.Source, q)
+	require.Equal(t, 200, result.Code)
+	require.JSONEq(t, result.Body.String(), analysisPost(h, "/receipt", key, "", q).Body.String())
+	require.JSONEq(t, result.Body.String(), analysisPost(h, "", key, q.Source, q).Body.String())
+	q.Payer = "other"
+	require.Equal(t, 403, analysisPost(h, "/receipt", key, "", q).Code)
+	require.Equal(t, int32(1), g.count.Load())
 }

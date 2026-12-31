@@ -53,8 +53,16 @@ func (s MessageStore) now() time.Time {
 // same account is a no-op, so a retried webhook or a repeated reader run can
 // never duplicate or overwrite history.
 func (s MessageStore) Ingest(ctx context.Context, m Message) error {
+	_, err := s.IngestNew(ctx, m)
+	return err
+}
+
+// IngestNew stores a captured message and reports whether a new row was
+// inserted. It returns false when the (account_id, message_id) pair already
+// existed, which is how a repeated reader run stays idempotent.
+func (s MessageStore) IngestNew(ctx context.Context, m Message) (bool, error) {
 	if strings.TrimSpace(m.AccountID) == "" || strings.TrimSpace(m.MessageID) == "" || strings.TrimSpace(m.Sender) == "" || strings.TrimSpace(m.Body) == "" {
-		return ErrInvalidMessage
+		return false, ErrInvalidMessage
 	}
 	received := m.ReceivedUnixMS
 	if received <= 0 {
@@ -65,9 +73,18 @@ func (s MessageStore) Ingest(ctx context.Context, m Message) error {
 		source = SourceReader
 	}
 	platform := NormalizePlatform(m.Platform)
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO phone_messages (account_id, message_id, source, sender, received_unix_ms, body, ingested_unix_ms, platform) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, message_id) DO NOTHING`,
+	result, err := s.DB.ExecContext(ctx, `INSERT INTO phone_messages (account_id, message_id, source, sender, received_unix_ms, body, ingested_unix_ms, platform) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, message_id) DO NOTHING`,
 		m.AccountID, m.MessageID, source, m.Sender, received, m.Body, s.now().UnixMilli(), platform)
-	return err
+	if err != nil {
+		return false, err
+	}
+	// The insert succeeded. If the driver cannot report affected rows, treat the
+	// message as ingested rather than silently dropping it from a count.
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return true, nil
+	}
+	return affected > 0, nil
 }
 
 // Recent returns the newest captured messages for an account at or after

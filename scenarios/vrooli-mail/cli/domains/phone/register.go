@@ -22,7 +22,8 @@ import (
 	"vrooli-mail/cli/internal/chatdb"
 )
 
-// Register wires the phone group: four typed reads plus the local reader verb.
+// Register wires the phone group: five typed reads/writes plus the local reader
+// verb.
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	httpClient, base := cliapp.NewConnectHTTPClient(core)
 	h := &handlers{client: phoneconnect.NewPhoneServiceClient(httpClient, base)}
@@ -30,6 +31,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		phoneconnect.PhoneServiceName + ".ListPhoneAccounts": cliapp.ProtoList(h.listAccounts, h.listAccountsReport),
 		phoneconnect.PhoneServiceName + ".ListPhoneMessages": cliapp.ProtoList(h.listMessages, h.listMessagesReport),
 		phoneconnect.PhoneServiceName + ".WaitForPhoneCode":  cliapp.ProtoList(h.waitCode, h.waitCodeReport),
+		phoneconnect.PhoneServiceName + ".SyncPhoneReader":   cliapp.ProtoMutation(h.syncReader, h.syncReaderReport),
 		phoneconnect.PhoneServiceName + ".GetSetupStatus":    cliapp.ProtoList(h.setupStatus, h.setupStatusReport),
 		"reader": {Run: h.reader},
 	})
@@ -85,14 +87,35 @@ func (*handlers) listMessagesReport(_ cliapp.OperationContext, msg *pb.ListPhone
 	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d captured phone message(s).", len(items))}, ResultsHeading: "Phone messages", Results: items}
 }
 
+// defaultCodeWindow is how far back WaitForPhoneCode looks when the caller
+// supplies no `since` timestamp. It matches the manifest's documented default.
+const defaultCodeWindow = 15 * time.Minute
+
+// resolveSince turns the optional `since` flag into the request's Unix-seconds
+// lower bound: the caller's value when present, otherwise the default window
+// before now.
+func resolveSince(raw string, now time.Time) (int64, error) {
+	if value := strings.TrimSpace(raw); value != "" {
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parsed < 0 {
+			return 0, fmt.Errorf("since must be a non-negative Unix timestamp")
+		}
+		return parsed, nil
+	}
+	return now.Add(-defaultCodeWindow).Unix(), nil
+}
+
 func (h *handlers) waitCode(ctx cliapp.OperationContext) (*pb.WaitForPhoneCodeResponse, error) {
 	timeout, err := strconv.Atoi(ctx.Flag("timeout"))
 	if err != nil || timeout < 0 || timeout > 60 {
 		return nil, fmt.Errorf("timeout must be between 0 and 60 seconds")
 	}
-	since, err := strconv.ParseInt(ctx.Flag("since"), 10, 64)
-	if err != nil || since < 0 {
-		return nil, fmt.Errorf("since must be a non-negative Unix timestamp")
+	// The manifest documents `since` as optional ("default last 15 minutes"), so
+	// an absent flag must resolve to that window rather than fail: the caller
+	// reaching for a code usually does not know a timestamp.
+	since, err := resolveSince(ctx.Flag("since"), time.Now())
+	if err != nil {
+		return nil, err
 	}
 	req := &pb.WaitForPhoneCodeRequest{AccountId: ctx.Flag("account"), SenderQuery: ctx.Flag("sender"), Purpose: ctx.Flag("purpose"), SinceUnix: since, TimeoutSeconds: int32(timeout), ExcludeCode: ctx.Flag("exclude")}
 	resp, err := h.client.WaitForPhoneCode(context.Background(), connect.NewRequest(req))
@@ -112,6 +135,36 @@ func (*handlers) waitCodeReport(_ cliapp.OperationContext, msg *pb.WaitForPhoneC
 		items = append(items, fmt.Sprintf("Message: %s · %s", safe(msg.MessageId), safe(msg.Sender)))
 	}
 	return cliapp.ListReport{Summary: []string{fmt.Sprintf("Found: %t; scope: %s.", msg.Found, safe(msg.SearchScope))}, ResultsHeading: "Phone verification code", Results: items}
+}
+
+// syncReader runs the macOS reader on the phone's bridge node and ingests its
+// report. It is the on-demand form of the phone channel's reader sync: the
+// control plane dispatches the reader and stores what it read, so the captured
+// messages can answer the read surface and the code service.
+func (h *handlers) syncReader(ctx cliapp.OperationContext) (*pb.SyncPhoneReaderResponse, error) {
+	limit, err := strconv.Atoi(ctx.Flag("limit"))
+	if err != nil || limit < 1 || limit > 200 {
+		return nil, fmt.Errorf("limit must be between 1 and 200")
+	}
+	resp, err := h.client.SyncPhoneReader(context.Background(), connect.NewRequest(&pb.SyncPhoneReaderRequest{AccountId: ctx.Flag("account"), Limit: int32(limit)}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("sync phone reader", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("phone reader sync response missing")
+	}
+	return resp.Msg, nil
+}
+
+func (*handlers) syncReaderReport(_ cliapp.OperationContext, msg *pb.SyncPhoneReaderResponse) cliapp.MutationReport {
+	report := cliapp.MutationReport{
+		Result: []string{fmt.Sprintf("Read %d message(s) from node %s; captured %d new, %d already held.", msg.MessagesRead, safe(msg.NodeId), msg.MessagesIngested, msg.MessagesDuplicate)},
+	}
+	if !msg.ReaderAvailable {
+		report.Changes = append(report.Changes, "The reader reported it is not available on the node; check Messages sign-in, Full Disk Access, and Text Message Forwarding.")
+	}
+	report.NextCommand = append(report.NextCommand, fmt.Sprintf("vrooli-mail phone messages --account %s", safe(msg.AccountId)))
+	return report
 }
 
 func (h *handlers) setupStatus(ctx cliapp.OperationContext) (*pb.SetupStatus, error) {
@@ -187,12 +240,15 @@ func (h *handlers) reader(ctx cliapp.RunContext) error {
 }
 
 type readerDiagnosisJSON struct {
-	ReaderAvailable   bool   `json:"reader_available"`
-	MessagesSignedIn  bool   `json:"messages_signed_in"`
-	ForwardingEnabled bool   `json:"forwarding_enabled"`
-	FDAGranted        bool   `json:"fda_granted"`
-	LastMessageUnixMS int64  `json:"last_message_unix_ms"`
-	Detail            string `json:"detail"`
+	ReaderAvailable   bool  `json:"reader_available"`
+	MessagesSignedIn  bool  `json:"messages_signed_in"`
+	ForwardingEnabled bool  `json:"forwarding_enabled"`
+	FDAGranted        bool  `json:"fda_granted"`
+	LastMessageUnixMS int64 `json:"last_message_unix_ms"`
+	// SelfNumber is the device's own number derived from chat.db; empty when it
+	// could not be derived.
+	SelfNumber string `json:"self_number"`
+	Detail     string `json:"detail"`
 }
 
 type readerMessageJSON struct {
@@ -214,7 +270,7 @@ func readerJSON(diag chatdb.Diagnosis, messages []chatdb.Message, redact bool) r
 		Diagnosis: readerDiagnosisJSON{
 			ReaderAvailable: diag.ReaderAvailable, MessagesSignedIn: diag.MessagesSignedIn,
 			ForwardingEnabled: diag.ForwardingEnabled, FDAGranted: diag.FDAGranted,
-			LastMessageUnixMS: diag.LastMessageUnixMS, Detail: diag.Detail,
+			LastMessageUnixMS: diag.LastMessageUnixMS, SelfNumber: diag.SelfNumber, Detail: diag.Detail,
 		},
 		Messages: make([]readerMessageJSON, 0, len(messages)),
 	}
@@ -244,6 +300,9 @@ func writeHuman(ctx cliapp.RunContext, diag chatdb.Diagnosis, messages []chatdb.
 		fmt.Fprintf(out, "Last inbound message: %s\n", time.UnixMilli(diag.LastMessageUnixMS).UTC().Format(time.RFC3339))
 	}
 	fmt.Fprintf(out, "Detail: %s\n", diag.Detail)
+	if diag.SelfNumber != "" {
+		fmt.Fprintf(out, "Self number: %s\n", safe(diag.SelfNumber))
+	}
 	for _, m := range messages {
 		body := m.Body
 		if redact {
