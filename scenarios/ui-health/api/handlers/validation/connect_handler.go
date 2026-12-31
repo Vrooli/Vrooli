@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	"ui-health/internal/codefacts"
+	"ui-health/internal/presentation"
 	"ui-health/internal/services/manifestvalidation"
 	"ui-health/internal/uiruntime"
 
@@ -74,6 +75,16 @@ type validationReportGroup struct {
 
 func (h *connectHandler) reportGroups(ctx context.Context, scenario, root string, staticOnly bool) []validationReportGroup {
 	return []validationReportGroup{
+		{name: "static-presentation", run: func() []manifestvalidation.Finding {
+			var findings []manifestvalidation.Finding
+			if root == "" {
+				return nil
+			}
+			for _, f := range presentation.ScanScenario(scenario, root).Findings {
+				findings = append(findings, manifestvalidation.Finding{Code: f.RuleID, Location: f.FilePath, Severity: manifestvalidation.Severity(f.Severity), Message: f.Title + " — " + f.Description, Suggestion: f.RecommendedRemediation})
+			}
+			return findings
+		}},
 		{
 			name: "static-interop",
 			run: func() []manifestvalidation.Finding {

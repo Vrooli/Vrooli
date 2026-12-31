@@ -8,23 +8,34 @@
   "source": "validation-provider",
   "artifactComparisonProvider": true,
   "orderHint": 2,
-  "supersedes": ["ui-health"],
+  "supersedes": [
+    "ui-health"
+  ],
   "timeout": "900s",
   "findingSource": "ui",
   "validation": {
     "contract": "scenario-validation/v1",
     "includeExecution": true
   },
-  "targets": {"kinds": ["scenario"], "selection": "enumerate",
+  "targets": {
+    "kinds": [
+      "scenario"
+    ],
+    "selection": "enumerate",
     "notApplicableKinds": [
       {
         "kind": "control-plane",
         "reason": "This provider requires UI manifests, browser interop, and runtime evidence; the control plane has no scenario UI or browser surface."
       }
-    ]},
+    ]
+  },
   "applicability": {
     "default": "not_applicable",
-    "any": [{"hasUI": true}]
+    "any": [
+      {
+        "hasUI": true
+      }
+    ]
   },
   "policy": {
     "selection": "default_when_applicable",
@@ -1292,7 +1303,10 @@
         "global_impact": "hardening_gap",
         "dimension": "ui",
         "severity_default": "SEVERITY_WARNING",
-        "recommended_skill_ids": ["ui-design-system-migration", "ui-health"],
+        "recommended_skill_ids": [
+          "ui-design-system-migration",
+          "ui-health"
+        ],
         "clean_requirement": "required"
       },
       "standard_component_version_staleness": {
@@ -1399,6 +1413,163 @@
           "resilience-lenses"
         ],
         "clean_requirement": "required"
+      },
+      "has-color-system": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L1",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "A complete baseline token set is only created when none exists; an existing-but-incomplete file is left to a human (not advertised as auto-fixable).",
+        "clean_requirement": "required"
+      },
+      "has-typography": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_INFO",
+        "fix_class": "manual",
+        "reason": "Font selection is a design choice, not a deterministic default.",
+        "clean_requirement": "required"
+      },
+      "wcag-aa-contrast": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L1",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "manual",
+        "reason": "Re-balancing a palette to pass AA requires design judgment, not a mechanical edit.",
+        "clean_requirement": "required"
+      },
+      "dark-mode-contrast": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "manual",
+        "reason": "Re-balancing the dark palette to pass AA requires design judgment.",
+        "clean_requirement": "required"
+      },
+      "color-scheme-declared": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_INFO",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "clean_requirement": "required"
+      },
+      "reduced-motion-support": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_INFO",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "A uniform prefers-reduced-motion reduce block is appended to the existing design tokens; when no tokens file exists it is guidance-only.",
+        "clean_requirement": "required"
+      },
+      "theme-color-consistency": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "clean_requirement": "required"
+      },
+      "theme-color-design-token": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "manual",
+        "reason": "A scenario may intentionally use a launch chrome color that differs from the canonical surface token, but that divergence must be documented in DESIGN.md.",
+        "clean_requirement": "required"
+      },
+      "custom-font-loaded": {
+        "capability_id": "project_standards",
+        "local_level_impact": "L3",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_INFO",
+        "fix_class": "manual",
+        "reason": "Fetching/self-hosting a typeface is not a deterministic edit; font selection is a design choice.",
+        "clean_requirement": "required"
+      },
+      "theme-color-present": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L1",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "The missing-entirely case is auto-injected; deriving a dark-scheme variant value is left guidance-only.",
+        "clean_requirement": "required"
+      },
+      "standalone-capable": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L1",
+        "global_impact": "capability_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_ERROR",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "clean_requirement": "required"
+      },
+      "ios-statusbar-safe-area": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L2",
+        "global_impact": "capability_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_ERROR",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "Replace the translucent status bar with default. Safe-area padding alone cannot prevent iOS header blur. Check a fresh Home Screen launch on device.",
+        "clean_requirement": "required"
+      },
+      "manifest-completeness": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "Scalar fields are filled from identity + house defaults; missing icons require a logo and stay guidance-only.",
+        "clean_requirement": "required"
+      },
+      "manifest-identity": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "An id that resolves to the bare origin is removed so install identity defaults to the resolved start_url, which stays distinct per app behind a path-prefix proxy.",
+        "clean_requirement": "required"
+      },
+      "public-asset-convention": {
+        "capability_id": "pwa_native_readiness",
+        "local_level_impact": "L3",
+        "global_impact": "hardening_gap",
+        "dimension": "ui",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "fixer_status": "implemented",
+        "reason": "Branding/PWA/OG assets and their references are deterministically relocated under /public/ (ui/public/public) and repointed, so an edge Access bypass can serve them to anonymous fetchers.",
+        "clean_requirement": "required"
       }
     },
     "fallback": {
@@ -1421,7 +1592,9 @@
   },
   "determinism": {
     "default": "file-determined",
-    "inputs": ["**"]
+    "inputs": [
+      "**"
+    ]
   },
   "dimensions": [
     "ui"

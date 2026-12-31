@@ -3,6 +3,7 @@ package autofix
 import (
 	"path/filepath"
 	"testing"
+	"ui-health/internal/presentation"
 
 	"github.com/vrooli/maturity-go/assessment"
 )
@@ -27,6 +28,7 @@ func TestRuntimeAutofixMatchesMaturityDeclaration(t *testing.T) {
 		RuleInteropHScreen, RuleInteropProtectiveComments,
 		RuleStandardTSConfigStrict, RuleStandardI18nLocaleParity,
 	}
+	autofixCodes = append(autofixCodes, presentation.FixableRules()...)
 	for _, code := range autofixCodes {
 		if FixClassFor(code) != "autofix" {
 			t.Fatalf("FixClassFor(%q) is not autofix; update this test's code list", code)

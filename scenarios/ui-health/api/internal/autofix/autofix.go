@@ -21,6 +21,8 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"ui-health/internal/presentation"
 
 	"ui-health/internal/services/manifestvalidation"
 
@@ -102,6 +104,9 @@ func New(validator Validator) *Fixer {
 // fixer is registered for it, detection_only otherwise. This is the runtime
 // counterpart of the maturity.json declaration.
 func FixClassFor(code string) autofixcore.FixClass {
+	if slices.Contains(presentation.FixableRules(), code) {
+		return autofixcore.FixClassAutofix
+	}
 	switch code {
 	case RuleSlotDirMissing, RuleSlotParentDirMissing,
 		RuleInteropHScreen, RuleInteropProtectiveComments,
@@ -117,17 +122,38 @@ func FixClassFor(code string) autofixcore.FixClass {
 // at findingPath. It re-checks live state (the directory is still missing) so the
 // runtime AutofixAvailable flag never claims a fix that would no-op.
 func (f *Fixer) CanFix(root, ruleID, findingPath string) bool {
-	return f.registry.CanFix(root, ruleID, findingPath)
+	return presentation.CanFix(ruleID, root) || f.registry.CanFix(root, ruleID, findingPath)
 }
 
 // PreviewFixResponse previews remediations for the resolved scenario root.
 func (f *Fixer) PreviewFixResponse(scenario, root string, ruleIDs []string) (*scenariovalidationv1.FixResponse, error) {
-	return f.registry.PreviewFixResponse(scenario, root, ruleIDs)
+	return f.fix(scenario, root, ruleIDs, false)
 }
 
 // ApplyFixResponse applies remediations for the resolved scenario root.
 func (f *Fixer) ApplyFixResponse(scenario, root string, ruleIDs []string) (*scenariovalidationv1.FixResponse, error) {
-	return f.registry.ApplyFixResponse(scenario, root, ruleIDs)
+	return f.fix(scenario, root, ruleIDs, true)
+}
+
+// Presentation repairs include multi-file relocations and therefore run through
+// their own writer. A before/after summary must never be written as file content.
+func (f *Fixer) fix(scenario, root string, ids []string, apply bool) (*scenariovalidationv1.FixResponse, error) {
+	run := f.registry.Preview
+	if apply {
+		run = f.registry.Apply
+	}
+	edits, err := run(root, ids)
+	if err != nil {
+		return nil, err
+	}
+	extra, _, err := presentation.BuildFixCandidates(root, ids, apply)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range extra {
+		edits = append(edits, Candidate(c))
+	}
+	return autofixcore.BuildFixResponse(scenario, apply, edits), nil
 }
 
 // previewMissingDir returns a preview func that turns each finding of the given

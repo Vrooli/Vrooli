@@ -240,15 +240,15 @@ func Run(ctx context.Context, provider Provider, targetScenario, scenarioPath st
 
 	baseURL, err := resolveProviderBaseURL(ctx, provider)
 	if err != nil {
-		return unavailable(provider, targetScenario, fmt.Errorf("resolve %s URL: %w", provider.ProviderScenario, err))
+		return scenarioUnavailable(provider, targetScenario, scenarioPath, fmt.Errorf("resolve %s URL: %w", provider.ProviderScenario, err))
 	}
 	if strings.TrimSpace(baseURL) == "" {
-		return unavailable(provider, targetScenario, fmt.Errorf("%s base URL is empty", provider.ProviderScenario))
+		return scenarioUnavailable(provider, targetScenario, scenarioPath, fmt.Errorf("%s base URL is empty", provider.ProviderScenario))
 	}
 
 	client := NewClient(provider.Timeout, baseURL)
 	if err := requireRetainedEvidenceSupport(ctx, client, provider.Phase, provider.RetainedEvidenceSets); err != nil {
-		return unavailable(provider, targetScenario, err)
+		return scenarioUnavailable(provider, targetScenario, scenarioPath, err)
 	}
 	request := connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
 		Scenario:             targetScenario,
@@ -276,7 +276,7 @@ func Run(ctx context.Context, provider Provider, targetScenario, scenarioPath st
 	}
 	resp, err := client.ValidateScenario(ctx, request)
 	if err != nil {
-		return unavailable(provider, targetScenario, fmt.Errorf("%s validation RPC failed: %w", provider.ProviderScenario, err))
+		return scenarioUnavailable(provider, targetScenario, scenarioPath, fmt.Errorf("%s validation RPC failed: %w", provider.ProviderScenario, err))
 	}
 	if resp == nil || resp.Msg == nil {
 		return failure(provider, targetScenario, shared.FailureClassSystem, errors.New("provider returned an empty validation response"), "")

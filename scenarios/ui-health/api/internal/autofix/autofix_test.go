@@ -97,7 +97,7 @@ func TestApplyCreatesDirsAndIsIdempotent(t *testing.T) {
 	root := t.TempDir()
 	f := newFixer(root)
 
-	resp, err := f.ApplyFixResponse("demo", root, nil)
+	resp, err := f.ApplyFixResponse("demo", root, []string{RuleSlotDirMissing, RuleSlotParentDirMissing})
 	if err != nil {
 		t.Fatalf("ApplyFixResponse: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestApplyCreatesDirsAndIsIdempotent(t *testing.T) {
 
 	// Second apply must be a no-op: the dirs now exist so the validator emits no
 	// slot-dir findings, so the registry produces no candidates.
-	resp2, err := f.ApplyFixResponse("demo", root, nil)
+	resp2, err := f.ApplyFixResponse("demo", root, []string{RuleSlotDirMissing, RuleSlotParentDirMissing})
 	if err != nil {
 		t.Fatalf("second ApplyFixResponse: %v", err)
 	}

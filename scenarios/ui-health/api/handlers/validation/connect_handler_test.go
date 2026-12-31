@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"ui-health/internal/autofix"
 	"ui-health/internal/services/manifestvalidation"
 	"ui-health/internal/visualhealth"
 
@@ -56,7 +57,7 @@ func TestBuildMaturityAssessmentMapsUIFindings(t *testing.T) {
 func TestReportGroupsPreserveCompositionOrder(t *testing.T) {
 	h := NewConnectHandler(Deps{Logger: log.New(log.Writer(), "", 0)})
 	groups := h.reportGroups(context.Background(), "demo", "/tmp/demo", true)
-	want := []string{"static-interop", "static-freshness", "runtime-render"}
+	want := []string{"static-presentation", "static-interop", "static-freshness", "runtime-render"}
 	if len(groups) != len(want) {
 		t.Fatalf("groups = %d, want %d", len(groups), len(want))
 	}
@@ -353,4 +354,35 @@ func testMaturitySpec() *assessment.Spec {
 		panic(err)
 	}
 	return spec
+}
+
+func TestPresentationGroupAndRepairRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	writeValidationFixture(t, root, "ui/index.html", `<head><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head>`)
+	v := &stubValidator{}
+	h := NewConnectHandler(Deps{Validator: v, Fixer: autofix.New(v)})
+	group := h.reportGroups(context.Background(), "demo", root, true)[0]
+	const id = "ios-statusbar-safe-area"
+	check := func() bool {
+		report := manifestvalidation.Report{Findings: group.run()}
+		enrichAutofix(&report, h.deps.Fixer, root)
+		for _, f := range report.Findings {
+			if f.Code == id {
+				if !f.AutofixAvailable || f.Severity != manifestvalidation.SeverityError {
+					t.Fatalf("unexpected finding %+v", f)
+				}
+				return true
+			}
+		}
+		return false
+	}
+	req := connect.NewRequest(&scenariovalidationv1.FixRequest{Scenario: "demo", Path: root, RuleIds: []string{id}})
+	preview, err := h.PreviewFix(context.Background(), req)
+	if err != nil || len(preview.Msg.Candidates) != 1 || preview.Msg.Applied || !check() {
+		t.Fatalf("preview %v, %v", preview, err)
+	}
+	applied, err := h.ApplyFix(context.Background(), req)
+	if err != nil || !applied.Msg.Applied || check() {
+		t.Fatalf("apply %v, %v", applied, err)
+	}
 }

@@ -119,3 +119,16 @@ vrooli scenario test <scenario> --phases experience-contract
 ```
 
 The contract result is scoped to authored intent and its reconciliation against evidence. It does not replace, alias, or duplicate the `experience` phase verdict.
+
+## Styles, accessibility and installation
+
+The static presentation group runs alongside interoperability checks. UI Health evaluates 15 source checks even when browser execution is disabled.
+
+- Colour and typography cover `has-color-system`, `has-typography`, `custom-font-loaded`, `wcag-aa-contrast`, `dark-mode-contrast`, `color-scheme-declared` and `reduced-motion-support`.
+- Browser and home screen checks cover `theme-color-present`, `theme-color-consistency`, `theme-color-design-token`, `standalone-capable`, `ios-statusbar-safe-area`, `manifest-completeness`, `manifest-identity` and `public-asset-convention`.
+
+Preview the named rule before applying a repair. Relocating public assets can also rewrite references in a manifest and service worker. Theme and typography decisions that require a designer remain manual. The [branding phase](../branding/README.md) handles identity and approved artwork.
+
+### Verify an iPhone Home Screen launch
+
+In Safari, add the app to the Home Screen with **Open as Web App** enabled. Launch it from that icon and check standalone mode, the header and controls with a sheet open. Compare a new installation with an older one because launch settings can persist. Preserve existing app data.
