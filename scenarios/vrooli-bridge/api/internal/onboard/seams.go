@@ -247,8 +247,10 @@ type SSHDriver interface {
 	PushArtifacts(ctx context.Context, p ArtifactPushParams) (RemoteArtifacts, error)
 
 	// BuiltFrom asks the staged vrooli whether it was built from exactly the
-	// files in treeDir over there.
-	BuiltFrom(ctx context.Context, conn Conn, target NodePlatform, vrooli, treeDir string) (bool, error)
+	// files this ship delivered to treeDir over there. Only those files count:
+	// the computer keeps generated and local work of its own beside them, and
+	// the program was not built from that.
+	BuiltFrom(ctx context.Context, conn Conn, target NodePlatform, vrooli, treeDir string, files []string) (bool, error)
 
 	// DiscardArtifacts removes a staged set that will not be used.
 	DiscardArtifacts(ctx context.Context, conn Conn, target NodePlatform, staged RemoteArtifacts) error

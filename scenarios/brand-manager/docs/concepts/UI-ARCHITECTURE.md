@@ -2,26 +2,28 @@
 
 ## Shared contract
 
-The Vite entry in `ui/src/main.ts` starts the iframe bridge and spatial navigation. The scenario server serves the built application, public app identity files and the API proxy. Keep URLs relative to the mount so a tunneled installation can load its own typefaces, artwork and API.
+The Vite entry in `ui/src/main.ts` starts the iframe bridge, mounts navigation and supplies the editor with its request client, save queue, feedback area and asset resolver. Keep URLs relative to the mount so a tunneled installation can load its own typefaces, artwork and API.
 
 ## Scenario details
 
-The editor uses browser scripts in `ui/public/manual`. They share a page context. The entry mounts the navigation from `ui/src/layout/ManualShell.ts` and loads the scripts in the order declared in `ui/src/manual.json` before opening the library. A failed bootstrap leaves a retry action.
+`ui/scripts/editor-module.mjs` packages the features in `ui/src/manual.json` as one versioned module. Each call to `startEditor(services)` owns the workspace, route, actions and renderers. The features still share lexical declarations within that instance. The browser window has no editor state or action registry. The shared Image Tools layer engine remains an external dependency.
 
-| Owner | Responsibility |
+| Owner under `ui/src` | Responsibility |
 |---|---|
-| core.js, drawing.js, navigation.js | Dialogs, navigation, action dispatch, drawing helpers and dialogs |
-| workspace.js | Hydration, catalog reconciliation, hash routes and serialized writes |
-| lib.js, creation.js, activity.js | Search, board, new brands, families and activity |
-| brand.js, places.js, guide.js, versions.js, delivery.js | Overview, placement scenes, guide, versions and delivery |
-| engine.js and Image Tools | Flat drawing and image decomposition |
-| bench.js, handles.js, layers.js, ideas.js, generation.js, refine.js | Candidate rounds, edits and layers |
-| lit.js and scene.js | Lighting, animated views and measurements |
-| checks.js | Five-question report and repair preview |
-| files.js, formats.js, exports.js | Recipient-specific exports |
-| settings.js, preferences.js, settings-storage.js | Preferences and policy |
-| base.css and manual.css | Layout, local fonts, phone navigation and print-inspired theme |
+| layout | Desktop and phone navigation, accessible startup, recovery and save status region |
+| api | Mounted URLs, request deadlines, cancellation, decoding and transport errors |
+| features/shell | Action dispatch, dialogs, undo, navigation and element helpers |
+| features/workspace | Hydration, routes, catalog reconciliation, document revisions, save serialization and recovery |
+| features/library | Search, families, brand creation, activity and alert receipts |
+| features/brand | Overview, placement scenes, guide, version review and approval |
+| features/delivery | Installation, preview and link recovery |
+| features/artwork | Flat drawing, lighting, layers, measurements and editing controls |
+| features/ideas | Generation rounds, active jobs, preparation and refinement |
+| features/checks | Five-question report, per-app evidence and reviewed metadata repairs |
+| features/exports | File selection, rendering and download |
+| features/settings | Preferences, agent permissions, backups and restores |
+| styles | Layout, local fonts, phone navigation and print-inspired theme |
 
-A catalog projection becomes a managed record only when edited. Save compares serialized documents, excludes transient undo buffers and inferred layers, and queues writes. A failed request leaves the prior baseline intact so the next save retries it. The server preserves immutable versions separately.
+A catalog projection becomes a managed record only when edited. A save captures the membership and document bodies together, excluding inferred layers, undo buffers and active jobs. Only a matching write receipt and revision advance the saved baseline. A failed write pauses the queue, including background actions. See [recovery rules](../internal/ERROR-HANDLING.md).
 
-Use `pnpm test` in the UI for focused behavior checks. Run [browser delivery](../QUICKSTART.md) against the production build to catch script ordering, stale assets, navigation, persistence and endpoint mismatches.
+Run `pnpm test` from the UI. Feature tests inject controlled dependencies into the selected production sources in manifest order. The [browser journeys](../internal/TESTING.md) use visible controls, API reads and actual file contents to verify integration. They should work after private variables are renamed.

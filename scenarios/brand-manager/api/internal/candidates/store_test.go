@@ -20,7 +20,7 @@ func openCandidateStore(t *testing.T) (*sql.DB, Store) {
 	if _, err := db.Exec(Schema()); err != nil {
 		t.Fatal(err)
 	}
-	return db, NewSQLiteStore(db, nil)
+	return db, NewSQLiteStore(db, nil, func(context.Context, *sql.Tx, string, string) error { return nil })
 }
 
 func TestSQLiteCandidateTransitionCASAndInvalidStatus(t *testing.T) {
@@ -101,5 +101,18 @@ func TestSQLitePickAtomicallySupersedesPreviousCandidate(t *testing.T) {
 	second, _ = store.Get(ctx, second.ID)
 	if first.Status != StatusPicked || second.Status != StatusSuperseded {
 		t.Fatalf("re-pick result = first:%q second:%q", first.Status, second.Status)
+	}
+}
+
+func TestListOffsetWithoutLimitReturnsRemainingCandidates(t *testing.T) {
+	_, store := openCandidateStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if _, err := store.Create(t.Context(), Candidate{ID: id, BrandID: "brand", AssetID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := store.List(t.Context(), "brand", "", 0, 1)
+	if err != nil || len(got) != 2 || got[0].ID != "b" || got[1].ID != "a" {
+		t.Fatalf("remaining candidates: %+v, %v", got, err)
 	}
 }

@@ -128,13 +128,13 @@ func TestLiveVersionComparedToApprovalAndFileHashes(t *testing.T) {
 	root := seed(t, t.TempDir(), `<link rel="manifest" href="manifest.json">`)
 	write(t, root, ".vrooli/service.json", []byte(`{"branding":{"brand":"old-slug"}}`))
 	write(t, root, "ui/public/manifest.json", []byte(`{"_brand":{"slug":"old-slug","version":5}}`))
-	check := func(kind string) {
+	check := func(kind string, verified bool) {
 		a, e := Inspect("demo", root, Policy{})
-		if e != nil || a.Answers["ver"].Kind != kind {
+		if e != nil || a.Answers["ver"].Kind != kind || a.VerifiedLock != verified {
 			t.Fatalf("expected %q: %+v %v", kind, a, e)
 		}
 	}
-	check("w")
+	check("w", false)
 	write(t, root, ".vrooli/service.json", []byte(`{"branding":{"brand":"demo","version":8}}`))
 	files := map[string][]byte{"ui/public/art.png": []byte("approved")}
 	write(t, root, "ui/public/art.png", files["ui/public/art.png"])
@@ -143,9 +143,9 @@ func TestLiveVersionComparedToApprovalAndFileHashes(t *testing.T) {
 		t.Fatal(e)
 	}
 	write(t, root, brandlock.Path, b)
-	check("")
+	check("", true)
 	write(t, root, "ui/public/art.png", []byte("changed"))
-	check("w")
+	check("w", false)
 }
 
 func TestRepositoryImages(t *testing.T) {

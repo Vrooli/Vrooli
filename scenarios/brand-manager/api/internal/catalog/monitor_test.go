@@ -3,7 +3,9 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -78,4 +80,69 @@ func readReport(t *testing.T, path string) checkReport {
 		t.Fatal(e)
 	}
 	return r
+}
+
+func TestLastReportSurfacesMonitorFailureUntilRecovery(t *testing.T) {
+	m := monitor{home: t.TempDir(), dir: filepath.Join(t.TempDir(), "absent")}
+	now := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
+	if err := m.save(checkReport{At: now.AddDate(0, 0, -1), Results: map[string]map[string]Answer{}}); err != nil {
+		t.Fatal(err)
+	}
+	latest := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		m.latest(w, httptest.NewRequest("GET", "/api/v1/checks/latest", nil))
+		return w
+	}
+	if err := m.sample(t.Context(), now); err == nil {
+		t.Fatal("expected unreadable catalog")
+	}
+	requireCode(t, latest(), 503, "monitor_unavailable")
+	seed(t, m.dir, "")
+	if err := m.sample(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	var report checkReport
+	res := latest()
+	if err := json.Unmarshal(res.Body.Bytes(), &report); err != nil || res.Code != 200 || !report.At.Equal(now) || report.Results["demo"] == nil {
+		t.Fatalf("missing recovered report: %v %s", err, res.Body)
+	}
+	if err := os.WriteFile(m.file(), []byte("null"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, latest(), 500, "checks_unavailable")
+}
+
+func TestMonitorDetectsRepairedManifestIconWithoutAnHTMLEdit(t *testing.T) {
+	m := monitor{dir: t.TempDir(), home: t.TempDir()}
+	app := seed(t, m.dir, `<link rel="icon" href="tab.png"><link rel="manifest" href="mobile/site.webmanifest">`)
+	writePNG(t, filepath.Join(app, "ui/public/tab.png"), 32, 32)
+	write(t, app, "ui/public/mobile/site.webmanifest", []byte(`{"icons":[{"src":"./app.png?v=3"}]}`))
+	writePNG(t, filepath.Join(app, "ui/public/app.png"), 48, 48)
+	current, err := Inspect("demo", app, Policy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer := current.Answers["icon"]; answer.Kind != "w" || answer.FilePath != "ui/public/mobile/app.png" {
+		t.Fatalf("wrong manifest evidence: %+v", answer)
+	}
+	now := time.Now()
+	policy := Policy{OnChange: true, OnApproval: true}
+	if err = m.tick(t.Context(), now, policy); err != nil {
+		t.Fatal(err)
+	}
+	write(t, m.home, "brands/demo/versions/.pending/brand.json", []byte("{}"))
+	if err = m.tick(t.Context(), now.Add(time.Minute), policy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(m.file()); !os.IsNotExist(err) {
+		t.Fatal("staging mistaken for approval")
+	}
+	writePNG(t, filepath.Join(app, "ui/public/mobile/app.png"), 48, 48)
+	if err = m.tick(t.Context(), now.Add(2*time.Minute), policy); err != nil {
+		t.Fatal(err)
+	}
+	report := readReport(t, m.file())
+	if len(report.Reasons) != 1 || report.Reasons[0] != "App changed" || report.Results["demo"]["icon"].Kind != "" {
+		t.Fatalf("repair not recognized: %+v", report)
+	}
 }

@@ -23,10 +23,16 @@ func setRevision(w http.ResponseWriter, b doc) {
 	w.Header().Set("ETag", strconv.Quote(revision(b)))
 }
 
+type revisionGuard struct{ match, none string }
+
+func preconditions(h http.Header) revisionGuard {
+	return revisionGuard{strings.Join(h.Values("If-Match"), ","), strings.Join(h.Values("If-None-Match"), ",")}
+}
+
 // Call while holding the store lock, after replaying interrupted commits and
 // before approving, archiving or writing any part of the submitted document.
-func checkRevision(h http.Header, current doc) error {
-	match, none := h.Get("If-Match"), h.Get("If-None-Match")
+func (g revisionGuard) check(current doc) error {
+	match, none := g.match, g.none
 	if match == "" && none == "" {
 		return nil
 	}

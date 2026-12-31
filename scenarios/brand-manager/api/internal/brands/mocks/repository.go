@@ -70,6 +70,17 @@ func (f *FakeRepository) Get(_ context.Context, id string) (brands.Brand, error)
 	return b, nil
 }
 
+func (f *FakeRepository) VisitReferences(ctx context.Context, visit func(id, slug, name string)) error {
+	rows, err := f.List(ctx, brands.ListFilter{})
+	if err != nil {
+		return err
+	}
+	for _, b := range rows {
+		visit(b.ID, b.Slug, b.Name)
+	}
+	return nil
+}
+
 func (f *FakeRepository) List(_ context.Context, filter brands.ListFilter) ([]brands.Brand, error) {
 	if f.ListErr != nil {
 		return nil, f.ListErr
@@ -90,8 +101,10 @@ func (f *FakeRepository) Update(_ context.Context, b brands.Brand) (brands.Brand
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if _, ok := f.brands[b.ID]; !ok {
+	if current, ok := f.brands[b.ID]; !ok {
 		return brands.Brand{}, brands.ErrBrandNotFound{ID: b.ID}
+	} else if current.Version != b.Version || !current.UpdatedAt.Equal(b.UpdatedAt) {
+		return brands.Brand{}, brands.ErrVersionConflict{ID: b.ID, Expected: b.Version, Actual: current.Version}
 	}
 	b.Version++
 	b.UpdatedAt = time.Now().UTC()

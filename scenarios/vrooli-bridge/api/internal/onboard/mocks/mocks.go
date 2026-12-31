@@ -215,6 +215,7 @@ type FakeSSHDriver struct {
 	// beside it are of another version.
 	OtherSourceTimes      int
 	BuiltFromCalls        int
+	BuiltFromFiles        []string
 	DiscardArtifactsCalls int
 
 	// Captured for assertions.
@@ -339,10 +340,11 @@ func (d *FakeSSHDriver) SyncTree(ctx context.Context, p onboard.SyncParams) (onb
 	return res, nil
 }
 
-func (d *FakeSSHDriver) BuiltFrom(context.Context, onboard.Conn, onboard.NodePlatform, string, string) (bool, error) {
+func (d *FakeSSHDriver) BuiltFrom(_ context.Context, _ onboard.Conn, _ onboard.NodePlatform, _, _ string, files []string) (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.BuiltFromCalls++
+	d.BuiltFromFiles = append([]string(nil), files...)
 	return d.BuiltFromCalls > d.OtherSourceTimes, nil
 }
 

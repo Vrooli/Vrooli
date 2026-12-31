@@ -135,7 +135,19 @@ func read(path string) (doc, error) {
 	if err = json.Unmarshal(b, &d); err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
+	if d == nil {
+		return nil, fmt.Errorf("read %s: expected an object", path)
+	}
 	return d, nil
+}
+
+// Only a direct lookup can establish absence. A missing folder or snapshot
+// during a save is a storage failure and needs a different recovery action.
+func recordError(err error) error {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, sql.ErrNoRows) {
+		return errRecordNotFound
+	}
+	return err
 }
 
 func Settings() ([]byte, error) {
@@ -202,28 +214,35 @@ func project(dir string, b doc) error {
 	return save(filepath.Join(dir, "brand.json"), b, false)
 }
 
+var errSaveUnconfirmed = errors.New("The save may have reached the library. Keep a copy of your edits and check the saved version before retrying.")
+
 // A crash between publishing an approval and updating the Connect index must
 // not strand a version number. Replay only an identical pending document.
-func (s *store) commit(dir string, b doc, approve bool) error {
-	if err := save(filepath.Join(dir, "pending.json"), doc{"brand": b, "approve": approve}, true); err != nil {
+func (s *store) commit(dir string, b doc, approve bool, baseRevision string) error {
+	// Only resume may replay an existing approval. Never leave a new pending
+	// record that would conflict with an immutable snapshot on every restart.
+	if approve {
+		if _, err := os.Lstat(versionFile(dir, number(b["ver"]))); err == nil {
+			return errVersionConflict
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	if err := save(filepath.Join(dir, "pending.json"), doc{"brand": b, "approve": approve, "baseRevision": baseRevision}, true); err != nil {
 		return err
 	}
-	return s.finish(dir, b, approve)
+	if err := s.finish(dir, b, approve); err != nil {
+		return fmt.Errorf("%w: %w", errSaveUnconfirmed, err)
+	}
+	return nil
 }
 
 func (s *store) resume(dir string) error {
-	pending, err := read(filepath.Join(dir, "pending.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
+	b, approve, err := pendingChange(dir)
+	if err != nil || b == nil {
 		return err
 	}
-	b, ok := pending["brand"].(doc)
-	if !ok || str(b, "id") != filepath.Base(dir) {
-		return fs.ErrInvalid
-	}
-	return s.finish(dir, b, pending["approve"] == true)
+	return s.finish(dir, b, approve)
 }
 
 func (s *store) finish(dir string, b doc, approve bool) error {
@@ -239,7 +258,7 @@ func (s *store) finish(dir string, b doc, approve bool) error {
 				return err
 			}
 			if !bytes.Equal(existing, data) {
-				return fs.ErrExist
+				return errVersionConflict
 			}
 		} else if err != nil {
 			return err

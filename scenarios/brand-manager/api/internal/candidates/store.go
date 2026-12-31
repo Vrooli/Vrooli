@@ -27,17 +27,22 @@ type ErrNotFound struct{ ID string }
 
 func (e ErrNotFound) Error() string { return fmt.Sprintf("candidates: %q not found", e.ID) }
 
+// RecordMark writes the selected asset and its brand history through the
+// transaction that promotes the candidate. Any error rolls back both changes.
+type RecordMark func(context.Context, *sql.Tx, string, string) error
+
 type sqliteStore struct {
-	db    database.SQLTxExecutor
-	clock func() time.Time
+	recordMark RecordMark
+	db         database.SQLTxExecutor
+	clock      func() time.Time
 }
 
 // NewSQLiteStore constructs the production store.
-func NewSQLiteStore(db database.SQLTxExecutor, clock func() time.Time) Store {
+func NewSQLiteStore(db database.SQLTxExecutor, clock func() time.Time, recordMark RecordMark) Store {
 	if clock == nil {
 		clock = time.Now
 	}
-	return &sqliteStore{db: db, clock: clock}
+	return &sqliteStore{db: db, clock: clock, recordMark: recordMark}
 }
 
 const candidateColumns = `id, brand_id, asset_id, media_type, concept, prompt, role, model, seed, origin, parent_id, status, note, generation_ref, created_at`
@@ -81,6 +86,10 @@ func (s *sqliteStore) List(ctx context.Context, brandID string, status Status, l
 		args = append(args, limit)
 	}
 	if offset > 0 {
+		if limit <= 0 {
+			// SQLite requires LIMIT before OFFSET. A negative limit is unbounded.
+			query += " LIMIT -1"
+		}
 		query += ` OFFSET ?`
 		args = append(args, offset)
 	}
@@ -137,6 +146,9 @@ func (s *sqliteStore) Pick(ctx context.Context, id string) (Candidate, error) {
 	selected, err := scanCandidate(tx.QueryRowContext(ctx, `SELECT `+candidateColumns+` FROM logo_candidates WHERE id = ?`, id))
 	if err != nil {
 		return Candidate{}, err
+	}
+	if err := s.recordMark(ctx, tx, selected.BrandID, selected.AssetID); err != nil {
+		return Candidate{}, fmt.Errorf("record picked mark: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return Candidate{}, err

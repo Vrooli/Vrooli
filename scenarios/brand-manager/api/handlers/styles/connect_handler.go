@@ -1,10 +1,12 @@
 package styles
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
 
+	"brand-manager/handlers/internal/rpcerr"
 	"brand-manager/internal/styles"
 
 	"connectrpc.com/connect"
@@ -31,7 +33,7 @@ var _ stylesconnect.StylesServiceHandler = (*connectHandler)(nil)
 func (h *connectHandler) ListContainerStyles(ctx context.Context, _ *connect.Request[stylesv1.ListContainerStylesRequest]) (*connect.Response[stylesv1.ListContainerStylesResponse], error) {
 	list, err := h.deps.Service.ListStyles(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, h.translate("styles.ListContainerStyles", err)
 	}
 	resp := &stylesv1.ListContainerStylesResponse{}
 	for _, s := range list {
@@ -43,7 +45,7 @@ func (h *connectHandler) ListContainerStyles(ctx context.Context, _ *connect.Req
 func (h *connectHandler) GetContainerStyle(ctx context.Context, req *connect.Request[stylesv1.GetContainerStyleRequest]) (*connect.Response[stylesv1.GetContainerStyleResponse], error) {
 	s, err := h.deps.Service.GetStyle(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("styles.GetContainerStyle", err)
 	}
 	return connect.NewResponse(&stylesv1.GetContainerStyleResponse{Style: styleToProto(s)}), nil
 }
@@ -64,7 +66,7 @@ func (h *connectHandler) CreateContainerStyle(ctx context.Context, req *connect.
 		SmallMarkThresholdPx: int(m.GetSmallMarkThresholdPx()),
 	})
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("styles.CreateContainerStyle", err)
 	}
 	return connect.NewResponse(&stylesv1.CreateContainerStyleResponse{Style: styleToProto(s)}), nil
 }
@@ -74,35 +76,17 @@ func (h *connectHandler) UpdateContainerStyle(ctx context.Context, req *connect.
 	// Load, then merge non-zero fields: a partial update keeps stored values.
 	current, err := h.deps.Service.GetStyle(ctx, m.GetId())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("styles.UpdateContainerStyle", err)
 	}
-	if m.GetName() != "" {
-		current.Name = m.GetName()
-	}
-	if m.GetShape() != "" {
-		current.Shape = m.GetShape()
-	}
-	if m.GetCornerRatio() != 0 {
-		current.CornerRatio = m.GetCornerRatio()
-	}
-	if m.GetBackgroundKind() != "" {
-		current.BackgroundKind = m.GetBackgroundKind()
-	}
-	if m.GetBackgroundTop() != "" {
-		current.BackgroundTop = m.GetBackgroundTop()
-	}
-	if m.GetBackgroundBottom() != "" {
-		current.BackgroundBottom = m.GetBackgroundBottom()
-	}
-	if m.GetMarkScale() != 0 {
-		current.MarkScale = m.GetMarkScale()
-	}
-	if m.GetMaskableScale() != 0 {
-		current.MaskableScale = m.GetMaskableScale()
-	}
-	if m.GetAccentColor() != "" {
-		current.AccentColor = m.GetAccentColor()
-	}
+	current.Name = cmp.Or(m.GetName(), current.Name)
+	current.Shape = cmp.Or(m.GetShape(), current.Shape)
+	current.CornerRatio = cmp.Or(m.GetCornerRatio(), current.CornerRatio)
+	current.BackgroundKind = cmp.Or(m.GetBackgroundKind(), current.BackgroundKind)
+	current.BackgroundTop = cmp.Or(m.GetBackgroundTop(), current.BackgroundTop)
+	current.BackgroundBottom = cmp.Or(m.GetBackgroundBottom(), current.BackgroundBottom)
+	current.MarkScale = cmp.Or(m.GetMarkScale(), current.MarkScale)
+	current.MaskableScale = cmp.Or(m.GetMaskableScale(), current.MaskableScale)
+	current.AccentColor = cmp.Or(m.GetAccentColor(), current.AccentColor)
 	if len(m.GetGlow()) > 0 {
 		current.Glow = glowFromProto(m.GetGlow())
 	}
@@ -111,7 +95,7 @@ func (h *connectHandler) UpdateContainerStyle(ctx context.Context, req *connect.
 	}
 	updated, err := h.deps.Service.UpdateStyle(ctx, current)
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("styles.UpdateContainerStyle", err)
 	}
 	return connect.NewResponse(&stylesv1.UpdateContainerStyleResponse{Style: styleToProto(updated)}), nil
 }
@@ -119,7 +103,7 @@ func (h *connectHandler) UpdateContainerStyle(ctx context.Context, req *connect.
 func (h *connectHandler) ListProductLines(ctx context.Context, _ *connect.Request[stylesv1.ListProductLinesRequest]) (*connect.Response[stylesv1.ListProductLinesResponse], error) {
 	lines, err := h.deps.Service.ListProductLines(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, h.translate("styles.ListProductLines", err)
 	}
 	resp := &stylesv1.ListProductLinesResponse{}
 	for _, l := range lines {
@@ -135,15 +119,17 @@ func (h *connectHandler) CreateProductLine(ctx context.Context, req *connect.Req
 		Products:         req.Msg.GetProducts(),
 	})
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("styles.CreateProductLine", err)
 	}
 	return connect.NewResponse(&stylesv1.CreateProductLineResponse{Line: lineToProto(line)}), nil
 }
 
-func translate(err error) error {
-	var nf styles.ErrNotFound
-	if errors.As(err, &nf) {
-		return connect.NewError(connect.CodeNotFound, err)
+func (h *connectHandler) translate(op string, err error) error {
+	if errors.Is(err, styles.ErrNameRequired) {
+		return connect.NewError(connect.CodeInvalidArgument, styles.ErrNameRequired)
 	}
-	return connect.NewError(connect.CodeInternal, err)
+	if e, ok := errors.AsType[styles.ErrNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, e)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

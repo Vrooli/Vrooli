@@ -21,6 +21,7 @@ type page struct {
 	meta         map[string]tag
 	links        []tag
 	close        int
+	manifestHref string
 	manifestPath string
 	manifestRaw  []byte
 	manifest     map[string]any
@@ -81,7 +82,11 @@ func (p *page) consumeTag(root *os.Root, z *web.Tokenizer, name string, t tag) i
 		}
 	case "link":
 		if strings.EqualFold(t.attrs["rel"], "manifest") {
-			p.manifestPath = publicPath(t.attrs["href"])
+			if p.manifestHref != "" {
+				break
+			}
+			p.manifestHref = strings.TrimSpace(t.attrs["href"])
+			p.manifestPath = publicPath(p.manifestHref)
 			p.manifestRaw = read(root, p.manifestPath)
 			if json.Unmarshal(p.manifestRaw, &p.manifest) != nil {
 				p.manifest = nil

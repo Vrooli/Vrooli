@@ -235,7 +235,7 @@ func (b Builder) prepareProject(ctx context.Context, request deliveryramp.BuildR
 		return GeneratedProject{}, projectConfig{}, err
 	}
 	parameters := cloneParameters(request.Parameters)
-	loadAssignedBrand(ctx, parameters)
+	loadDeliveredBrand(request.SourceRef, parameters)
 	request.Parameters = parameters
 	config, err := parseConfig(request)
 	if err != nil {
@@ -420,52 +420,32 @@ func normalizedColor(value, fallback string) string {
 	return fallback
 }
 
-func loadAssignedBrand(ctx context.Context, parameters map[string]string) {
-	scenario := strings.TrimSpace(parameters["scenario_name"])
-	if scenario == "" || strings.TrimSpace(parameters["brand_id"]) != "" || os.Getenv("ANDROID_SKIP_BRAND_LOOKUP") == "1" {
+// Read the same finished manifest the web bundle ships. Building a project
+// must never consult a newer draft or require a running design service.
+func loadDeliveredBrand(bundle string, parameters map[string]string) {
+	if parameters["brand_id"] != "" {
 		return
 	}
-	statusOutput, err := exec.CommandContext(ctx, "brand-manager", "assignments", "status", scenario, "--json").Output()
+	data, err := os.ReadFile(filepath.Join(bundle, "public", "site.webmanifest"))
 	if err != nil {
-		parameters["branding_source"] = "placeholder (brand-manager unavailable)"
 		return
 	}
-	var status struct {
-		Status struct {
-			HasBrand bool   `json:"has_brand"`
-			BrandID  string `json:"brand_id"`
-		} `json:"status"`
+	var doc struct {
+		Name    string
+		Release struct {
+			Brand   string `json:"slug"`
+			Version int
+		} `json:"_brand"`
 	}
-	if json.Unmarshal(statusOutput, &status) != nil || !status.Status.HasBrand || status.Status.BrandID == "" {
-		parameters["branding_source"] = "placeholder (no assigned brand)"
+	if json.Unmarshal(data, &doc) != nil || doc.Release.Brand == "" || doc.Release.Version < 1 {
 		return
 	}
-	brandOutput, err := exec.CommandContext(ctx, "brand-manager", "brands", "get", status.Status.BrandID, "--json").Output()
-	if err != nil {
-		parameters["branding_source"] = "placeholder (brand asset unavailable)"
-		return
+	parameters["brand_id"] = doc.Release.Brand
+	parameters["brand_name"] = doc.Name
+	parameters["branding_source"] = fmt.Sprintf("brand-manager:%s@%d", doc.Release.Brand, doc.Release.Version)
+	if parameters["app_name"] == "" {
+		parameters["app_name"] = doc.Name
 	}
-	var response struct {
-		Brand struct {
-			ID     string `json:"id"`
-			Name   string `json:"name"`
-			Colors struct {
-				Primary, Secondary, Accent, Background, Text string
-			} `json:"colors"`
-		} `json:"brand"`
-	}
-	if json.Unmarshal(brandOutput, &response) != nil || response.Brand.ID == "" {
-		parameters["branding_source"] = "placeholder (invalid brand output)"
-		return
-	}
-	parameters["brand_id"] = response.Brand.ID
-	parameters["brand_name"] = response.Brand.Name
-	parameters["brand_primary"] = response.Brand.Colors.Primary
-	parameters["brand_secondary"] = response.Brand.Colors.Secondary
-	parameters["brand_accent"] = response.Brand.Colors.Accent
-	parameters["brand_background"] = response.Brand.Colors.Background
-	parameters["brand_text"] = response.Brand.Colors.Text
-	parameters["branding_source"] = "brand-manager:" + response.Brand.ID
 }
 
 func governedSDKRoot() string {

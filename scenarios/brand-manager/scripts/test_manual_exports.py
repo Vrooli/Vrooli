@@ -8,6 +8,7 @@ import base64
 import io
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -19,7 +20,7 @@ from playwright.sync_api import sync_playwright
 from psd_tools import PSDImage
 
 ROOT = Path(__file__).resolve().parents[1]
-MANUAL = ROOT / "ui/public/manual"
+MANUAL = ROOT / "ui/src/features"
 sys.path.insert(0, str(ROOT.parent / "image-tools/scripts"))
 from test_logo_layers import install_operation
 
@@ -66,20 +67,47 @@ EXERCISE = """async()=>{
   const lit=await showCanvas(b,512,{ap:1})
   if(!Engine.seenOn(lit,'#ffffff'))throw Error("Missing display")
   if(edited!==await render(m))throw Error("Display finish leaked into production files")
-  R.aud="all"
+  R={p:"files",aud:"all",id:b.id}
   cur=b
-  document.body.innerHTML='<button id="sv"></button><div id="toast"></div>'
+  document.body.innerHTML='<main id="m"></main><div id="toast"></div>'
+  V.files(document.querySelector("main"))
+  await A.fsel("show/logo-measured.svg")
+  const drawing=document.querySelector("#fv img")
+  if(!drawing || !drawing.naturalWidth || drawing.style.width==="0px")throw Error("Missing SVG preview")
+  await A.fsel("README.md")
+  if(!document.querySelector("#ft")?.textContent.includes("tokens.json"))throw Error("Missing README preview")
+  const listed=document.querySelectorAll(".fl").length
   await A.saveZip()
   if(!document.getElementById("toast").textContent.includes("made"))throw Error(document.getElementById("toast").textContent)
-  return {gpu:Scene.ok,layers:m.layers.map(l=>l.name),lit:lit.toDataURL(),flat:edited}
+  return {listed,gpu:Scene.ok,layers:m.layers.map(l=>l.name),lit:lit.toDataURL(),flat:edited}
 }"""
 
 
-def inspect(archive, layer_names):
+def check_index(files):
+    readme = files.read("README.md").decode()
+    indexed = re.findall(r"^- `([^`]+)`", readme, re.MULTILINE)
+    assert sorted(indexed) == sorted(set(files.namelist()) - {"README.md"}), readme
+    assert "version 0" not in files.read("guide.md").decode().lower()
+    assert "draft" in json.loads(files.read("tokens.json"))["$description"]
+
+
+def inspect(archive, layer_names, listed):
     with ZipFile(archive) as files:
         assert files.testzip() is None
         assert len(files.namelist()) == len(set(files.namelist()))
-        assert len(files.namelist()) >= 42
+        assert len(files.namelist()) == listed
+        assert listed >= 42
+        check_index(files)
+        paths = set(files.namelist())
+        assert {"logo/icon.png", "logo/symbol.png", "design/logo-layers.psd"} <= paths
+        manifest = json.loads(files.read("web/site.webmanifest"))
+        for icon in manifest["icons"]:
+            picture = Image.open(io.BytesIO(files.read("web/" + icon["src"])))
+            assert picture.size == tuple(map(int, icon["sizes"].split("x")))
+        head = files.read("web/head.html").decode()
+        for path in re.findall(r'href="/([^"]+)"', head):
+            assert "web/" + path in paths, path
+        assert "plugin/" + json.loads(files.read("plugin/plugin-brand.json"))["icon"] in paths
         for name in files.namelist():
             data = files.read(name)
             assert data, name
@@ -108,6 +136,21 @@ def inspect(archive, layer_names):
         )
 
 
+def load_editor(page, fallback=False):
+    install_operation(page)
+    if fallback:
+        page.evaluate("location.hash='no3d'")
+    # Exercise all shipped scripts in production order, with no persistence.
+    page.evaluate("""() => {
+        globalThis.services = {createSaveQueue: () => ({
+            schedule() {},
+            flush() { throw Error("Unexpected workspace write") }
+        })};
+    }""")
+    for name in json.loads((MANUAL.parent / "manual.json").read_text()):
+        page.add_script_tag(path=MANUAL / f"{name}.js")
+
+
 def run(directory):
     with sync_playwright() as playwright:
         for engine in (playwright.chromium, playwright.webkit):
@@ -120,20 +163,7 @@ def run(directory):
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            install_operation(page)
-            scripts = (
-                "engine",
-                "scene",
-                "core",
-                "lit",
-                "brand",
-                "bench",
-                "files",
-                "settings",
-                "workspace",
-            )
-            for name in scripts:
-                page.add_script_tag(path=MANUAL / f"{name}.js")
+            load_editor(page)
             assert not errors, errors
             with page.expect_download(timeout=90000) as pending:
                 result = page.evaluate(EXERCISE)
@@ -144,7 +174,7 @@ def run(directory):
                 (directory / f"{engine.name}-{kind}.png").write_bytes(
                     base64.b64decode(result[kind].split(",")[1])
                 )
-            inspect(archive, result["layers"])
+            inspect(archive, result["layers"], result["listed"])
             assert not errors, errors
             if engine == playwright.chromium and result["gpu"]:
                 with page.expect_download(timeout=90000) as clip:
@@ -157,18 +187,40 @@ def run(directory):
             if engine == playwright.chromium:
                 fallback = browser.new_page()
                 fallback.on("pageerror", lambda error: errors.append(str(error)))
-                install_operation(fallback)
-                fallback.evaluate("location.hash='no3d'")
-                for name in scripts:
-                    fallback.add_script_tag(path=MANUAL / f"{name}.js")
+                load_editor(fallback, fallback=True)
                 with fallback.expect_download(timeout=90000) as pending:
                     result = fallback.evaluate(EXERCISE)
+                archive = directory / "chromium-fallback.zip"
+                pending.value.save_as(archive)
+                inspect(archive, result["layers"], result["listed"])
                 assert not result["gpu"]
                 assert not errors, errors
                 assert result["flat"] == page.evaluate(
                     "shotC(cur,512).then(c=>c.toDataURL())"
                 )
                 print("2D fallback preserved the production icon")
+            with page.expect_download() as text:
+                page.evaluate("""async () => {
+                    cur=discovered({s:"name",n:"Name only",d:"No logo",k:"na"})
+                    R={p:"files",aud:"dev",id:cur.id}
+                    V.files(document.querySelector("main"))
+                    await A.saveZip()
+                }""")
+            archive = directory / (engine.name + "-text.zip")
+            text.value.save_as(archive)
+            with ZipFile(archive) as files:
+                assert files.testzip() is None
+                assert sorted(files.namelist()) == ["README.md", "cli/brand.txt", "guide.md", "tokens.json"]
+                check_index(files)
+                assert "logo/" not in files.read("guide.md").decode()
+            assert not errors, errors
+            page.evaluate("""() => {
+                Object.keys(TYPE).forEach(kind=>offT.add(kind))
+                V.files(document.querySelector("main"))
+                if(!document.querySelector("#sv").disabled || document.querySelector(".fl"))
+                    throw Error("Empty folder offered for download")
+            }""")
+            print("Text-only guide, disabled outputs and file references verified")
             browser.close()
 
 

@@ -56,6 +56,15 @@ func SnapshotIndex(root, dest string) error {
 }
 
 func ValidateSnapshot(root string) error {
+	settings, err := read(filepath.Join(root, "settings.json"))
+	if err == nil {
+		if err = validateSettings(settings); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
 	if _, err := read(filepath.Join(root, "studies.json")); err != nil {
 		return err
 	}
@@ -70,7 +79,6 @@ func ValidateSnapshot(root string) error {
 		if err := validateBrandFolder(filepath.Join(root, "brands", dir.Name())); err != nil {
 			return err
 		}
-
 	}
 	return nil
 }
@@ -99,8 +107,21 @@ func ExpireArchivedDrafts(root string, before time.Time) error {
 
 func validateBrandFolder(folder string) error {
 	b, err := read(filepath.Join(folder, "brand.json"))
-	if err != nil || str(b, "id") != filepath.Base(folder) || str(b, "name") == "" || number(b["ver"]) < 0 || normalize(b) != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	pending, _, err := pendingChange(folder)
+	if err != nil {
+		return err
+	}
+	if b == nil {
+		if pending != nil {
+			return nil
+		}
 		return fs.ErrInvalid
+	}
+	if err = validateBrand(filepath.Base(folder), b); err != nil {
+		return err
 	}
 	for n := 1; n <= number(b["ver"]); n++ {
 		version, err := read(versionFile(folder, n))

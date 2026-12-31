@@ -30,12 +30,20 @@ func fixture(t *testing.T, settings string) (string, http.Handler) {
 }
 
 func call(h http.Handler, run, method, url, body string) *httptest.ResponseRecorder {
+	return response(h, request(run, method, url, body))
+}
+
+func request(run, method, url, body string) *http.Request {
 	req := httptest.NewRequest(method, url, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if run != "" {
 		p := provenance.Provenance{Actor: provenance.ActorAgent, RunID: run, VerificationStatus: provenance.VerificationVerified}
 		req = req.WithContext(provenance.NewContext(req.Context(), p))
 	}
+	return req
+}
+
+func response(h http.Handler, req *http.Request) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	return w
@@ -108,23 +116,22 @@ func TestGuideOptInOnlySharesApprovedFields(t *testing.T) {
 }
 
 func TestDeclineAndExpiry(t *testing.T) {
+	fixture(t, `{"a_read":"ask"}`)
 	i := newInbox()
 	now := time.Now()
 	i.now = func() time.Time { return now }
-	op := operation{keys: []string{read}}
-	check := func() int {
-		w := httptest.NewRecorder()
-		i.check(w, "key", "run", op)
-		return w.Code
-	}
-	require.Equal(t, 428, check())
-	url := requests + "/" + i.items["key"].ID + "/deny"
-	r := httptest.NewRequest("POST", url, nil)
-	r.Header.Set("Content-Type", "application/json")
-	i.handle(httptest.NewRecorder(), r, url)
-	require.Equal(t, 403, check())
-	now = now.Add(11 * time.Minute)
-	require.Equal(t, 428, check())
+	h := i.wrap(http.NotFoundHandler())
+	check := func() *httptest.ResponseRecorder { return call(h, "run", "GET", "/api/v1/workspace", "") }
+	first := check()
+	require.Equal(t, 428, first.Code)
+	id := first.Header().Get("X-Brand-Review-ID")
+	require.NotEmpty(t, id)
+	require.Equal(t, 200, call(h, "", "POST", requests+"/"+id+"/deny", "").Code)
+	require.Equal(t, 403, check().Code)
+	now = now.Add(10 * time.Minute)
+	again := check()
+	require.Equal(t, 428, again.Code)
+	require.NotEqual(t, id, again.Header().Get("X-Brand-Review-ID"))
 }
 
 func TestCallerClaimsNeverOverridePolicy(t *testing.T) {

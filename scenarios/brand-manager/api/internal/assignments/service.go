@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+var ErrVersionChanged = errors.New("brand changed before assignment")
+
 // Service is the application-layer surface the assignments handlers depend on.
 // Owns validation, brand-version resolution (via the BrandResolver seam), and
 // idempotent unassign semantics. The handler is intentionally thin around it:
@@ -71,6 +73,9 @@ func (s *service) Assign(ctx context.Context, in AssignInput) (Assignment, error
 		return Assignment{}, ErrInvalidAssignment{Field: "brand_id", Reason: "brand not found"}
 	}
 
+	if in.ExpectedVersion != nil && version != *in.ExpectedVersion {
+		return Assignment{}, ErrVersionChanged
+	}
 	return s.repo.Upsert(ctx, Assignment{
 		BrandID:      brandID,
 		ScenarioName: scenario,

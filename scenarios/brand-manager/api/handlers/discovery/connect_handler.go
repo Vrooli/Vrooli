@@ -1,7 +1,9 @@
 package discovery
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 
 	"brand-manager/internal/discovery"
@@ -48,9 +50,14 @@ func (h *connectHandler) ImportBrand(ctx context.Context, req *connect.Request[d
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := discovery.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
-		h.deps.Logger.Printf("%s: %v", op, err)
+	if invalid, ok := errors.AsType[discovery.ErrInvalidDiscovery](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	}
-	return connectErr
+	if scenarioNotFound, ok := errors.AsType[discovery.ErrScenarioNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, scenarioNotFound)
+	}
+	if noBranding, ok := errors.AsType[discovery.ErrNoBrandingFound](err); ok {
+		return connect.NewError(connect.CodeFailedPrecondition, noBranding)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

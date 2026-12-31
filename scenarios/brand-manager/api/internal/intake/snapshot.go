@@ -3,7 +3,6 @@ package intake
 import (
 	"archive/zip"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,23 +12,31 @@ import (
 	"strings"
 
 	"brand-manager/internal/assets"
+	"brand-manager/internal/modules/schema"
 	"brand-manager/internal/workspace"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/storage"
 )
 
-func extract(file, dir string) error {
+func extract(file, dir string) (err error) {
 	z, err := zip.OpenReader(file)
 	if err != nil {
 		return err
 	}
 	defer z.Close()
-	if len(z.File) > 100000 {
-		return errors.New("too many library files")
+	if err = validateEntries(z.File); err != nil {
+		return err
 	}
 	if err = os.Mkdir(dir, 0700); err != nil {
 		return err
 	}
+	// Clean only a directory this extraction created. An earlier attempt
+	// may have left staging data that the operator needs for recovery.
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.RemoveAll(dir))
+		}
+	}()
 	out, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
@@ -38,8 +45,15 @@ func extract(file, dir string) error {
 	if err = out.Mkdir("brands", 0700); err != nil {
 		return err
 	}
-	if err = extractEntries(out, z.File); err != nil {
-		return err
+	for _, e := range z.File {
+		if e.Mode().IsDir() {
+			err = out.MkdirAll(strings.TrimSuffix(e.Name, "/"), 0700)
+		} else {
+			err = extractFile(out, e.Name, e)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return validateExtracted(dir)
 }
@@ -77,15 +91,15 @@ func validateExtracted(dir string) error {
 	if err := workspace.ValidateSnapshot(dir); err != nil {
 		return fmt.Errorf("incomplete brand records: %w", err)
 	}
-	if doc, err := os.ReadFile(filepath.Join(dir, "settings.json")); err == nil {
-		var config map[string]any
-		if json.Unmarshal(doc, &config) != nil || config == nil {
-			return errors.New("invalid library settings")
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	if err := verifyStudies(dir); err != nil {
 		return err
 	}
-	return checkIndex(filepath.Join(dir, "index.db"))
+	if err := checkIndex(filepath.Join(dir, "index.db")); err != nil {
+		return err
+	}
+	// Work on the extracted database only. Resolve paths here, before
+	// scheduling a restart or touching a requested move destination.
+	return rebaseIndex(dir)
 }
 
 func extractFile(out *os.Root, path string, e *zip.File) error {
@@ -118,18 +132,33 @@ func validArchiveEntry(path string, mode fs.FileMode) bool {
 		(path == "snapshot.db" || libraryPath(path))
 }
 
-func extractEntries(out *os.Root, entries []*zip.File) error {
+func validateEntries(entries []*zip.File) error {
+	if len(entries) > 100000 {
+		return errors.New("too many library files")
+	}
+	seen := make(map[string]bool, len(entries))
 	var total uint64
 	for _, e := range entries {
 		path := strings.TrimSuffix(e.Name, "/")
 		if !validArchiveEntry(path, e.Mode()) {
 			return fmt.Errorf("invalid library path %q", path)
 		}
-		if e.Mode().IsDir() {
-			if err := out.MkdirAll(path, 0700); err != nil {
-				return err
+		if seen[path] {
+			return errors.New("duplicate library entry")
+		}
+		seen[path] = true
+		switch path {
+		case "snapshot.db", "studies.json", "settings.json":
+			if !e.Mode().IsRegular() {
+				return fmt.Errorf("expected a file at %s", path)
 			}
-			continue
+		case "brands", "assets", "studies":
+			if !e.Mode().IsDir() {
+				return fmt.Errorf("expected a directory at %s", path)
+			}
+		}
+		if e.Mode().IsDir() && e.UncompressedSize64 != 0 {
+			return errors.New("unexpected directory contents")
 		}
 		if e.UncompressedSize64 > 1<<30 {
 			return errors.New("a file exceeds 1 GB")
@@ -138,9 +167,9 @@ func extractEntries(out *os.Root, entries []*zip.File) error {
 		if total > 8<<30 {
 			return errors.New("library exceeds 8 GB")
 		}
-		if err := extractFile(out, path, e); err != nil {
-			return err
-		}
+	}
+	if !seen["snapshot.db"] || !seen["studies.json"] {
+		return errors.New("missing index or study records")
 	}
 	return nil
 }
@@ -154,7 +183,11 @@ func rebaseIndex(destination string) error {
 	if err != nil {
 		return err
 	}
-	err = assets.RebasePaths(db.Primary(), filepath.Join(destination, "assets"))
+	// A valid SQLite file can still fail boot on a missing column. Run
+	// startup's additive migrations against this private copy first.
+	if err = database.EnsureSchemas(context.Background(), db.Primary(), schema.Library()...); err == nil {
+		err = assets.RebasePaths(db.Primary(), filepath.Join(destination, "assets"))
+	}
 	if closeErr := db.Close(); err != nil {
 		return err
 	} else if closeErr != nil {

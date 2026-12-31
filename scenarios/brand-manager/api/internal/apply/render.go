@@ -3,6 +3,7 @@ package apply
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -69,10 +70,9 @@ func generateTypographyCSS(t Typography) string {
 func mergeManifest(existing []byte, brand BrandView) ([]byte, error) {
 	manifest := map[string]any{}
 	if len(existing) > 0 {
-		// Ignore a corrupt existing manifest and start fresh — apply is the
-		// authority for the managed keys, and refusing to write because an
-		// unrelated key is malformed would be surprising.
-		_ = json.Unmarshal(existing, &manifest)
+		if err := json.Unmarshal(existing, &manifest); err != nil || manifest == nil {
+			return nil, ErrInvalidApply{Field: "identity", Reason: "repair ui/public/manifest.json before applying changes"}
+		}
 	}
 
 	if brand.DisplayName != "" {
@@ -92,4 +92,16 @@ func mergeManifest(existing []byte, brand BrandView) ([]byte, error) {
 		return nil, err
 	}
 	return append(out, '\n'), nil
+}
+
+// Replace only blocks produced by generateCSSBlock. A subset apply keeps
+// other elements and repeated typography updates converge to one block.
+func updateCSS(existing []byte, section, block string) []byte {
+	marker := regexp.QuoteMeta("/* brand-manager:" + section + " - Auto-generated brand " + section + " */")
+	pattern := regexp.MustCompile("(?m)^" + marker + "\\r?\\n:root [{][^{}]*[}]\\r?\\n?")
+	rest := pattern.ReplaceAllString(string(existing), "")
+	if rest != "" && !strings.HasSuffix(rest, "\n") {
+		rest += "\n"
+	}
+	return []byte(rest + block)
 }

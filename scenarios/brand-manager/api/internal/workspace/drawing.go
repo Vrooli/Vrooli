@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	"brand-manager/internal/generation"
+
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,7 +86,7 @@ func holdDrawing(root, operation string, now time.Time) (*DrawingHold, error) {
 			return nil, err
 		}
 		if int64(b.CommittedCents+DrawingCents)*10000+b.SpentMicros > int64(b.LimitCents)*10000 {
-			return nil, errors.New("paid drawing would exceed the monthly limit. Check Making logos in Settings")
+			return nil, generation.ErrDrawingBudget
 		}
 		hold := &DrawingHold{path: filepath.Join(root, "drawing", b.Month, fmt.Sprintf("%08d.json", n+1)), receipt: charge{Operation: operation}}
 		err = save(hold.path, hold.receipt, true)
@@ -116,6 +118,10 @@ func (summary *DrawingBudget) configure(root string) error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	return summary.applySettings(settings)
+}
+
+func (summary *DrawingBudget) applySettings(settings doc) error {
 	if value, ok := settings["limit"]; ok {
 		n, err := strconv.Atoi(fmt.Sprint(value))
 		if err != nil || n < 0 || n > 50 {

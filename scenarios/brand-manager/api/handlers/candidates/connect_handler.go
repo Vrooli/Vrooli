@@ -1,6 +1,9 @@
 package candidates
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
+	"brand-manager/internal/assets"
+	"brand-manager/internal/brands"
 	"context"
 	"errors"
 	"log"
@@ -47,7 +50,7 @@ func (h *connectHandler) ExploreCandidates(ctx context.Context, req *connect.Req
 		StyleReferenceAssetID: m.GetStyleReferenceAssetId(),
 	})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, h.translate("candidates.ExploreCandidates", err)
 	}
 	resp := &candsv1.ExploreCandidatesResponse{Warnings: warnings}
 	for _, c := range list {
@@ -60,7 +63,7 @@ func (h *connectHandler) ImportCandidate(ctx context.Context, req *connect.Reque
 	m := req.Msg
 	c, err := h.deps.Service.Import(ctx, m.GetBrandId(), m.GetAssetId(), m.GetConcept(), m.GetParentId(), m.GetNote())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.ImportCandidate", err)
 	}
 	return connect.NewResponse(&candsv1.ImportCandidateResponse{Candidate: candidateToProto(c)}), nil
 }
@@ -68,7 +71,7 @@ func (h *connectHandler) ImportCandidate(ctx context.Context, req *connect.Reque
 func (h *connectHandler) ListCandidates(ctx context.Context, req *connect.Request[candsv1.ListCandidatesRequest]) (*connect.Response[candsv1.ListCandidatesResponse], error) {
 	list, err := h.deps.Service.List(ctx, req.Msg.GetBrandId(), statusFromProto(req.Msg.GetStatus()), int(req.Msg.GetLimit()), int(req.Msg.GetOffset()))
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.ListCandidates", err)
 	}
 	resp := &candsv1.ListCandidatesResponse{}
 	for _, c := range list {
@@ -80,7 +83,7 @@ func (h *connectHandler) ListCandidates(ctx context.Context, req *connect.Reques
 func (h *connectHandler) GetCandidate(ctx context.Context, req *connect.Request[candsv1.GetCandidateRequest]) (*connect.Response[candsv1.GetCandidateResponse], error) {
 	c, err := h.deps.Service.Get(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.GetCandidate", err)
 	}
 	return connect.NewResponse(&candsv1.GetCandidateResponse{Candidate: candidateToProto(c)}), nil
 }
@@ -100,7 +103,7 @@ func (h *connectHandler) RefineCandidate(ctx context.Context, req *connect.Reque
 	}
 	c, err := h.deps.Service.Refine(ctx, m.GetCandidateId(), action)
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.RefineCandidate", err)
 	}
 	return connect.NewResponse(&candsv1.RefineCandidateResponse{Candidate: candidateToProto(c)}), nil
 }
@@ -108,7 +111,7 @@ func (h *connectHandler) RefineCandidate(ctx context.Context, req *connect.Reque
 func (h *connectHandler) PickCandidate(ctx context.Context, req *connect.Request[candsv1.PickCandidateRequest]) (*connect.Response[candsv1.PickCandidateResponse], error) {
 	c, markID, vectorized, err := h.deps.Service.Pick(ctx, req.Msg.GetCandidateId())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.PickCandidate", err)
 	}
 	return connect.NewResponse(&candsv1.PickCandidateResponse{Candidate: candidateToProto(c), MarkAssetId: markID, Vectorized: vectorized}), nil
 }
@@ -116,7 +119,7 @@ func (h *connectHandler) PickCandidate(ctx context.Context, req *connect.Request
 func (h *connectHandler) RejectCandidate(ctx context.Context, req *connect.Request[candsv1.RejectCandidateRequest]) (*connect.Response[candsv1.RejectCandidateResponse], error) {
 	c, err := h.deps.Service.Reject(ctx, req.Msg.GetCandidateId(), req.Msg.GetNote())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.RejectCandidate", err)
 	}
 	return connect.NewResponse(&candsv1.RejectCandidateResponse{Candidate: candidateToProto(c)}), nil
 }
@@ -124,23 +127,41 @@ func (h *connectHandler) RejectCandidate(ctx context.Context, req *connect.Reque
 func (h *connectHandler) RestoreCandidate(ctx context.Context, req *connect.Request[candsv1.RestoreCandidateRequest]) (*connect.Response[candsv1.RestoreCandidateResponse], error) {
 	c, err := h.deps.Service.Restore(ctx, req.Msg.GetCandidateId())
 	if err != nil {
-		return nil, translate(err)
+		return nil, h.translate("candidates.RestoreCandidate", err)
 	}
 	return connect.NewResponse(&candsv1.RestoreCandidateResponse{Candidate: candidateToProto(c)}), nil
 }
 
-func translate(err error) error {
-	var nf candidates.ErrNotFound
-	if errors.As(err, &nf) {
-		return connect.NewError(connect.CodeNotFound, err)
+func (h *connectHandler) translate(op string, err error) error {
+	if e, ok := errors.AsType[candidates.InvalidRequest](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, e)
 	}
-	var invalid candidates.ErrInvalidStatusTransition
-	if errors.As(err, &invalid) {
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+	if e, ok := errors.AsType[candidates.ErrNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, e)
 	}
-	var conflict candidates.ErrStatusConflict
-	if errors.As(err, &conflict) {
-		return connect.NewError(connect.CodeAborted, err)
+	if e, ok := errors.AsType[candidates.ErrInvalidStatusTransition](err); ok {
+		return connect.NewError(connect.CodeFailedPrecondition, e)
 	}
-	return connect.NewError(connect.CodeInternal, err)
+	if e, ok := errors.AsType[candidates.ErrStatusConflict](err); ok {
+		return connect.NewError(connect.CodeAborted, e)
+	}
+	if e, ok := errors.AsType[assets.ErrInvalidAsset](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, e)
+	}
+	if e, ok := errors.AsType[assets.ErrAssetNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, e)
+	}
+	if e, ok := errors.AsType[brands.ErrBrandNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, e)
+	}
+	if e, ok := errors.AsType[brands.ErrInvalidBrand](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, e)
+	}
+	if errors.Is(err, candidates.ErrNoReferenceMark) {
+		return connect.NewError(connect.CodeFailedPrecondition, candidates.ErrNoReferenceMark)
+	}
+	if e, ok := errors.AsType[brands.ErrVersionConflict](err); ok {
+		return connect.NewError(connect.CodeFailedPrecondition, e)
+	}
+	return rpcerr.Image(h.deps.Logger, op, err)
 }

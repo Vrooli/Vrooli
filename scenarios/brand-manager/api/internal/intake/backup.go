@@ -8,7 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,6 +34,8 @@ type copyInfo struct {
 	Date  time.Time `json:"date"`
 	Bytes int64     `json:"bytes"`
 }
+
+const backupTimestamp = "20060102T150405.000000000Z"
 
 var backupName = regexp.MustCompile(`^(nightly|manual)-[0-9]{8}T[0-9]{6}\.[0-9]{9}Z\.zip$`)
 var storageMu sync.Mutex
@@ -78,7 +79,7 @@ func (m maintenance) list() ([]copyInfo, error) {
 // own editor data, but legacy candidate metadata still needs a consistent copy.
 func archive(root, staging string, dest io.Writer) error {
 	if os.Getenv("ASSETS_PATH") != "" {
-		return errors.New("external ASSETS_PATH requires a separate asset backup")
+		return errExternal
 	}
 	if err := workspace.ValidateSnapshot(root); err != nil {
 		return fmt.Errorf("invalid library: %w", err)
@@ -114,7 +115,27 @@ func archive(root, staging string, dest io.Writer) error {
 	return z.Close()
 }
 
+// Only publish an archive after the restore reader has opened the actual
+// ZIP and resolved every indexed asset. A CRC check alone misses omitted
+// records and files. This is the gate before any nightly retention.
 func (m maintenance) build(dir string) (string, error) {
+	verify, err := os.MkdirTemp(dir, ".verify-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(verify)
+	path, err := m.pack(dir)
+	if err != nil {
+		return "", err
+	}
+	if err = extract(path, filepath.Join(verify, "library")); err != nil {
+		os.Remove(path)
+		return "", fmt.Errorf("cannot restore archive: %w", err)
+	}
+	return path, nil
+}
+
+func (m maintenance) pack(dir string) (string, error) {
 	temp, err := os.MkdirTemp(dir, ".backup-")
 	if err != nil {
 		return "", err
@@ -132,34 +153,11 @@ func (m maintenance) build(dir string) (string, error) {
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
-	if err == nil {
-		err = verifyZip(name)
-	}
 	if err != nil {
 		os.Remove(name)
 		return "", err
 	}
 	return name, nil
-}
-
-func verifyZip(file string) error {
-	z, err := zip.OpenReader(file)
-	if err != nil {
-		return err
-	}
-	defer z.Close()
-	for _, entry := range z.File {
-		r, err := entry.Open()
-		if err != nil {
-			return err
-		}
-		_, err = io.Copy(io.Discard, r)
-		r.Close()
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (m maintenance) backup(kind string) error {
@@ -172,37 +170,57 @@ func (m maintenance) backup(kind string) error {
 		return err
 	}
 	defer os.Remove(path)
-	dest := filepath.Join(dir, kind+"-"+m.now().UTC().Format("20060102T150405.000000000Z")+".zip")
+	dest := filepath.Join(dir, kind+"-"+m.now().UTC().Format(backupTimestamp)+".zip")
 	return os.Link(path, dest)
 }
 
-func (m maintenance) nightly(policy retention) error {
+// saved distinguishes retention errors after publication from failure to
+// make a recovery copy. An idle check must not clear an earlier warning.
+func (m maintenance) nightly(policy retention) (saved bool, err error) {
 	if !policy.Enabled {
-		return nil
+		return false, nil
 	}
 	now := m.now()
 	start := time.Date(now.Year(), now.Month(), now.Day(), 2, 10, 0, 0, now.Location())
 	if now.Before(start) {
-		return nil
+		return false, nil
 	}
 	copies, err := m.list()
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, entry := range copies {
-		if strings.HasPrefix(entry.Name, "nightly-") && !entry.Date.Before(start) {
-			return nil
+		// A copied file can have a new modification time. The server
+		// records its creation time in the name at publication.
+		if !strings.HasPrefix(entry.Name, "nightly-") {
+			continue
+		}
+		stamp, err := time.Parse("nightly-"+backupTimestamp+".zip", entry.Name)
+		if err == nil && !stamp.Before(start) && !stamp.After(now) {
+			return false, nil
 		}
 	}
 	if err = m.backup("nightly"); err != nil {
-		return err
+		return false, err
 	}
-	return m.applyRetention(policy, now, copies)
+	return true, m.applyRetention(policy, now, copies)
 }
 
-func scheduled() error {
+func scheduled() (err error) {
 	storageMu.Lock()
 	defer storageMu.Unlock()
+	var policy retention
+	var saved bool
+	defer func() {
+		switch {
+		case saved && err != nil:
+			backupFailure = "Nightly backup saved. Cleanup was incomplete. Check the backup logs before removing older files."
+		case err != nil:
+			backupFailure = "Nightly backup failed. Check the library, free space and backup logs. Keep previous backups until a new copy is verified."
+		case saved || !policy.Enabled:
+			backupFailure = ""
+		}
+	}()
 	m, err := current()
 	if err != nil {
 		return err
@@ -211,16 +229,11 @@ func scheduled() error {
 	if err != nil {
 		return err
 	}
-	var policy retention
 	if err = json.Unmarshal(data, &policy); err != nil {
 		return err
 	}
-	if err = m.nightly(policy); err != nil {
-		backupFailure = err.Error()
-		return err
-	}
-	backupFailure = ""
-	return nil
+	saved, err = m.nightly(policy)
+	return err
 }
 
 func StartBackups() func() {
@@ -241,33 +254,6 @@ func StartBackups() func() {
 		}
 	}()
 	return func() { close(quit); <-done }
-}
-
-func backups(w http.ResponseWriter, r *http.Request) {
-	storageMu.Lock()
-	defer storageMu.Unlock()
-	m, err := current()
-	if err != nil {
-		failure(w, 500, "Storage unavailable")
-		return
-	}
-	if r.Method == "POST" {
-		if err = m.backup("manual"); err != nil {
-			failure(w, 500, fmt.Sprintf("Could not save backup: %v", err))
-			return
-		}
-	}
-	list, err := m.list()
-	if err != nil {
-		failure(w, 500, "Cannot list saved backups")
-		return
-	}
-	plan, err := m.pending()
-	if err != nil {
-		failure(w, 500, "Cannot read pending storage operation")
-		return
-	}
-	send(w, map[string]any{"copies": list, "path": m.folder(), "pending": plan, "error": backupFailure})
 }
 
 func (m maintenance) applyRetention(policy retention, now time.Time, copies []copyInfo) error {

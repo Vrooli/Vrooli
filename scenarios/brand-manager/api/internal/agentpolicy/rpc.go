@@ -3,6 +3,7 @@ package agentpolicy
 import (
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -64,8 +65,11 @@ func drawingOperation(r *http.Request, body []byte, name string, image imageRequ
 	op := operation{keys: []string{draft}, subject: name}
 	// Decode the same typed request as the Connect service. Do not infer paid
 	// routing from a CLI flag, method name or text search in binary data.
-	var err error
-	switch strings.Split(r.Header.Get("Content-Type"), ";")[0] {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || r.Header.Get("Content-Encoding") != "" {
+		return op, errors.New("Use an uncompressed Connect image request.")
+	}
+	switch media {
 	case "application/json":
 		err = protojson.Unmarshal(body, image)
 	case "application/proto":
@@ -73,8 +77,8 @@ func drawingOperation(r *http.Request, body []byte, name string, image imageRequ
 	default:
 		err = errors.New("unsupported drawing request")
 	}
-	if err != nil || r.Header.Get("Content-Encoding") != "" {
-		return op, errors.New("Use an uncompressed Connect image request.")
+	if err != nil {
+		return op, errors.New("Send a valid Connect image request as JSON or protobuf.")
 	}
 	op.keys = []string{draw}
 	op.subject = fmt.Sprintf("%s · %.128s", name, image.GetBrandId())

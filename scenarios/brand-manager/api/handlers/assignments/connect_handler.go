@@ -1,7 +1,9 @@
 package assignments
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 
 	"brand-manager/internal/assignments"
@@ -32,8 +34,7 @@ func NewConnectHandler(d Deps) *connectHandler {
 func (h *connectHandler) ListAssignments(ctx context.Context, req *connect.Request[assignmentsv1.ListAssignmentsRequest]) (*connect.Response[assignmentsv1.ListAssignmentsResponse], error) {
 	results, err := h.deps.Service.List(ctx, req.Msg.GetBrandId())
 	if err != nil {
-		h.deps.Logger.Printf("assignments.ListAssignments: %v", err)
-		return nil, assignments.ToConnectError(err)
+		return nil, h.translate("assignments.ListAssignments", err)
 	}
 	resp := &assignmentsv1.ListAssignmentsResponse{Assignments: make([]*assignmentsv1.Assignment, 0, len(results))}
 	for _, a := range results {
@@ -72,9 +73,11 @@ func (h *connectHandler) UnassignScenario(ctx context.Context, req *connect.Requ
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault 4xx-equivalent codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := assignments.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
-		h.deps.Logger.Printf("%s: %v", op, err)
+	if invalid, ok := errors.AsType[assignments.ErrInvalidAssignment](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	}
-	return connectErr
+	if notFound, ok := errors.AsType[assignments.ErrAssignmentNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, notFound)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

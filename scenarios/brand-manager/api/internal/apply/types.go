@@ -189,7 +189,7 @@ type AssetStore interface {
 // Implemented at the composition root over the assignments domain's service, so
 // the recorded version is re-pinned exactly like a normal assign.
 type AssignmentRecorder interface {
-	Record(ctx context.Context, brandID, scenario string, elements []string) error
+	Record(ctx context.Context, brandID string, version int, scenario string, elements []string) error
 }
 
 // Workspace abstracts the filesystem operations apply performs against a target
@@ -201,8 +201,9 @@ type Workspace interface {
 	// ReadFile reads a file relative to the scenario root. A missing file
 	// returns (nil, nil) so callers can merge-or-create.
 	ReadFile(ctx context.Context, scenario, rel string) ([]byte, error)
-	// WriteFile writes data to scenario/rel, creating parent directories.
-	WriteFile(ctx context.Context, scenario, rel string, data []byte) error
+	// Publish validates before installing and restores the old files if
+	// recording the assignment fails.
+	Publish(scenario string, files map[string][]byte, validate, record func() error) error
 }
 
 // ErrBrandNotFound is the typed sentinel returned when the brand does not

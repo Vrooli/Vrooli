@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+var ErrNameRequired = errors.New("styles: name is required")
+
 // ConstellationMidnight is the shared container style of the star-named line,
 // seeded from the approved Aquila tile.
 const ConstellationMidnight = "constellation-midnight"
@@ -35,7 +37,7 @@ func (s *Service) GetStyleByName(ctx context.Context, name string) (ContainerSty
 
 func (s *Service) CreateStyle(ctx context.Context, st ContainerStyle) (ContainerStyle, error) {
 	if strings.TrimSpace(st.Name) == "" {
-		return ContainerStyle{}, errors.New("styles: name is required")
+		return ContainerStyle{}, ErrNameRequired
 	}
 	return s.store.CreateStyle(ctx, st)
 }
@@ -50,7 +52,7 @@ func (s *Service) ListProductLines(ctx context.Context) ([]ProductLine, error) {
 
 func (s *Service) CreateProductLine(ctx context.Context, l ProductLine) (ProductLine, error) {
 	if strings.TrimSpace(l.Name) == "" {
-		return ProductLine{}, errors.New("styles: name is required")
+		return ProductLine{}, ErrNameRequired
 	}
 	return s.store.CreateProductLine(ctx, l)
 }

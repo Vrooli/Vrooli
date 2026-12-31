@@ -19,7 +19,7 @@ Brand Manager owns the working identity, editable artwork, experiments and appro
 
 ## Shared Infrastructure
 
-`api/main.go` opens the namespace selected by API Core storage, initializes SQLite schemas, registers HTTP routes and mounts the Connect server. Repository Contract resolves scenario paths and supplies brand lock verification. `ui/src/main.ts` loads the Image Tools layer engine and ordered scripts in `ui/public/manual/`. Relative URLs preserve the mounted path behind the UI proxy.
+`api/main.go` opens the namespace selected by API Core storage, initializes SQLite schemas, registers HTTP routes and mounts the Connect server. Repository Contract resolves scenario paths and supplies brand lock verification. `ui/src/main.ts` loads the Image Tools layer engine and a private [editor module](UI-ARCHITECTURE.md) assembled from `ui/src/features/`. Relative URLs preserve the mounted path behind the UI proxy.
 
 ## Extension Rules
 

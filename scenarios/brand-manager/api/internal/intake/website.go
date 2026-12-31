@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"brand-manager/internal/httpx"
 	"golang.org/x/net/html"
 )
 
@@ -129,18 +130,18 @@ func website(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || !allowed(u) || len(raw) > 4096 {
-		failure(w, 400, "Enter a public HTTPS address.")
+		httpx.WriteError(w, 400, "invalid_input", "Enter a public HTTPS address.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	data, base, err := readURL(ctx, u, 3<<20)
 	if err != nil {
-		failure(w, 422, err.Error())
+		httpx.WriteError(w, 422, "website_unavailable", err.Error())
 		return
 	}
 	if !strings.HasPrefix(http.DetectContentType(data), "text/html") && !strings.Contains(strings.ToLower(string(data)), "<html") {
-		failure(w, 422, "Expected an HTML page.")
+		httpx.WriteError(w, 422, "website_unavailable", "Expected an HTML page.")
 		return
 	}
 	p := parsePage(string(data), base)

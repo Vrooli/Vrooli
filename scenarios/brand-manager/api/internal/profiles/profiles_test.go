@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func writeScenario(t *testing.T, dir, serviceJSON string, withElectron bool) {
@@ -22,27 +24,22 @@ func writeScenario(t *testing.T, dir, serviceJSON string, withElectron bool) {
 }
 
 func TestProfileTablesMatchConceptDocument(t *testing.T) {
-	if len(WebPublicV1.Targets) != 11 {
-		t.Fatalf("web-public-v1 has %d targets, want 11", len(WebPublicV1.Targets))
-	}
-	if WebPublicV1.Root != "ui/public/public" {
-		t.Fatalf("web-public-v1 root = %q", WebPublicV1.Root)
-	}
+	require.Len(t, WebPublicV1.Targets, 11)
+	require.Equal(t, "ui/public/public", WebPublicV1.Root)
 	og, ok := targetByID(WebPublicV1, "og-image")
-	if !ok || og.Width != 1200 || og.Height != 630 || og.Variant != VariantSocialCard {
-		t.Fatalf("og-image target = %+v", og)
-	}
+	require.True(t, ok)
+	require.Equal(t, 1200, og.Width)
+	require.Equal(t, 630, og.Height)
+	require.Equal(t, VariantSocialCard, og.Variant)
 	mask, ok := targetByID(WebPublicV1, "maskable-512")
-	if !ok || mask.Variant != VariantMaskable || mask.Wiring != WiringManifestMaskable {
-		t.Fatalf("maskable-512 target = %+v", mask)
-	}
-	if len(ElectronV1.Targets) != 10 {
-		t.Fatalf("electron-v1 has %d targets, want 10", len(ElectronV1.Targets))
-	}
+	require.True(t, ok)
+	require.Equal(t, VariantMaskable, mask.Variant)
+	require.Equal(t, WiringManifestMaskable, mask.Wiring)
+	require.Len(t, ElectronV1.Targets, 10)
 	ico, ok := targetByID(ElectronV1, "ico")
-	if !ok || ico.Format != "ico" || len(ico.Sizes) != 7 {
-		t.Fatalf("ico target = %+v", ico)
-	}
+	require.True(t, ok)
+	require.Equal(t, "ico", ico.Format)
+	require.Equal(t, []int{16, 24, 32, 48, 64, 128, 256}, ico.Sizes)
 }
 
 func TestResolveReturnsBothProfilesWhenElectronExists(t *testing.T) {

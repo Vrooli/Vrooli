@@ -16,12 +16,16 @@ type Repository interface {
 	// row matches.
 	Get(ctx context.Context, id string) (Brand, error)
 
+	// VisitReferences reads the unpaginated identifier projection without
+	// loading artwork or decoding unrelated brand facets.
+	VisitReferences(ctx context.Context, visit func(id, slug, name string)) error
+
 	// List returns brands matching filter, ordered newest-updated first.
 	List(ctx context.Context, filter ListFilter) ([]Brand, error)
 
-	// Update persists the mutated brand, incrementing Version and refreshing
-	// UpdatedAt. Returns ErrBrandNotFound{ID} when no row matches. Returns the
-	// persisted Brand (with the new Version + UpdatedAt).
+	// Update compares Version and UpdatedAt from the original read before
+	// incrementing the version and refreshing the timestamp. A concurrent
+	// edit returns ErrVersionConflict and a missing row returns ErrBrandNotFound.
 	Update(ctx context.Context, b Brand) (Brand, error)
 
 	// Delete removes the brand with the given ID. Returns ErrBrandNotFound{ID}

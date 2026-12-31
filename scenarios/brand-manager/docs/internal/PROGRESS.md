@@ -14,6 +14,9 @@ Historical evidence describes the product at the date recorded. See the [archite
 | 2026-12-31 | Codex | done | Migrated 12 brands, 48 versions and 140 candidate records. Reconciled original and copied table hashes and verified 756 study files. Replayed an interrupted import and reduced the race-instrumented migration rehearsal to 4.09 seconds. Evidence in `.vrooli/work/brand-manager-redesign/managed-store-verification.json`. |
 | 2026-12-31 | Codex | done | Restored legacy slug lookup, distinguished palette-only imports from delivered marks and preserved built-in backgrounds for complete artwork. Chromium pixel sampling confirmed Personal Planner's original SVG already contains its navy background. |
 | 2026-12-31 | Codex | done | Added per-document revisions and conditional brand and settings writes. Verified concurrent saves, archive and undo, and stale CLI input with an isolated API. |
+| 2026-12-31 | Codex | done | Added revision-aware recovery for interrupted draft writes and shared validation of field locks. Verified that replay preserves a later draft at the same approval number. |
+| 2026-12-31 | Codex | done | Moved candidate promotion, the brand mark and its snapshot into one transaction. A forced history error preserved the previous selection. Repeating a successful selection kept its original version. |
+| 2026-12-31 | Codex | done | Separated guide formats and artwork analysis from view code. Added browser checks for read-only discovery, editor recovery, stale saves and link repair. The branding contract exercises the CLI and Test Genie consumer against disposable apps. |
 
 ## Cross-references
 

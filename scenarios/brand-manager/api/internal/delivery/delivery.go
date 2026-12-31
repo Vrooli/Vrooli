@@ -3,16 +3,13 @@
 package delivery
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"io/fs"
-	"net/http"
 	"os"
 	"slices"
 	"strings"
-	"sync"
 
 	"brand-manager/internal/catalog"
 	"brand-manager/internal/workspace"
@@ -37,32 +34,15 @@ type receipt struct {
 	Files    []string `json:"files"`
 }
 
-func Register(mux *http.ServeMux) {
-	var mu sync.Mutex
-	mux.HandleFunc("POST /api/v1/delivery", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		var q request
-		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<20))
-		if err := d.Decode(&q); err != nil || d.Decode(new(any)) != io.EOF {
-			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]string{"error": "expected one delivery request"})
-			return
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		result, err := deliver(q)
-		if err != nil {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-		json.NewEncoder(w).Encode(result)
-	})
-}
+type invalidDelivery string
 
-func deliver(q request) (*receipt, error) {
-	if !repo.IsScenarioSlug(q.Scenario) || q.Brand == "" {
-		return nil, errors.New("select a scenario and brand")
+func (e invalidDelivery) Error() string { return string(e) }
+
+var errConflict = errors.New("destination changed during delivery")
+
+func deliver(ctx context.Context, q request) (*receipt, error) {
+	if !repo.IsScenarioSlug(q.Scenario) || strings.TrimSpace(q.Brand) == "" {
+		return nil, invalidDelivery("Select an app and brand.")
 	}
 	root, err := repo.ResolveScenarioSourceRoot("brand-manager", "")
 	if err != nil {
@@ -72,13 +52,17 @@ func deliver(q request) (*receipt, error) {
 	if err != nil {
 		return nil, err
 	}
-	if info, e := os.Lstat(dir); e != nil || !info.IsDir() {
-		return nil, errors.New("scenario directory unavailable")
+	info, err := os.Lstat(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err != nil || !info.IsDir() {
+		return nil, invalidDelivery("Select an available app folder.")
 	}
 	if err := q.resolveApproval(); err != nil {
 		return nil, err
 	}
-	return apply(dir, q)
+	return apply(ctx, dir, q)
 }
 
 func (q *request) resolveApproval() error {
@@ -86,14 +70,17 @@ func (q *request) resolveApproval() error {
 		return nil
 	}
 	if q.Version < 1 {
-		return errors.New("choose an approved version")
+		return invalidDelivery("Choose an approved version.")
 	}
 	if q.Preview && q.Icon != "" {
 		return nil
 	}
 	data, err := workspace.Approved(q.Brand, q.Version)
 	if err != nil {
-		return fmt.Errorf("read approved version: %w", err)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) {
+			return invalidDelivery("Choose an existing approved version.")
+		}
+		return err
 	}
 	return q.useApproved(data)
 }
@@ -103,35 +90,36 @@ func (q *request) useApproved(data []byte) error {
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
 	}
-	if v.ApprovedIcon != "" {
-		q.Icon, q.Dark = v.ApprovedIcon, v.ApprovedDark
+	// A draft may supply artwork for preview only. Never fill missing
+	// approved fields from a caller's unreviewed proposal.
+	if v.ApprovedIcon == "" {
+		return invalidDelivery("Approve a new version with a logo before using it in an app.")
 	}
-	if v.Name != "" {
-		q.Name = v.Name
-	}
-	if v.Line != "" {
-		q.Description = v.Line
-	}
+	q.Icon, q.Dark, q.Name, q.Description = v.ApprovedIcon, v.ApprovedDark, v.Name, v.Line
 	return nil
 }
 
-func apply(dir string, q request) (*receipt, error) {
+func apply(ctx context.Context, dir string, q request) (*receipt, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
-	raw, err := root.ReadFile(service)
+	source := sourceFiles{}
+	raw, err := source.read(root, service)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, invalidDelivery("Add .vrooli/service.json to the app before delivery.")
+	}
 	if err != nil {
 		return nil, err
 	}
-	files, err := plan(root, raw, q)
+	files, err := source.plan(root, raw, q)
 	if err != nil {
 		return nil, err
 	}
 	names := installOrder(files)
 	if !q.Preview {
-		if err = commit(root, names, files, raw); err != nil {
+		if err = commit(ctx, root, names, files, source); err != nil {
 			return nil, err
 		}
 	}
@@ -150,14 +138,14 @@ func installOrder(files map[string][]byte) []string {
 	return names
 }
 
-func plan(root *os.Root, raw []byte, q request) (map[string][]byte, error) {
+func (source sourceFiles) plan(root *os.Root, raw []byte, q request) (map[string][]byte, error) {
 	config, previous, err := readService(raw)
 	if err != nil {
-		return nil, err
+		return nil, invalidDelivery("Repair the app’s service.json before delivery.")
 	}
 	if q.Detach {
 		if !previous.matches(q) {
-			return nil, errors.New("this brand is not linked to that scenario")
+			return nil, errConflict
 		}
 		clean, err := editField(raw, "branding", nil)
 		if err != nil {
@@ -166,18 +154,18 @@ func plan(root *os.Root, raw []byte, q request) (map[string][]byte, error) {
 		return map[string][]byte{service: clean, brandlock.Path: nil}, nil
 	}
 	if strings.TrimSpace(q.Name) == "" {
-		return nil, errors.New("the approved brand needs a name")
+		return nil, invalidDelivery("Give the brand a name and approve it again.")
 	}
 	if q.Description == "" {
 		q.Description = q.Name
 	}
-	files, err := webFiles(root, q)
+	files, err := source.webFiles(root, q)
 	if err != nil {
 		return nil, err
 	}
 	files[service], err = updateService(raw, config, previous.Targets, q)
 	if err != nil {
-		return nil, err
+		return nil, invalidDelivery("Repair the service section in the app’s service.json.")
 	}
 	return files, nil
 }
@@ -199,12 +187,12 @@ func (previous binding) matches(q request) bool {
 	return previous.Brand == "" || previous.Brand == v.LegacyID || previous.Brand == slug
 }
 
-func webFiles(root *os.Root, q request) (map[string][]byte, error) {
+func (source sourceFiles) webFiles(root *os.Root, q request) (map[string][]byte, error) {
 	files, err := render(q.Icon, q.Dark)
 	if err != nil {
-		return nil, err
+		return nil, invalidDelivery("Choose visible square PNG artwork between 16 and 4096 pixels.")
 	}
-	if files[manifest], err = webManifest(root, q); err != nil {
+	if files[manifest], err = source.webManifest(root, q); err != nil {
 		return nil, err
 	}
 	// The page and service declarations are shared with other tools. Hash only
@@ -217,13 +205,16 @@ func webFiles(root *os.Root, q request) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	page, err := root.ReadFile(index)
+	page, err := source.read(root, index)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, invalidDelivery("Choose an app with a ui/index.html page.")
+	}
 	if err != nil {
 		return nil, err
 	}
 	files[index], err = head(page, q.Name, q.Description)
 	if err != nil {
-		return nil, err
+		return nil, invalidDelivery("Add a complete head element to ui/index.html.")
 	}
 	return files, nil
 }
@@ -238,12 +229,12 @@ func pretty(v any) ([]byte, error) {
 	return append(b, '\n'), err
 }
 
-func webManifest(root *os.Root, q request) ([]byte, error) {
-	data, err := root.ReadFile(manifest)
+func (source sourceFiles) webManifest(root *os.Root, q request) ([]byte, error) {
+	data, err := source.read(root, manifest)
 	doc := map[string]any{"display": "standalone", "start_url": "../", "scope": "../"}
 	if err == nil {
 		if err = json.Unmarshal(data, &doc); err != nil || doc == nil {
-			return nil, errors.New("invalid site.webmanifest")
+			return nil, invalidDelivery("Repair the app’s site.webmanifest JSON before delivery.")
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err

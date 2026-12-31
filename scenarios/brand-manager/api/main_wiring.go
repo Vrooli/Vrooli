@@ -33,15 +33,7 @@ func (r brandExistsResolver) BrandExists(ctx context.Context, brandID string) (b
 	return true, nil
 }
 
-// brandMarkSetter records a picked mark on the brand.
-type brandMarkSetter struct{ svc internalbrands.Service }
-
-func (s brandMarkSetter) SetMarkAsset(ctx context.Context, brandID, assetID string) error {
-	_, err := s.svc.Update(ctx, internalbrands.UpdateInput{ID: brandID, MarkAssetID: assetID})
-	return err
-}
-
-// brandContext resolves a brand by id or slug for candidates: its display name,
+// brandContext resolves a brand by ID, slug or name for candidates: its display name,
 // its picked mark, and its container style as a render style.
 type brandContext struct {
 	brands internalbrands.Service
@@ -49,7 +41,7 @@ type brandContext struct {
 }
 
 func (b brandContext) Resolve(ctx context.Context, ref string) (candidates.BrandInfo, error) {
-	brand, err := b.find(ctx, strings.TrimSpace(ref))
+	brand, err := b.brands.ResolveReference(ctx, ref)
 	if err != nil {
 		return candidates.BrandInfo{}, err
 	}
@@ -64,29 +56,6 @@ func (b brandContext) Resolve(ctx context.Context, ref string) (candidates.Brand
 		}
 	}
 	return info, nil
-}
-
-// find accepts an id, then falls back to an exact slug or name match.
-func (b brandContext) find(ctx context.Context, ref string) (internalbrands.Brand, error) {
-	brand, err := b.brands.Get(ctx, ref)
-	if err == nil {
-		return brand, nil
-	}
-	list, lerr := b.brands.List(ctx, internalbrands.ListFilter{Limit: 1000})
-	if lerr != nil {
-		return internalbrands.Brand{}, lerr
-	}
-	for _, c := range list {
-		if strings.EqualFold(c.Slug, ref) {
-			return c, nil
-		}
-	}
-	for _, c := range list {
-		if strings.EqualFold(c.Name, ref) {
-			return c, nil
-		}
-	}
-	return internalbrands.Brand{}, err
 }
 
 func renderStyleOf(st styles.ContainerStyle) render.Style {
@@ -118,8 +87,8 @@ func buildCandidatesService(db *database.RoutedDB, clk schedule.Clock, assetsDir
 	assetsRepo := internalassets.NewSQLiteRepository(db, clk)
 	assetsSvc := internalassets.NewService(assetsRepo, internalassets.NewFSBlobStore(assetsDir), brandExistsResolver{repo: brandRepo}, logger)
 
-	store := candidates.NewSQLiteStore(db, clk.Now)
-	svc := candidates.NewService(store, assetsSvc, imagetools.NewClient(), brandMarkSetter{svc: brandSvc}, brandContext{brands: brandSvc, styles: stylesSvc})
+	store := candidates.NewSQLiteStore(db, clk.Now, internalbrands.RecordPickedMark(clk))
+	svc := candidates.NewService(store, assetsSvc, imagetools.NewClient(), brandContext{brands: brandSvc, styles: stylesSvc})
 	return svc, assetsSvc, brandSvc
 }
 

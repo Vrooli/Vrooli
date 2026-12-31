@@ -30,7 +30,7 @@ func TestFSWorkspace_RoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, data)
 
-	require.NoError(t, ws.WriteFile(ctx, "web-console", "ui/src/styles/brand.css", []byte(":root{}")))
+	require.NoError(t, ws.Publish("web-console", map[string][]byte{"ui/src/styles/brand.css": []byte(":root{}")}, ctx.Err, nil))
 	got, err := ws.ReadFile(ctx, "web-console", "ui/src/styles/brand.css")
 	require.NoError(t, err)
 	require.Equal(t, ":root{}", string(got))
@@ -48,7 +48,7 @@ func TestFSWorkspace_RejectsEscapingPaths(t *testing.T) {
 	ctx := context.Background()
 
 	// A relative path that climbs out of the scenario dir is rejected.
-	err := ws.WriteFile(ctx, "web-console", "../../escape.txt", []byte("nope"))
+	err := ws.Publish("web-console", map[string][]byte{"../../escape.txt": []byte("nope")}, ctx.Err, nil)
 	var invalid apply.ErrInvalidApply
 	require.ErrorAs(t, err, &invalid)
 

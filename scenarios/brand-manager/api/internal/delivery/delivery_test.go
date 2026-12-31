@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"image"
@@ -127,7 +128,7 @@ func TestCommitLeavesExistingFilesOnFailedStage(t *testing.T) {
 	root, err := os.OpenRoot(dir)
 	require.NoError(t, err)
 	defer root.Close()
-	err = commit(root, []string{service, "icon"}, map[string][]byte{service: []byte("new"), "icon": []byte("png")}, []byte("old"))
+	err = commit(context.Background(), root, []string{service, "icon"}, map[string][]byte{service: []byte("new"), "icon": []byte("png")}, sourceFiles{service: []byte("old")})
 	require.ErrorContains(t, err, "non-regular")
 	data, err := root.ReadFile(service)
 	require.NoError(t, err)
@@ -161,4 +162,30 @@ func TestDarkAndLightTransparentGlyphsStayVisible(t *testing.T) {
 	}
 	_, err := render(art(t, color.NRGBA{}), "")
 	require.ErrorContains(t, err, "transparent")
+}
+
+func TestCommitProtectsSharedFiles(t *testing.T) {
+	for _, name := range []string{service, index, manifest} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			root, err := os.OpenRoot(dir)
+			require.NoError(t, err)
+			defer root.Close()
+			source := sourceFiles{}
+			if name != manifest {
+				fixture.WriteFile(t, filepath.Join(dir, name), "old")
+				_, err = source.read(root, name)
+				require.NoError(t, err)
+			} else {
+				_, err = source.read(root, name)
+				require.ErrorIs(t, err, os.ErrNotExist)
+			}
+			fixture.WriteFile(t, filepath.Join(dir, name), "concurrent edit")
+			err = commit(context.Background(), root, []string{name}, map[string][]byte{name: []byte("new")}, source)
+			require.ErrorIs(t, err, errConflict)
+			data, err := root.ReadFile(name)
+			require.NoError(t, err)
+			require.Equal(t, "concurrent edit", string(data))
+		})
+	}
 }

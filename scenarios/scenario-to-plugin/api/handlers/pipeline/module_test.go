@@ -308,7 +308,8 @@ func TestCompositionEmitsCanonicalMCPConfigurationAndAuthPosture(t *testing.T) {
 
 func TestHelloPluginCompositionConformanceAndRehearsal(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
-	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+	artifacts := t.TempDir()
+	h := &handler{root: repoRoot, packages: map[string]packageRecord{}, artifactRoot: func(context.Context) (string, error) { return artifacts, nil }}
 	resp, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "hello-plugin", SourceRevision: "test-revision"}))
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +398,8 @@ func TestScannerFindingsBlockAttestation(t *testing.T) {
 
 func TestAttestationRequiresConformanceAndEmitsDigestBoundEvidence(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
-	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+	artifacts := t.TempDir()
+	h := &handler{root: repoRoot, packages: map[string]packageRecord{}, artifactRoot: func(context.Context) (string, error) { return artifacts, nil }}
 	resp, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "hello-plugin", SourceRevision: "test-revision"}))
 	if err != nil {
 		t.Fatal(err)
@@ -421,7 +423,8 @@ func TestAttestationRequiresConformanceAndEmitsDigestBoundEvidence(t *testing.T)
 
 func TestManagedAttestationRejectsSecretsBeforePublication(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
-	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+	artifacts := t.TempDir()
+	h := &handler{root: repoRoot, packages: map[string]packageRecord{}, artifactRoot: func(context.Context) (string, error) { return artifacts, nil }}
 	resp, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "hello-plugin", SourceRevision: "managed-secret"}))
 	if err != nil {
 		t.Fatal(err)
@@ -451,7 +454,8 @@ func TestManagedAttestationRejectsSecretsBeforePublication(t *testing.T) {
 
 func TestPublishRejectsArtifactSecretBeforeCallingReleaseGate(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
-	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+	artifacts := t.TempDir()
+	h := &handler{root: repoRoot, packages: map[string]packageRecord{}, artifactRoot: func(context.Context) (string, error) { return artifacts, nil }}
 	resp, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "hello-plugin", SourceRevision: "secret-before-gate"}))
 	if err != nil {
 		t.Fatal(err)
@@ -483,7 +487,8 @@ func TestPublishRejectsArtifactSecretBeforeCallingReleaseGate(t *testing.T) {
 
 func TestManagedAttestationRequiresDigestBoundEvidence(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
-	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+	artifacts := t.TempDir()
+	h := &handler{root: repoRoot, packages: map[string]packageRecord{}, artifactRoot: func(context.Context) (string, error) { return artifacts, nil }}
 	resp, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "hello-plugin", SourceRevision: "managed-valid"}))
 	if err != nil {
 		t.Fatal(err)

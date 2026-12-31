@@ -4,19 +4,14 @@ package agentpolicy
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"path"
 	"strings"
-	"time"
 
 	"brand-manager/internal/workspace"
-	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
 )
 
@@ -58,15 +53,11 @@ func mode(settings document, key string) string {
 	return "yes"
 }
 
-func refuse(w http.ResponseWriter, code int, message string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(document{"code": "permission_denied", "message": message, "error": message})
+func Middleware(next http.Handler) http.Handler {
+	return newInbox().wrap(next)
 }
 
-func Middleware(next http.Handler) http.Handler {
-	reviews := newInbox()
+func (reviews *inbox) wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		route := path.Clean(r.URL.Path)
 		if route == "/health" || route == "/api/v1/health" || r.Method == http.MethodOptions {
@@ -74,66 +65,43 @@ func Middleware(next http.Handler) http.Handler {
 			return
 		}
 		caller := requestCaller(r)
-		if !caller.valid(r) {
-			refuse(w, 403, "Agent identity could not be verified.")
+		if caller.provenance.VerificationStatus == provenance.VerificationUnavailable {
+			reject(w, r, 503, "identity_unavailable", "Agent identity verification is unavailable. Try again when the service recovers.")
+			return
+		}
+		if !caller.valid(r, reviews.now()) {
+			denied(w, "Agent identity could not be verified.")
 			return
 		}
 		if reviews.handleOperator(w, r, route, caller) {
 			return
 		}
 		external := strings.HasPrefix(route, "/api/v1/agent-guide/")
-		if caller.agent || external {
+		if caller.agent || external || caller.bounded {
 			if !reviews.authorize(w, r, route, caller, external) {
 				return
 			}
 		}
 		if external {
-			guide(w, path.Base(route))
+			guide(w, strings.TrimPrefix(route, "/api/v1/agent-guide/"))
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-type caller struct {
-	provenance     provenance.Provenance
-	principal      identity.Principal
-	present, agent bool
-}
-
-// Observed agent signals only narrow existing access. A caller header
-// cannot serve as proof of identity or bypass a verified restriction.
-func requestCaller(r *http.Request) caller {
-	p := provenance.FromContext(r.Context())
-	principal, present := identity.PrincipalFromContext(r.Context())
-	hint := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Vrooli-Caller")))
-	agent := p.IsAgent() || principal.Kind == identity.ActorAgent || p.Invocation.HarnessKind != "" || strings.Contains(hint, "agent")
-	return caller{provenance: p, principal: principal, present: present, agent: agent}
-}
-
-func (c caller) valid(r *http.Request) bool {
-	p := c.provenance
-	if p.VerificationStatus == provenance.VerificationInvalid || p.VerificationStatus == provenance.VerificationUnavailable {
-		return false
-	}
-	if r.Header.Get("X-Agent-Identity-Token") != "" && !p.IsVerifiedAgent() {
-		return false
-	}
-	return !p.IsAgent() || p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt)
-}
-
 func (i *inbox) handleOperator(w http.ResponseWriter, r *http.Request, route string, c caller) bool {
-	restricted := c.agent || c.present && !c.principal.IsHuman()
+	restricted := c.agent || c.bounded || c.present && !c.principal.IsHuman()
 	if route == requests || strings.HasPrefix(route, requests+"/") {
 		if restricted || r.Header.Get("X-Vrooli-Test-Mode") == "1" {
-			refuse(w, 403, "Review requests from the operator workspace.")
+			denied(w, "Review requests from the operator workspace.")
 		} else {
 			i.handle(w, r, route)
 		}
 		return true
 	}
 	if restricted && adminWrite(route, r.Method) {
-		refuse(w, 403, "Only the operator can change workspace preferences or storage.")
+		denied(w, "Only the operator can change workspace preferences or storage.")
 		return true
 	}
 	return false
@@ -146,52 +114,91 @@ func adminWrite(route, method string) bool {
 func preferences(w http.ResponseWriter, r *http.Request, external bool) document {
 	raw, err := workspace.Settings()
 	var settings document
-	if err != nil || json.Unmarshal(raw, &settings) != nil || settings == nil {
-		refuse(w, 503, "Agent preferences unavailable.")
+	if err != nil {
+		reject(w, r, 503, "preferences_unavailable", "Cannot read agent preferences. Check library storage and try again.")
+		return nil
+	}
+	if json.Unmarshal(raw, &settings) != nil || settings == nil {
+		reject(w, r, 503, "invalid_preferences", "The saved preferences are unreadable. Repair the workspace settings before retrying.")
 		return nil
 	}
 	if external {
-		if settings["mcp"] != true || r.Method != "GET" || r.Header.Get("X-Vrooli-Test-Mode") == "1" {
-			refuse(w, 403, "External guide access is off.")
+		if settings["mcp"] != true || r.Header.Get("X-Vrooli-Test-Mode") == "1" {
+			denied(w, "External guide access is off.")
+			return nil
+		}
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			reject(w, r, 405, "method_not_allowed", "Use GET to read an approved guide.")
 			return nil
 		}
 	}
 	return settings
 }
 
-func requestBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
-	if r.Body == nil || r.Method == http.MethodGet || r.Method == http.MethodHead {
+func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
+	if err := r.Context().Err(); err != nil {
+		return nil, err
+	}
+	if r.ContentLength > limit {
+		return nil, &http.MaxBytesError{Limit: limit}
+	}
+	if r.Body == nil {
+		if r.ContentLength > 0 {
+			return nil, io.ErrUnexpectedEOF
+		}
 		return nil, nil
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<20))
-	if err == nil {
-		r.Body = io.NopCloser(bytes.NewReader(body))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil {
+		return nil, err
 	}
-	return body, err
+	if r.ContentLength > 0 && int64(len(data)) != r.ContentLength {
+		return nil, io.ErrUnexpectedEOF
+	}
+	return data, r.Context().Err()
 }
 
 func (i *inbox) authorize(w http.ResponseWriter, r *http.Request, route string, c caller, external bool) bool {
+	body, err := readBody(w, r, 64<<20)
+	if err != nil {
+		bodyFailure(w, r, err, "64 MiB")
+		return false
+	}
+	// Long uploads can outlive an identity or a preference change. Read the
+	// live policy after receiving the complete request.
+	if !c.valid(r, i.now()) {
+		denied(w, "The agent identity expired. Renew it before retrying.")
+		return false
+	}
 	settings := preferences(w, r, external)
 	if settings == nil {
 		return false
 	}
-	body, err := requestBody(w, r)
-	if err != nil {
-		refuse(w, 413, "Request too large.")
-		return false
+	if r.Body != nil && r.Body != http.NoBody {
+		_ = r.Body.Close()
+		r.Body = io.NopCloser(bytes.NewReader(body))
 	}
 	op, err := classify(r, route, body)
+	if errors.Is(err, errSavedBrandUnavailable) {
+		reject(w, r, 503, "workspace_unavailable", "Cannot check the saved brand. Check the library before retrying.")
+		return false
+	}
 	if err != nil {
-		refuse(w, 400, err.Error())
+		reject(w, r, 400, "invalid_request", err.Error())
 		return false
 	}
 	ask, err := op.reviewRequired(settings)
 	if err != nil {
-		refuse(w, 403, err.Error())
+		denied(w, err.Error())
 		return false
 	}
-	if !c.covers(r, route, op) {
-		refuse(w, 403, "The delegated operation does not cover this action.")
+	if err := c.checkGrant(r, route, op); err != nil {
+		grantFailure(w, r, err)
+		return false
+	}
+	if err := r.Context().Err(); err != nil {
+		bodyFailure(w, r, err, "64 MiB")
 		return false
 	}
 	return !ask || i.review(w, r, c.provenance, op, body)
@@ -208,37 +215,4 @@ func (op operation) reviewRequired(settings document) (bool, error) {
 		}
 	}
 	return ask, nil
-}
-
-// A local decision cannot expand the delegated operation.
-func (c caller) covers(r *http.Request, route string, op operation) bool {
-	p, principal, present := c.provenance, c.principal, c.present
-	if p.Grant == nil && principal.Grant == nil {
-		return true
-	}
-	ctx := r.Context()
-	if !present && p.IsVerifiedAgent() {
-		ctx = identity.WithPrincipal(ctx, identity.Principal{Kind: identity.ActorAgent, Verified: true, Subject: p.RunID, Owner: p.Subject, Source: identity.SourceAgentProvenance, Scopes: p.Scopes, Grant: p.Grant, ExpiresAt: p.ExpiresAt})
-	}
-	for _, key := range op.keys {
-		permission, known := permissions[key]
-		if !known {
-			return false
-		}
-		if _, err := authn.RequireOperation(ctx, "brand-manager:"+permission.effect, permission.operation, "brand-manager:"+strings.TrimPrefix(route, "/")); err != nil {
-			return false
-		}
-	}
-	return true
-}
-
-func (i *inbox) review(w http.ResponseWriter, r *http.Request, p provenance.Provenance, op operation, body []byte) bool {
-	if !p.IsVerifiedAgent() {
-		refuse(w, 428, "Operator review requires a verified Agent Manager run. Use the operator workspace.")
-		return false
-	}
-	digest := sha256.New()
-	fmt.Fprintf(digest, "%q %q %q %q %q %q", p.RunID, r.Method, r.URL.RequestURI(), r.Header.Get("Content-Type"), op.keys, op.subject)
-	digest.Write(body)
-	return i.check(w, fmt.Sprintf("%x", digest.Sum(nil)), p.RunID, op)
 }

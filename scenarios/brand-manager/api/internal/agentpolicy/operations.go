@@ -20,7 +20,7 @@ type operation struct {
 }
 
 func classify(r *http.Request, route string, body []byte) (operation, error) {
-	op := operation{keys: []string{read}, subject: route}
+	op := operation{keys: []string{read}, subject: fmt.Sprintf("%.300s", route)}
 	if r.Method == "GET" || r.Method == "HEAD" {
 		return op, nil
 	}
@@ -44,13 +44,13 @@ func appRoute(route string) bool {
 
 func appOperation(route string, body []byte) (operation, error) {
 	op := operation{keys: []string{draft}, subject: route}
-	var q struct {
+	var q *struct {
 		Preview, Apply, Detach bool
 		Scenario, Brand        string
 		Version                int
 	}
-	if json.Unmarshal(body, &q) != nil {
-		return op, errors.New("Invalid app request.")
+	if json.Unmarshal(body, &q) != nil || q == nil {
+		return op, errors.New("Supply one JSON object for the app request.")
 	}
 	if route == "/api/v1/delivery" {
 		op.subject = fmt.Sprintf("%.128s · %.128s v%d", q.Scenario, q.Brand, q.Version)
@@ -70,22 +70,41 @@ func appOperation(route string, body []byte) (operation, error) {
 	return op, nil
 }
 
+var errSavedBrandUnavailable = errors.New("cannot check the saved brand")
+
 func workspaceOperation(r *http.Request, route string, body []byte) (operation, error) {
 	op := operation{keys: []string{draft}, subject: route}
 	if r.Method == http.MethodPost && strings.HasSuffix(route, "/review") {
+		var proposal document
+		if json.Unmarshal(body, &proposal) != nil || proposal == nil {
+			return op, errors.New("Supply one JSON object for the review.")
+		}
 		return op, nil
 	}
 	old, err := workspace.Current(path.Base(route))
+	if errors.Is(err, fs.ErrInvalid) {
+		return op, errors.New("Use a valid brand ID.")
+	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return op, errors.New("Cannot check the saved brand.")
+		return op, errSavedBrandUnavailable
+	}
+	if old != nil && workspace.ValidateReviewFields(old) != nil {
+		return op, errSavedBrandUnavailable
 	}
 	if r.Method == "DELETE" {
 		op.locked = hasLocks(old)
 		return op, nil
 	}
+	return classifyBrandEdit(op, old, body)
+}
+
+func classifyBrandEdit(op operation, old document, body []byte) (operation, error) {
 	var b document
 	if json.Unmarshal(body, &b) != nil || b == nil {
-		return op, errors.New("Invalid brand document.")
+		return op, errors.New("Supply one JSON object for the brand.")
+	}
+	if err := workspace.ValidateReviewFields(b); err != nil {
+		return op, err
 	}
 	ver, _ := b["ver"].(float64)
 	previous, _ := old["ver"].(float64)
@@ -93,7 +112,7 @@ func workspaceOperation(r *http.Request, route string, body []byte) (operation, 
 		op.keys = append(op.keys, approve)
 	}
 	name, _ := b["name"].(string)
-	op.subject = fmt.Sprintf("%s · %.150s v%.0f", path.Base(route), name, ver)
+	op.subject = fmt.Sprintf("%s · %.150s v%.0f", path.Base(op.subject), name, ver)
 	op.locked = lockedChanges(old, b)
 	return op, nil
 }
@@ -107,6 +126,7 @@ func hasLocks(b document) bool {
 	}
 	return false
 }
+
 func lockedChanges(old, b document) bool {
 	locks, _ := old["lock"].(document)
 	after, _ := b["lock"].(document)
@@ -125,20 +145,4 @@ func lockedChanges(old, b document) bool {
 		}
 	}
 	return false
-}
-
-func guide(w http.ResponseWriter, id string) {
-	data, err := workspace.Approved(id, 0)
-	var b document
-	if err != nil || json.Unmarshal(data, &b) != nil {
-		refuse(w, 404, "Approved guide unavailable.")
-		return
-	}
-	out := document{}
-	for _, key := range []string{"name", "line", "story", "voice", "type", "cols", "ver", "approvedIcon", "approvedDark"} {
-		out[key] = b[key]
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"brand-manager/internal/httpx"
 	"brand-manager/internal/workspace"
 )
 
@@ -56,14 +57,14 @@ func checkName(w http.ResponseWriter, r *http.Request) {
 	}
 	term := normal(request.Name)
 	if len(term) < 1 || len(term) > 150 {
-		failure(w, 400, "Enter a shorter name with letters or numbers.")
+		httpx.WriteError(w, 400, "invalid_input", "Enter a shorter name with letters or numbers.")
 		return
 	}
 	out := []check{}
 	if request.US {
 		var audit []finding
 		if err := json.Unmarshal(nameAudit, &audit); err != nil {
-			failure(w, 500, "Cannot read the name audit.")
+			httpx.WriteError(w, 500, "name_check_unavailable", "Cannot read the name audit.")
 			return
 		}
 		out = matches(request.Name, "US trademark lead", "https://tmsearch.uspto.gov/", audit)
@@ -74,7 +75,7 @@ func checkName(w http.ResponseWriter, r *http.Request) {
 		var settings struct{ Conflicts []finding }
 		raw, err := workspace.Settings()
 		if err != nil || json.Unmarshal(raw, &settings) != nil {
-			failure(w, 500, "Cannot read the name watchlist.")
+			httpx.WriteError(w, 500, "name_check_unavailable", "Cannot read the name watchlist.")
 			return
 		}
 		out = append(out, matches(request.Name, "Names to watch", "", settings.Conflicts)...)

@@ -8,7 +8,8 @@ export function ManualShell(root: HTMLElement) {
 <button class="btn go" data-testid="brands-create-button" data-a="go:new">New brand</button>
 <button class="sq hs" data-testid="settings-button" data-a="go:settings" data-t="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/></svg></button>
 </header>
-<main data-testid="manual-page" id="m" tabindex="-1"><p role="status">Opening the brand library…</p></main>
+<aside id="save-notice" aria-label="Workspace changes" hidden></aside>
+<main data-testid="manual-page" id="m" tabindex="-1"><p class="opening" role="status">Opening the brand library…</p></main>
 <nav data-testid="phone-nav" class="bot" aria-label="Main, phone"></nav>
 <dialog id="d"></dialog>
 <div data-testid="save-message" id="toast" class="toast" role="status" hidden></div>

@@ -1,7 +1,9 @@
 package brands
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 	"strings"
 
@@ -37,8 +39,7 @@ func (h *connectHandler) ListBrands(ctx context.Context, req *connect.Request[br
 		Offset:       int(req.Msg.GetOffset()),
 	})
 	if err != nil {
-		h.deps.Logger.Printf("brands.ListBrands: %v", err)
-		return nil, brands.ToConnectError(err)
+		return nil, h.translate("brands.ListBrands", err)
 	}
 	resp := &brandsv1.ListBrandsResponse{Brands: make([]*brandsv1.Brand, 0, len(results))}
 	for _, b := range results {
@@ -109,8 +110,7 @@ func (h *connectHandler) DeleteBrand(ctx context.Context, req *connect.Request[b
 func (h *connectHandler) ListBrandVersions(ctx context.Context, req *connect.Request[brandsv1.ListBrandVersionsRequest]) (*connect.Response[brandsv1.ListBrandVersionsResponse], error) {
 	versions, err := h.deps.Service.ListVersions(ctx, req.Msg.GetBrandId())
 	if err != nil {
-		h.deps.Logger.Printf("brands.ListBrandVersions: %v", err)
-		return nil, brands.ToConnectError(err)
+		return nil, h.translate("brands.ListBrandVersions", err)
 	}
 	resp := &brandsv1.ListBrandVersionsResponse{Versions: make([]*brandsv1.BrandVersion, 0, len(versions))}
 	for _, v := range versions {
@@ -175,9 +175,14 @@ func completenessNote(missing []string) string {
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault 4xx-equivalent codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := brands.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
-		h.deps.Logger.Printf("%s: %v", op, err)
+	if invalid, ok := errors.AsType[brands.ErrInvalidBrand](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	}
-	return connectErr
+	if conflict, ok := errors.AsType[brands.ErrVersionConflict](err); ok {
+		return connect.NewError(connect.CodeFailedPrecondition, conflict)
+	}
+	if notFound, ok := errors.AsType[brands.ErrBrandNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, notFound)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

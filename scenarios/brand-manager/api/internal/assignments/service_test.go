@@ -146,3 +146,13 @@ func requireInvalidField(t *testing.T, err error, field string) {
 	require.ErrorAs(t, err, &invalid)
 	require.Equal(t, field, invalid.Field)
 }
+
+func TestAssignRejectsNewerBrandThanRendered(t *testing.T) {
+	svc, _ := newService(t, map[string]int{"b1": 5})
+	rendered := 4
+	_, err := svc.Assign(context.Background(), assignments.AssignInput{ScenarioName: "reader", BrandID: "b1", ExpectedVersion: &rendered})
+	require.ErrorIs(t, err, assignments.ErrVersionChanged)
+	status, err := svc.ScenarioStatus(context.Background(), "reader")
+	require.NoError(t, err)
+	require.False(t, status.HasBrand)
+}

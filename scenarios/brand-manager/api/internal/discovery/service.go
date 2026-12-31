@@ -184,9 +184,8 @@ func (s *service) scan(ctx context.Context, scenario string) (Result, error) {
 }
 
 // scanServiceJSON reads .vrooli/service.json for branding hints. The identity
-// fields live in the document's `service` block (the service.schema.json shape
-// brandsurface.ParseService reads); a flat document is tolerated so a
-// hand-rolled or legacy file still yields signal.
+// fields live in the document's `service` block.
+// Older scenarios can also use a flat service document.
 func (s *service) scanServiceJSON(ctx context.Context, scenario string, result *Result) error {
 	doc, err := s.readJSON(ctx, scenario, serviceJSONPath)
 	if err != nil || doc == nil {

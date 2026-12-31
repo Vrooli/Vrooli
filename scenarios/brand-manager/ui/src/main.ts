@@ -1,6 +1,11 @@
+import { createSaveQueue } from "./features/workspace/saveQueue";
+import { saveNotice } from "./features/workspace/saveNotice";
+import { createBrandRequest } from "./api/brandRequest";
+import { openEditor, loadEditor } from "./layout/startup";
 import { ManualShell } from "./layout/ManualShell";
 import { resolveApiBase } from "@vrooli/api-base";
-import scripts from "./manual.json";
+import "./styles/base.css";
+import "./styles/manual.css";
 import "../../../image-tools/core/logo-layers.js";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { strings } from "./consts/strings";
@@ -11,51 +16,25 @@ if (window.parent !== window) initIframeBridgeChild({ appId: "brand-manager" });
 const navigation = initSpatialNav();
 if (import.meta.hot) import.meta.hot.dispose(() => navigation.dispose());
 
-declare function openLibrary(): Promise<void>;
-Object.assign(globalThis, {
-  renderNavigation: ManualShell(document.body),
-  brandApiBase: resolveApiBase({
-    explicitUrl: new URL(".", document.baseURI).href,
-  }),
-  assetURL: (src: string) => src.replace(/^\/api\//, "api/"),
+const brandApiBase = resolveApiBase({
+  explicitUrl: new URL(".", document.baseURI).href,
 });
+const renderNavigation = ManualShell(document.body);
+const notice = document.getElementById("save-notice");
+if (!notice) throw new Error("Missing workspace status");
+const services = {
+  renderNavigation,
+  createSaveQueue,
+  publishSaveStatus: saveNotice(notice),
+  brandApiBase,
+  brandRequest: createBrandRequest(brandApiBase, window.fetch.bind(window)),
+  assetURL: (src: string) => src.replace(/^\/api\//, "api/"),
+};
 
-async function start() {
-  document.title = i18n.t(strings.app.title);
-  const status = document.querySelector("main [role=status]");
-  if (status) status.textContent = i18n.t(strings.app.loading);
-  await Promise.all(
-    scripts.map(
-      (name) =>
-        new Promise<void>((resolve, reject) => {
-          const tag = document.createElement("script");
-          tag.async = false;
-          tag.src = "./manual/" + name + ".js";
-          tag.onload = () => resolve();
-          tag.onerror = () => reject(new Error("Could not load " + name));
-          document.head.appendChild(tag);
-        }),
-    ),
-  );
-  await openLibrary();
-}
-
-start().catch((error: unknown) => {
-  const main = document.querySelector("main") ?? document.body;
-  main.textContent =
-    i18n.t(strings.app.error) +
-    " " +
-    (error instanceof Error ? error.message : String(error)) +
-    " ";
-  const retry = document.createElement("button");
-  retry.className = "btn go";
-  retry.textContent = i18n.t(strings.app.retry);
-  retry.onclick = () => location.reload();
-  main.append(retry);
-  document.body.inert = false;
-  for (const element of document.querySelectorAll<HTMLElement>("header,.bot"))
-    element.inert = true;
-  console.error(error);
+document.title = i18n.t(strings.app.title);
+void openEditor(async () => {
+  const { startEditor } = await loadEditor(import("virtual:brand-editor"));
+  await startEditor(services);
 });
 
 if (

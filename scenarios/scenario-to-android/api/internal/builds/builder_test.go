@@ -127,7 +127,6 @@ func TestRenderProjectIncludesBrandingAssets(t *testing.T) {
 }
 
 func TestBuilderReportsPlaceholderBrandingWithoutAssignment(t *testing.T) {
-	t.Setenv("ANDROID_SKIP_BRAND_LOOKUP", "1")
 	web := t.TempDir()
 	if err := os.WriteFile(filepath.Join(web, "index.html"), []byte("<h1>Unbranded fixture</h1>"), 0o644); err != nil {
 		t.Fatal(err)

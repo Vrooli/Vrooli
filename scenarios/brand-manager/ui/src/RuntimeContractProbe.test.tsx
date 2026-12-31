@@ -1,4 +1,4 @@
-import { renderWithProviders } from "./test-utils";
+import { renderWithProviders } from "./test-utils/renderWithProviders";
 import { RuntimeContractProbe } from "../dev-probes/RuntimeContractProbe";
 import { fireEvent, screen, within } from "@testing-library/react";
 import fs from "node:fs";

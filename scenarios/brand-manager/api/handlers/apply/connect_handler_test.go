@@ -112,3 +112,12 @@ func TestConnect_PreviewMissingArgsIsInvalidArgument(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
+
+func TestConnectApplyReportsConcurrentChange(t *testing.T) {
+	brands, ws := seeded(t)
+	ws.WriteErr = internalapply.ErrChanged
+	client := newClient(t, brands, &mocks.FakeAssetStore{}, &mocks.FakeAssignmentRecorder{}, ws)
+	_, err := client.ApplyBrand(context.Background(), connect.NewRequest(&applyv1.ApplyBrandRequest{BrandId: "b1", ScenarioName: "web-console", Elements: []string{"colors"}}))
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+	require.ErrorContains(t, err, "Preview")
+}

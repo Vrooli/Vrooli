@@ -577,8 +577,10 @@ type shippedTree struct {
 // can't mend a mismatch itself. So both come from one copy of the checkout, the
 // programs are built and staged before the first file goes, and the staged
 // vrooli confirms at the end that it was built from exactly the files that
-// arrived. Only the bootstrap puts it in place; if the line breaks before that,
-// vrooli status over there names the mismatch and the next ship ends it.
+// arrived — those and no others, so a node that already held generated or local
+// work of its own is not judged on it. Only the bootstrap puts it in place; if
+// the line breaks before that, vrooli status over there names the mismatch and
+// the next ship ends it.
 func (s *service) shipWorkingTree(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, desktop *NodePlatform, destDir string) (shippedTree, FailureReason, error) {
 	snap, release, staged, failure, err := s.buildWorkingTree(ctx, opID, seq, conn, platform, desktop)
 	if err != nil {
@@ -591,7 +593,10 @@ func (s *service) shipWorkingTree(ctx context.Context, opID string, seq *uint64,
 	})
 	if err == nil && desktop == nil { // a companion's sources are not a whole checkout
 		var together bool
-		together, err = s.driver.BuiltFrom(ctx, conn, platform, staged.Vrooli, res.ResolvedDestDir)
+		// The programs were built from the files this ship delivers, so it asks
+		// the staged vrooli about exactly those. What the node already had of
+		// its own beside them is not what these programs were built from.
+		together, err = s.driver.BuiltFrom(ctx, conn, platform, staged.Vrooli, res.ResolvedDestDir, snap.Files)
 		if err == nil && !together {
 			err = errors.New("the files that arrived are not the ones its programs were built from")
 		}

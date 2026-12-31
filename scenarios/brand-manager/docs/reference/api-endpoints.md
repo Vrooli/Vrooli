@@ -18,7 +18,22 @@ Use the scenario API origin or resolve requests relative to the mounted UI path.
 | GET `/workspace/drawing` | Current monthly drawing allowance and usage |
 | PUT `/workspace/settings` | Replace the settings object, including any release policy changes |
 
-A new draft starts at version zero. Fetch the saved document before editing it. Keep the current version for draft changes and increment once to approve. Include `approvedIcon` and, when available, `approvedDark` for delivery. When second review is enabled, review the exact proposed version before submitting the approval. HTTP 409 can indicate a version conflict or a missing review.
+A new draft starts at version zero. Fetch the saved document before editing it. Keep the current version for draft changes and increment once to approve. Include `approvedIcon` and, when available, `approvedDark` for delivery. When second review is enabled, review the exact proposed version before submitting the approval.
+
+Workspace errors return a stable `code`, a client-safe `message` and a matching `error` for older clients. Branch on `code` when an HTTP status has more than one recovery action.
+
+| HTTP | Code | Next action |
+|---|---|---|
+| 400 | `invalid_identifier`, `invalid_document` | Correct the field in the message. Submit a single JSON object. |
+| 403 | `permission_denied` | Check caller permissions and routed test mode. |
+| 404 | `not_found` | Refresh the record list and check the requested ID or version. |
+| 409 | `version_conflict` | Preserve local edits and reload the latest approval. |
+| 409 | `review_required` | Request a review of the exact proposal before approving. |
+| 412 | `revision_conflict` | Merge local edits into the latest record as described below. |
+| 413 | `payload_too_large` | Keep the document within 64 MiB. For a review, also keep the generated text brief within 24,000 bytes. |
+| 500 | `save_unconfirmed` | A pending save may have published the version. Keep a copy and check the saved record before retrying. |
+| 500 | `workspace_error` | Preserve edits. Check library storage and reload the committed record before retrying. |
+| 503, 504 | `review_unavailable`, `review_timeout` | Check the local Ollama model and request another review. A failed review cannot authorize approval. |
 
 ### Concurrent edits
 
@@ -30,13 +45,17 @@ Use `If-None-Match: *` to create a new record only when the identifier is unused
 
 | Method and path | Behavior |
 |---|---|
-| GET `/catalog` | Discover scenarios with service manifests and inspect deployed identity |
+| GET `/catalog` | Inspect deployed identity. A failed inspection returns a row with an `unavailable` reason and empty answers. |
 | GET `/catalog/{scenario}` | Inspect a single app. Answers use `icon`, `tab`, `name`, `link` and `ver`. |
-| GET `/catalog/{scenario}/icon` or `/catalog/{scenario}/tab` | Selected app icon or browser tab image |
-| POST `/catalog/{scenario}/fix` | Supply `rules` and `apply`. The default preview returns candidates and messages. Applying also returns the inspected app. |
+| GET `/catalog/{scenario}/{image}` | Local artwork selected by the catalog. Follow its `icon`, `tabIcon`, `tabVariants.light`, `tabVariants.dark` and `linkPreview.image` paths. |
+| POST `/catalog/{scenario}/fix` | Preview with `rules`. Review the candidates and send their `revision` with the same rules and `apply: true`. HTTP 409 with `preview_changed` requires a new review. |
 | POST `/delivery` | Preview, apply or detach. A receipt identifies the scenario, brand, version and affected files. |
 
-For a preview, use an existing scenario, brand and approval number. A migrated approval without an embedded PNG needs rendered artwork from the client.
+Each answer has a message in `t`. Its `k` is empty for a pass, `w` for an advisory, `b` for a blocker and `q` for a skipped check. Findings identify the relevant file in `path`. Only `fixable` findings support automatic metadata repair. A true `verifiedLock` means the files match the pinned release. The `ver` answer separately compares that release with the latest available approval.
+
+A local image may be available for a proposed repair even if the app does not reference it. Display it as installed only when `linkPreview.linked` is true. Remote preview images require visual inspection. Automatic check reports from `GET /checks/latest` list failed inspections in `unavailable` separately from `results` and `blockers`.
+
+For a delivery preview, use an existing scenario, brand and approval number. A migrated approval without an embedded PNG needs a new approval with artwork before installation. Caller-supplied draft artwork can be previewed but cannot replace missing approved artwork.
 
 ```json
 {"scenario":"target-app","brand":"saved-brand","version":1,"preview":true}
@@ -67,11 +86,21 @@ Inspect the preview before any write. Omitting `preview` selects the write path.
 | GET `/brand-manager/candidates/thumbnail?id={id}` | Candidate image bytes |
 | GET `/brand-manager/brands/mark?brand_id={id}` | Brand artwork with optional version query |
 
+### Delegated access
+
+A request awaiting operator review returns HTTP 428 with `X-Brand-Review-ID` and `X-Brand-Review-Deadline`. Resubmit the same operation after approval. The decision covers the verified run, input and action-affecting headers. Writes are consumed once, even on handler failure. Read decisions last for the original ten-minute window. Restarting discards the in-memory inbox. Connect callers receive standard RPC codes.
+
+### Service failures
+
+A guide accepts one JSON object up to 8 MiB, including text and an optional PNG up to 2048 pixels per side. Missing and expired links return 404. Unreadable stored snapshots return 503. Voice requests distinguish an empty suggestion (502), model unavailability (503) and timeout (504). An alert timeout leaves delivery unconfirmed. Check the inbox before retrying.
+
 ## Notes (CRUD reference)
 
 The editor uses full document replacement. Preserve fields you do not edit. Requests without revision headers retain unconditional replacement behavior for existing integrations. A document archive and a deployed app detach are independent actions.
 
 Typed services are mounted at root-level Connect paths. The [endpoint manifest](../../.vrooli/endpoints.json) lists registered operations for identities, assignments, assets, generation, apply, discovery and design. Inspect `api/main.go` for additional mounts. The branding phase exposes `ValidateScenario`, `PreviewFix` and `ApplyFix` through `ScenarioValidationService`.
+
+Connect `UpdateBrand` checks the version and update time again when it writes. A newer draft can share the same approval number. After a failed precondition, fetch the current brand, merge the intended changes, and resubmit with the new `expected_version`. A candidate style reference resolves first by exact ID, then by case-insensitive slug, then by case-insensitive name across the library. Supply an ID if the winning slug or name matches several brands.
 
 ## Adding a new endpoint
 

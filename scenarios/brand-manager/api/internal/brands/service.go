@@ -29,14 +29,16 @@ type Service interface {
 	// Get is a thin pass-through to Repository.Get.
 	Get(ctx context.Context, id string) (Brand, error)
 
+	// ResolveReference accepts an ID, a unique slug or a unique exact name.
+	ResolveReference(ctx context.Context, ref string) (Brand, error)
+
 	// List substitutes defaultListLimit when limit <= 0 and clamps to
 	// maxListLimit, then passes the filter through.
 	List(ctx context.Context, filter ListFilter) ([]Brand, error)
 
-	// Update loads the brand, enforces the optimistic lock (when
-	// in.ExpectedVersion > 0), merges the partial input, persists the new
-	// version, and best-effort snapshots it. Returns ErrBrandNotFound,
-	// ErrVersionConflict, or ErrInvalidBrand as appropriate.
+	// Update merges changes into the requested version, or the latest version
+	// when none was requested. The write checks that version again before
+	// committing. A snapshot failure never reverses a successful update.
 	Update(ctx context.Context, in UpdateInput) (Brand, error)
 
 	// Delete removes the brand. Idempotent: deleting a missing brand returns
@@ -153,18 +155,18 @@ func (s *service) ListVersions(ctx context.Context, brandID string) ([]BrandVers
 // mutation the caller already committed (the authoring history degrades, the
 // write does not).
 func (s *service) snapshot(ctx context.Context, b Brand) {
-	payload, err := json.Marshal(b)
-	if err != nil {
-		s.logger.Printf("brands: snapshot marshal brand %q v%d: %v", b.ID, b.Version, err)
-		return
-	}
-	if _, err := s.versions.CreateVersion(ctx, BrandVersion{
-		BrandID:  b.ID,
-		Version:  b.Version,
-		Snapshot: string(payload),
-	}); err != nil {
+	if err := saveSnapshot(ctx, s.versions, b); err != nil {
 		s.logger.Printf("brands: snapshot brand %q v%d: %v", b.ID, b.Version, err)
 	}
+}
+
+func saveSnapshot(ctx context.Context, versions VersionRepository, b Brand) error {
+	payload, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	_, err = versions.CreateVersion(ctx, BrandVersion{BrandID: b.ID, Version: b.Version, Snapshot: string(payload)})
+	return err
 }
 
 // mergeBrand applies the partial UpdateInput onto current with field-level

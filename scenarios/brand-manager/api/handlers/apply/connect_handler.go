@@ -1,9 +1,12 @@
 package apply
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 
+	"brand-manager/internal/appfiles"
 	"brand-manager/internal/apply"
 
 	"connectrpc.com/connect"
@@ -56,9 +59,21 @@ func (h *connectHandler) ApplyBrand(ctx context.Context, req *connect.Request[ap
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := apply.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
+	if errors.Is(err, appfiles.ErrRollback) {
 		h.deps.Logger.Printf("%s: %v", op, err)
+		return connect.NewError(connect.CodeInternal, errors.New("Some app files could not be restored. Inspect the app and backups before trying again."))
 	}
-	return connectErr
+	if errors.Is(err, apply.ErrChanged) {
+		return connect.NewError(connect.CodeAborted, apply.ErrChanged)
+	}
+	if invalid, ok := errors.AsType[apply.ErrInvalidApply](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
+	}
+	if brandNotFound, ok := errors.AsType[apply.ErrBrandNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, brandNotFound)
+	}
+	if scenarioNotFound, ok := errors.AsType[apply.ErrScenarioNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, scenarioNotFound)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

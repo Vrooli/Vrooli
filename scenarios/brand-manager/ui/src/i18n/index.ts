@@ -1,32 +1,4 @@
-/**
- * i18n initialization
- *
- * Wires i18next + react-i18next with bundled JSON resources. Components
- * consume strings through `useTranslation()` and the typed key registry
- * in `src/consts/strings.ts`. Non-component code can use the exported
- * `i18n` singleton directly (`i18n.t(strings.x.y)`).
- *
- * Locale resolution order on first load:
- *   1. localStorage (returning visitor's last choice)
- *   2. navigator.language primary subtag (browser preference)
- *   3. "en" (fallback)
- *
- * On every `languageChanged` event we mirror the choice into `<html lang>`,
- * `<html dir>`, and localStorage so SSR-style consumers, RTL CSS, and
- * returning visits all stay in sync.
- *
- * Adding a locale:
- *   1. Drop `./locales/<code>.json` next to en.json (same shape).
- *   2. Append the code to `LOCALE_CODES` in `./locales.ts`.
- *   3. Add the matching entry to `LOCALE_CONFIG` below (TypeScript will fail
- *      the build if you forget — the Record is keyed by `Locale`).
- *   4. Import + register the JSON in the `resources` block below.
- *   5. The language switcher reads `LOCALE_CONFIG` directly — no UI changes.
- *      The locales-parity test (`./locales/locales.test.ts`) verifies that
- *      `LOCALE_CODES`, `LOCALE_CONFIG`, and the catalog files all agree.
- */
 import i18n from "i18next";
-import { initReactI18next, useTranslation } from "react-i18next";
 import { LOCALE_CODES, type Locale } from "./locales";
 import ar from "./locales/ar.json";
 import en from "./locales/en.json";
@@ -59,8 +31,12 @@ const isSupported = (lng: string | null | undefined): lng is Locale =>
 
 const detectInitialLocale = (): Locale => {
   if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (isSupported(stored)) return stored;
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (isSupported(stored)) return stored;
+  } catch {
+    // Embedded browsers may disable storage. Browser language still works.
+  }
   const primary = window.navigator.language.split("-")[0]?.toLowerCase();
   return isSupported(primary) ? primary : "en";
 };
@@ -72,7 +48,7 @@ const applyDocumentLocale = (lng: string) => {
   document.documentElement.dir = config.dir;
 };
 
-void i18n.use(initReactI18next).init({
+void i18n.init({
   resources: {
     en: { translation: en },
     ja: { translation: ja },
@@ -80,14 +56,18 @@ void i18n.use(initReactI18next).init({
   },
   lng: detectInitialLocale(),
   fallbackLng: "en",
-  // React already escapes interpolated values; double-escaping mangles output.
+  // The shell writes translations via textContent.
   interpolation: { escapeValue: false },
   returnNull: false,
 });
 
 i18n.on("languageChanged", (lng) => {
   if (typeof window !== "undefined" && isSupported(lng)) {
-    window.localStorage.setItem(STORAGE_KEY, lng);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, lng);
+    } catch {
+      // A blocked preference write must not stop a locale change.
+    }
   }
   applyDocumentLocale(lng);
 });
@@ -108,4 +88,4 @@ export const getLocaleConfig = (lng: Locale): LocaleConfig => LOCALE_CONFIG[lng]
 export const getCurrentLocale = (): Locale =>
   isSupported(i18n.language) ? i18n.language : "en";
 
-export { i18n, useTranslation };
+export { i18n };

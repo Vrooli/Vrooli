@@ -6,7 +6,6 @@ package validation
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,18 +17,19 @@ import (
 	"github.com/vrooli/api-core/metrics"
 	"github.com/vrooli/maturity-go/assessment"
 	repocontract "github.com/vrooli/repo-contract-go"
-	brandingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/brand-manager/v1/validation"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
-	"google.golang.org/protobuf/types/known/structpb"
 
+	"brand-manager/handlers/internal/rpcerr"
+	"brand-manager/internal/appfiles"
+	"brand-manager/internal/catalog"
 	bscan "brand-manager/internal/validation"
 )
 
 // Handler implements scenariovalidationconnect.ScenarioValidationServiceHandler.
 type Handler struct {
-	// repoRoot is the resolved repository root used to locate target scenarios
+	// scenarioDir is the repository contract’s directory for target scenarios
 	// and brand-manager's own maturity spec. Resolved once at construction.
-	repoRoot string
+	scenarioDir string
 }
 
 // NewHandler resolves the repo root and returns a branding validation handler.
@@ -37,10 +37,10 @@ type Handler struct {
 // error per request (so a misconfigured environment degrades, not crashes).
 func NewHandler() *Handler {
 	root := ""
-	if _, repoRoot, err := repocontract.LoadDefaultFromEnvOrCWD(); err == nil {
-		root = repoRoot
+	if contract, repoRoot, err := repocontract.LoadDefaultFromEnvOrCWD(); err == nil {
+		root = filepath.Join(repoRoot, contract.Layout().ScenarioDir)
 	}
-	return &Handler{repoRoot: root}
+	return &Handler{scenarioDir: root}
 }
 
 // resolveTarget turns a (scenario, path) request into a concrete scenario name
@@ -48,89 +48,132 @@ func NewHandler() *Handler {
 func (h *Handler) resolveTarget(scenario, path string) (string, string, error) {
 	scenario = strings.TrimSpace(scenario)
 	path = strings.TrimSpace(path)
-	if scenario == "" && path == "" {
-		return "", "", fmt.Errorf("scenario or path is required")
-	}
-	if path != "" {
-		if scenario == "" {
-			scenario = filepath.Base(filepath.Clean(path))
+	if path == "" {
+		if !repocontract.IsScenarioSlug(scenario) {
+			return "", "", connect.NewError(connect.CodeInvalidArgument, errors.New("provide a valid scenario name or path"))
 		}
-		return scenario, path, nil
+		if h.scenarioDir == "" {
+			return "", "", connect.NewError(connect.CodeInternal, errors.New("repository root could not be resolved"))
+		}
+		path = filepath.Join(h.scenarioDir, scenario)
+	} else if scenario == "" {
+		scenario = filepath.Base(filepath.Clean(path))
 	}
-	if !repocontract.IsScenarioSlug(scenario) {
-		return "", "", fmt.Errorf("invalid scenario name")
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", "", providerError(fmt.Errorf("locate scenario %q: %w", scenario, err))
 	}
-	if h.repoRoot == "" {
-		return "", "", fmt.Errorf("repository root could not be resolved to locate scenario %q", scenario)
+	if !info.IsDir() {
+		return "", "", connect.NewError(connect.CodeInvalidArgument, errors.New("The scenario path must be a directory."))
 	}
-	target := filepath.Join(h.repoRoot, "scenarios", scenario)
-	if info, err := os.Stat(target); err != nil || !info.IsDir() {
-		return "", "", fmt.Errorf("scenario %q not found at %s", scenario, target)
+	return scenario, path, nil
+}
+
+// Keep validation, preview and apply consistent. A malformed target or broken
+// policy is a precondition failure even when its cause is a JSON parse error.
+func providerError(err error) error {
+	failure := func(code connect.Code, message string) error { return connect.NewError(code, errors.New(message)) }
+	switch {
+	case errors.Is(err, appfiles.ErrRollback):
+		return failure(connect.CodeDataLoss, "Some files could not be restored. Inspect the app before retrying.")
+	case errors.Is(err, catalog.ErrChanged):
+		return failure(connect.CodeAborted, catalog.ErrChanged.Error())
+	case errors.Is(err, appfiles.ErrInvalidTarget):
+		return failure(connect.CodeFailedPrecondition, "Check that the page and manifest are regular files.")
+	case errors.Is(err, bscan.ErrUnknownRule):
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, os.ErrPermission):
+		return failure(connect.CodePermissionDenied, "Check access to the app files and library.")
+	case errors.Is(err, bscan.ErrPolicy):
+		return failure(connect.CodeFailedPrecondition, "Cannot read the release policy. Check Brand Manager settings.")
+	case errors.Is(err, bscan.ErrInspection):
+		return failure(connect.CodeFailedPrecondition, catalog.InspectionMessage(err))
+	case errors.Is(err, os.ErrNotExist):
+		return failure(connect.CodeNotFound, "Scenario folder not found. Check the name or path.")
+	default:
+		return rpcerr.Failure(nil, "branding check", err)
 	}
-	return scenario, target, nil
 }
 
 func (h *Handler) ValidateScenario(
 	ctx context.Context,
 	req *connect.Request[scenariovalidationv1.ValidateScenarioRequest],
 ) (*connect.Response[scenariovalidationv1.ValidateScenarioResponse], error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	scenario, root, err := h.resolveTarget(req.Msg.GetScenario(), req.Msg.GetPath())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 	spec, err := h.loadSpec()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, rpcerr.Failure(nil, "loading the branding descriptor", err)
 	}
 
 	collector := metrics.Start()
 	scan, err := bscan.ScanScenario(scenario, root)
 	if err != nil {
 		collector.Stop()
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, providerError(err)
 	}
-	native := scanToProto(scan)
-
-	maturity, err := bscan.BuildMaturityAssessment(scenario, scan.Findings, *spec)
+	native, err := scanToProto(scan)
 	if err != nil {
 		collector.Stop()
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("build branding assessment: %w", err))
+		return nil, rpcerr.Failure(nil, "building branding details", err)
+	}
+
+	maturity, err := bscan.BuildMaturityAssessment(scan, *spec)
+	if err != nil {
+		collector.Stop()
+		return nil, rpcerr.Failure(nil, "building the branding assessment", err)
 	}
 	native.Assessment = maturity
 
 	execMetrics := collector.Stop()
-	resp, err := assessment.BuildValidationResponse(scenario, maturity, native, execMetrics)
+	var opts []assessment.ValidationResponseOption
+	if scan.AllSkipped() {
+		opts = append(opts, assessment.WithValidationStatus(scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_SKIPPED))
+	}
+	resp, err := assessment.BuildValidationResponse(scenario, maturity, native, execMetrics, opts...)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("build validation response: %w", err))
+		return nil, rpcerr.Failure(nil, "building the validation response", err)
 	}
 	return connect.NewResponse(resp), nil
 }
+
+const revisionHeader = "X-Brand-Preview-Revision"
 
 func (h *Handler) PreviewFix(
 	ctx context.Context,
 	req *connect.Request[scenariovalidationv1.FixRequest],
 ) (*connect.Response[scenariovalidationv1.FixResponse], error) {
-	return h.fix(req.Msg, false)
+	return h.fix(ctx, req.Msg, false, "")
 }
 
 func (h *Handler) ApplyFix(
 	ctx context.Context,
 	req *connect.Request[scenariovalidationv1.FixRequest],
 ) (*connect.Response[scenariovalidationv1.FixResponse], error) {
-	return h.fix(req.Msg, true)
+	return h.fix(ctx, req.Msg, true, req.Header().Get(revisionHeader))
 }
 
-func (h *Handler) fix(req *scenariovalidationv1.FixRequest, apply bool) (*connect.Response[scenariovalidationv1.FixResponse], error) {
+func (h *Handler) fix(ctx context.Context, req *scenariovalidationv1.FixRequest, apply bool, expected string) (*connect.Response[scenariovalidationv1.FixResponse], error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	scenario, root, err := h.resolveTarget(req.GetScenario(), req.GetPath())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
-	candidates, messages, err := bscan.BuildFixCandidates(scenario, root, req.GetRuleIds(), apply)
+	candidates, messages, err := bscan.BuildFixCandidates(scenario, root, req.GetRuleIds(), apply, expected)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, providerError(err)
 	}
+	applied := false
 	out := make([]*scenariovalidationv1.FixCandidate, 0, len(candidates))
 	for _, c := range candidates {
+		applied = applied || c.Applied
 		out = append(out, &scenariovalidationv1.FixCandidate{
 			RuleId:      c.RuleID,
 			FilePath:    c.FilePath,
@@ -140,87 +183,24 @@ func (h *Handler) fix(req *scenariovalidationv1.FixRequest, apply bool) (*connec
 			Applied:     c.Applied,
 		})
 	}
-	return connect.NewResponse(&scenariovalidationv1.FixResponse{
+	resp := connect.NewResponse(&scenariovalidationv1.FixResponse{
 		Scenario: scenario,
 		// A successful ApplyFix call is not itself evidence of a write. The shared
 		// contract reserves applied=true for responses that carry at least one
 		// candidate actually written to disk.
-		Applied:    apply && len(out) > 0,
+		Applied:    applied,
 		Candidates: out,
 		Messages:   messages,
-	}), nil
+	})
+	if !apply && len(candidates) > 0 {
+		resp.Header().Set(revisionHeader, catalog.Revision(candidates))
+	}
+	return resp, nil
 }
 
 func (h *Handler) loadSpec() (*assessment.Spec, error) {
-	if h.repoRoot == "" {
+	if h.scenarioDir == "" {
 		return nil, errors.New("repository root could not be resolved to load the branding maturity spec")
 	}
-	return assessment.LoadSpecFromScenario(filepath.Join(h.repoRoot, "scenarios", "brand-manager"))
-}
-
-// scanToProto packs a branding scan into its native proto detail (assessment is
-// attached by the caller after it is built).
-func scanToProto(scan *bscan.ScanResult) *brandingv1.BrandingScanResponse {
-	status := "passed"
-	if len(scan.Findings) > 0 {
-		status = "issues_found"
-	}
-	var summary brandingv1.BrandingScanSummary
-	out := make([]*brandingv1.BrandingFinding, 0, len(scan.Findings))
-	for _, f := range scan.Findings {
-		summary.TotalFindings++
-		if f.AutofixAvailable {
-			summary.Autofixable++
-		}
-		switch f.Severity {
-		case bscan.SeverityError:
-			summary.Errors++
-		case bscan.SeverityWarning:
-			summary.Warnings++
-		case bscan.SeverityInfo:
-			summary.Infos++
-		}
-		out = append(out, &brandingv1.BrandingFinding{
-			Id:                     findingID(scan.Scenario, f.RuleID, f.FilePath),
-			RuleId:                 f.RuleID,
-			Scenario:               scan.Scenario,
-			FilePath:               f.FilePath,
-			Severity:               string(f.Severity),
-			Title:                  f.Title,
-			Description:            f.Description,
-			Evidence:               evidenceToStruct(f.Evidence),
-			WhyItMatters:           f.WhyItMatters,
-			RecommendedRemediation: f.RecommendedRemediation,
-			AutofixAvailable:       f.AutofixAvailable,
-		})
-	}
-	return &brandingv1.BrandingScanResponse{
-		Scenario: scan.Scenario,
-		Status:   status,
-		Findings: out,
-		Summary:  &summary,
-	}
-}
-
-func findingID(scenario, rule, loc string) string {
-	return fmt.Sprintf("branding:%s:%s:%s", scenario, rule, loc)
-}
-
-func evidenceToStruct(evidence map[string]any) *structpb.Struct {
-	if len(evidence) == 0 {
-		return &structpb.Struct{}
-	}
-	payload, err := json.Marshal(evidence)
-	if err != nil {
-		return &structpb.Struct{}
-	}
-	var normalized map[string]any
-	if err := json.Unmarshal(payload, &normalized); err != nil {
-		return &structpb.Struct{}
-	}
-	s, err := structpb.NewStruct(normalized)
-	if err != nil {
-		return &structpb.Struct{}
-	}
-	return s
+	return assessment.LoadSpecFromScenario(filepath.Join(h.scenarioDir, "brand-manager"))
 }

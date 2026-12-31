@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +14,13 @@ import (
 	"brand-manager/internal/workspace"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/storage"
+)
+
+var (
+	errInvalidArchive = errors.New("invalid library archive")
+	errInvalidPlan    = errors.New("the pending storage record is incomplete")
+	errPending        = errors.New("cancel the existing operation first")
+	errExternal       = errors.New("external asset placement must be migrated separately")
 )
 
 type change struct {
@@ -41,10 +46,23 @@ func (m maintenance) pending() (*change, error) {
 	}
 	var p change
 	if err = json.Unmarshal(b, &p); err != nil {
-		return nil, err
+		return nil, errInvalidPlan
 	}
-	if _, err = uuid.Parse(p.ID); err != nil {
-		return nil, err
+	id, err := uuid.Parse(p.ID)
+	if err != nil || id.String() != p.ID || !filepath.IsAbs(p.Source) || !filepath.IsAbs(p.Destination) || p.Source == p.Destination {
+		return nil, errInvalidPlan
+	}
+	switch p.Kind {
+	case "restore":
+		if p.Destination != m.restored(&p) || len(p.Digest) != 64 {
+			return nil, errInvalidPlan
+		}
+	case "move":
+		if p.Digest != "" {
+			return nil, errInvalidPlan
+		}
+	default:
+		return nil, errInvalidPlan
 	}
 	return &p, nil
 }
@@ -68,30 +86,38 @@ func (m maintenance) save(p *change) error {
 	return os.Rename(f.Name(), m.requestFile())
 }
 
+func (m maintenance) restored(p *change) string { return filepath.Join(m.control(), "restored-"+p.ID) }
+
 func (m maintenance) staging(p *change) string { return filepath.Join(m.control(), "staged-"+p.ID) }
 
 // The move targets a new folder. Keep destination creation and all copying
 // inside the approved storage migration, using a disposable staging source.
-func destination(path, source string) error {
+type invalidDestination string
+
+func (e invalidDestination) Error() string { return string(e) }
+
+func (m maintenance) destination(path string) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsAny(path, "?#") {
-		return errors.New("enter an absolute path for a new folder")
+		return invalidDestination("enter an absolute path for a new folder")
 	}
 	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
 	if err != nil || parent != filepath.Dir(path) {
-		return errors.New("choose an existing parent directory without symlinks")
+		return invalidDestination("choose an existing parent directory without symlinks")
 	}
 	if _, err = os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
-		return errors.New("choose a folder that does not exist yet")
+		return invalidDestination("choose a folder that does not exist yet")
 	}
-	if rel, err := filepath.Rel(source, path); err == nil && filepath.IsLocal(rel) {
-		return errors.New("choose a folder outside the library")
+	for _, source := range []string{m.root, m.anchor} {
+		if rel, err := filepath.Rel(source, path); err == nil && filepath.IsLocal(rel) {
+			return invalidDestination("choose a folder outside the library and its storage controls")
+		}
 	}
 	return nil
 }
 
-func (m maintenance) queue(kind, target, archive string) (*change, error) {
+func (m maintenance) queue(ctx context.Context, kind, target, archive string) (*change, error) {
 	if os.Getenv("ASSETS_PATH") != "" {
-		return nil, errors.New("external asset placement must be migrated separately")
+		return nil, errExternal
 	}
 	if err := os.MkdirAll(m.control(), 0700); err != nil {
 		return nil, err
@@ -99,19 +125,25 @@ func (m maintenance) queue(kind, target, archive string) (*change, error) {
 	if existing, err := m.pending(); err != nil {
 		return nil, err
 	} else if existing != nil {
-		return nil, errors.New("cancel the existing operation first")
+		return nil, errPending
 	}
 	p := &change{ID: uuid.NewString(), Kind: kind, Source: m.root, Destination: target}
 	if kind == "move" {
-		if err := destination(target, m.root); err != nil {
+		if err := m.destination(target); err != nil {
 			return nil, err
 		}
 	} else if kind == "restore" {
-		if err := m.stageRestore(archive, p); err != nil {
+		if err := m.stageRestore(ctx, archive, p); err != nil {
 			return nil, err
 		}
 	} else {
 		return nil, fs.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		if kind == "restore" {
+			os.RemoveAll(m.staging(p))
+		}
+		return nil, err
 	}
 	if err := m.save(p); err != nil {
 		os.RemoveAll(m.staging(p))
@@ -121,25 +153,30 @@ func (m maintenance) queue(kind, target, archive string) (*change, error) {
 }
 
 func (m maintenance) activate(p *change) error {
+	if os.Getenv("ASSETS_PATH") != "" {
+		return errExternal
+	}
 	if p.Source != m.root {
 		return errors.New("active library changed since this operation was requested")
 	}
 	stage := m.staging(p)
 	if p.Kind == "move" {
-		if err := destination(p.Destination, m.root); err != nil {
+		if err := m.destination(p.Destination); err != nil {
 			return err
 		}
-		file, err := m.build(m.control())
+		file, err := m.pack(m.control())
 		if err != nil {
 			return err
 		}
 		defer os.Remove(file)
-		defer os.RemoveAll(stage)
-
 		if err = extract(file, stage); err != nil {
 			return err
 		}
+		defer os.RemoveAll(stage)
 	} else if p.Kind == "restore" {
+		if _, err := os.Lstat(p.Destination); !errors.Is(err, fs.ErrNotExist) {
+			return errors.New("restore destination already exists or cannot be inspected after an interruption")
+		}
 		digest, err := storage.TreeDigest(context.Background(), stage)
 		if err != nil || fmt.Sprintf("%x", digest) != p.Digest {
 			return errors.New("restore staging data changed")
@@ -174,6 +211,8 @@ func (m maintenance) install(p *change, stage string) error {
 // ApplyPending runs before startup opens the index and asset pool. Failed
 // requests stay visible in Settings and never redirect the active library.
 func ApplyPending() error {
+	storageMu.Lock()
+	defer storageMu.Unlock()
 	m, err := current()
 	if err != nil {
 		return err
@@ -182,14 +221,14 @@ func ApplyPending() error {
 	if err != nil || p == nil {
 		return err
 	}
-	if p.LastError != "" {
-		return nil
-	}
 	if m.root != p.Destination {
+		if p.LastError != "" {
+			return nil
+		}
 		if err = m.activate(p); err != nil {
-			p.LastError = err.Error()
+			p.LastError = activationMessage(err)
 			if saveErr := m.save(p); saveErr != nil {
-				log.Printf("cannot record failed move: %v", saveErr)
+				log.Printf("cannot record failed library change: %v", saveErr)
 			}
 			return err
 		}
@@ -197,52 +236,17 @@ func ApplyPending() error {
 	return os.Remove(m.requestFile())
 }
 
-func changes(w http.ResponseWriter, r *http.Request) {
-	storageMu.Lock()
-	defer storageMu.Unlock()
-	m, err := current()
-	if err != nil {
-		failure(w, 500, "Library unavailable")
-		return
-	}
-	if r.Method == "DELETE" {
-		m.cancelChange(w)
-		return
-	}
-	var input struct {
-		Kind, Destination, Backup string
-		Confirmed                 bool
-	}
-	var file string
-	if r.Header.Get("Content-Type") == "application/zip" {
-		m.upload(w, r)
-		return
-	}
-	if !decode(w, r, &input) {
-		return
-	}
-	if input.Kind == "restore" {
-		if !backupName.MatchString(input.Backup) {
-			failure(w, 400, "Select a backup")
-			return
-		}
-		file = filepath.Join(m.folder(), input.Backup)
-	}
-	if !input.Confirmed {
-		failure(w, 400, "Confirm the library change first")
-		return
-	}
-	m.submit(w, input.Kind, input.Destination, file)
-}
-
-func (m maintenance) stageRestore(archive string, p *change) error {
-	p.Destination = filepath.Join(m.control(), "restored-"+p.ID)
+func (m maintenance) stageRestore(ctx context.Context, archive string, p *change) error {
+	p.Destination = m.restored(p)
 	stage := m.staging(p)
 	if err := extract(archive, stage); err != nil {
-		os.RemoveAll(stage)
-		return err
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", errInvalidArchive, err)
 	}
-	digest, err := storage.TreeDigest(context.Background(), stage)
+	digest, err := storage.TreeDigest(ctx, stage)
 	if err != nil {
 		os.RemoveAll(stage)
 		return err
@@ -271,52 +275,14 @@ func (m maintenance) copyReceipts(stage string) error {
 	return nil
 }
 
-func (m maintenance) cancelChange(w http.ResponseWriter) {
-	p, err := m.pending()
-	if err != nil || p == nil {
-		failure(w, 409, "No pending operation")
-		return
+func activationMessage(err error) string {
+	var invalid invalidDestination
+	switch {
+	case errors.As(err, &invalid):
+		return invalid.Error() + ". Cancel the move and choose another folder."
+	case errors.Is(err, errExternal):
+		return "External assets must be migrated separately. Keep the original library and external assets together."
+	default:
+		return "The previous library is still active. Check startup logs and preserve both folders before cancelling this request."
 	}
-	if err = os.Remove(m.requestFile()); err == nil {
-		err = os.RemoveAll(m.staging(p))
-	}
-	if err != nil {
-		failure(w, 500, "Could not cancel operation")
-		return
-	}
-	send(w, map[string]bool{"cancelled": true})
-}
-
-func (m maintenance) upload(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("X-Confirm-Restore") != "true" {
-		failure(w, 400, "Confirm restore first")
-		return
-	}
-
-	if err := os.MkdirAll(m.control(), 0700); err != nil {
-		failure(w, 500, "Storage unavailable")
-		return
-	}
-	tmp, err := os.CreateTemp(m.control(), ".upload-")
-	if err != nil {
-		failure(w, 500, "Staging unavailable")
-		return
-	}
-	file := tmp.Name()
-	defer os.Remove(file)
-	_, err = io.Copy(tmp, http.MaxBytesReader(w, r.Body, 2<<30))
-	if closeErr := tmp.Close(); err != nil || closeErr != nil {
-		failure(w, 400, "Cannot stage that ZIP. Limit 2 GB.")
-		return
-	}
-	m.submit(w, "restore", "", file)
-}
-
-func (m maintenance) submit(w http.ResponseWriter, kind, destination, file string) {
-	p, err := m.queue(kind, destination, file)
-	if err != nil {
-		failure(w, 422, err.Error())
-		return
-	}
-	send(w, p)
 }

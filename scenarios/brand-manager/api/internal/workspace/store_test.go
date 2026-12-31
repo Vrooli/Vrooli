@@ -17,6 +17,11 @@ import (
 
 func fixture(t *testing.T) (*store, *http.ServeMux) {
 	t.Helper()
+	return fixtureWithReviewer(t, guideReviewer{})
+}
+
+func fixtureWithReviewer(t *testing.T, model reviewer) (*store, *http.ServeMux) {
+	t.Helper()
 	root := t.TempDir()
 	db, err := sql.Open("sqlite", filepath.Join(root, "index.db"))
 	require.NoError(t, err)
@@ -26,7 +31,7 @@ func fixture(t *testing.T) (*store, *http.ServeMux) {
 	s := &store{root: root, db: db}
 	require.NoError(t, s.migrate())
 	mux := http.NewServeMux()
-	s.routes(mux)
+	s.routes(mux, model)
 	return s, mux
 }
 

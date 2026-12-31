@@ -1,7 +1,10 @@
 package catalog
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"maps"
@@ -10,6 +13,9 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"brand-manager/internal/appfiles"
+	"github.com/vrooli/repo-contract-go/brandlock"
 )
 
 type Candidate struct {
@@ -63,6 +69,20 @@ func (p *page) rewrite(title string, metas map[string]string) string {
 // Fix plans both edits against a common snapshot. Apply checks every original
 // before writing. Locked files must always be delivered from a new approval.
 func Fix(a *App, dir string, rules []string, apply bool) ([]Candidate, []string, error) {
+	return a.Fix(dir, rules, apply, "")
+}
+
+// ErrChanged indicates that the submitted preview is stale.
+var ErrChanged = errors.New("Files changed. Preview the fixes again.")
+
+// Revision identifies the reviewed candidates before application.
+func Revision(plan []Candidate) string {
+	data, _ := json.Marshal(plan)
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
+// Fix verifies an optional preview revision before committing metadata changes.
+func (a *App) Fix(dir string, rules []string, apply bool, expected string) ([]Candidate, []string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, nil, err
@@ -72,6 +92,9 @@ func Fix(a *App, dir string, rules []string, apply bool) ([]Candidate, []string,
 	if err != nil {
 		return nil, nil, err
 	}
+	if apply && expected != "" && expected != Revision(plan) {
+		return nil, nil, ErrChanged
+	}
 	messages := []string{}
 	if len(plan) == 0 {
 		messages = append(messages, "No safe metadata change available. Use Brand Manager to approve and deliver artwork.")
@@ -79,7 +102,7 @@ func Fix(a *App, dir string, rules []string, apply bool) ([]Candidate, []string,
 	if !apply || len(plan) == 0 {
 		return plan, messages, nil
 	}
-	if err := applyEdits(root, plan); err != nil {
+	if err := a.applyEdits(root, plan); err != nil {
 		return nil, nil, err
 	}
 	return plan, messages, nil
@@ -96,7 +119,11 @@ func (a *App) planFixes(root *os.Root, rules []string) ([]Candidate, error) {
 		}
 		var after string
 		if id == "name" {
-			after = p.rewrite(a.Name, map[string]string{"apple-mobile-web-app-title": a.Name, "application-name": a.Name})
+			title := a.Name
+			if strings.Contains(strings.ToLower(p.title), strings.ToLower(title)) {
+				title = ""
+			}
+			after = p.rewrite(title, map[string]string{"apple-mobile-web-app-title": a.Name, "application-name": a.Name})
 			var err error
 			plan, err = p.appendManifestEdit(plan, a)
 			if err != nil {
@@ -105,7 +132,7 @@ func (a *App) planFixes(root *os.Root, rules []string) ([]Candidate, error) {
 		} else {
 			// Re-tokenize the proposed name edit before using offsets for a second edit.
 			current := parseDocument(root, []byte(before))
-			after = current.rewrite("", map[string]string{"og:title": a.Name, "og:description": a.Description, "og:image": a.share, "og:type": "website", "twitter:card": "summary_large_image", "twitter:title": a.Name, "twitter:description": a.Description, "twitter:image": a.share})
+			after = current.rewrite("", a.linkEdits(current))
 		}
 		if after != before {
 			plan = append(plan, Candidate{id, "ui/index.html", map[string]string{"name": "Use the display name in the page title and phone labels", "link": "Complete link previews from the app description and existing artwork"}[id], before, after, false})
@@ -113,6 +140,17 @@ func (a *App) planFixes(root *os.Root, rules []string) ([]Candidate, error) {
 		}
 	}
 	return plan, nil
+}
+
+func (a *App) linkEdits(current *page) map[string]string {
+	meta := map[string]string{"og:title": a.Name, "og:description": a.Description, "og:image": a.share, "og:type": "website", "twitter:card": "summary_large_image", "twitter:title": a.Name, "twitter:description": a.Description, "twitter:image": a.share}
+	for key := range meta {
+		if key != "og:image" && current.content(key) != "" {
+			delete(meta, key)
+		}
+	}
+
+	return meta
 }
 
 func (p *page) appendManifestEdit(plan []Candidate, a *App) ([]Candidate, error) {
@@ -128,36 +166,53 @@ func (p *page) appendManifestEdit(plan []Candidate, a *App) ([]Candidate, error)
 	return plan, nil
 }
 
-func checkOriginal(root *os.Root, c Candidate) error {
-	if c.FilePath != "ui/index.html" && !strings.HasSuffix(c.FilePath, ".webmanifest") && !strings.HasSuffix(c.FilePath, ".json") {
-		return fmt.Errorf("unsupported manifest file")
+func safeMetadataPath(root *os.Root, file string) bool {
+	if file != "ui/index.html" && !strings.HasSuffix(file, ".webmanifest") && !strings.HasSuffix(file, ".json") {
+		return false
 	}
-	for rel := c.FilePath; rel != "."; rel = path.Dir(rel) {
+	for rel := file; rel != "."; rel = path.Dir(rel) {
 		info, e := root.Lstat(rel)
 		if e != nil || info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("unsafe metadata path %s", rel)
+			return false
 		}
 	}
-	if string(read(root, c.FilePath)) != c.Before {
-		return fmt.Errorf("source changed, refresh the preview")
+	return true
+}
+
+func checkOriginal(root *os.Root, c Candidate) error {
+	if !safeMetadataPath(root, c.FilePath) {
+		return appfiles.ErrInvalidTarget
+	}
+	if data, err := readInput(root, c.FilePath); err != nil || string(data) != c.Before {
+		return ErrChanged
 	}
 	return nil
 }
 
-func applyEdits(root *os.Root, plan []Candidate) error {
-	seen := map[string]string{}
+func (a *App) applyEdits(root *os.Root, plan []Candidate) error {
+	files := map[string][]byte{}
+	var names []string
+	var originals []Candidate
 	for _, c := range plan {
-		if _, ok := seen[c.FilePath]; !ok {
+		if _, ok := files[c.FilePath]; !ok {
+			names = append(names, c.FilePath)
+			originals = append(originals, c)
+		}
+		files[c.FilePath] = []byte(c.After)
+	}
+	err := appfiles.Commit(root, names, files, func() error {
+		if _, err := root.Lstat(brandlock.Path); !errors.Is(err, os.ErrNotExist) || !bytes.Equal(read(root, ".vrooli/service.json"), a.service) {
+			return ErrChanged
+		}
+		for _, c := range originals {
 			if err := checkOriginal(root, c); err != nil {
 				return err
 			}
 		}
-		seen[c.FilePath] = c.After
-	}
-	for name, data := range seen {
-		if e := root.WriteFile(name, []byte(data), 0644); e != nil {
-			return e
-		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	for i := range plan {
 		plan[i].Applied = true

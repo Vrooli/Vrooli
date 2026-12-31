@@ -2228,6 +2228,11 @@
             {
               "name": "path",
               "description": "Filesystem path to repair instead of a scenario slug"
+            },
+            {
+              "name": "revision",
+              "description": "Apply only the changes reviewed in this preview revision",
+              "local_only": true
             }
           ],
           "binding": {

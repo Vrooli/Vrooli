@@ -262,3 +262,48 @@ func TestApply_ReapplyConverges(t *testing.T) {
 	require.Equal(t, first, second)
 	require.Equal(t, 1, strings.Count(second, "brand-manager:colors"))
 }
+
+func TestConnectApplyRespectsDeliveredIconsAndVersion(t *testing.T) {
+	for _, tc := range []struct{ name, path, contents string }{
+		{"release lock", ".vrooli/brand.lock.json", "{}"},
+		{"missing lock with service pin", ".vrooli/service.json", `{"branding":{"brand":"other","version":4,"targets":["web-public-v1"]}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			brands, assets, recorder, ws := newDeps(t)
+			brands.Seed(fullBrand("b1", 5))
+			ws.SeedScenario("reader")
+			ws.SeedFile("reader", tc.path, []byte(tc.contents))
+			ws.SeedFile("reader", "ui/public/public/site.webmanifest", []byte("delivered"))
+			svc := apply.NewService(brands, assets, recorder, ws, fakeRenderer{}, nil, nil)
+			req := apply.Request{BrandID: "b1", Scenario: "reader", Elements: []string{"colors", "icons"}}
+			preview, err := svc.Preview(context.Background(), req)
+			require.NoError(t, err)
+			require.Len(t, preview.Skipped, 2)
+			require.Equal(t, "icons", preview.Skipped[1].Element)
+			require.Contains(t, preview.Skipped[0].Reason, "delivery")
+			result, err := svc.Apply(context.Background(), req)
+			require.NoError(t, err)
+			require.Equal(t, preview.Skipped, result.Skipped)
+			require.Empty(t, result.Applied)
+			require.Nil(t, ws.Written("reader", "ui/src/styles/brand.css"))
+			require.Equal(t, "delivered", string(ws.Written("reader", "ui/public/public/site.webmanifest")))
+			require.Empty(t, recorder.Recorded())
+		})
+	}
+}
+
+func TestConnectApplyKeepsMatchingPinAndSkipsDeliveredArtwork(t *testing.T) {
+	brands, assets, recorder, ws := newDeps(t)
+	brands.Seed(fullBrand("studio", 3))
+	ws.SeedScenario("reader")
+	ws.SeedFile("reader", ".vrooli/service.json", []byte(`{"branding":{"brand":"studio","version":3,"targets":["web-public-v1"]}}`))
+	ws.SeedFile("reader", ".vrooli/brand.lock.json", []byte(`{"brand":"studio","version":3,"files":{"icon.png":"expected"}}`))
+	svc := apply.NewService(brands, assets, recorder, ws, fakeRenderer{}, nil, nil)
+	res, err := svc.Apply(context.Background(), apply.Request{BrandID: "studio", Scenario: "reader", Elements: []string{"colors", "icons"}})
+	require.NoError(t, err)
+	require.Len(t, res.Applied, 1)
+	require.Contains(t, string(ws.Written("reader", "ui/src/styles/brand.css")), "#112233")
+	require.Equal(t, "icons", res.Skipped[0].Element)
+	require.Contains(t, res.Skipped[0].Reason, "delivery")
+	require.Equal(t, []mocks.RecordedAssignment{{BrandID: "studio", Scenario: "reader", Version: 3, Elements: []string{"colors", "icons"}}}, recorder.Recorded())
+}

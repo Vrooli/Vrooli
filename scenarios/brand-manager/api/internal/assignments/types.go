@@ -64,9 +64,11 @@ func StatusFromAssignment(a Assignment) ScenarioStatus {
 // AssignInput is the explicit input DTO Service.Assign accepts. The service
 // resolves the brand version and stamps AppliedAt, so callers cannot pass them.
 type AssignInput struct {
-	BrandID      string
-	ScenarioName string
-	Elements     []string
+	// Apply sets this when recording files rendered from a specific version.
+	ExpectedVersion *int
+	BrandID         string
+	ScenarioName    string
+	Elements        []string
 }
 
 // ErrAssignmentNotFound is the typed sentinel returned when no assignment

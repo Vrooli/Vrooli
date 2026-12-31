@@ -6,9 +6,12 @@ package profiles
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"brand-manager/internal/brandsurface"
 )
 
 // Variant is how a mark is composed for a target.
@@ -71,7 +74,7 @@ type Profile struct {
 var WebPublicV1 = Profile{
 	ID:      "web-public-v1",
 	Version: 1,
-	Root:    "ui/public/public",
+	Root:    brandsurface.PublicAssetSourceDir,
 	Targets: []Target{
 		{ID: "logo", Path: "logo.svg", Format: "svg", Width: 512, Height: 512, Variant: VariantRounded, Wiring: WiringLinkIcon},
 		{ID: "favicon-16", Path: "favicon-16.png", Format: "png", Width: 16, Height: 16, Variant: VariantRounded, SmallMarkAllowed: true, Wiring: WiringLinkIcon},
@@ -168,26 +171,41 @@ func Declared(data []byte) (brand string, targetIDs []string, err error) {
 // profiles. It drops electron-v1 when platforms/electron does not exist and
 // returns ErrNoBranding when the block is absent.
 func Resolve(scenarioDir string) ([]Profile, error) {
-	data, err := os.ReadFile(filepath.Join(scenarioDir, ".vrooli", "service.json"))
+	root, err := os.OpenRoot(scenarioDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	data, err := root.ReadFile(".vrooli/service.json")
 	if err != nil {
 		return nil, fmt.Errorf("profiles: read service.json: %w", err)
 	}
-	var doc brandingDoc
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("profiles: parse service.json: %w", err)
+	return ResolveDeclared(root, data)
+}
+
+// ResolveDeclared applies the same target applicability rules to an already
+// read service file and the directory used for the rest of the inspection.
+func ResolveDeclared(root *os.Root, data []byte) ([]Profile, error) {
+	_, ids, err := Declared(data)
+	if err != nil {
+		return nil, err
 	}
-	if doc.Branding == nil || len(doc.Branding.Targets) == 0 {
+	if len(ids) == 0 {
 		return nil, ErrNoBranding
 	}
 	var out []Profile
-	for _, id := range doc.Branding.Targets {
-		p, ok := ByID(id)
-		if !ok {
-			return nil, fmt.Errorf("profiles: unknown target profile %q", id)
-		}
+	for _, id := range ids {
+		p, _ := ByID(id)
 		if p.requiresDir != "" {
-			if _, err := os.Stat(filepath.Join(scenarioDir, p.requiresDir)); err != nil {
+			info, err := root.Stat(p.requiresDir)
+			if errors.Is(err, os.ErrNotExist) {
 				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !info.IsDir() {
+				return nil, fmt.Errorf("profiles: %s must be a directory", p.requiresDir)
 			}
 		}
 		out = append(out, p)

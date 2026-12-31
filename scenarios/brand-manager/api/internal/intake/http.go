@@ -3,12 +3,14 @@ package intake
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
 	"os"
 	"strings"
 
+	"brand-manager/internal/httpx"
 	"brand-manager/internal/workspace"
 )
 
@@ -26,7 +28,7 @@ func Register(mux *http.ServeMux) {
 		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			if r.Header.Get("X-Vrooli-Test-Mode") == "1" {
-				failure(w, 403, "Workspace unavailable in routed test mode")
+				httpx.WriteError(w, 403, "permission_denied", "Workspace unavailable in routed test mode")
 				return
 			}
 			h(w, r)
@@ -39,18 +41,18 @@ func send(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func failure(w http.ResponseWriter, status int, msg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
-}
-
 func decode(w http.ResponseWriter, r *http.Request, out any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(out); err != nil {
-		failure(w, 400, "Invalid input")
-		return false
+	err := httpx.ReadJSON(w, r, 8192, out)
+	if err == nil {
+		return true
 	}
-	return true
+	var overflow *http.MaxBytesError
+	if errors.As(err, &overflow) {
+		httpx.WriteError(w, 413, "payload_too_large", "Keep intake requests under 8 KiB.")
+	} else {
+		httpx.WriteError(w, 400, "invalid_document", "Send one complete JSON object.")
+	}
+	return false
 }
 
 type storageInfo struct {
@@ -98,18 +100,18 @@ func collect(root fs.FS, info *storageInfo, z *zip.Writer) error {
 func library(w http.ResponseWriter, r *http.Request) {
 	path, err := workspace.Root()
 	if err != nil {
-		failure(w, 500, "Storage unavailable")
+		httpx.WriteError(w, 500, "storage_error", "Storage unavailable")
 		return
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
-		failure(w, 500, "Cannot open library")
+		httpx.WriteError(w, 500, "storage_error", "Cannot open library")
 		return
 	}
 	defer root.Close()
 	info := storageInfo{Path: path, Folders: map[string]int64{}}
 	if err = collect(root.FS(), &info, nil); err != nil {
-		failure(w, 500, "Cannot read library")
+		httpx.WriteError(w, 500, "storage_error", "Cannot read library")
 		return
 	}
 	send(w, info)
@@ -118,16 +120,16 @@ func library(w http.ResponseWriter, r *http.Request) {
 func download(w http.ResponseWriter, r *http.Request) {
 	m, err := current()
 	if err != nil {
-		failure(w, 500, "Library unavailable")
+		httpx.WriteError(w, 500, "storage_error", "Library unavailable")
 		return
 	}
 	if err = os.MkdirAll(m.control(), 0700); err != nil {
-		failure(w, 500, "Cannot prepare download")
+		httpx.WriteError(w, 500, "storage_error", "Cannot prepare download")
 		return
 	}
 	file, err := m.build(m.control())
 	if err != nil {
-		failure(w, 500, err.Error())
+		backupError(w, err)
 		return
 	}
 	defer os.Remove(file)

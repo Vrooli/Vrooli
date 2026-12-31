@@ -203,12 +203,16 @@ type assignmentRecorder struct {
 	assignments internalassignments.Service
 }
 
-func (r assignmentRecorder) Record(ctx context.Context, brandID, scenario string, elements []string) error {
+func (r assignmentRecorder) Record(ctx context.Context, brandID string, version int, scenario string, elements []string) error {
 	_, err := r.assignments.Assign(ctx, internalassignments.AssignInput{
-		BrandID:      brandID,
-		ScenarioName: scenario,
-		Elements:     elements,
+		ExpectedVersion: &version,
+		BrandID:         brandID,
+		ScenarioName:    scenario,
+		Elements:        elements,
 	})
+	if errors.Is(err, internalassignments.ErrVersionChanged) {
+		return internalapply.ErrChanged
+	}
 	return err
 }
 

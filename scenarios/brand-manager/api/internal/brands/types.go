@@ -171,5 +171,8 @@ type ErrVersionConflict struct {
 }
 
 func (e ErrVersionConflict) Error() string {
+	if e.Expected == e.Actual {
+		return fmt.Sprintf("brand %q changed at version %d. Reload the draft before editing.", e.ID, e.Actual)
+	}
 	return fmt.Sprintf("brand %q version conflict: expected %d, actual %d", e.ID, e.Expected, e.Actual)
 }

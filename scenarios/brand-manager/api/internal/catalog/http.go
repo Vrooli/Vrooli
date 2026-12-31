@@ -2,9 +2,13 @@ package catalog
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+
+	"brand-manager/internal/appfiles"
+	"brand-manager/internal/httpx"
 
 	repo "github.com/vrooli/repo-contract-go"
 )
@@ -12,7 +16,11 @@ import (
 func Register(mux *http.ServeMux) func() {
 	c, base, err := repo.LoadDefaultFromEnvOrCWD()
 	if err != nil {
-		mux.HandleFunc("/api/v1/catalog", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "Cannot locate repository", 503) })
+		for _, pattern := range []string{"/api/v1/catalog", "/api/v1/catalog/", "/api/v1/checks/latest"} {
+			mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+				httpx.WriteError(w, 503, "catalog_unavailable", "Cannot locate the scenario repository.")
+			})
+		}
 		return func() {}
 	}
 	dir := filepath.Join(base, c.Layout().ScenarioDir)
@@ -31,13 +39,13 @@ func register(mux *http.ServeMux, dir string) {
 			if s != "" {
 				info, e := os.Lstat(filepath.Join(dir, s))
 				if !repo.IsScenarioSlug(s) || e != nil || !info.IsDir() {
-					http.NotFound(w, r)
+					httpx.WriteError(w, 404, "app_not_found", "App not found in the catalog.")
 					return
 				}
 			}
 			p, e := LoadPolicy()
 			if e != nil {
-				http.Error(w, "Cannot read release settings", 500)
+				httpx.WriteError(w, 500, "release_settings_unavailable", "Cannot read release settings.")
 				return
 			}
 			h(w, r, s, p)
@@ -54,7 +62,7 @@ type catalogServer struct{ dir string }
 func (server catalogServer) list(w http.ResponseWriter, r *http.Request, s string, p Policy) {
 	list, e := listApps(r.Context(), server.dir, p)
 	if e != nil {
-		http.Error(w, e.Error(), 500)
+		httpx.WriteError(w, 500, "catalog_unavailable", "Cannot list scenarios. Check repository access.")
 		return
 	}
 	json.NewEncoder(w).Encode(list)
@@ -63,7 +71,7 @@ func (server catalogServer) list(w http.ResponseWriter, r *http.Request, s strin
 func (server catalogServer) detail(w http.ResponseWriter, r *http.Request, s string, p Policy) {
 	a, e := Inspect(s, filepath.Join(server.dir, s), p)
 	if e != nil {
-		http.NotFound(w, r)
+		httpx.WriteError(w, 500, "inspection_failed", InspectionMessage(e))
 		return
 	}
 	json.NewEncoder(w).Encode(a)
@@ -72,15 +80,13 @@ func (server catalogServer) detail(w http.ResponseWriter, r *http.Request, s str
 func (server catalogServer) image(w http.ResponseWriter, r *http.Request, s string, p Policy) {
 	root, e := os.OpenRoot(filepath.Join(server.dir, s))
 	if e != nil {
-		http.NotFound(w, r)
+		httpx.WriteError(w, 500, "image_unavailable", "Cannot read the app folder.")
 		return
 	}
 	defer root.Close()
-	a := App{Scenario: s, page: parsePage(root), Answers: map[string]Answer{}}
-	a.inspectIcons(root)
-	pic := map[string]asset{"icon": a.icon, "tab": a.tab}[r.PathValue("image")]
+	pic := catalogImage(root, s, r.PathValue("image"))
 	if pic.mime == "" {
-		http.NotFound(w, r)
+		httpx.WriteError(w, 404, "image_not_found", "App image not found.")
 		return
 	}
 	w.Header().Set("Content-Type", pic.mime)
@@ -88,36 +94,82 @@ func (server catalogServer) image(w http.ResponseWriter, r *http.Request, s stri
 	w.Write(pic.data)
 }
 
-func (server catalogServer) fix(w http.ResponseWriter, r *http.Request, s string, p Policy) {
-	var body struct {
-		Rules []string
-		Apply bool
+func catalogImage(root *os.Root, scenario, kind string) asset {
+	p := parsePage(root)
+	if kind == "share" {
+		if externalImage(p.content("og:image")) {
+			return asset{}
+		}
+		_, pic := p.shareImage(root)
+		return pic
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body) != nil {
-		http.Error(w, "Expected fix request", 400)
-		return
+	a := App{Scenario: scenario, page: p, Answers: map[string]Answer{}}
+	a.inspectIcons(root)
+	return map[string]asset{"icon": a.icon, "tab": a.tab, "tab-light": a.tabLight, "tab-dark": a.tabDark}[kind]
+}
+
+type fixRequest struct {
+	Rules    []string
+	Apply    bool
+	Revision string
+}
+
+func readFix(w http.ResponseWriter, r *http.Request) (*fixRequest, bool) {
+	body := &fixRequest{}
+	if err := httpx.ReadStrictJSON(w, r, 8192, body); err != nil {
+		httpx.WriteInputError(w, err, "Send one JSON object with rules and apply.", "Reduce the repair request to 8 KiB or less.")
+		return nil, false
+	}
+	if err := ValidateRules(body.Rules); err != nil {
+		httpx.WriteError(w, 400, "unknown_rule", err.Error())
+		return nil, false
 	}
 	if body.Apply && r.Header.Get("X-Vrooli-Test-Mode") == "1" {
-		http.Error(w, "Live writes disabled during routed tests", 403)
+		httpx.WriteError(w, 403, "writes_disabled", "Live writes disabled during routed tests.")
+		return nil, false
+	}
+	return body, true
+}
+
+func (server catalogServer) fix(w http.ResponseWriter, r *http.Request, s string, p Policy) {
+	body, ok := readFix(w, r)
+	if !ok {
 		return
 	}
 	target := filepath.Join(server.dir, s)
 	app, e := Inspect(s, target, p)
 	if e != nil {
-		http.NotFound(w, r)
+		httpx.WriteError(w, 500, "inspection_failed", InspectionMessage(e))
 		return
 	}
-	candidates, messages, e := Fix(app, target, body.Rules, body.Apply)
+	candidates, messages, e := app.Fix(target, body.Rules, body.Apply, body.Revision)
 	if e != nil {
-		http.Error(w, e.Error(), 409)
+		writeFixError(w, e)
 		return
 	}
+	result := map[string]any{"candidates": candidates, "messages": messages}
 	if body.Apply {
 		app, e = Inspect(s, target, p)
 		if e != nil {
-			http.Error(w, e.Error(), 500)
+			httpx.WriteError(w, 500, "verification_failed", "Changes were processed, but checks could not run. Refresh before applying again.")
 			return
 		}
+	} else {
+		result["revision"] = Revision(candidates)
 	}
-	json.NewEncoder(w).Encode(map[string]any{"app": app, "candidates": candidates, "messages": messages})
+	result["app"] = app
+	json.NewEncoder(w).Encode(result)
+}
+
+func writeFixError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, appfiles.ErrRollback):
+		httpx.WriteError(w, 500, "rollback_failed", "Some files could not be restored. Inspect the app before trying again.")
+	case errors.Is(err, ErrChanged):
+		httpx.WriteError(w, 409, "preview_changed", ErrChanged.Error())
+	case errors.Is(err, appfiles.ErrInvalidTarget):
+		httpx.WriteError(w, 409, "unsafe_target", "Check that the page and manifest are regular files.")
+	default:
+		httpx.WriteError(w, 500, "fix_failed", "Unable to update metadata. Check the app files and folder permissions.")
+	}
 }

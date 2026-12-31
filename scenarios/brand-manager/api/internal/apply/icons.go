@@ -23,14 +23,14 @@ const (
 )
 
 // applyIcons resolves the scenario's declared target profiles, renders every
-// target from the brand's vector mark and container style, and writes them. It
+// target from the brand's vector mark and container style, and stages them. It
 // replaces the old root-layout writer: nothing writes ui/public directly or a
 // root-relative manifest src.
-func (s *service) applyIcons(ctx context.Context, brand BrandView, scenario string, write bool) ([]Action, *Skip, error) {
+func (s *plan) applyIcons(ctx context.Context, brand BrandView) ([]Action, *Skip, error) {
 	if s.renderer == nil {
 		return nil, &Skip{Element: ElementIcons, Reason: "icon rendering is not configured"}, nil
 	}
-	serviceJSON, err := s.workspace.ReadFile(ctx, scenario, ".vrooli/service.json")
+	serviceJSON, err := s.read(ctx, ".vrooli/service.json")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -76,24 +76,22 @@ func (s *service) applyIcons(ctx context.Context, brand BrandView, scenario stri
 				return nil, nil, rerr
 			}
 			rel := path.Join(profile.Root, target.Path)
-			if write {
-				if werr := s.workspace.WriteFile(ctx, scenario, rel, data); werr != nil {
-					return nil, nil, werr
-				}
+			if len(data) == 0 {
+				return nil, nil, fmt.Errorf("rendered icon is empty")
 			}
+			s.files[rel] = data
 			actions = append(actions, Action{Type: ActionAsset, File: rel, Element: ElementIcons})
 			written = append(written, target)
 		}
 		if profile.ID == profiles.WebPublicV1.ID {
-			if write {
-				if werr := s.writeWebPublicWiring(ctx, scenario, brandSlug, brand, written); werr != nil {
-					return nil, nil, werr
-				}
+			if err := s.planWebPublicWiring(ctx, brandSlug, brand, written); err != nil {
+				return nil, nil, err
 			}
-			actions = append(actions,
-				Action{Type: ActionJSON, File: path.Join(profile.Root, "site.webmanifest"), Element: ElementIcons},
-				Action{Type: ActionAsset, File: indexHTMLPath, Element: ElementIcons},
-			)
+			actions = append(actions, Action{Type: ActionJSON, File: path.Join(profile.Root, "site.webmanifest"), Element: ElementIcons})
+			if _, ok := s.files[indexHTMLPath]; ok {
+				actions = append(actions, Action{Type: ActionAsset, File: indexHTMLPath, Element: ElementIcons})
+			}
+
 		}
 	}
 	if len(actions) == 0 {
@@ -133,9 +131,9 @@ func (s *service) renderTarget(ctx context.Context, style render.Style, mark, sm
 	}
 }
 
-// writeWebPublicWiring rewrites the marked index.html link block and the
+// planWebPublicWiring rewrites the marked index.html link block and the
 // relative-src site.webmanifest for the web-public-v1 profile.
-func (s *service) writeWebPublicWiring(ctx context.Context, scenario, brandSlug string, brand BrandView, written []profiles.Target) error {
+func (s *plan) planWebPublicWiring(ctx context.Context, brandSlug string, brand BrandView, written []profiles.Target) error {
 	// site.webmanifest with relative srcs and correct purposes.
 	//
 	// Every key the manifest-completeness rule requires is written here
@@ -148,8 +146,7 @@ func (s *service) writeWebPublicWiring(ctx context.Context, scenario, brandSlug 
 	// are "../": this manifest is served from /public/site.webmanifest, so
 	// "../" is the app root, where "." would scope the installed app to the
 	// asset folder and "/" would escape a path-prefix proxy. id is omitted so
-	// it defaults to that resolved start_url (brandsurface.
-	// ManifestIDCollapsesToOrigin). docs/concepts/PUBLIC_ASSETS.md
+	// it defaults to that resolved start_url. See docs/concepts/PUBLIC_ASSETS.md
 	// §"Adopter requirements".
 	name := firstNonEmpty(brand.DisplayName, brandSlug)
 	manifest := map[string]any{
@@ -174,12 +171,10 @@ func (s *service) writeWebPublicWiring(ctx context.Context, scenario, brandSlug 
 	if err != nil {
 		return err
 	}
-	if err := s.workspace.WriteFile(ctx, scenario, path.Join(profiles.WebPublicV1.Root, "site.webmanifest"), append(out, '\n')); err != nil {
-		return err
-	}
+	s.files[path.Join(profiles.WebPublicV1.Root, "site.webmanifest")] = append(out, '\n')
 
 	// index.html marked block.
-	existing, err := s.workspace.ReadFile(ctx, scenario, indexHTMLPath)
+	existing, err := s.read(ctx, indexHTMLPath)
 	if err != nil {
 		return err
 	}
@@ -189,7 +184,8 @@ func (s *service) writeWebPublicWiring(ctx context.Context, scenario, brandSlug 
 	updated := rewriteIconBlock(string(existing), brandSlug, brand.Version)
 	updated = rewriteMetaImage(updated, "og:image", brandsurface.PublicSocialImageURL("og-image.png"))
 	updated = rewriteMetaImage(updated, "twitter:image", brandsurface.PublicSocialImageURL("og-image.png"))
-	return s.workspace.WriteFile(ctx, scenario, indexHTMLPath, []byte(updated))
+	s.files[indexHTMLPath] = []byte(updated)
+	return nil
 }
 
 func (s *service) resolveStyle(ctx context.Context, styleID string) ContainerStyleView {

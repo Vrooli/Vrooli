@@ -1,7 +1,19 @@
 // Package validation projects the catalog answers into the shared Test Genie contract.
 package validation
 
-import "brand-manager/internal/catalog"
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"brand-manager/internal/catalog"
+)
+
+var (
+	ErrPolicy      = errors.New("load branding settings")
+	ErrInspection  = errors.New("inspect branding")
+	ErrUnknownRule = catalog.ErrUnknownRule
+)
 
 // Severity is the normalized severity string a finding carries.
 type Severity string
@@ -29,55 +41,91 @@ type Finding struct {
 type ScanResult struct {
 	Scenario string
 	Findings []Finding
+	Skipped  map[string]string
 }
 
-var questions = []struct{ id, title, path, help string }{
-	{"icon", "Does it have its own icon?", "ui/index.html", "Choose original artwork, approve it and deliver the icon set."},
-	{"tab", "Can you find it in a browser tab?", "ui/index.html", "Provide a tab icon with a contrasting background or separate light and dark variants."},
-	{"name", "Does it show its real name?", "ui/index.html", "Set service.displayName and align the phone name and page title."},
-	{"link", "Does a shared link look right?", "ui/index.html", "Provide a social preview image and populate the Open Graph title and description."},
-	{"ver", "Is it the approved version?", ".vrooli/brand.lock.json", "Review changed files and deliver the latest approved version."},
+func (s *ScanResult) AllSkipped() bool { return len(s.Skipped) == len(catalog.Questions()) }
+
+func inspect(scenario, root string) (*catalog.App, error) {
+	policy, err := catalog.LoadPolicy()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrPolicy, err)
+	}
+	app, err := catalog.Inspect(scenario, root, policy)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInspection, err)
+	}
+	return app, nil
 }
 
 func ScanScenario(scenario, root string) (*ScanResult, error) {
-	policy, err := catalog.LoadPolicy()
+	app, err := inspect(scenario, root)
 	if err != nil {
 		return nil, err
 	}
-	app, err := catalog.Inspect(scenario, root, policy)
-	if err != nil {
-		return nil, err
-	}
-	return findings(app), nil
-}
-func findings(app *catalog.App) *ScanResult {
-	result := &ScanResult{Scenario: app.Scenario}
-	for _, q := range questions {
-		answer := app.Answers[q.id]
-		if answer.Kind != "w" && answer.Kind != "b" {
-			continue
-		}
-		severity := SeverityWarning
-		if answer.Kind == "b" {
-			severity = SeverityError
-		}
-		result.Findings = append(result.Findings, Finding{
-			RuleID: q.id, Severity: severity, Title: q.title, Description: answer.Text, FilePath: q.path,
-			WhyItMatters: "The app should be recognisable and match its approved identity.", RecommendedRemediation: q.help,
-			Evidence: map[string]any{"targetIssues": app.Issues, "external": app.External, "icon": app.Kind, "title": app.Title, "home": app.Home, "brand": app.Brand, "version": app.Version}, AutofixAvailable: answer.Fixable,
-		})
-	}
-	return result
+	return findings(app)
 }
 
-func BuildFixCandidates(scenario, root string, ids []string, apply bool) ([]catalog.Candidate, []string, error) {
-	policy, err := catalog.LoadPolicy()
+func findings(app *catalog.App) (*ScanResult, error) {
+	result := &ScanResult{Scenario: app.Scenario, Skipped: map[string]string{}}
+	for _, q := range catalog.Questions() {
+		answer, ok := app.Answers[q.ID]
+		if !ok || strings.TrimSpace(answer.Text) == "" {
+			return nil, fmt.Errorf("%w: missing answer for %s", ErrInspection, q.ID)
+		}
+		switch answer.Kind {
+		case "":
+			continue
+		case "q":
+			result.Skipped[q.ID] = answer.Text
+		case "w", "b":
+			result.Findings = append(result.Findings, finding(q, app, answer))
+		default:
+			return nil, fmt.Errorf("%w: unknown answer %q for %s", ErrInspection, answer.Kind, q.ID)
+		}
+	}
+	return result, nil
+}
+
+func finding(q catalog.Question, app *catalog.App, answer catalog.Answer) Finding {
+	severity := SeverityWarning
+	if answer.Kind == "b" {
+		severity = SeverityError
+	}
+	return Finding{
+		RuleID: q.ID, Severity: severity, Title: q.Title, Description: answer.Text, FilePath: answer.FilePath,
+		WhyItMatters: q.Why, RecommendedRemediation: q.Help,
+		Evidence:         evidence(q.ID, app),
+		AutofixAvailable: answer.Fixable,
+	}
+}
+
+func BuildFixCandidates(scenario, root string, ids []string, apply bool, expected string) ([]catalog.Candidate, []string, error) {
+	if err := catalog.ValidateRules(ids); err != nil {
+		return nil, nil, err
+	}
+	app, err := inspect(scenario, root)
 	if err != nil {
 		return nil, nil, err
 	}
-	app, err := catalog.Inspect(scenario, root, policy)
-	if err != nil {
-		return nil, nil, err
+	return app.Fix(root, ids, apply, expected)
+}
+
+// Include the observations needed to diagnose this question. Avoid duplicating
+// a long list of unrelated target issues on every finding.
+func evidence(id string, app *catalog.App) map[string]any {
+	data := map[string]any{"external": app.External}
+	switch id {
+	case "name":
+		data["name"], data["home"], data["title"] = app.Name, app.Home, app.Title
+	case "icon":
+		data["icon"], data["targetIssues"] = app.Kind, app.Issues
+	case "tab":
+		data["icon"] = app.Kind
+	case "link":
+		data["hasDescription"] = app.Description != ""
+	case "ver":
+		data["brand"], data["version"] = app.Brand, app.Version
 	}
-	return catalog.Fix(app, root, ids, apply)
+	return data
 }

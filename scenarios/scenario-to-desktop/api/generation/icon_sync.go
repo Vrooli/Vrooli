@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
+	repo "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/repo-contract-go/brandlock"
 	"github.com/vrooli/vrooli/packages/delivery-ramp-go/desktopicon"
 )
 
@@ -46,9 +48,18 @@ func NewIconSyncer(vrooliRoot string) *DefaultIconSyncer {
 // the shared installer artwork. A custom replacement stays authoritative.
 func resolveScenarioIcon(vrooliRoot, scenario, outputDir, custom string) (image.Image, string, error) {
 	assetsDir := filepath.Join(outputDir, "assets")
-	root := filepath.Join(vrooliRoot, "scenarios", scenario)
+	root := repo.ScenarioRoot(vrooliRoot, scenario)
 	brandIcon := filepath.Join(root, "platforms", "electron", "assets", "icon.png")
+	master := filepath.Join(root, brandlock.Master)
+	if custom == "" {
+		if _, err := os.Stat(root); err == nil {
+			if err = brandlock.Verify(root); err != nil {
+				return nil, "", err
+			}
+		}
+	}
 	candidates := []string{
+		master,
 		brandIcon,
 		filepath.Join(root, "ui", "public", "public", "icon-512.png"),
 	}
@@ -77,16 +88,17 @@ func resolveScenarioIcon(vrooliRoot, scenario, outputDir, custom string) (image.
 		}
 	}
 	if decoded == nil {
-		return nil, "", fmt.Errorf("missing desktop icon for %s: apply Brand Manager electron-v1 or supply a square PNG: %w", scenario, err)
+		return nil, "", fmt.Errorf("missing desktop icon for %s: deliver an approved icon in Brand Manager or supply a square PNG: %w", scenario, err)
 	}
 	return decoded, srcPath, nil
 }
 
-// SyncIcons preserves hand-tuned Brand Manager sizes unless a custom
-// replacement is requested. A flat source cannot overwrite working artwork.
+// SyncIcons refreshes every size from the delivered master or a custom source.
+// Older Electron projects can still supply individually tuned glyphs.
 func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf func(string, map[string]interface{})) error {
 	assetsDir := filepath.Join(outputDir, "assets")
-	brandIcon := filepath.Join(s.vrooliRoot, "scenarios", scenario, "platforms", "electron", "assets", "icon.png")
+	root := repo.ScenarioRoot(s.vrooliRoot, scenario)
+	brandIcon := filepath.Join(root, "platforms", "electron", "assets", "icon.png")
 	decoded, srcPath, err := resolveScenarioIcon(s.vrooliRoot, scenario, outputDir, custom)
 	if err != nil {
 		return err
@@ -96,7 +108,7 @@ func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf f
 	}
 	for _, target := range iconTargets {
 		dst := filepath.Join(assetsDir, target.Name)
-		if custom == "" {
+		if custom == "" && srcPath != filepath.Join(root, brandlock.Master) {
 			source := filepath.Join(filepath.Dir(srcPath), target.Name)
 			// Carry size-specific marks to staged builds, including small glyphs.
 			if srcPath == brandIcon && source != dst {

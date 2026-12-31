@@ -20,7 +20,7 @@ func Module() module.Module {
 	// DescribeProvider answers readiness from this provider's own descriptor, so a
 	// readiness probe no longer costs a full target analysis. A load failure yields
 	// the zero Describer, which reports Unimplemented and makes consumers fall back.
-	describer, _ := assessment.LoadDescriber(filepath.Join(handler.repoRoot, "scenarios", "brand-manager"))
+	describer, _ := assessment.LoadDescriber(filepath.Join(handler.scenarioDir, "brand-manager"))
 	path, connectHandler := scenariovalidationconnect.NewScenarioValidationServiceHandler(assessment.Serve(handler, describer))
 	return module.Module{
 		Name: "validation",

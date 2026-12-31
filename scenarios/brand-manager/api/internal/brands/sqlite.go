@@ -56,7 +56,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	updateBrandSQL = `
 UPDATE brands
 SET name=?, description=?, identity=?, colors=?, typography=?, voice=?, notes=?, version=?, slug=?, mark_asset_id=?, small_mark_asset_id=?, container_style_id=?, product_line_id=?, updated_at=?
-WHERE id=?
+WHERE id=? AND version=? AND updated_at=?
 `
 	deleteBrandSQL = `DELETE FROM brands WHERE id = ?`
 
@@ -114,6 +114,22 @@ func (s *sqliteRepository) Get(ctx context.Context, id string) (Brand, error) {
 	return b, nil
 }
 
+func (s *sqliteRepository) VisitReferences(ctx context.Context, visit func(id, slug, name string)) error {
+	rows, err := s.db.QueryContext(ctx, "SELECT id, slug, name FROM brands")
+	if err != nil {
+		return fmt.Errorf("list brand references: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, slug, name string
+		if err := rows.Scan(&id, &slug, &name); err != nil {
+			return fmt.Errorf("scan brand reference: %w", err)
+		}
+		visit(id, slug, name)
+	}
+	return rows.Err()
+}
+
 func (s *sqliteRepository) List(ctx context.Context, filter ListFilter) ([]Brand, error) {
 	query := `SELECT ` + selectBrandColumns + ` FROM brands`
 	var args []any
@@ -152,6 +168,9 @@ func (s *sqliteRepository) List(ctx context.Context, filter ListFilter) ([]Brand
 }
 
 func (s *sqliteRepository) Update(ctx context.Context, b Brand) (Brand, error) {
+	// Workspace drafts share the last approval number. Their update stamp
+	// changes even when the version stays the same.
+	expected, readAt := b.Version, b.UpdatedAt.Format(brandTimeFormat)
 	b.Version++
 	b.UpdatedAt = s.clock.Now().UTC()
 
@@ -163,7 +182,7 @@ func (s *sqliteRepository) Update(ctx context.Context, b Brand) (Brand, error) {
 	res, err := s.db.ExecContext(ctx, updateBrandSQL,
 		b.Name, b.Description, identity, colors, typography, voice, b.Notes, b.Version,
 		b.Slug, b.MarkAssetID, b.SmallMarkAssetID, b.ContainerStyleID, b.ProductLineID,
-		b.UpdatedAt.Format(brandTimeFormat), b.ID,
+		b.UpdatedAt.Format(brandTimeFormat), b.ID, expected, readAt,
 	)
 	if err != nil {
 		return Brand{}, fmt.Errorf("update brand %q: %w", b.ID, err)
@@ -173,7 +192,15 @@ func (s *sqliteRepository) Update(ctx context.Context, b Brand) (Brand, error) {
 		return Brand{}, fmt.Errorf("update brand %q rows: %w", b.ID, err)
 	}
 	if n == 0 {
-		return Brand{}, ErrBrandNotFound{ID: b.ID}
+		var actual int
+		err = s.db.QueryRowContext(ctx, "SELECT version FROM brands WHERE id = ?", b.ID).Scan(&actual)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Brand{}, ErrBrandNotFound{ID: b.ID}
+		}
+		if err != nil {
+			return Brand{}, fmt.Errorf("read current version for %q: %w", b.ID, err)
+		}
+		return Brand{}, ErrVersionConflict{ID: b.ID, Expected: expected, Actual: actual}
 	}
 	return b, nil
 }

@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// maxAssetBytes caps an uploaded asset at 32 MiB — the same ceiling the old
+// MaxAssetBytes caps an uploaded asset at 32 MiB — the same ceiling the old
 // REST multipart handler enforced. Brand assets are logos/icons; this is
 // generous headroom while still rejecting accidental large uploads.
-const maxAssetBytes = 32 << 20
+const MaxAssetBytes = 32 << 20
 
 // allowedMimeTypes is the whitelist of acceptable asset mime types. Mirrors the
 // old REST handler: brand assets are images only.
@@ -128,7 +128,7 @@ func (s *service) Upload(ctx context.Context, in UploadInput) (Asset, error) {
 	if len(in.Content) == 0 {
 		return Asset{}, ErrInvalidAsset{Field: "content", Reason: "empty upload"}
 	}
-	if len(in.Content) > maxAssetBytes {
+	if len(in.Content) > MaxAssetBytes {
 		return Asset{}, ErrInvalidAsset{Field: "content", Reason: "exceeds 32 MiB limit"}
 	}
 

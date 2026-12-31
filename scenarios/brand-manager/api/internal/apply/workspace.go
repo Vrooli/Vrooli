@@ -3,9 +3,14 @@ package apply
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"brand-manager/internal/appfiles"
 )
 
 // fsWorkspace is the production Workspace: it reads and writes files inside
@@ -30,7 +35,7 @@ func (w *fsWorkspace) ScenarioExists(_ context.Context, scenario string) (bool, 
 	if err != nil {
 		return false, err
 	}
-	info, err := os.Stat(dir)
+	info, err := os.Lstat(dir)
 	if os.IsNotExist(err) {
 		return false, nil
 	}
@@ -41,32 +46,39 @@ func (w *fsWorkspace) ScenarioExists(_ context.Context, scenario string) (bool, 
 }
 
 func (w *fsWorkspace) ReadFile(_ context.Context, scenario, rel string) ([]byte, error) {
-	full, err := w.resolve(scenario, rel)
+	root, err := w.open(scenario)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(full)
+	defer root.Close()
+	data, err := root.ReadFile(rel)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("read scenario file: %w", err)
-	}
-	return data, nil
+	return data, err
 }
 
-func (w *fsWorkspace) WriteFile(_ context.Context, scenario, rel string, data []byte) error {
-	full, err := w.resolve(scenario, rel)
+func (w *fsWorkspace) open(scenario string) (*os.Root, error) {
+	dir, err := w.scenarioDir(scenario)
+	if err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(dir)
+}
+
+func (w *fsWorkspace) Publish(scenario string, files map[string][]byte, validate, record func() error) error {
+	root, err := w.open(scenario)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
-		return fmt.Errorf("create scenario dir: %w", err)
+	defer root.Close()
+	names := slices.Sorted(maps.Keys(files))
+	for _, name := range names {
+		if !fs.ValidPath(name) || name == "." || files[name] == nil {
+			return ErrInvalidApply{Field: "file", Reason: "invalid app file"}
+		}
 	}
-	if err := writeFileAtomic(full, data); err != nil {
-		return fmt.Errorf("write scenario file: %w", err)
-	}
-	return nil
+	return appfiles.CommitAndRecord(root, names, files, validate, record)
 }
 
 // scenarioDir resolves and validates the directory for a scenario, rejecting a
@@ -80,41 +92,4 @@ func (w *fsWorkspace) scenarioDir(scenario string) (string, error) {
 		return "", ErrInvalidApply{Field: "scenario_name", Reason: "must be a bare scenario name"}
 	}
 	return filepath.Join(w.root, clean), nil
-}
-
-// resolve joins a scenario-relative path onto the scenario dir and confirms the
-// result stays within that dir.
-func (w *fsWorkspace) resolve(scenario, rel string) (string, error) {
-	dir, err := w.scenarioDir(scenario)
-	if err != nil {
-		return "", err
-	}
-	full := filepath.Clean(filepath.Join(dir, rel))
-	if full != dir && !strings.HasPrefix(full, dir+string(os.PathSeparator)) {
-		return "", ErrInvalidApply{Field: "file", Reason: "path escapes scenario directory"}
-	}
-	return full, nil
-}
-
-// writeFileAtomic writes data to a temp file in the destination directory and
-// renames it into place, so a crash mid-write never leaves a truncated file.
-func writeFileAtomic(dest string, data []byte) error {
-	dir := filepath.Dir(dest)
-	tmp, err := os.CreateTemp(dir, ".apply-*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName) // no-op once the rename succeeds
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmpName, 0o640); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, dest)
 }

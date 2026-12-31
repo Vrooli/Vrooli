@@ -1,7 +1,9 @@
 package design
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 
 	"brand-manager/internal/design"
@@ -40,9 +42,11 @@ func (h *connectHandler) GenerateDesignLanguage(ctx context.Context, req *connec
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := design.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
-		h.deps.Logger.Printf("%s: %v", op, err)
+	if invalid, ok := errors.AsType[design.ErrInvalidDesign](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	}
-	return connectErr
+	if notFound, ok := errors.AsType[design.ErrBrandNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, notFound)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

@@ -37,11 +37,17 @@ func TestStoreArtworkAndIdentity(t *testing.T) {
 	if err = f.Close(); err != nil {
 		t.Fatal(err)
 	}
+	if err = os.Mkdir(filepath.Join(web, "public"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(web, "public", "site.webmanifest"), []byte(`{"name":"Books & Me","_brand":{"slug":"books","version":3}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
 	a, err := b.Generate(ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !a.Branded {
+	if !a.Branded || a.BrandSource != "brand-manager:books@3" || a.BrandName != "Books & Me" {
 		t.Fatal("unbranded project")
 	}
 	for path, size := range map[string]int{"app/src/main/res/drawable-xxxhdpi/ic_launcher_legacy.png": 192, "store/google-play-icon.png": 512} {

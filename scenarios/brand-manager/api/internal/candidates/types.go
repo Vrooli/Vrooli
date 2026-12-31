@@ -4,6 +4,7 @@
 package candidates
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
@@ -146,3 +147,10 @@ type ExploreInput struct {
 	// StyleReferenceAssetID uses one asset as the style reference instead.
 	StyleReferenceAssetID string
 }
+
+// InvalidRequest contains a client-facing validation message.
+type InvalidRequest string
+
+func (e InvalidRequest) Error() string { return string(e) }
+
+var ErrNoReferenceMark = errors.New("the brand has no picked mark")

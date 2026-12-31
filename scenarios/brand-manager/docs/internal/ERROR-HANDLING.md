@@ -2,18 +2,26 @@
 
 ## Shared contract
 
-Connect handlers translate typed domain errors into RPC status codes. The Manual client in `ui/public/manual/workspace.js` accepts JSON errors and plain HTTP messages. It stops startup and offers a retry if the workspace or catalog cannot load.
+Connect handlers map domain errors at the transport boundary. The shared fallback in `api/handlers/internal/rpcerr` preserves cancellation and deadlines, logs internal failures and keeps storage and provider diagnostics out of responses. REST handlers use `api/internal/httpx` for bounded JSON input and stable error codes. The response repeats the safe message in `error` for older clients.
+
+The request client in `ui/src/api/brandRequest.ts` distinguishes cancellation, timeout, lost connection, HTTP refusal and unreadable success bodies. It understands Connect codes. A timeout on a write cannot tell the browser whether the operation committed.
 
 ## Scenario details
 
-| Failure | Recovery |
+| Signal | Recovery |
 |---|---|
-| Workspace 400 | Check that the path ID matches the supplied record, the version is a nonnegative integer and the collections are well formed. |
-| Workspace 409 | Check the message. Reload the latest version for a conflict, or request a second review when required. Keep a copy of unsaved edits. |
-| Workspace 412 | Retain local edits, fetch the new draft or settings, then merge into that revision. Check for an existing identifier when creating a record. |
-| Review 503 | Check the configured local model before retrying the same proposal. |
-| Catalog repair 409 | Reinspect the app and regenerate the preview. |
-| Delivery 422 | Check the approved version, scenario and source artwork. Compare the target with its receipt before retrying. |
-| Study checksum mismatch | Preserve both files, compare the source and managed archive, then restart after resolving the discrepancy. |
+| Editor, library or catalog cannot load | Keep navigation inactive. Restore access and choose **Try again**. |
+| Recoverable save rejection | Keep working or download the edits. Correct the cause and choose **Retry save** to submit the latest documents. |
+| Conflict or unconfirmed save | Download the pending brands, archives and settings. Open the saved copy separately and compare before merging. Automatic and background writes stay paused. |
+| Repair preview changed | Reinspect the app and preview the current changes. Do not reuse an older revision. |
+| App installed but link save failed | Reopen **Places**. Review and repair the verified link. Preserve the draft and leave installed files alone. |
+| Partial drawing round | Inspect completed ideas and Activity. A failed slot carries a safe warning. A lost submission receipt requires checking Image Tools before trying again. |
+| Automatic check unavailable | Check repository access and release settings. Treat the last successful report as historical. |
+| Agent review pending | Review the request in Settings and repeat the same operation before the deadline. Each approved write is consumed at dispatch. |
+| Backup or study checksum mismatch | Preserve the source and archive. Resolve the discrepancy before activation or cleanup. |
 
-A failed save can leave a pending operation. Startup replays it only if the snapshot agrees. Never edit an approved document to force a retry.
+A failed save can leave a pending operation. New pending records contain the starting revision. Startup can finish a write against that revision or the exact document already published. A third document with the same approval number stops recovery. Older records retain the approval and identity checks. Never edit an approval to force a retry. See [workspace codes](../reference/api-endpoints.md#library-and-approvals) and the [recovery runbook](../operations/RUNBOOK.md).
+
+## Reading a branding result
+
+Read the release decision, findings and coverage together. A warning can coexist with a passing release decision. A skipped question explains what was missing and how to check it. It contributes no clear result and creates no repair task. A broken required input makes the inspection unavailable. When the provider is offline, Test Genie can still verify a deployed release lock. That narrower check cannot establish full branding coverage.

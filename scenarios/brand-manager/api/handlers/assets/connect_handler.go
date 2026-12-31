@@ -1,7 +1,9 @@
 package assets
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 
 	"brand-manager/internal/assets"
@@ -32,8 +34,7 @@ func NewConnectHandler(d Deps) *connectHandler {
 func (h *connectHandler) ListAssets(ctx context.Context, req *connect.Request[assetsv1.ListAssetsRequest]) (*connect.Response[assetsv1.ListAssetsResponse], error) {
 	results, err := h.deps.Service.List(ctx, req.Msg.GetBrandId())
 	if err != nil {
-		h.deps.Logger.Printf("assets.ListAssets: %v", err)
-		return nil, assets.ToConnectError(err)
+		return nil, h.translate("assets.ListAssets", err)
 	}
 	resp := &assetsv1.ListAssetsResponse{Assets: make([]*assetsv1.Asset, 0, len(results))}
 	for _, a := range results {
@@ -85,9 +86,11 @@ func (h *connectHandler) DeleteAsset(ctx context.Context, req *connect.Request[a
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault 4xx-equivalent codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := assets.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
-		h.deps.Logger.Printf("%s: %v", op, err)
+	if invalid, ok := errors.AsType[assets.ErrInvalidAsset](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	}
-	return connectErr
+	if notFound, ok := errors.AsType[assets.ErrAssetNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, notFound)
+	}
+	return rpcerr.Failure(h.deps.Logger, op, err)
 }

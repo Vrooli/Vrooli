@@ -5,26 +5,15 @@ import (
 	"context"
 	"mime/multipart"
 
+	"brand-manager/internal/candidates"
 	"brand-manager/internal/generation"
 
 	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// VectorizeOptions are the image-tools vectorize parameters brand-manager exposes.
-type VectorizeOptions struct {
-	Colors                     int
-	KeepColors                 []string
-	DropBackgroundLayers       bool
-	ClipToLargestRoundedRegion bool
-	InsetPx                    float64
-	TolerancePx                float64
-	Smoothing                  bool
-	MinAreaPx                  float64
-}
-
 // Vectorize runs the deterministic vectorize op over a raster and returns SVG.
-func (c *Client) Vectorize(ctx context.Context, src []byte, opts VectorizeOptions) ([]byte, error) {
+func (c *Client) Vectorize(ctx context.Context, src []byte, opts candidates.VectorizeOptions) ([]byte, error) {
 	msg := &opsv1.OpParams{Op: &opsv1.OpParams_Vectorize{Vectorize: &opsv1.VectorizeParams{
 		Colors:                     int32(opts.Colors),
 		KeepColors:                 opts.KeepColors,
@@ -92,5 +81,5 @@ func (c *Client) RemoveObject(ctx context.Context, src, mask []byte) (generation
 	if err != nil {
 		return generation.ImageOutput{}, err
 	}
-	return c.downloadResult(ctx, baseURL, job.GetOperation(), submit.GetModelId(), submit, job)
+	return c.downloadResult(ctx, baseURL, op, submit.GetModelId(), submit, job)
 }

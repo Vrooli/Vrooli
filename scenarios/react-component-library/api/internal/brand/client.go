@@ -138,17 +138,17 @@ func (c *Client) Resolve(ctx context.Context) (Brand, error) {
 	if out.Name == "" {
 		out.Name = strings.TrimSpace(record.GetIdentity().GetDisplayName())
 	}
-	out.Mark = c.resolveMark(ctx, httpClient, baseURL, record)
+	out.Mark = c.resolveMark(ctx, httpClient, baseURL, record, status.GetBrandVersion())
 	return out, nil
 }
 
-// resolveMark prefers the picked mark asset (inlined as a data URI so the
+// resolveMark prefers the approved mark (inlined as a data URI so the
 // shell is unaffected by Brand Manager's origin policy), then an absolute
 // logo URL. Relative logo paths are not browser-reachable from this API and
 // are deliberately ignored rather than guessed.
-func (c *Client) resolveMark(ctx context.Context, httpClient connect.HTTPClient, baseURL string, record *brandsv1.Brand) *string {
-	if assetID := strings.TrimSpace(record.GetMarkAssetId()); assetID != "" {
-		if dataURI, ok := downloadMark(ctx, httpClient, baseURL, assetID); ok {
+func (c *Client) resolveMark(ctx context.Context, httpClient connect.HTTPClient, baseURL string, record *brandsv1.Brand, version int32) *string {
+	if strings.TrimSpace(record.GetId()) != "" {
+		if dataURI, ok := downloadMark(ctx, httpClient, baseURL, record.GetId(), version); ok {
 			return &dataURI
 		}
 	}
@@ -158,8 +158,11 @@ func (c *Client) resolveMark(ctx context.Context, httpClient connect.HTTPClient,
 	return nil
 }
 
-func downloadMark(ctx context.Context, httpClient connect.HTTPClient, baseURL, brandID string) (string, bool) {
+func downloadMark(ctx context.Context, httpClient connect.HTTPClient, baseURL, brandID string, version int32) (string, bool) {
 	endpoint := fmt.Sprintf("%s/api/v1/brand-manager/brands/mark?brand_id=%s", baseURL, url.QueryEscape(brandID))
+	if version > 0 {
+		endpoint += fmt.Sprintf("&version=%d", version)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return "", false

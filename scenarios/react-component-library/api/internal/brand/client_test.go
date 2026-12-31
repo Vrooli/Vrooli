@@ -34,6 +34,14 @@ func fakeBrandManager(t *testing.T, status *assignmentsv1.ScenarioStatus, brand 
 			}
 			writeProto(t, w, &brandsv1.GetBrandResponse{Brand: brand})
 		case "/api/v1/brand-manager/brands/mark":
+			if got := r.URL.Query().Get("brand_id"); got != brand.GetId() {
+				t.Errorf("mark lookup must use brand id %q, got %q", brand.GetId(), got)
+				http.NotFound(w, r)
+				return
+			}
+			if status.GetBrandVersion() == 3 && r.URL.Query().Get("version") != "3" {
+				t.Errorf("expected the assigned version to be pinned")
+			}
 			w.Header().Set("Content-Type", "image/svg+xml")
 			_, _ = w.Write([]byte(mark))
 		default:
@@ -85,6 +93,15 @@ func TestResolveAssignedBrand(t *testing.T) {
 	require.Equal(t, "Aperture Labs", *brand.Wordmark)
 	require.NotNil(t, brand.Mark)
 	require.Contains(t, *brand.Mark, "data:image/svg+xml;base64,")
+}
+
+func TestResolveApprovedMarkWithoutLegacyAsset(t *testing.T) {
+	server := fakeBrandManager(t, &assignmentsv1.ScenarioStatus{HasBrand: true, BrandId: "brand-2", BrandVersion: 3},
+		&brandsv1.Brand{Id: "brand-2", Name: "Managed"}, "<svg/>")
+	brand, err := clientFor(server).Resolve(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, brand.Mark)
+	require.Equal(t, "data:image/svg+xml;base64,PHN2Zy8+", *brand.Mark)
 }
 
 func TestResolveWithoutAssignment(t *testing.T) {

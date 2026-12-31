@@ -119,3 +119,35 @@ func TestRejectFlatCustomIcon(t *testing.T) {
 		t.Fatal("accepted a flat grey PNG")
 	}
 }
+
+func TestDeliveredMasterReplacesStaleDesktopSizes(t *testing.T) {
+	root, output := t.TempDir(), t.TempDir()
+	writeTestPNG(t, filepath.Join(root, "scenarios", "demo", "ui", "public", "mobile-icon.png"), 1024, 1024, color.NRGBA{222, 122, 40, 255})
+	old := filepath.Join(output, "assets", "icon-32x32.png")
+	writeTestPNG(t, old, 32, 32, color.NRGBA{120, 60, 20, 255})
+	if err := NewIconSyncer(root).SyncIcons("demo", output, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	img, err := desktopicon.Read(old, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if red, _, _, _ := img.At(2, 2).RGBA(); red>>8 != 222 {
+		t.Fatal("staged glyph was not updated")
+	}
+}
+
+func TestDesktopRejectsLostBrandReceipt(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "scenarios", "demo")
+	writeTestPNG(t, filepath.Join(dir, "ui", "public", "mobile-icon.png"), 1024, 1024, color.NRGBA{233, 122, 88, 255})
+	if err := os.Mkdir(filepath.Join(dir, ".vrooli"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".vrooli", "service.json"), []byte(`{"branding":{"brand":"books","version":5}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := resolveScenarioIcon(root, "demo", "", ""); err == nil {
+		t.Fatal("used an unverified icon after the receipt was deleted")
+	}
+}

@@ -3,6 +3,8 @@ package validation
 import (
 	"testing"
 
+	"brand-manager/internal/catalog"
+
 	"github.com/vrooli/maturity-go/assessment"
 )
 
@@ -12,20 +14,19 @@ const scenarioDir = "../../.."
 
 // TestEveryRuleHasMaturityMapping is the anti-drift guard between the rule
 // registry and .vrooli/test-genie.json: every rule the scan can emit MUST have an
-// explicit findings entry, or it would silently fall back to the L1 mapping and
-// mis-rank every scenario that trips it.
+// explicit entry that blocks the checked level for that same capability.
 func TestEveryRuleHasMaturityMapping(t *testing.T) {
 	spec, err := assessment.LoadSpecFromScenario(scenarioDir)
 	if err != nil {
 		t.Fatalf("load maturity spec: %v", err)
 	}
-	for _, s := range questions {
-		mapping, ok := spec.Findings[s.id]
+	for _, s := range catalog.Questions() {
+		mapping, ok := spec.Findings[s.ID]
 		if !ok {
-			t.Fatalf("rule %q has no entry in .vrooli/test-genie.json findings", s.id)
+			t.Fatalf("rule %q has no entry in .vrooli/test-genie.json findings", s.ID)
 		}
-		if mapping.CapabilityID == "" {
-			t.Fatalf("rule %q has no capability_id in .vrooli/test-genie.json findings", s.id)
+		if mapping.CapabilityID != s.ID || mapping.LocalLevelImpact != "L2" {
+			t.Fatalf("rule %q should block its own checked level, got %+v", s.ID, mapping)
 		}
 	}
 	if len(spec.Capabilities) != 5 {
@@ -47,7 +48,7 @@ func TestMaturityAssessmentBuildsForBrandManager(t *testing.T) {
 		{RuleID: "link", Severity: SeverityWarning, Title: "og", AutofixAvailable: true},
 		{RuleID: "name", Severity: SeverityError, Title: "name"},
 	}
-	got, err := BuildMaturityAssessment("brand-manager", findings, *spec)
+	got, err := BuildMaturityAssessment(&ScanResult{Scenario: "brand-manager", Findings: findings}, *spec)
 	if err != nil {
 		t.Fatalf("BuildMaturityAssessment: %v", err)
 	}
@@ -65,5 +66,28 @@ func TestMaturityAssessmentBuildsForBrandManager(t *testing.T) {
 	}
 	if got.GetHighestPriorityCapability().GetCapabilityId() == "" {
 		t.Fatalf("highest priority must identify a capability: %#v", got.GetHighestPriorityCapability())
+	}
+}
+
+func TestSkippedChecksExplainBothTheReasonAndTheNextAction(t *testing.T) {
+	spec, err := assessment.LoadSpecFromScenario(scenarioDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan := &ScanResult{Scenario: "books", Skipped: map[string]string{}}
+	for _, q := range catalog.Questions() {
+		scan.Skipped[q.ID] = "Input unavailable"
+	}
+	got, err := BuildMaturityAssessment(scan, *spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range got.Capabilities {
+		if c.CurrentLevel != "L0" || c.CurrentSummary != "Input unavailable" || c.NextUnlock == "" || c.NextUnlock == c.CurrentSummary || c.Clean {
+			t.Errorf("missing skip reason or recovery for %s: %+v", c.Id, c)
+		}
+	}
+	if len(got.Findings) != 0 {
+		t.Fatal("a skipped check created a repair task")
 	}
 }

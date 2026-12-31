@@ -79,6 +79,12 @@ func TestStart_WorkingTreeShipsTreeAndRecordsDirtyProvenance(t *testing.T) {
 	require.Equal(t, 1, driver.DetectPlatformCalls)
 	require.Equal(t, 1, driver.PushArtifactsCalls)
 
+	// The staged program is asked about exactly the files that arrived, so work
+	// the node already held of its own cannot make a faithful delivery look
+	// wrong (2026-12-31: 18 stale generated protos on a node did).
+	require.Equal(t, 1, driver.BuiltFromCalls)
+	require.Equal(t, src.Snapshot_.Files, driver.BuiltFromFiles)
+
 	// Dirty provenance is persisted on the op: source mode, base, digest, and a
 	// TargetRevision that renders "<base>+dirty".
 	require.Equal(t, onboard.SourceModeWorkingTree, op.SourceMode)

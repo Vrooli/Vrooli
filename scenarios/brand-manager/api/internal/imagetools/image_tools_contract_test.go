@@ -5,6 +5,8 @@
 package imagetools
 
 import (
+	"brand-manager/internal/candidates"
+
 	"bytes"
 	"context"
 	"net/http"
@@ -23,7 +25,7 @@ func TestImageToolsContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svg, err := c.Vectorize(t.Context(), data, VectorizeOptions{Colors: 2})
+	svg, err := c.Vectorize(t.Context(), data, candidates.VectorizeOptions{Colors: 2})
 	if err != nil || !bytes.Contains(svg, []byte("<svg")) {
 		t.Fatalf("vectorize: %v", err)
 	}

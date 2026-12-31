@@ -23,7 +23,7 @@ type Service interface {
 	Preview(ctx context.Context, in Request) (Result, error)
 
 	// Apply writes the requested brand elements into the scenario's source tree
-	// and, when anything was written, records the brand↔scenario assignment. The
+	// and records the assignment when any elements have been applied. The
 	// returned Result has DryRun=false.
 	Apply(ctx context.Context, in Request) (Result, error)
 }
@@ -85,6 +85,11 @@ func (s *service) run(ctx context.Context, in Request, write bool) (Result, erro
 		return Result{}, ErrScenarioNotFound{Scenario: scenario}
 	}
 
+	p := &plan{service: s, scenario: scenario, inputs: map[string][]byte{}, files: map[string][]byte{}}
+	pin, err := p.releasePin(ctx, brand)
+	if err != nil {
+		return Result{}, err
+	}
 	elements := normalizeElements(in.Elements)
 
 	result := Result{
@@ -96,7 +101,15 @@ func (s *service) run(ctx context.Context, in Request, write bool) (Result, erro
 	var appliedElements []string
 
 	for _, elem := range elements {
-		actions, skip, err := s.applyElement(ctx, brand, scenario, elem, write)
+		if pin == conflictingPin {
+			result.Skipped = append(result.Skipped, Skip{Element: elem, Reason: "The release receipt does not match this brand and version. Check the delivery in Brand Manager."})
+			continue
+		}
+		if pin == matchingPin && elem == ElementIcons {
+			result.Skipped = append(result.Skipped, Skip{Element: elem, Reason: "This app has a versioned release. Use Brand Manager delivery to update its icons."})
+			continue
+		}
+		actions, skip, err := p.applyElement(ctx, brand, elem)
 		if err != nil {
 			return Result{}, err
 		}
@@ -109,29 +122,31 @@ func (s *service) run(ctx context.Context, in Request, write bool) (Result, erro
 		}
 	}
 
-	if write && len(appliedElements) > 0 {
-		if err := s.assignments.Record(ctx, brand.ID, scenario, appliedElements); err != nil {
-			return Result{}, err
-		}
+	if !write || len(appliedElements) == 0 {
+		return result, nil
 	}
-
+	// The assignment index holds a single row per app. Keep the existing
+	// delivered icons when adding CSS or identity from the same version.
+	if pin == matchingPin {
+		appliedElements = append(appliedElements, ElementIcons)
+	}
+	record := func() error { return s.assignments.Record(ctx, brand.ID, brand.Version, scenario, appliedElements) }
+	if err := s.workspace.Publish(scenario, p.files, func() error { return p.validate(ctx) }, record); err != nil {
+		return Result{}, err
+	}
 	return result, nil
 }
 
-// applyElement plans (and, when write, performs) a single element's writes.
-// Returns either a non-empty action list, a non-nil skip, or an error for a
-// genuine filesystem/IO failure (a missing facet/asset is a skip, not an error).
-// Most elements produce exactly one action; ElementIcons can produce several.
-func (s *service) applyElement(ctx context.Context, brand BrandView, scenario, element string, write bool) ([]Action, *Skip, error) {
+func (s *plan) applyElement(ctx context.Context, brand BrandView, element string) ([]Action, *Skip, error) {
 	switch element {
 	case ElementColors:
-		return one(s.applyColors(ctx, brand, scenario, write))
+		return one(s.applyColors(ctx, brand))
 	case ElementTypography:
-		return one(s.applyTypography(ctx, brand, scenario, write))
+		return one(s.applyTypography(ctx, brand))
 	case ElementIdentity:
-		return one(s.applyIdentity(ctx, brand, scenario, write))
+		return one(s.applyIdentity(ctx, brand))
 	case ElementIcons:
-		return s.applyIcons(ctx, brand, scenario, write)
+		return s.applyIcons(ctx, brand)
 	default:
 		return nil, &Skip{Element: element, Reason: "unknown element"}, nil
 	}
@@ -145,58 +160,43 @@ func one(action *Action, skip *Skip, err error) ([]Action, *Skip, error) {
 	return []Action{*action}, nil, nil
 }
 
-func (s *service) applyColors(ctx context.Context, brand BrandView, scenario string, write bool) (*Action, *Skip, error) {
+func (s *plan) applyColors(ctx context.Context, brand BrandView) (*Action, *Skip, error) {
 	if !brand.Colors.HasAny() {
 		return nil, &Skip{Element: ElementColors, Reason: "no colors defined"}, nil
 	}
-	if write {
-		if err := s.workspace.WriteFile(ctx, scenario, brandCSSPath, []byte(generateColorCSS(brand.Colors))); err != nil {
-			return nil, nil, err
-		}
+	existing, err := s.read(ctx, brandCSSPath)
+	if err != nil {
+		return nil, nil, err
 	}
+	s.files[brandCSSPath] = updateCSS(existing, "colors", generateColorCSS(brand.Colors))
 	return &Action{Type: ActionCSS, File: brandCSSPath, Element: ElementColors}, nil, nil
 }
 
-func (s *service) applyTypography(ctx context.Context, brand BrandView, scenario string, write bool) (*Action, *Skip, error) {
+func (s *plan) applyTypography(ctx context.Context, brand BrandView) (*Action, *Skip, error) {
 	if !brand.Typography.HasAny() {
 		return nil, &Skip{Element: ElementTypography, Reason: "no typography defined"}, nil
 	}
-	if write {
-		// Append to the managed CSS file so colors (written first in AllElements
-		// order) and typography share one :root stylesheet.
-		existing, err := s.workspace.ReadFile(ctx, scenario, brandCSSPath)
-		if err != nil {
-			return nil, nil, err
-		}
-		combined := string(existing)
-		if combined != "" && !strings.HasSuffix(combined, "\n") {
-			combined += "\n"
-		}
-		combined += generateTypographyCSS(brand.Typography)
-		if err := s.workspace.WriteFile(ctx, scenario, brandCSSPath, []byte(combined)); err != nil {
-			return nil, nil, err
-		}
+	existing, err := s.read(ctx, brandCSSPath)
+	if err != nil {
+		return nil, nil, err
 	}
+	s.files[brandCSSPath] = updateCSS(existing, "typography", generateTypographyCSS(brand.Typography))
 	return &Action{Type: ActionCSS, File: brandCSSPath, Element: ElementTypography}, nil, nil
 }
 
-func (s *service) applyIdentity(ctx context.Context, brand BrandView, scenario string, write bool) (*Action, *Skip, error) {
+func (s *plan) applyIdentity(ctx context.Context, brand BrandView) (*Action, *Skip, error) {
 	if brand.DisplayName == "" && brand.Tagline == "" {
 		return nil, &Skip{Element: ElementIdentity, Reason: "no identity defined"}, nil
 	}
-	if write {
-		existing, err := s.workspace.ReadFile(ctx, scenario, manifestPath)
-		if err != nil {
-			return nil, nil, err
-		}
-		merged, err := mergeManifest(existing, brand)
-		if err != nil {
-			return nil, nil, err
-		}
-		if err := s.workspace.WriteFile(ctx, scenario, manifestPath, merged); err != nil {
-			return nil, nil, err
-		}
+	existing, err := s.read(ctx, manifestPath)
+	if err != nil {
+		return nil, nil, err
 	}
+	merged, err := mergeManifest(existing, brand)
+	if err != nil {
+		return nil, nil, err
+	}
+	s.files[manifestPath] = merged
 	return &Action{Type: ActionJSON, File: manifestPath, Element: ElementIdentity}, nil, nil
 }
 

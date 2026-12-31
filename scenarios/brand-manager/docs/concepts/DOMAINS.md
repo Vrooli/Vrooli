@@ -13,7 +13,9 @@ Find the owner of a behavior before changing the UI, wire contract or persisted 
 | Validation | Translate catalog answers into Test Genie findings and fixes | No | validation | api/internal/validation, api/handlers/validation |
 | Identities | Serve typed brand lookups, styles, palettes and assignments | Yes | service | api/internal/brands, api/internal/styles, api/internal/assignments |
 | Artwork | Keep source assets and direct generation, refinement and vector preparation | Yes | orchestration | api/internal/assets, api/internal/candidates, api/internal/generation, api/internal/render |
-| Authoring | Edit layered artwork, present it in context and export files | No | service | ui/public/manual, ui/src/main.ts |
+| Guide sharing | Save, validate and expire read-only guide snapshots | Yes | service | api/internal/guides, api/handlers/guides |
+| Agent access | Govern delegated actions and time-limited decisions | Yes | service | api/internal/agentpolicy |
+| Authoring | Edit layered artwork, present it in context and export files | No | service | ui/src/features, ui/src/main.ts |
 
 ## Domain Details
 

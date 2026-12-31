@@ -25,7 +25,7 @@ Choose **New brand**, start from an idea, enter a name and choose a house mark. 
 Run `make test` for the scenario suite. To exercise delivery independently, build with `pnpm --dir ui build`, then run the following from `api` with Python Playwright and Chromium installed. Set `CHROMIUM_PATH` to use an existing compatible binary.
 
 ```sh
-go test -tags=e2e -run 'TestManualBrowser|TestWorkspaceCLI' -count=1 .
+go test -tags=e2e -run 'TestManualBrowser|TestLibraryBrowser|TestEditorRecoveryBrowser|TestChecksBrowser|TestWorkspaceRecoveryBrowser|TestReleaseRecoveryBrowser|TestWorkspaceCLI' -count=1 .
 ```
 
-Both tests create temporary scenario trees. Set `BRAND_VIDEO_DIR` to an absolute output directory to record the browser workflow.
+These tests create temporary scenario trees. Set `BRAND_VIDEO_DIR` to an absolute output directory to record the browser workflow.

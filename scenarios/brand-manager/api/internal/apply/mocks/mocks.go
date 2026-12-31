@@ -102,6 +102,7 @@ var _ apply.AssetStore = (*FakeAssetStore)(nil)
 
 // RecordedAssignment captures a single AssignmentRecorder.Record call.
 type RecordedAssignment struct {
+	Version  int
 	BrandID  string
 	Scenario string
 	Elements []string
@@ -114,13 +115,14 @@ type FakeAssignmentRecorder struct {
 	RecordErr error
 }
 
-func (f *FakeAssignmentRecorder) Record(_ context.Context, brandID, scenario string, elements []string) error {
+func (f *FakeAssignmentRecorder) Record(_ context.Context, brandID string, version int, scenario string, elements []string) error {
 	if f.RecordErr != nil {
 		return f.RecordErr
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Records = append(f.Records, RecordedAssignment{
+		Version:  version,
 		BrandID:  brandID,
 		Scenario: scenario,
 		Elements: append([]string(nil), elements...),
@@ -163,16 +165,21 @@ func (f *FakeWorkspace) ReadFile(_ context.Context, scenario, rel string) ([]byt
 	return f.Files[scenario+"/"+rel], nil
 }
 
-func (f *FakeWorkspace) WriteFile(_ context.Context, scenario, rel string, data []byte) error {
+func (f *FakeWorkspace) Publish(scenario string, files map[string][]byte, validate, record func() error) error {
 	if f.WriteErr != nil {
 		return f.WriteErr
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.Files == nil {
-		f.Files = map[string][]byte{}
+	if err := validate(); err != nil {
+		return err
 	}
-	f.Files[scenario+"/"+rel] = append([]byte(nil), data...)
+	if record != nil {
+		if err := record(); err != nil {
+			return err
+		}
+	}
+	for name, data := range files {
+		f.SeedFile(scenario, name, data)
+	}
 	return nil
 }
 

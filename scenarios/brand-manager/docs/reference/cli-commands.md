@@ -49,7 +49,9 @@ brand-manager provider validate "$scenario" --json
 
 Review the preview before applying. The [delivery contract](../concepts/BRAND-ASSET-PIPELINE.md) lists the app files and rollback behavior. The CLI records the assignment after the app write succeeds. If that second step fails, inspect the catalog and repeat the same approved delivery once the workspace is writable. `delivery detach "$brand" --scenario "$scenario"` removes the link and lock while keeping the finished app files.
 
-Read `native_detail.findings` in the validation response. A passed internal phase can still have warnings. Preview deterministic fixes with `provider fix "$scenario"`, optionally limited by `--rule`. Use `provider fix-apply` with the same arguments to apply reviewed repairs.
+`provider validate` prints its report before exiting. A blocking finding or failed inspection exits nonzero in both text and JSON modes. A warning or skipped check leaves the command successful. In JSON, `status` gives the release decision. Check `native_detail.status` for `passed`, `partial`, `issues_found` or `skipped`. The native summary counts checked and skipped questions separately. A checked question may have a finding. Each skipped question carries a reason in `assessment.capabilities`.
+
+Preview metadata repairs with `provider fix "$scenario"`, optionally limited by `--rule`. Use the suggested `provider fix-apply` command to keep the selected rules, path and preview revision. If the plan changes, preview again. Omitting `--revision` applies the latest plan.
 
 ## Intake, preferences and backup
 

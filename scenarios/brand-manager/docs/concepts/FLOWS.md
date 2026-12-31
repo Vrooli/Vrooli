@@ -19,7 +19,7 @@ The UI serializes saves and tracks the last saved copy of each document. Changes
 
 Approval increments the version by one. The API records a pending operation, creates the snapshot exclusively, publishes the working document, updates the Connect index and clears the pending record. A restart can finish the same operation. A conflicting snapshot stops recovery.
 
-Preview delivery before applying it. Compare the files in the receipt with the selected target. Delivery and workspace linkage use separate calls. If a connection drops, read the app manifest and lock and refresh the workspace before replaying a write.
+Preview delivery before applying it. Compare the files in the receipt with the selected target. Delivery and workspace linkage use separate calls. If a connection drops, preserve unsaved drafts. Use [Review link in Places](BRAND-ASSET-PIPELINE.md#recovering-an-interrupted-assignment) to reconcile a verified release without repeating the installation.
 
 ## State Machines
 

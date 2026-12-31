@@ -173,3 +173,18 @@ func (s *listFilterSpy) List(ctx context.Context, filter brands.ListFilter) ([]b
 	s.got = filter
 	return nil, nil
 }
+
+func TestUpdateKeepsCommittedEditWhenHistoryWriteFails(t *testing.T) {
+	repo := &mocks.FakeRepository{}
+	repo.Seed(brands.Brand{ID: "river", Name: "River", Version: 2})
+	history := &mocks.FakeVersionRepository{CreateErr: errors.New("history unavailable")}
+	svc := newService(repo, history)
+	got, err := svc.Update(t.Context(), brands.UpdateInput{ID: "river", Name: "River Studio", ExpectedVersion: 2})
+	require.NoError(t, err)
+	require.Equal(t, 3, got.Version)
+	require.Equal(t, int64(1), history.CreateCalls.Load())
+	saved, err := svc.Get(t.Context(), "river")
+	require.NoError(t, err)
+	require.Equal(t, "River Studio", saved.Name)
+	require.Equal(t, got.Version, saved.Version)
+}

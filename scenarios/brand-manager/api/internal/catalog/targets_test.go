@@ -21,7 +21,7 @@ func writePNG(t *testing.T, path string, w, h int) {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
-			img.Set(x, y, color.NRGBA{10, 20, 30, 255})
+			img.Set(x, y, color.NRGBA{65, 135, 140, 255})
 		}
 	}
 	var buf bytes.Buffer
@@ -52,10 +52,7 @@ func seedCompliantWebPublic(t *testing.T, root string) {
 		case "png":
 			writePNG(t, rel, target.Width, target.Height)
 		case "svg":
-			if err := os.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			_ = os.WriteFile(rel, []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>`), 0o644)
+			write(t, base, target.Path, []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#364d81"/></svg>`))
 		}
 	}
 	if err := os.WriteFile(filepath.Join(root, "ui/index.html"), []byte(`<html><head><!-- brand-manager:icons:start --><!-- brand-manager:icons:end --></head></html>`), 0o644); err != nil {
@@ -74,7 +71,8 @@ func targetProblems(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	return strings.Join(targetIssues(root), " ")
+	issues, _ := targetIssues(root, read(root, ".vrooli/service.json"))
+	return strings.Join(issues, " ")
 }
 
 // writeOpaqueMaskableViolation writes a 512x512 opaque PNG with a distinct

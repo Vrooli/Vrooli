@@ -723,10 +723,17 @@ func remoteArtifactPath(dir, base, targetOS string) string {
 // otherSourceExitCode is the "no" of vrooli version --check-source.
 const otherSourceExitCode = 3
 
-func (d *sshDriver) BuiltFrom(ctx context.Context, conn Conn, target NodePlatform, vrooli, treeDir string) (bool, error) {
+// sourceFilesFlag is how the staged vrooli is told which files arrived, so it
+// judges the program against those alone. A computer that was given a source
+// tree holds generated and local work of its own beside it, and the program was
+// not built from that. The list rides stdin, NUL-separated, as the file check
+// already does. cmd/vrooli/version.go owns the flag's meaning.
+const sourceFilesFlag = "--source-files-stdin"
+
+func (d *sshDriver) BuiltFrom(ctx context.Context, conn Conn, target NodePlatform, vrooli, treeDir string, files []string) (bool, error) {
 	opts := shortRunOptions()
 	opts.CommandTimeout = 3 * time.Minute
-	res, err := d.runStreaming(ctx, d.config(conn), builtFromCommand(target.OS, vrooli, treeDir), ssh.StreamOptions{Run: opts})
+	res, err := d.runStreaming(ctx, d.config(conn), builtFromCommand(target.OS, vrooli, treeDir), ssh.StreamOptions{Run: opts, Stdin: nulList(files)})
 	switch {
 	case err != nil:
 		return false, err
@@ -740,9 +747,9 @@ func (d *sshDriver) BuiltFrom(ctx context.Context, conn Conn, target NodePlatfor
 
 func builtFromCommand(targetOS, vrooli, treeDir string) string {
 	if targetOS == "windows" {
-		return `powershell.exe -NoProfile -NonInteractive -Command "$env:VROOLI_ROOT='` + windowsPowerShellLiteral(treeDir) + `'; & '` + windowsPowerShellLiteral(vrooli) + `' version --check-source; exit $LASTEXITCODE"`
+		return `powershell.exe -NoProfile -NonInteractive -Command "$env:VROOLI_ROOT='` + windowsPowerShellLiteral(treeDir) + `'; & '` + windowsPowerShellLiteral(vrooli) + `' version --check-source ` + sourceFilesFlag + `; exit $LASTEXITCODE"`
 	}
-	return "VROOLI_ROOT=" + shellQuote(treeDir) + " " + shellQuote(vrooli) + " version --check-source"
+	return "VROOLI_ROOT=" + shellQuote(treeDir) + " " + shellQuote(vrooli) + " version --check-source " + sourceFilesFlag
 }
 
 func (d *sshDriver) DiscardArtifacts(ctx context.Context, conn Conn, target NodePlatform, staged RemoteArtifacts) error {

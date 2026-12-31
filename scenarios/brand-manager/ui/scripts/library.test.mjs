@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { featureSource } from "./editor-module.mjs";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 import { expect, it } from "vitest";
@@ -6,11 +6,6 @@ import { expect, it } from "vitest";
 // Run the browser scripts together so these tests exercise the actual action
 // handlers. Provide the editor's dependencies without starting a scenario.
 function library() {
-  const f = (name) =>
-    readFileSync(
-      new URL("../public/manual/" + name + ".js", import.meta.url),
-      "utf8",
-    );
   const app = {
     B: [],
     A: {},
@@ -42,9 +37,13 @@ function library() {
     api: async () => [],
   };
   return runInNewContext(
-    f("lib") + f("creation") + f("activity") +
-      "\n" +
-      f("settings") + f("preferences") +
+    featureSource([
+      "library/library",
+      "library/creation",
+      "library/activity",
+      "settings/settings",
+      "settings/preferences",
+    ]) +
       "\n({A,B,S,FAM,APP,ACT,SV,nameHits,vis,newBrand,joinFamily,pendingActivity, start(name){NW.name=name;A.mkBlank()}})",
     app,
   );

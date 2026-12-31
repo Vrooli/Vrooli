@@ -1,9 +1,12 @@
 package generation
 
 import (
+	"brand-manager/handlers/internal/rpcerr"
 	"context"
+	"errors"
 	"log"
 
+	"brand-manager/internal/brands"
 	"brand-manager/internal/generation"
 
 	"connectrpc.com/connect"
@@ -106,9 +109,20 @@ func (h *connectHandler) RemoveBrandImageBackground(ctx context.Context, req *co
 // translate maps a domain error to a Connect error, logging only genuine
 // internal failures (never the client-fault codes).
 func (h *connectHandler) translate(op string, err error) error {
-	connectErr := generation.ToConnectError(err)
-	if connect.CodeOf(connectErr) == connect.CodeInternal {
-		h.deps.Logger.Printf("%s: %v", op, err)
+	if invalid, ok := errors.AsType[generation.ErrInvalidGeneration](err); ok {
+		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	}
-	return connectErr
+	if notFound, ok := errors.AsType[generation.ErrBrandNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, notFound)
+	}
+	if srcNotFound, ok := errors.AsType[generation.ErrSourceAssetNotFound](err); ok {
+		return connect.NewError(connect.CodeNotFound, srcNotFound)
+	}
+	if unavailable, ok := errors.AsType[generation.ErrProvidersUnavailable](err); ok {
+		return connect.NewError(connect.CodeUnavailable, unavailable)
+	}
+	if e, ok := errors.AsType[brands.ErrVersionConflict](err); ok {
+		return connect.NewError(connect.CodeFailedPrecondition, e)
+	}
+	return rpcerr.Image(h.deps.Logger, op, err)
 }

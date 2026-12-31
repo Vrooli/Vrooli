@@ -8,14 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 
+	"brand-manager/handlers/alerts"
+	"brand-manager/handlers/guides"
 	"brand-manager/internal/agentpolicy"
 	"brand-manager/internal/catalog"
 	"brand-manager/internal/delivery"
-	"brand-manager/internal/ideas"
+	"brand-manager/internal/generation"
+	guideStore "brand-manager/internal/guides"
 	"brand-manager/internal/intake"
 	"brand-manager/internal/modules"
 	"brand-manager/internal/server"
 	"brand-manager/internal/workspace"
+	"time"
 
 	"github.com/vrooli/api-core/schedule"
 
@@ -160,7 +164,9 @@ func main() {
 	delivery.Register(rootMux)
 	intake.Register(rootMux)
 	stopBackups := intake.StartBackups()
-	ideas.Register(rootMux)
+	guides.Register(rootMux, guideStore.Shares{Root: workspace.Root, Now: time.Now})
+	alerts.Register(rootMux, workspace.Settings)
+	generationH.RegisterVoice(rootMux, generation.NewOllamaProvider(""))
 
 	// Logo page binary endpoints (candidate thumbnails, the brand mark). Exact
 	// paths so the Connect catch-all below still owns every RPC.

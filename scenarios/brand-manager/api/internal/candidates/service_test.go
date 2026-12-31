@@ -9,11 +9,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"brand-manager/internal/assets"
 	"brand-manager/internal/generation"
-	"brand-manager/internal/imagetools"
+
 	"brand-manager/internal/render"
 )
 
@@ -180,8 +181,8 @@ type fakeBackend struct {
 	generates   []generation.ImageGenerateRequest
 	edits       []generation.ImageEditRequest
 	rasterized  [][]byte
-	vectorized  []imagetools.VectorizeOptions
-	failRoles   map[string]bool
+	vectorized  []VectorizeOptions
+	failure     error
 	tier        string
 	delay       time.Duration
 	inflight    int32
@@ -203,8 +204,8 @@ func (f *fakeBackend) track() func() {
 }
 
 func (f *fakeBackend) output(role string) (generation.ImageOutput, error) {
-	if f.failRoles[role] {
-		return generation.ImageOutput{}, errors.New("role unavailable: " + role)
+	if f.failure != nil {
+		return generation.ImageOutput{}, f.failure
 	}
 	tier := f.tier
 	if tier == "" {
@@ -233,7 +234,7 @@ func (f *fakeBackend) RemoveBackground(context.Context, generation.ImageRemoveBa
 	return generation.ImageOutput{Data: pngBytes, MimeType: "image/png"}, nil
 }
 
-func (f *fakeBackend) Vectorize(_ context.Context, _ []byte, opts imagetools.VectorizeOptions) ([]byte, error) {
+func (f *fakeBackend) Vectorize(_ context.Context, _ []byte, opts VectorizeOptions) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.vectorized = append(f.vectorized, opts)
@@ -263,16 +264,12 @@ func (b fakeBrands) Resolve(_ context.Context, ref string) (BrandInfo, error) {
 	return BrandInfo{}, errors.New("brand not found")
 }
 
-type noopMarks struct{}
-
-func (noopMarks) SetMarkAsset(context.Context, string, string) error { return nil }
-
 var midnight = render.Style{BackgroundTop: "#15243c", BackgroundBottom: "#0b1728", AccentColor: "#22d3ee", CornerRatio: 0.21875, MarkScale: 0.86}
 
 func newTestService(backend *fakeBackend, brands fakeBrands) (*Service, *memStore, *memAssets) {
 	store := &memStore{}
 	store2 := newMemAssets()
-	return NewService(store, store2, backend, noopMarks{}, brands), store, store2
+	return NewService(store, store2, backend, brands), store, store2
 }
 
 func testBrands() fakeBrands {
@@ -314,54 +311,86 @@ func TestExploreRendersConceptsWithTheIllustrationRoleAndBrandPolicy(t *testing.
 	}
 }
 
-func TestExploreFallsBackToTheQualityRole(t *testing.T) {
-	backend := &fakeBackend{failRoles: map[string]bool{roleConcept: true}}
-	svc, _, _ := newTestService(backend, testBrands())
-
-	got, _, err := svc.Explore(context.Background(), ExploreInput{BrandID: "b-vega", Concepts: []string{"lyre"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Role != roleConceptQuality {
-		t.Fatalf("candidates = %+v, want one rendered with %q", got, roleConceptQuality)
+func TestExploreDoesNotResubmitAnUnconfirmedDrawing(t *testing.T) {
+	for _, paid := range []bool{false, true} {
+		backend := &fakeBackend{failure: generation.ErrImageJobFailed{Detail: "private upstream response"}}
+		svc, _, _ := newTestService(backend, testBrands())
+		got, warnings, err := svc.Explore(t.Context(), ExploreInput{BrandID: "b-vega", Concepts: []string{"lyre"}, AllowBYOK: paid})
+		if err != nil || len(got) != 0 || len(backend.generates) != 1 || len(warnings) != 1 || !strings.Contains(warnings[0], "Check the job") || strings.Contains(warnings[0], "private") {
+			t.Fatalf("paid=%t submissions=%d candidates=%v warnings=%q err=%v", paid, len(backend.generates), got, warnings, err)
+		}
 	}
 }
 
 func TestExploreRendersInParallelWithinTheBound(t *testing.T) {
-	backend := &fakeBackend{delay: 40 * time.Millisecond}
-	svc, _, _ := newTestService(backend, testBrands())
+	synctest.Test(t, func(t *testing.T) {
+		backend := &fakeBackend{delay: 40 * time.Millisecond}
+		svc, _, _ := newTestService(backend, testBrands())
 
-	start := time.Now()
-	got, _, err := svc.Explore(context.Background(), ExploreInput{BrandID: "b-vega", Concepts: []string{"a", "b", "c", "d"}, Variations: 2})
-	if err != nil {
-		t.Fatal(err)
+		start := time.Now()
+		got, _, err := svc.Explore(context.Background(), ExploreInput{BrandID: "b-vega", Concepts: []string{"a", "b", "c", "d"}, Variations: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 8 {
+			t.Fatalf("candidates = %d, want 8", len(got))
+		}
+		peak := atomic.LoadInt32(&backend.maxInflight)
+		if peak < 2 || peak > exploreConcurrency {
+			t.Fatalf("peak concurrency = %d, want between 2 and %d", peak, exploreConcurrency)
+		}
+		if elapsed := time.Since(start); elapsed > 8*backend.delay {
+			t.Fatalf("explore took %s, no faster than serial", elapsed)
+		}
+	})
+}
+
+func TestExploreRequiresALiveRequestAndKnownTargetBeforeGeneration(t *testing.T) {
+	backend := &fakeBackend{}
+	svc, store, _ := newTestService(backend, testBrands())
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, _, err := svc.Explore(ctx, ExploreInput{BrandID: "b-vega"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled request: %v", err)
 	}
-	if len(got) != 8 {
-		t.Fatalf("candidates = %d, want 8", len(got))
+	if _, _, err := svc.Explore(t.Context(), ExploreInput{BrandID: "unknown", AllowBYOK: true}); err == nil {
+		t.Fatal("accepted an unknown brand")
 	}
-	peak := atomic.LoadInt32(&backend.maxInflight)
-	if peak < 2 || peak > exploreConcurrency {
-		t.Fatalf("peak concurrency = %d, want between 2 and %d", peak, exploreConcurrency)
+	if len(backend.generates)+len(backend.edits) != 0 || store.count() != 0 {
+		t.Fatal("started work before validating the request")
 	}
-	if elapsed := time.Since(start); elapsed > 8*backend.delay {
-		t.Fatalf("explore took %s, no faster than serial", elapsed)
+	got, _, err := svc.Explore(t.Context(), ExploreInput{BrandID: " Vega "})
+	if err != nil || len(got) != 1 || got[0].BrandID != "b-vega" {
+		t.Fatalf("alias assigned to wrong brand: %+v, %v", got, err)
 	}
 }
 
 func TestExploreKeepsEveryResultWhenTheCallerGoesAway(t *testing.T) {
-	backend := &fakeBackend{delay: 10 * time.Millisecond}
-	svc, store, _ := newTestService(backend, testBrands())
-
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // the client disconnected before any generation finished
-
-	got, _, err := svc.Explore(ctx, ExploreInput{BrandID: "b-vega", Concepts: []string{"a", "b"}, Variations: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 4 || store.count() != 4 {
-		t.Fatalf("returned=%d stored=%d, want every generation stored", len(got), store.count())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		backend := &fakeBackend{delay: 10 * time.Millisecond}
+		svc, store, _ := newTestService(backend, testBrands())
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var got []Candidate
+		var err error
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			got, _, err = svc.Explore(ctx, ExploreInput{BrandID: "b-vega", Concepts: []string{"a", "b"}, Variations: 2})
+		}()
+		synctest.Wait()
+		if atomic.LoadInt32(&backend.inflight) == 0 {
+			t.Fatal("expected generation in progress")
+		}
+		cancel()
+		<-done
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 4 || store.count() != 4 {
+			t.Fatalf("returned=%d stored=%d, want every generation stored", len(got), store.count())
+		}
+	})
 }
 
 func TestExploreMatchesTheRasterAncestorOfAReferenceBrandsPickedMark(t *testing.T) {

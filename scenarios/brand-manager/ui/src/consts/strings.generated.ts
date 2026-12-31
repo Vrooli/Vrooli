@@ -17,6 +17,7 @@ export const strings = {
     loading: "app.loading",
     error: "app.error",
     retry: "app.retry",
+    slow: "app.slow",
   },
 } as const;
 

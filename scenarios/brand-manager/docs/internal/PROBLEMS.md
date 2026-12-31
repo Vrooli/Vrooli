@@ -14,10 +14,6 @@ Use a dated heading followed by the observed symptom, source evidence, available
 
 ## Entries
 
-### 2026-12-31 — Concurrent draft replacement resolved
-
-Approval numbers alone could not distinguish two drafts. Conditional saves now compare the document revision under the write lock. The two-client test in `api/internal/workspace/revisions_test.go` confirms that one simultaneous save succeeds and the stale writer receives HTTP 412. The CLI workflow also replays a stale file. Clients without precondition headers retain unconditional write behavior for compatibility.
-
 ### 2026-12-31 — Artwork separation needs visual review
 
 Touching regions with the same color can form one layer. Inspect the extracted symbol against both light and dark backgrounds. Use the original whole icon or manually separate and adjust the affected regions. Image Tools owns the extraction logic. Preserve comparison fixtures when improving it.

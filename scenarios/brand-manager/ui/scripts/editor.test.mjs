@@ -1,22 +1,20 @@
-import { readFileSync } from "node:fs";
+import { editorSource } from "./editor-module.mjs";
 import { Linter } from "eslint";
 import globals from "globals";
 import { it, expect } from "vitest";
-import scripts from "../src/manual.json";
 
 it("resolves every editor action dependency in the shipped script set", () => {
-  const source = scripts
-    .map((file) =>
-      readFileSync(
-        new URL("../public/manual/" + file + ".js", import.meta.url),
-        "utf8",
-      ),
-    )
-    .join("\n;\n");
+  const source = editorSource();
   const issues = new Linter().verify(source, {
-    languageOptions: { sourceType: "script", globals: globals.browser },
+    languageOptions: { sourceType: "module", globals: globals.browser },
     rules: {
       "no-undef": "error",
+      "no-unused-vars": ["error", { args: "none", caughtErrors: "none" }],
+      "no-dupe-else-if": "error",
+      "no-unreachable-loop": "error",
+      "no-async-promise-executor": "error",
+      "no-promise-executor-return": "error",
+      "no-fallthrough": "error",
       "no-redeclare": "error",
       "no-dupe-keys": "error",
       "no-unreachable": "error",
@@ -28,4 +26,13 @@ it("resolves every editor action dependency in the shipped script set", () => {
       ({ message, line }) => message + " at " + source.split("\n")[line - 1],
     ),
   ).toEqual([]);
+});
+
+it("ships each JavaScript feature exactly once", async () => {
+  const { readdirSync } = await import("node:fs");
+  const { default: manifest } = await import("../src/manual.json");
+  const files = readdirSync("src/features", { recursive: true })
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => file.replaceAll("\\", "/").slice(0, -3));
+  expect([...manifest].sort()).toEqual(files.sort());
 });

@@ -150,6 +150,7 @@
       "image-tools": {
         "required": false,
         "startup_policy": "try_start",
+        "degraded_behavior": "The library, guides, checks and editing of existing artwork remain available. Drawing, refinement and server rendering report Image Tools as unavailable. Restore Image Tools before requesting new work.",
         "description": "Generation, refine and render for brand imagery: text_to_image/edit_instruct/object_removal, plus the deterministic vectorize, rasterize and icon_container operations used to build the icon set."
       }
     }
