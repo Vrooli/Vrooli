@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ChartNoAxesColumn,
   AlertCircle,
   CheckCircle,
   Circle,
@@ -249,6 +250,18 @@ export function MobileHeader({
                 onOpenReleaseDesk();
               }}
               testId="mobile-menu-release-desk"
+            />
+          )}
+
+          {repoActions?.openStats && (
+            <BottomSheetAction
+              icon={<ChartNoAxesColumn className="h-5 w-5 text-cyan-300" />}
+              label="Repository stats"
+              description="Lines of code, languages and weekly commits"
+              onClick={() => {
+                setMenuOpen(false);
+                repoActions.openStats?.();
+              }}
             />
           )}
 

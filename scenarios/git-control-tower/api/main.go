@@ -43,6 +43,7 @@ type Config struct {
 
 // Server wires the HTTP router and database connection
 type Server struct {
+	stats                  repoStatsCache
 	httpDoer               HTTPDoer
 	Logger                 Logger
 	config                 *Config

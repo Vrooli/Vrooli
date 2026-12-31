@@ -35,6 +35,7 @@ type Server struct {
 	getRepoDiff                   func(context.Context, *repov1.GetRepoDiffRequest) (*repov1.GetRepoDiffResponse, error)
 	getRepoGroups                 func(context.Context, *repov1.GetRepoGroupsRequest) (*repov1.GetRepoGroupsResponse, error)
 	getSyncStatus                 func(context.Context, *repov1.GetSyncStatusRequest) (*repov1.GetSyncStatusResponse, error)
+	getRepoStats                  func(context.Context, *repov1.GetRepoStatsRequest) (*repov1.GetRepoStatsResponse, error)
 	getRepoHistory                func(context.Context, *repov1.GetRepoHistoryRequest) (*repov1.GetRepoHistoryResponse, error)
 	getApprovedChanges            func(context.Context, *repov1.GetApprovedChangesRequest) (*repov1.GetApprovedChangesResponse, error)
 	getProvenance                 func(context.Context, *repov1.GetProvenanceRequest) (*repov1.GetProvenanceResponse, error)
@@ -98,6 +99,7 @@ type Deps struct {
 	GetRepoDiff                   func(context.Context, *repov1.GetRepoDiffRequest) (*repov1.GetRepoDiffResponse, error)
 	GetRepoGroups                 func(context.Context, *repov1.GetRepoGroupsRequest) (*repov1.GetRepoGroupsResponse, error)
 	GetSyncStatus                 func(context.Context, *repov1.GetSyncStatusRequest) (*repov1.GetSyncStatusResponse, error)
+	GetRepoStats                  func(context.Context, *repov1.GetRepoStatsRequest) (*repov1.GetRepoStatsResponse, error)
 	GetRepoHistory                func(context.Context, *repov1.GetRepoHistoryRequest) (*repov1.GetRepoHistoryResponse, error)
 	GetApprovedChanges            func(context.Context, *repov1.GetApprovedChangesRequest) (*repov1.GetApprovedChangesResponse, error)
 	GetProvenance                 func(context.Context, *repov1.GetProvenanceRequest) (*repov1.GetProvenanceResponse, error)
@@ -147,7 +149,7 @@ func NewServer(d Deps) *Server {
 	if d.Logger == nil {
 		d.Logger = quietLogger{}
 	}
-	return &Server{getPushRecovery: d.GetPushRecovery, preparePushRecovery: d.PreparePushRecovery, inspectPushSafety: d.InspectPushSafety, svc: d.Service, logger: d.Logger, listRepositories: d.ListRepositories, getActiveRepository: d.GetActiveRepository, setActiveRepository: d.SetActiveRepository, openRepository: d.OpenRepository, cloneRepository: d.CloneRepository, removeRepository: d.RemoveRepository, getRepoStatus: d.GetRepoStatus, getRepoChangeMetrics: d.GetRepoChangeMetrics, getRepoStatusCacheMetrics: d.GetRepoStatusCacheMetrics, getRepoDiff: d.GetRepoDiff, getRepoGroups: d.GetRepoGroups, getSyncStatus: d.GetSyncStatus, getRepoHistory: d.GetRepoHistory, getApprovedChanges: d.GetApprovedChanges, getProvenance: d.GetProvenance, getBlame: d.GetBlame, searchProvenance: d.SearchProvenance, getFiles: d.GetFiles, getDirectoryContents: d.GetDirectoryContents, getRelatedFiles: d.GetRelatedFiles, searchContent: d.SearchContent, deletePath: d.DeletePath, saveFileContent: d.SaveFileContent, discardFiles: d.DiscardFiles, ignorePath: d.IgnorePath, pushToRemote: d.PushToRemote, pullFromRemote: d.PullFromRemote, runUpstreamAction: d.RunUpstreamAction, getGroupingRules: d.GetGroupingRules, saveGroupingRules: d.SaveGroupingRules, getGitignoreHealth: d.GetGitignoreHealth, moveGitignoreEntry: d.MoveGitignoreEntry, getTrackedBinaries: d.GetTrackedBinaries, untrackBinary: d.UntrackBinary, getPrecommitConfig: d.GetPrecommitConfig, savePrecommitConfig: d.SavePrecommitConfig, runPrecommit: d.RunPrecommit, startPrecommitCandidateCheck: d.StartPrecommitCandidateCheck, getPrecommitCandidateCheck: d.GetPrecommitCandidateCheck, cancelPrecommitCandidateCheck: d.CancelPrecommitCandidateCheck, stageFiles: d.StageFiles, unstageFiles: d.UnstageFiles, createCommit: d.CreateCommit, getCommitAttempt: d.GetCommitAttempt, listCredentials: d.ListCredentials, saveCredential: d.SaveCredential, deleteCredential: d.DeleteCredential, testCredential: d.TestCredential, updateRemoteURL: d.UpdateRemoteURL, listSSHKeys: d.ListSSHKeys, generateSSHKey: d.GenerateSSHKey, getSSHPublicKey: d.GetSSHPublicKey, testSSHConnection: d.TestSSHConnection, deleteSSHKey: d.DeleteSSHKey}
+	return &Server{getPushRecovery: d.GetPushRecovery, preparePushRecovery: d.PreparePushRecovery, inspectPushSafety: d.InspectPushSafety, svc: d.Service, logger: d.Logger, listRepositories: d.ListRepositories, getActiveRepository: d.GetActiveRepository, setActiveRepository: d.SetActiveRepository, openRepository: d.OpenRepository, cloneRepository: d.CloneRepository, removeRepository: d.RemoveRepository, getRepoStatus: d.GetRepoStatus, getRepoChangeMetrics: d.GetRepoChangeMetrics, getRepoStatusCacheMetrics: d.GetRepoStatusCacheMetrics, getRepoDiff: d.GetRepoDiff, getRepoGroups: d.GetRepoGroups, getSyncStatus: d.GetSyncStatus, getRepoStats: d.GetRepoStats, getRepoHistory: d.GetRepoHistory, getApprovedChanges: d.GetApprovedChanges, getProvenance: d.GetProvenance, getBlame: d.GetBlame, searchProvenance: d.SearchProvenance, getFiles: d.GetFiles, getDirectoryContents: d.GetDirectoryContents, getRelatedFiles: d.GetRelatedFiles, searchContent: d.SearchContent, deletePath: d.DeletePath, saveFileContent: d.SaveFileContent, discardFiles: d.DiscardFiles, ignorePath: d.IgnorePath, pushToRemote: d.PushToRemote, pullFromRemote: d.PullFromRemote, runUpstreamAction: d.RunUpstreamAction, getGroupingRules: d.GetGroupingRules, saveGroupingRules: d.SaveGroupingRules, getGitignoreHealth: d.GetGitignoreHealth, moveGitignoreEntry: d.MoveGitignoreEntry, getTrackedBinaries: d.GetTrackedBinaries, untrackBinary: d.UntrackBinary, getPrecommitConfig: d.GetPrecommitConfig, savePrecommitConfig: d.SavePrecommitConfig, runPrecommit: d.RunPrecommit, startPrecommitCandidateCheck: d.StartPrecommitCandidateCheck, getPrecommitCandidateCheck: d.GetPrecommitCandidateCheck, cancelPrecommitCandidateCheck: d.CancelPrecommitCandidateCheck, stageFiles: d.StageFiles, unstageFiles: d.UnstageFiles, createCommit: d.CreateCommit, getCommitAttempt: d.GetCommitAttempt, listCredentials: d.ListCredentials, saveCredential: d.SaveCredential, deleteCredential: d.DeleteCredential, testCredential: d.TestCredential, updateRemoteURL: d.UpdateRemoteURL, listSSHKeys: d.ListSSHKeys, generateSSHKey: d.GenerateSSHKey, getSSHPublicKey: d.GetSSHPublicKey, testSSHConnection: d.TestSSHConnection, deleteSSHKey: d.DeleteSSHKey}
 }
 
 type quietLogger struct{}
@@ -338,6 +340,17 @@ func (s *Server) RunUpstreamAction(ctx context.Context, req *connect.Request[rep
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("repo upstream service is not configured"))
 	}
 	result, err := s.runUpstreamAction(ctx, req.Msg)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(result), nil
+}
+
+func (s *Server) GetRepoStats(ctx context.Context, req *connect.Request[repov1.GetRepoStatsRequest]) (*connect.Response[repov1.GetRepoStatsResponse], error) {
+	if s.getRepoStats == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("repo stats service is not configured"))
+	}
+	result, err := s.getRepoStats(ctx, req.Msg)
 	if err != nil {
 		return nil, err
 	}

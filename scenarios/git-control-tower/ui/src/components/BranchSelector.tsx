@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
+  ChartNoAxesColumn,
   GitBranch,
   ChevronDown,
   ChevronRight,
@@ -346,6 +347,17 @@ export function BranchSelector({
                 {activeRepo.path}
               </div>
             )}
+            {repoActions.openStats && (
+              <button
+                className="mt-2 flex items-center gap-1.5 text-xs text-cyan-300 hover:underline"
+                onClick={() => {
+                  setOpen(false);
+                  repoActions.openStats?.();
+                }}
+              >
+                <ChartNoAxesColumn size={15} /> Repository stats
+              </button>
+            )}
           </div>
           <button
             className="flex items-center gap-1 text-xs text-slate-300 hover:text-slate-100"
@@ -626,7 +638,7 @@ export function BranchSelector({
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-2 w-[560px] max-w-[calc(100%-2rem)] max-h-[calc(100%-8rem)] overflow-y-auto rounded-lg border border-slate-800 bg-app-background/95 p-4 shadow-xl z-50">
+        <div className="absolute left-0 mt-2 w-[560px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border border-slate-800 bg-app-background p-4 shadow-xl z-50">
           {content}
         </div>
       )}

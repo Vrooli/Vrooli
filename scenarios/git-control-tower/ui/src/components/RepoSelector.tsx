@@ -17,6 +17,7 @@ import type {
 
 export interface RepoActions {
   repos?: RepoListResponse;
+  openStats?: () => void;
   isLoading: boolean;
   openRepo: (request: RepoOpenRequest) => Promise<RepoMutationResponse>;
   cloneRepo: (request: RepoCloneRequest) => Promise<RepoMutationResponse>;

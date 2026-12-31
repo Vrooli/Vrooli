@@ -79,6 +79,7 @@ func (s *Server) mountConnectHandlers() {
 		GetRepoDiff:                   s.getRepoDiffConnect,
 		GetRepoGroups:                 s.getRepoGroupsConnect,
 		GetSyncStatus:                 s.getSyncStatusConnect,
+		GetRepoStats:                  s.getRepoStatsConnect,
 		GetRepoHistory:                s.getRepoHistoryConnect,
 		GetApprovedChanges:            s.getApprovedChangesConnect,
 		GetProvenance:                 s.getProvenanceConnect,

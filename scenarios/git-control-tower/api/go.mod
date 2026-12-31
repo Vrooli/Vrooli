@@ -22,6 +22,7 @@ require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-chi/chi/v5 v5.0.11 // indirect
+	github.com/go-enry/go-oniguruma v1.2.1 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
@@ -51,6 +52,8 @@ replace github.com/vrooli/vrooli-cli-go => ../../../packages/vrooli-cli-go
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.10.0
+	github.com/go-enry/go-enry/v2 v2.9.6
+	github.com/hhatto/gocloc v0.7.1
 	github.com/vrooli/cli-core v0.0.0
 	github.com/vrooli/vrooli/packages/agentmanager-client-go v0.0.0
 	golang.org/x/sys v0.50.0

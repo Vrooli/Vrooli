@@ -96,6 +96,7 @@ import { invalidateFileDiffVariants, invalidateManualRefresh } from "./lib/hooks
 const ScenarioReviewPanel = lazy(() => import("./components/ScenarioReviewPanel").then(module => ({ default: module.ScenarioReviewPanel })));
 const ProposalWorkspace = lazy(() => import("./features/proposals/ProposalWorkspace").then(module => ({ default: module.ProposalWorkspace })));
 const ReleaseDeskWorkspace = lazy(() => import("./features/release-desk/ReleaseDeskWorkspace").then(module => ({ default: module.ReleaseDeskWorkspace })));
+const RepositoryStats = lazy(() => import("./features/stats/RepositoryStats"));
 const SourceDistributionPanel = lazy(() => import("./components/SourceDistributionPanel").then(module => ({ default: module.SourceDistributionPanel })));
 const GitHistory = lazy(() => import("./components/GitHistory").then(module => ({ default: module.GitHistory })));
 const UpstreamInfoModal = lazy(() => import("./components/UpstreamInfoModal").then(module => ({ default: module.UpstreamInfoModal })));
@@ -246,6 +247,7 @@ export default function App() {
   const lastLayoutViewportRef = useRef<{ width: number; height: number } | null>(null);
   const [layoutLoadedKey, setLayoutLoadedKey] = useState<string | null>(null);
   const [stackHeight, setStackHeight] = useState(320);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [paneDragEnabled, setPaneDragEnabled] = useState(false);
   useEffect(() => {
@@ -753,6 +755,7 @@ export default function App() {
   const repoActions = useMemo(
     () => ({
       repos: reposQuery.data,
+      openStats: repoId ? () => setStatsOpen(true) : undefined,
       isLoading: reposQuery.isLoading,
       openRepo: openRepoMutation.mutateAsync,
       cloneRepo: cloneRepoMutation.mutateAsync,
@@ -764,6 +767,7 @@ export default function App() {
       isRemoving: removeRepoMutation.isPending
     }),
     [
+      repoId,
       reposQuery.data,
       reposQuery.isLoading,
       openRepoMutation.isPending,
@@ -2515,6 +2519,17 @@ export default function App() {
     }
   };
 
+  const statsOverlay = statsOpen && repoId && (
+    <Suspense fallback={panelLoading}>
+      <RepositoryStats
+        key={repoId}
+        repoId={repoId}
+        name={reposQuery.data?.repos.find(repo => String(repo.id) === repoId)?.name || "Repository"}
+        revision={statusQuery.data?.branch.oid}
+        onClose={() => setStatsOpen(false)}
+      />
+    </Suspense>
+  );
   const sourceDistributionOverlay = isSourceDistributionOpen ? (
     <Suspense fallback={sourceDistributionLoading}>
       <SourceDistributionPanel
@@ -3342,6 +3357,7 @@ export default function App() {
           onSelectFile={handleSelectAnyFile}
           repoId={repoId}
         /></Suspense>}
+        {statsOverlay}
         {sourceDistributionOverlay}
       </div>
       </PushSafetyProvider>
@@ -3421,6 +3437,7 @@ export default function App() {
         onChangeGroupingRules={handleGroupingRulesChange}
         onClose={() => setIsSettingsOpen(false)}
       />
+      {statsOverlay}
       {sourceDistributionOverlay}
       {pushSafetyOpen && (
         <Suspense fallback={pushSafetyLoading}>
