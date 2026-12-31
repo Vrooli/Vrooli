@@ -31,6 +31,7 @@ import { strings } from "../consts/strings";
 import type { Viewer } from "./useViewer";
 import { InputQueue, isMove } from "./inputQueue";
 import { matchesRequest, matchesTurn, type AgentTurn, type TurnRequest } from "./agentTurn";
+import { launchDeviceApp } from "../api/deviceControl";
 
 interface Turn {
   claim: Claim;
@@ -388,6 +389,23 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     });
   }
 
+  async function launch(app: string) {
+    const held = turn.current;
+    if (held) {
+      clear();
+      await release(id, held.claim.lease_id).catch(() => undefined);
+      refresh();
+    }
+    try {
+      const result = await launchDeviceApp(surface.device?.id ?? id, app);
+      if (result.status === "failed" || result.status === "not_installed") {
+        setError(result.detail ?? result.status);
+      }
+    } catch (reason) {
+      failed(reason);
+    }
+  }
+
   function finish() {
     const held = turn.current;
     if (!held || pending.current === "return") return;
@@ -560,6 +578,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
   return {
     acquire,
     finish,
+    launch,
     resume,
     approveTurn,
     routes,

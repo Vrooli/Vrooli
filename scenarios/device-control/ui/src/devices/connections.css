@@ -65,7 +65,7 @@ dialog.sheet:has(.connect-grid) {
   background-image: radial-gradient(ellipse at 20% 10%, #ffffffe6, transparent 95%);
   isolation: isolate;
 }
-.connect-scene svg {
+.connect-scene > svg {
   display: block;
   aspect-ratio: 220/120;
   height: clamp(108px, 18dvh, 156px);
@@ -74,7 +74,7 @@ dialog.sheet:has(.connect-grid) {
 .connect-scene.compact {
   border-radius: 0;
 }
-.connect-scene.compact svg {
+.connect-scene.compact > svg {
   width: 94%;
   height: auto;
   max-height: 116px;
@@ -86,7 +86,7 @@ dialog.sheet:has(.connect-grid) {
     border-color: var(--accent);
     transform: translateY(-2px);
   }
-  .choice:hover .connect-scene svg {
+  .choice:hover .connect-scene > svg {
     transform: scale(1.03);
   }
 }
@@ -154,10 +154,10 @@ dialog.sheet:has(.connect-grid) {
   .connect-grid .choice strong {
     font-size: 14px;
   }
-  .connect-scene.compact svg {
+  .connect-scene.compact > svg {
     max-height: 10.5dvh;
   }
-  .connect-scene:not(.compact) svg {
+  .connect-scene:not(.compact) > svg {
     height: 110px;
   }
 }
@@ -199,4 +199,242 @@ dialog.sheet:has(.connect-grid) {
   font-size: 0.9rem;
   text-wrap: pretty;
   color: var(--muted);
+}
+
+/* Controller pairing flow */
+.controller-setup .status-panel {
+  justify-items: start;
+}
+.controller-preview {
+  display: grid;
+  place-items: center;
+  padding: 4px 0;
+}
+.controller-preview {
+  width: 100%;
+}
+.controller-preview .controller-art-card {
+  max-width: 380px;
+  margin: 0 auto;
+}
+.controller-device-list .controller-device {
+  align-items: center;
+  gap: 12px;
+}
+.controller-device-list .controller-device > svg {
+  color: var(--accent);
+}
+.controller-scanning .loading {
+  padding: 0;
+}
+.controller-setting > .row {
+  align-items: center;
+  gap: 12px;
+}
+.controller-setting form input {
+  max-width: 180px;
+}
+.setup-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.setup-fieldset legend {
+  font-size: 14px;
+  font-weight: 550;
+  padding: 0;
+  margin-bottom: 6px;
+}
+.setup-grant {
+  align-items: start;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.setup-grant strong,
+.setup-grant small {
+  display: block;
+}
+.setup-grant small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 2px;
+}
+.setup-capability {
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.setup-capability strong,
+.setup-capability small {
+  display: block;
+}
+.setup-capability small {
+  color: var(--muted);
+}
+
+/* Dedicated controller illustration: pastel studio, grounded shadow and the
+   focused controller matching the other connection art. */
+.connect-scene.controller-scene {
+  background-image: none;
+  background-color: #e4f3ea;
+}
+.connect-scene.controller-scene .controller-art-card {
+  width: 100%;
+  max-width: 460px;
+}
+.controller-art-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 220 / 120;
+  border-radius: 17px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f4fcf6 0%, #e0f2e7 55%, #c9e8dc 100%);
+  isolation: isolate;
+}
+.controller-art-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 43%, #ffffffd9, transparent 62%);
+  pointer-events: none;
+}
+.controller-art-card::after {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border: 1px solid #ffffff7a;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.controller-art-halo {
+  position: absolute;
+  width: 64%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #ffffff8c;
+  box-shadow: 0 0 0 22px #ffffff1f;
+  pointer-events: none;
+}
+.controller-art-device {
+  position: relative;
+  z-index: 1;
+  width: 66%;
+  aspect-ratio: 1000 / 720;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 8px 8px rgba(28, 63, 52, 0.2));
+}
+.controller-art-device[data-layout="switch"] {
+  width: auto;
+  height: 84%;
+  aspect-ratio: 1;
+}
+.controller-art-device[data-layout="wii"] {
+  width: auto;
+  height: 86%;
+  aspect-ratio: 300 / 1000;
+}
+.controller-art-device .controller-artwork,
+.controller-art-device .controller-art-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.controller-art-shadow {
+  position: absolute;
+  z-index: 0;
+  bottom: 8%;
+  width: 46%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(40, 82, 68, 0.34), rgba(40, 82, 68, 0.1) 58%, transparent 76%);
+  filter: blur(2px);
+  animation: controller-shadow 4s ease-in-out infinite;
+}
+.controller-art-card .xbox-cls-2,
+.controller-art-card .xbox-cls-7,
+.controller-art-card .xbox-cls-12,
+.controller-art-card .xbox-cls-14 {
+  animation: controller-letter 4.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.controller-art-card .xbox-cls-7 {
+  animation-delay: 0.35s;
+}
+.controller-art-card .xbox-cls-12 {
+  animation-delay: 0.7s;
+}
+.controller-art-card .xbox-cls-2 {
+  animation-delay: 1.05s;
+}
+.controller-art-spark {
+  position: absolute;
+  z-index: 2;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffffdd;
+  box-shadow: 0 0 6px #ffffffb0;
+  animation: controller-spark 3.6s ease-in-out infinite;
+}
+.controller-art-spark.spark-one {
+  left: 17%;
+  top: 56%;
+}
+.controller-art-spark.spark-two {
+  right: 18%;
+  top: 20%;
+  width: 4px;
+  height: 4px;
+  animation-delay: 0.9s;
+}
+.controller-art-spark.spark-three {
+  right: 13%;
+  bottom: 23%;
+  width: 3px;
+  height: 3px;
+  animation-delay: 1.8s;
+}
+@keyframes controller-shadow {
+  50% {
+    transform: scale(0.88);
+    opacity: 0.66;
+  }
+}
+@keyframes controller-letter {
+  0%,
+  16%,
+  100% {
+    opacity: 1;
+  }
+  8% {
+    opacity: 0.5;
+  }
+}
+@keyframes controller-nexus {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes controller-spark {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
 }

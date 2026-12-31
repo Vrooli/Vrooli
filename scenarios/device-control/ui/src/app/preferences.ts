@@ -13,7 +13,8 @@ export interface Personalization {
 }
 export type Timing = 650 | 1200 | 2500;
 export type Sensitivity = "slow" | "normal" | "fast";
-export type GamepadLayout = "auto" | "generic" | "xbox" | "playstation" | "switch";
+export type GamepadLayout = "xbox" | "switch" | "wii";
+export type TvRemoteStyle = "google" | "apple";
 
 export interface Preferences {
   highContrast: boolean;
@@ -30,6 +31,7 @@ export interface Preferences {
   devices: Record<string, Personalization>;
   mappings: Record<string, Record<string, string>>;
   gamepadLayout: GamepadLayout;
+  tvRemoteStyle: TvRemoteStyle;
 }
 
 const defaults: Preferences = {
@@ -46,7 +48,8 @@ const defaults: Preferences = {
   privateCovers: false,
   devices: {},
   mappings: {},
-  gamepadLayout: "auto",
+  gamepadLayout: "xbox",
+  tvRemoteStyle: "google",
 };
 const key = "device-control.settings.v1";
 const listeners = new Set<() => void>();
@@ -93,10 +96,8 @@ function read(): Preferences {
       privateCovers: stored.privateCovers === true,
       devices,
       mappings,
-      gamepadLayout: stored.gamepadLayout === "generic" || stored.gamepadLayout === "xbox" ||
-        stored.gamepadLayout === "playstation" || stored.gamepadLayout === "switch"
-        ? stored.gamepadLayout
-        : "auto",
+      gamepadLayout: stored.gamepadLayout === "switch" || stored.gamepadLayout === "wii" ? stored.gamepadLayout : "xbox",
+      tvRemoteStyle: stored.tvRemoteStyle === "apple" ? "apple" : "google",
     };
   } catch {
     return defaults;

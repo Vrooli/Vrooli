@@ -10,6 +10,7 @@ import { receiveChromeDraft } from "../../../extension-client/bridge";
 import { importRecording } from "./recording";
 import { deviceLabel } from "./model";
 import { Badge, Pages } from "./common";
+import { DeviceCapabilities } from "./DeviceCapabilities";
 
 interface Item {
   ref: string;
@@ -174,6 +175,7 @@ export default function Library() {
     <div className="wb-library">
       <aside className="wb-desktop">{foldersNav}</aside>
       <div className="stack">
+        {!scope && !q && !type && <DeviceCapabilities />}
         {!scope && !q && !type && <section className="wb-hero stack">
           <span className="eyebrow">{latest?.scope === "drafts" ? t("latestDraft") : latest ? t("latestWorkflow") : t("editor")}</span>
           <h2>{latest?.name ?? t("startFromRecording")}</h2>

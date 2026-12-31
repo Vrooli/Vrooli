@@ -1,0 +1,264 @@
+{
+  "schemaVersion": "agent-workflow/v1",
+  "owner": "device-control",
+  "key": "device-control/capability-setup",
+  "version": "1.0.0",
+  "description": "Prepare a reviewed device capability pack for an arbitrary device type from an operator description and fixed grant. Ends with a verified pack report; the operator reviews and activates it.",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "device_description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 8192
+      },
+      "grants": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "investigation": {
+            "type": "boolean"
+          },
+          "draft_tools": {
+            "type": "boolean"
+          },
+          "network_read": {
+            "type": "boolean"
+          },
+          "physical_policy": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "free-while-idle",
+              "never"
+            ]
+          },
+          "sign_in_handoff": {
+            "type": "boolean"
+          },
+          "max_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "max_turns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 80
+          }
+        },
+        "required": [
+          "investigation",
+          "draft_tools",
+          "network_read",
+          "physical_policy",
+          "max_minutes",
+          "max_turns"
+        ]
+      }
+    },
+    "required": [
+      "device_description",
+      "grants"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pack_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "needs_person",
+              "failed"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fixtures_replayed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "remaining_unknowns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "pack_id",
+          "status",
+          "capabilities",
+          "fixtures_replayed",
+          "remaining_unknowns",
+          "note"
+        ]
+      }
+    },
+    "required": [
+      "result"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "setup",
+      "kind": "run",
+      "run": {
+        "profileKey": "device-control/capability-setup",
+        "promptRef": {
+          "skillId": "device-capability-setup"
+        },
+        "bindings": [
+          {
+            "name": "device_description",
+            "source": "workflow_input",
+            "selector": "$.device_description",
+            "limit": 1,
+            "maxBytes": 8192,
+            "renderAs": "text",
+            "missingPolicy": "error"
+          },
+          {
+            "name": "grants",
+            "source": "workflow_input",
+            "selector": "$.grants",
+            "limit": 1,
+            "maxBytes": 2048,
+            "renderAs": "json",
+            "missingPolicy": "error"
+          }
+        ],
+        "sandboxConfig": {
+          "mode": "protected",
+          "writePolicy": {
+            "paths": [
+              "packs"
+            ]
+          },
+          "networkMode": "NETWORK_ACCESS_LOCALHOST",
+          "manualReview": true,
+          "autoApply": false,
+          "applyOnFailure": false
+        },
+        "maxTurns": 80,
+        "timeoutSeconds": 1800,
+        "resultSpec": {
+          "version": "result-spec/v1",
+          "kind": "json_schema",
+          "extractionMode": "deterministic_only",
+          "schemaRepairAttempts": 0,
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pack_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "needs_person",
+                  "failed"
+                ]
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fixtures_replayed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "remaining_unknowns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "pack_id",
+              "status",
+              "capabilities",
+              "fixtures_replayed",
+              "remaining_unknowns",
+              "note"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "done",
+      "kind": "end",
+      "end": {
+        "status": "succeeded",
+        "bindings": [
+          {
+            "name": "result",
+            "source": "structured_result",
+            "selector": "node=setup;$.value",
+            "order": "desc",
+            "limit": 1,
+            "maxBytes": 8192,
+            "renderAs": "json",
+            "missingPolicy": "error"
+          }
+        ]
+      }
+    }
+  ],
+  "budgets": {
+    "wallTimeSeconds": 1800,
+    "maxTurns": 80,
+    "maxTokens": 400000,
+    "maxChargeMicroUsd": 5000000,
+    "maxNodeAttempts": 1,
+    "maxChildren": 1,
+    "maxConcurrency": 1,
+    "maxRecursion": 1,
+    "maxRetries": 1,
+    "maxWaitSeconds": 60,
+    "enforcement": "metered-cancellation"
+  },
+  "entryNode": "setup",
+  "edges": [
+    {
+      "from": "setup",
+      "to": "done"
+    }
+  ],
+  "trigger": {
+    "initiators": [
+      "human"
+    ],
+    "selfTrigger": {
+      "mode": "deny"
+    }
+  }
+}

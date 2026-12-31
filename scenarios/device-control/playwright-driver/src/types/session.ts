@@ -585,6 +585,10 @@ export interface HealthResponse {
     runtime_identity_status?: 'reported' | 'unavailable';
     family?: 'chromium';
     version?: string;
+    /** Where the pooled managed browser's executable came from. */
+    executable_source?: 'configured' | 'system_chrome' | 'bundled';
+    /** Absolute launch path for the pooled managed browser; absent for the bundled browser. */
+    executable?: string;
     error?: string;
   };
   /** Server uptime in milliseconds */

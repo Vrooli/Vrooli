@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "d321bb97f1792a111bcee4ded27f48b2d500a08be742cb3601ce1d21cb29b224",
+  "manifest_hash": "989f4e6225949c6c63302e0e6ea3ee37c6eb5c4380bc916ab3ae7b0c79f6f944",
   "commands": [
     {
       "path": "agent abort",
@@ -424,6 +424,36 @@
       "path": "benchmark watch",
       "group": "benchmark",
       "command": "watch",
+      "binding": "."
+    },
+    {
+      "path": "bluetooth devices",
+      "group": "bluetooth",
+      "command": "devices",
+      "binding": "."
+    },
+    {
+      "path": "bluetooth discover",
+      "group": "bluetooth",
+      "command": "discover",
+      "binding": "."
+    },
+    {
+      "path": "bluetooth forget",
+      "group": "bluetooth",
+      "command": "forget",
+      "binding": "."
+    },
+    {
+      "path": "bluetooth pair",
+      "group": "bluetooth",
+      "command": "pair",
+      "binding": "."
+    },
+    {
+      "path": "bluetooth status",
+      "group": "bluetooth",
+      "command": "status",
       "binding": "."
     },
     {
@@ -1630,6 +1660,42 @@
       "group": "flow",
       "command": "validate",
       "binding": "FlowService.ValidateFlow"
+    },
+    {
+      "path": "pack activate",
+      "group": "pack",
+      "command": "activate",
+      "binding": "."
+    },
+    {
+      "path": "pack deactivate",
+      "group": "pack",
+      "command": "deactivate",
+      "binding": "."
+    },
+    {
+      "path": "pack invoke",
+      "group": "pack",
+      "command": "invoke",
+      "binding": "."
+    },
+    {
+      "path": "pack list",
+      "group": "pack",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "pack show",
+      "group": "pack",
+      "command": "show",
+      "binding": "."
+    },
+    {
+      "path": "pack verify",
+      "group": "pack",
+      "command": "verify",
+      "binding": "."
     },
     {
       "path": "session acquire",

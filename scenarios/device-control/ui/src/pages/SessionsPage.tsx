@@ -26,6 +26,7 @@ import { Failure, Loading } from "../components/Feedback";
 import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { useTranslation } from "../i18n";
+import { SetupTasks } from "./SetupTasks";
 import "./sessions.css";
 
 function parseContext(raw: string): Record<string, string> {
@@ -561,6 +562,7 @@ export default function SessionsPage() {
         </button>
       </div>
 
+      <SetupTasks />
       <Failure
         error={sessions.error}
         heading={t(labels.errorSessions)}

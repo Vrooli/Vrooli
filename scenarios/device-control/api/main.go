@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -16,12 +17,15 @@ import (
 
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
 	internalbenchmarks "github.com/vrooli/vrooli/scenarios/device-control/api/internal/benchmarks"
+	hostbluetooth "github.com/vrooli/vrooli/scenarios/device-control/api/internal/bluetooth"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/capabilities"
 	internalclock "github.com/vrooli/vrooli/scenarios/device-control/api/internal/clock"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/modules"
+	packstore "github.com/vrooli/vrooli/scenarios/device-control/api/internal/packs"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/server"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/setups"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/surfaces"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/verification"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/workbench"
@@ -46,14 +50,17 @@ import (
 	_ "modernc.org/sqlite"
 
 	benchmarksH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/benchmarks"
+	bluetoothH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/bluetooth"
 	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
 	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
 	desktopH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/desktop"
+	deviceTypesH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceTypes"
 	deviceworkspaceH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceworkspace"
 	flowsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/flows"
 	healthH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
 	lifecycleH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/lifecycle"
 	liveH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/live"
+	packsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/packs"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopcompanion"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
@@ -61,6 +68,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 	internalskills "github.com/vrooli/vrooli/scenarios/device-control/api/internal/skills"
+	packstrategy "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/pack"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
@@ -165,7 +173,13 @@ func main() {
 	if hostNodeID == "" {
 		hostNodeID, _ = os.Hostname()
 	}
-	controlService, err := control.NewWithDBAndAttachedAndFleet(strategyregistry.DefaultWithEnvironment(processEnv), db, control.NewBridgeAttachedReader(http.DefaultClient, nil, bridgeCredentials), control.NewBridgeNodeReader(http.DefaultClient, nil, bridgeCredentials), fileRoots)
+	packRoot := strings.TrimSpace(environment.Value(processEnv, "DEVICE_CONTROL_PACKS_DIR"))
+	if packRoot == "" {
+		packRoot = filepath.Join(primaryFileRoots.DataDir, "packs")
+	}
+	packsService := packstore.New(packRoot)
+	strategyRegistry := strategyregistry.DefaultWithEnvironment(processEnv).Register(packstrategy.New(packsService))
+	controlService, err := control.NewWithDBAndAttachedAndFleet(strategyRegistry, db, control.NewBridgeAttachedReader(http.DefaultClient, nil, bridgeCredentials), control.NewBridgeNodeReader(http.DefaultClient, nil, bridgeCredentials), fileRoots)
 	if err != nil {
 		log.Fatalf("device-control state initialization failed: %v", err)
 	}
@@ -380,6 +394,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("configure request authentication: %v", err)
 	}
+	setupService := setups.New(db.Primary(), setups.NewManagerClient(authentication, discovery.ResolveScenarioURLDefaultNoCLI))
 	srv := server.New(
 		server.Deps{Clock: internalclock.System(), Logger: log.Default(), Admission: lifecycleProvider},
 		healthH.Module(db, "device-control-api", "1.0.0"),
@@ -397,6 +412,9 @@ func main() {
 		workbench.Module(db, nativeTargets, browsers.StudioPrograms, authentication),
 		verification.Module(db),
 		operator.Native(flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors()))),
+		packsH.Module(packsService),
+		bluetoothH.Module(hostbluetooth.NewBlueZ()),
+		deviceTypesH.Module(setupService),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

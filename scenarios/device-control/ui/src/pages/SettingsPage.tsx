@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   CircleUserRound,
@@ -16,8 +16,14 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { getAuthProfile, listAuthProfiles } from "../api/authentication";
 import { listStrategies } from "../api/deviceControl";
+import {
+  bluetoothDevices,
+  bluetoothKeys,
+  bluetoothStatus,
+  forgetBluetoothDevice,
+} from "../api/bluetooth";
 import { detailPath, useSurfaces } from "../api/surfaces";
-import { usePreferences, updatePreferences } from "../app/preferences";
+import { saveDevice, usePreferences, updatePreferences } from "../app/preferences";
 import { clearPreviews, usePreviewCount } from "../app/previews";
 import { useTheme } from "../theme/useTheme";
 import { selectors } from "../consts/selectors";
@@ -157,9 +163,136 @@ function Display() {
 function Controllers() {
   const { t } = useTranslation();
   const prefs = usePreferences();
+  const query = useQueryClient();
+  const [connect, setConnect] = useState(false);
+  const [renaming, setRenaming] = useState<string>();
+  const [draft, setDraft] = useState("");
+  const status = useQuery({
+    queryKey: bluetoothKeys.status,
+    queryFn: ({ signal }) => bluetoothStatus(signal),
+    retry: false,
+  });
+  const list = useQuery({
+    queryKey: bluetoothKeys.devices(true),
+    queryFn: ({ signal }) => bluetoothDevices(true, signal),
+    retry: false,
+  });
+  const forget = useMutation({
+    mutationFn: forgetBluetoothDevice,
+    onSettled: () => query.invalidateQueries({ queryKey: bluetoothKeys.all }),
+  });
+  const controllers = (list.data?.devices ?? []).filter((device) => device.controller);
+  const adapter = status.data?.adapter;
   return (
     <div className="panel preference-list">
-      <h2>{t(strings.settings.controllers)}</h2>
+      <div className="row wrap">
+        <div className="grow">
+          <h2>{t(strings.settings.controllers)}</h2>
+          <p className="muted">{t(strings.settings.controllersLead)}</p>
+        </div>
+        <button className="primary" type="button" onClick={() => setConnect(true)}>
+          <Plus size={17} aria-hidden />
+          {t(strings.settings.connectController)}
+        </button>
+      </div>
+      {list.isLoading && <Loading />}
+      <Failure error={list.error} retry={() => void list.refetch()} />
+      {list.isSuccess && controllers.length === 0 && (
+        <p className="muted">{t(strings.settings.noControllers)}</p>
+      )}
+      {controllers.map((device) => {
+        const display = prefs.devices[device.address]?.name || device.name || device.alias || device.address;
+        return (
+          <div className="item stack tight controller-setting" key={device.address}>
+            <div className="row wrap">
+              <Gamepad2 size={20} aria-hidden />
+              <div className="grow">
+                <strong>{display}</strong>
+                <small>
+                  {t(device.connected ? strings.controller.connected : strings.controller.paired)}
+                  {" · "}
+                  {t(strings.controller.bluetoothThisComputer)}
+                </small>
+              </div>
+              {renaming === device.address ? (
+                <form
+                  className="row wrap"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (draft.trim()) {
+                      saveDevice(device.address, {
+                        ...prefs.devices[device.address],
+                        name: draft.trim().slice(0, 90),
+                      });
+                    }
+                    setRenaming(undefined);
+                  }}
+                >
+                  <input
+                    aria-label={t(strings.controller.name)}
+                    value={draft}
+                    maxLength={90}
+                    onChange={(event) => setDraft(event.target.value)}
+                  />
+                  <button type="submit">{t(strings.common.save)}</button>
+                  <button type="button" className="ghost" onClick={() => setRenaming(undefined)}>
+                    {t(strings.common.cancel)}
+                  </button>
+                </form>
+              ) : (
+                <div className="row wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenaming(device.address);
+                      setDraft(display);
+                    }}
+                  >
+                    {t(strings.settings.rename)}
+                  </button>
+                  <Link className="button" to="/live">
+                    {t(strings.settings.testInLive)}
+                  </Link>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={forget.isPending}
+                    onClick={() => {
+                      if (renaming === device.address) setRenaming(undefined);
+                      forget.mutate(device.address);
+                    }}
+                  >
+                    {t(strings.settings.forget)}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <Failure error={forget.error} />
+      <dl className="facts controller-adapter">
+        <div>
+          <dt>{t(strings.settings.bluetooth)}</dt>
+          <dd>
+            {status.isLoading
+              ? t(strings.common.loading)
+              : status.error
+                ? t(strings.controller.bluetoothUnavailableTitle)
+                : adapter?.powered
+                  ? t(strings.settings.bluetoothOn, {
+                      name: adapter.alias || adapter.name || adapter.address || t(strings.controller.adapter),
+                    })
+                  : t(strings.settings.bluetoothOff)}
+          </dd>
+        </div>
+        <div>
+          <dt>{t(strings.settings.heldInputs)}</dt>
+          <dd>{t(strings.settings.releaseOnDisconnect)}</dd>
+        </div>
+      </dl>
+      <Failure error={status.error} retry={() => void status.refetch()} />
+      {connect && <Connect initial="controller" close={() => setConnect(false)} />}
       <label className="setting-row">
         {t(strings.settings.speed)}
         <select

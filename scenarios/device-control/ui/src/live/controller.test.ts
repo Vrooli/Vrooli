@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisValues, formatController, bindings, controllerSlots, directions, limitButtons } from "./controller";
+import { axisValues, formatController, bindings, controllerSlots, directions, limitButtons, stickAxisValues } from "./controller";
 
 describe("controller profile mapping", () => {
   it("describes recorded holds using profile button IDs and signed axis values", () => {
@@ -55,6 +55,26 @@ describe("controller profile mapping", () => {
     ]);
     expect(axisValues({ simultaneous_buttons: true, axes }, [0, NaN])).toEqual([]);
     expect(axisValues({ simultaneous_buttons: true }, [1, 1])).toEqual([]);
+  });
+
+  it("maps virtual stick positions onto the published analog axes", () => {
+    const profile = {
+      simultaneous_buttons: true,
+      axes: [
+        { name: "left-x", minimum: -1, maximum: 1 },
+        { name: "left-y", minimum: -1, maximum: 1 },
+        { name: "right-x", minimum: -1, maximum: 1 },
+        { name: "right-y", minimum: -1, maximum: 1 },
+      ],
+    };
+    expect(stickAxisValues(profile, { x: 0.5, y: -1 }, { x: 0, y: 0.25 })).toEqual([
+      { name: "left-x", value: 0.5 },
+      { name: "left-y", value: -1 },
+      { name: "right-y", value: 0.25 },
+    ]);
+    expect(stickAxisValues({ simultaneous_buttons: true, axes: [{ name: "right-y", minimum: -2, maximum: 2 }] }, { x: 0, y: 0 }, { x: 0, y: -0.5 })).toEqual([
+      { name: "right-y", value: -1 },
+    ]);
   });
 
   it("maps profile buttons and aliases onto an on-screen controller layout", () => {

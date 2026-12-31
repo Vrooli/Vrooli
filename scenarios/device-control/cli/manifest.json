@@ -9874,6 +9874,260 @@
           }
         }
       ]
+    },
+    {
+      "name": "pack",
+      "description": "Query, verify, activate and invoke data-driven device capability packs",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List device capability packs with validation and activation state",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Show one pack declaration and its activation",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "verify",
+          "description": "Verify a pack declaration and optionally replay its fixtures",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "replay-fixtures",
+              "type": "bool"
+            },
+            {
+              "name": "record",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "activate",
+          "description": "Activate a verified pack and select the capabilities to enable",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "capability",
+              "repeated": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "deactivate",
+          "description": "Remove a pack from the active set without touching any device",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "invoke",
+          "description": "Invoke one bounded pack capability action under its safety policy",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            },
+            {
+              "name": "capability",
+              "required": true
+            },
+            {
+              "name": "action",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "argument",
+              "repeated": true
+            },
+            {
+              "name": "allow-physical",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "bluetooth",
+      "description": "Inspect the host Bluetooth adapter, discover controllers, pair and forget",
+      "commands": [
+        {
+          "name": "status",
+          "description": "Show the host Bluetooth adapter state and discovery window",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "devices",
+          "description": "List nearby controllers and paired Bluetooth devices",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "discover",
+          "description": "Start or stop a bounded Bluetooth discovery window",
+          "positionals": [
+            {
+              "name": "action",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pair",
+          "description": "Pair, trust and connect one Bluetooth device by MAC address",
+          "positionals": [
+            {
+              "name": "address",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "forget",
+          "description": "Remove one paired Bluetooth device from the host adapter",
+          "positionals": [
+            {
+              "name": "address",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
     }
   ],
   "measures": {

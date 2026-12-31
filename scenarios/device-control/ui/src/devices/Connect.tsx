@@ -32,6 +32,8 @@ import { situationFromReport } from "./status/situation";
 import { PairTV } from "./PairTV";
 import { browserUnavailable, connectionName, discoveryTarget, displayLabel } from "./identity";
 import { ChromeSetup } from "./ChromeSetup";
+import { ControllerSetup } from "./ControllerSetup";
+import { DeviceTypeSetup } from "./DeviceTypeSetup";
 import { DesktopSetup, LocalDesktop } from "./DesktopSetup";
 import { GuestSetup } from "./Guest";
 import { Failure, Loading, Sheet } from "../components/Feedback";
@@ -40,7 +42,7 @@ import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { useOperatorScope } from "../app/operator";
 
-const choices = ["browser", "desktop", "android", "ios", "tv", "emulator"] as const;
+const choices = ["controller", "browser", "desktop", "android", "ios", "tv", "emulator", "custom"] as const;
 export type ConnectionKind = (typeof choices)[number] | "chrome";
 type Step = ConnectionKind | "browser-managed" | "browser-cloud" | "choose" | "local";
 
@@ -714,7 +716,11 @@ export function Connect({
                       ? selectors.pages.chooseBrowser
                       : id === "emulator"
                         ? selectors.pages.chooseEmulator
-                        : undefined
+                        : id === "controller"
+                          ? "connect-controller"
+                          : id === "custom"
+                            ? "connect-custom"
+                            : undefined
                 }
                 onClick={() => setChoice(id)}
               >
@@ -748,6 +754,16 @@ export function Connect({
         <DesktopSetup key={owner} local={() => setChoice("local")} />
       ) : choice === "local" ? (
         <LocalDesktop open={open} />
+      ) : choice === "controller" ? (
+        <ControllerSetup
+          close={close}
+          onLive={() => {
+            close();
+            navigate("/live");
+          }}
+        />
+      ) : choice === "custom" ? (
+        <DeviceTypeSetup close={close} />
       ) : (
         <DeviceSetup key={choice} choice={choice} open={open} initialSimulator={initialSimulator} />
       )}

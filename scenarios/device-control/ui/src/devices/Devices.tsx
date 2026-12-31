@@ -343,6 +343,13 @@ export function Devices({ live = false }: { live?: boolean }) {
   if (surfaces.some((item) => typeOf(item) === "speaker")) types.push("speaker");
   if (surfaces.some((item) => typeOf(item) === "other")) types.push("other");
   const page = live ? selectors.pages.live : selectors.pages.devices;
+  if ((isLoading && !data && !error) || (roster.isLoading && !surfaces.length && !error)) {
+    return (
+      <section data-testid={page}>
+        <Loading>{t(inventory.discovering)}</Loading>
+      </section>
+    );
+  }
   return (
     <section data-testid={page}>
       {missing && (

@@ -521,120 +521,229 @@ body:has(.viewer.expanded) { overflow: hidden; }
   .launcher-facts { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* On-screen controller: a proper console controller with skinnable layouts. */
+/* On-screen controller: selected controller art with hover/press glow. */
 .controller-setup { gap: 10px; }
 .controller-style-field select { min-height: 36px; }
+.controller-stage {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.controller-stage[data-layout="switch"] { max-width: 340px; }
+.controller-stage[data-layout="wii"] { max-width: 146px; }
 .controller-shell {
-  --controller-body: #263b35; --controller-grip-left: #263b35; --controller-grip-right: #263b35;
-  --controller-edge: #42635a; --control-surface: #172a25; --control-edge: #3d5b52;
-  --control-glyph: #e8fff5; --dpad-base: #2d463f; --face-bg: #1b2f2a; --face-edge: #43645b;
-  --face-glyph: #ecfff7; --stick-base: #14231f; --stick-cap: #36564d; --center-text: #cfe8df;
-  position: relative; width: 100%; max-width: 340px; aspect-ratio: 320 / 210; margin: 2px auto 0;
-  user-select: none; touch-action: manipulation;
+  --glow: #a8ffe4;
+  --glow-soft: #a8ffe42b;
+  --glow-strong: #77f5cf66;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: var(--controller-aspect, 1000 / 720);
+  margin: 0 auto;
+  user-select: none;
+  touch-action: none;
+  filter: drop-shadow(0 10px 10px rgba(24, 45, 38, 0.22));
 }
-.controller-shell.layout-xbox {
-  --controller-body: #252b28; --controller-grip-left: #252b28; --controller-grip-right: #252b28;
-  --controller-edge: #4b5a51; --control-surface: #161c19; --control-edge: #46554d;
-  --control-glyph: #f1f6f3; --dpad-base: #2e3833; --face-bg: #1b211e; --face-edge: #53635a;
-  --face-glyph: #f5f8f6; --stick-base: #141a17; --stick-cap: #39463f; --center-text: #d2ddd7;
+.controller-shell[data-layout="switch"] {
+  filter: drop-shadow(0 10px 12px rgba(45, 28, 25, 0.24));
 }
-.controller-shell.layout-playstation {
-  --controller-body: #eef2f7; --controller-grip-left: #eef2f7; --controller-grip-right: #eef2f7;
-  --controller-edge: #c3ccda; --control-surface: #dce3ed; --control-edge: #b6c1d0;
-  --control-glyph: #1d2835; --dpad-base: #dce3ed; --face-bg: #fbfcfe; --face-edge: #c7d1de;
-  --face-glyph: #1e2935; --stick-base: #cfd8e5; --stick-cap: #232d38; --center-text: #344254;
+.controller-shell[data-layout="wii"] {
+  --glow: #1b8b72;
+  --glow-soft: #1b8b7220;
+  --glow-strong: #1b8b7255;
+  filter: drop-shadow(0 10px 12px rgba(24, 45, 38, 0.18));
 }
-.controller-shell.layout-switch {
-  --controller-body: #25322f; --controller-grip-left: #2c74e8; --controller-grip-right: #ee4d5f;
-  --controller-edge: #405653; --control-surface: #172824; --control-edge: #3f5b54;
-  --control-glyph: #f0fff9; --dpad-base: #2d453f; --face-bg: #1b2d29; --face-edge: #42635b;
-  --face-glyph: #f4fffb; --stick-base: #14231f; --stick-cap: #394f49; --center-text: #d4ece4;
+.controller-art-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
-.controller-shape {
-  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;
-  filter: drop-shadow(0 10px 14px #0a1b1740);
+.controller-art-layer .controller-artwork,
+.controller-art-layer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.controller-shell button {
-  min-height: 0; padding: 0; border: 1px solid var(--control-edge); background: var(--control-surface);
-  color: var(--control-glyph); box-shadow: 0 2px 0 #06100d55, inset 0 1px 0 #ffffff26;
-  transition: transform .08s ease, filter .08s ease; font-weight: 700;
+.controller-shell .gp-hotspot {
+  position: absolute;
+  box-sizing: border-box;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: transparent;
+  box-shadow: none;
+  transform: none;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.controller-shell button:disabled { opacity: .55; }
-.controller-shell button[data-active=true], .controller-shell button:not(:disabled):active {
-  transform: translateY(1.5px) scale(.96); filter: brightness(1.18); box-shadow: inset 0 1px 3px #0006;
+.controller-shell span.gp-hotspot { pointer-events: none; }
+.controller-shell .gp-hotspot.round,
+.controller-shell .gp-hotspot.gp-stick { border-radius: 50%; }
+.controller-shell .gp-hotspot:disabled { opacity: 1; cursor: default; }
+.controller-shell .gp-hotspot:not(:disabled):hover,
+.controller-shell .gp-hotspot:not(:disabled):focus-visible {
+  background: var(--glow-soft);
+  box-shadow: 0 0 0 1.5px var(--glow), 0 0 16px var(--glow-strong);
 }
-.controller-shell button:focus-visible { outline: 2px solid #9cf2d4; outline-offset: 2px; }
-.controller-shoulder {
-  position: absolute; z-index: 1; font-size: 9px; letter-spacing: .04em; border-radius: 11px 11px 7px 7px;
-  background: var(--dpad-base); color: var(--control-glyph);
+.controller-shell .gp-hotspot:not(:disabled):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
-.controller-shoulder.trigger { top: 0; width: 15%; height: 11%; z-index: 0; border-radius: 12px 12px 4px 4px; font-size: 8px; opacity: .92; }
-.controller-shoulder.bumper { top: 8%; width: 18%; height: 10%; }
-.controller-shoulder.left { left: 6%; }
-.controller-shoulder.right { right: 6%; }
-.controller-dpad {
-  position: absolute; left: 8%; top: 29%; width: 23%; aspect-ratio: 1; z-index: 3;
-  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px;
+.controller-shell .gp-hotspot[data-active="true"] {
+  background: var(--glow-strong);
+  box-shadow: 0 0 0 2px var(--glow), 0 0 22px var(--glow), inset 0 0 12px #ffffff33;
 }
-.controller-dpad::before { content: ""; grid-area: 2 / 2; background: var(--dpad-base); border-radius: 18%; }
-.dpad-control { display: grid; place-items: center; border-radius: 20%; }
-.dpad-up { grid-area: 1 / 2; border-radius: 34% 34% 10% 10%; }
-.dpad-left { grid-area: 2 / 1; border-radius: 34% 10% 10% 34%; }
-.dpad-right { grid-area: 2 / 3; border-radius: 10% 34% 34% 10%; }
-.dpad-down { grid-area: 3 / 2; border-radius: 10% 10% 34% 34%; }
-span.dpad-control { background: var(--dpad-base); opacity: .6; border: 0; }
-.controller-face { position: absolute; right: 8%; top: 29%; width: 24%; aspect-ratio: 1; z-index: 3; }
-.face-button {
-  position: absolute; display: grid; place-items: center; width: 39%; height: 39%; border-radius: 50%;
-  background: var(--face-bg); border: 2px solid var(--face-edge); color: var(--face-glyph);
-  font-size: 13px; line-height: 1; box-shadow: 0 3px 0 #06100d55, inset 0 2px 3px #ffffff24;
+.gp-label {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translate(-50%, -100%);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #f6fbf8;
+  background: #0e2420ec;
+  border: 1px solid #ffffff2e;
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 1px #0008;
+  box-shadow: 0 4px 12px #0004;
+  z-index: 5;
+  transition: opacity 0.08s ease;
 }
-.face-button span { transform: translateY(-.5px); }
-.face-north { top: 0; left: 30.5%; }
-.face-west { left: 0; top: 30.5%; }
-.face-east { right: 0; top: 30.5%; }
-.face-south { bottom: 0; left: 30.5%; }
-.layout-xbox .face-south, .layout-xbox .face-east, .layout-xbox .face-west, .layout-xbox .face-north { background: #1d2421; }
-.layout-xbox .face-south { color: #5cdf74; }
-.layout-xbox .face-east { color: #ff6767; }
-.layout-xbox .face-west { color: #5ca8ff; }
-.layout-xbox .face-north { color: #f7d04e; }
-.layout-playstation .face-button { box-shadow: 0 3px 0 #8c98a855, inset 0 2px 4px #ffffff; font-family: sans-serif; font-weight: 800; }
-.layout-playstation .face-south { color: #2278f2; }
-.layout-playstation .face-east { color: #e64b50; }
-.layout-playstation .face-west { color: #df5ca6; }
-.layout-playstation .face-north { color: #2caf78; }
-.layout-switch .face-button { font-size: 14px; }
-.controller-sticks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.controller-stick {
-  position: absolute; width: 19%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
-  background: var(--stick-base); border: 2px solid var(--control-edge); box-shadow: inset 0 2px 5px #0007, 0 3px 0 #06100d55;
-  pointer-events: auto;
+.controller-shell .gp-hotspot:hover .gp-label,
+.controller-shell .gp-hotspot:focus-visible .gp-label,
+.controller-shell .gp-hotspot[data-active="true"] .gp-label { opacity: 1; }
+.controller-shell .gp-hotspot:disabled .gp-label,
+.controller-shell span.gp-hotspot .gp-label { display: none; }
+.gp-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  border: 2px solid #ffffffd1;
+  background: #ffffff2e;
+  box-shadow: 0 0 12px #ffffff77;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) translate(calc(var(--kx, 0) * 80%), calc(var(--ky, 0) * 80%));
+  transition: transform 0.04s linear, opacity 0.12s ease;
 }
-.controller-stick > span {
-  display: block; width: 66%; height: 66%; border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #ffffff40, transparent 46%), var(--stick-cap);
-  border: 1px solid #ffffff2b;
-}
-span.controller-stick { pointer-events: none; }
-.controller-stick.left { left: 10%; bottom: 3%; }
-.controller-stick.right { right: 10%; bottom: 3%; }
-.layout-playstation .controller-stick.left { left: 28%; bottom: 1%; width: 18%; }
-.layout-playstation .controller-stick.right { right: 28%; bottom: 1%; width: 18%; }
-.controller-stick-decor { display: none; }
-.controller-center {
-  position: absolute; left: 50%; top: 23%; transform: translateX(-50%); z-index: 3;
-  display: flex; align-items: center; gap: 7px; height: 9%;
-}
-.controller-mini {
-  height: 100%; min-width: 26px; padding: 0 6px !important; border-radius: 999px !important;
-  font-size: 7px !important; letter-spacing: .05em; text-transform: uppercase;
-  background: var(--dpad-base) !important; color: var(--center-text) !important;
-  border: 1px solid var(--control-edge) !important; box-shadow: 0 2px 0 #06100d33 !important;
-}
-.controller-mini.home { min-width: 24px; width: 24px; padding: 0 !important; border-radius: 50% !important; font-size: 13px !important; text-transform: none; }
+.controller-shell .gp-hotspot.stick:hover .gp-stick-knob { opacity: 0.55; }
+.controller-shell .gp-hotspot.stick[data-active="true"] .gp-stick-knob { opacity: 1; }
 .controller-extra { gap: 6px; }
 .controller-extra button { flex: 0 1 auto; min-height: 34px; font-size: 12px; }
 @media (max-width: 380px) {
-  .controller-shell { max-width: 290px; }
+  .controller-stage { max-width: 300px; }
+  .controller-stage[data-layout="switch"] { max-width: 280px; }
+  .controller-stage[data-layout="wii"] { max-width: 122px; }
 }
+
+/* TV remotes: midnight Google TV and Apple TV Siri Remote art with glow feedback. */
+.tv-remote-panel { align-items: center; }
+.tv-remote-style-field { width: min(240px, 100%); }
+.tv-remote-style-field select { min-height: 36px; }
+.tv-remote { display: grid; place-items: center; width: 100%; padding: 2px 0 0; }
+.tv-remote-stage {
+  position: relative;
+  width: 100%;
+  max-width: 176px;
+  aspect-ratio: 240 / 720;
+  margin: 0 auto;
+  filter: drop-shadow(0 16px 20px rgba(15, 30, 26, 0.3));
+}
+.tv-remote-art,
+.tv-remote-art .remote-art-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tv-remote-art { position: absolute; inset: 0; pointer-events: none; }
+.tv-remote-hotspots { position: absolute; inset: 0; }
+.tv-remote .tv-hotspot {
+  --glow: #a8ffe4;
+  --glow-soft: #a8ffe42b;
+  --glow-strong: #77f5cf66;
+  position: absolute;
+  box-sizing: border-box;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: transparent;
+  box-shadow: none;
+  transform: none;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tv-remote .tv-hotspot.round { border-radius: 50%; }
+.tv-remote .tv-hotspot:disabled { opacity: 1; cursor: default; }
+.tv-remote .tv-hotspot:not(:disabled):hover,
+.tv-remote .tv-hotspot:not(:disabled):focus-visible {
+  background: var(--glow-soft);
+  box-shadow: 0 0 0 1.5px var(--glow), 0 0 16px var(--glow-strong);
+}
+.tv-remote .tv-hotspot:not(:disabled):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.tv-remote .tv-hotspot:not(:disabled):active {
+  background: var(--glow-strong);
+  box-shadow: 0 0 0 2px var(--glow), 0 0 22px var(--glow), inset 0 0 12px #ffffff33;
+}
+.tv-label {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translate(-50%, -100%);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #f6fbf8;
+  background: #0e2420ec;
+  border: 1px solid #ffffff2e;
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 1px #0008;
+  box-shadow: 0 4px 12px #0004;
+  z-index: 5;
+  transition: opacity 0.08s ease;
+}
+.tv-remote .tv-hotspot:hover .tv-label,
+.tv-remote .tv-hotspot:focus-visible .tv-label,
+.tv-remote .tv-hotspot:active .tv-label { opacity: 1; }
+.tv-remote .tv-hotspot:disabled .tv-label { display: none; }

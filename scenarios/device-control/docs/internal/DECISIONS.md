@@ -78,6 +78,9 @@ Use these decisions to resolve conflicts between code, guides and former product
 | D-076 | 2026-12-22 | Remaining control-plane strategy-ID policy is replaced by declared topology and optional capability interfaces: onboarding family and retained emulator/desktop/simulator kinds derive from declared transport kinds through one legacy fallback helper; ADB target detection, capture guidance, relation canonicalization and wireless healer eligibility read transport kinds; the wireless healer discovers any `DeviceScoped` adapter implementing `WirelessDebuggingController` rather than fetching a named strategy. | Protocol-specific evidence/claims and retained-record compatibility paths still use strategy IDs where identity semantics require it; physical TV qualification, media redistribution pins and signed/bundled host artifacts remain external. |
 | D-077 | 2026-12-22 | Remote live media uses a persistent Bridge session byte stream: the control plane opens a `device-media` session bound to its observation lease, sends a typed media-open command, and decodes length-prefixed `mediabundle` records while renewing the observation lease and Bridge reach. The node agent runs the installed `device-control` media-stream CLI through an argv-only adapter and forwards bytes without a shell; Bridge extends session idle/deadline activity on node output and bound transports emit digest-only evidence instead of raw media audit chunks. Support detection closes incompatible/old node sessions and falls back to the bounded dispatch lane. | Physical TV qualification, media redistribution pins, signed/bundled host artifacts, and live Windows/macOS guest qualification remain external. |
 | D-078 | 2026-12-22 | Control-plane routed Android guest sessions survive an API restart: synthetic remote guest metadata (reach/node/actor/serial/name/model/owner/pool key/studio flag/plan/expiry and optional exact agent turn binding) is persisted in `device_control_routed_guests`, while the Bridge reach token lives only in the credential authority under an opaque digest identity. `RestoreRemoteGuests` rebuilds the synthetic remote service and target, reuses the stored token for liveness/close, re-establishes agent-turn assignment, and lets `GuestPool.RestoreRoutedGuests` reclaim Studio boot ids and Agent run slots; explicit close or liveness loss deletes both metadata and token. Node-side guests remain tied to their node API process because the provider stdin lifetime closes on exit, so dead node guests are reaped by the existing status probe. | Live Windows/macOS guest qualification, physical TV playback/ADB-call qualification, licensed media redistribution pins and signed/notarized bundles remain external. |
+| D-079 | 2026-12-30 | Host Bluetooth is a BlueZ D-Bus backend (`internal/bluetooth`) behind a narrow Backend interface, exposed as operator-gated `/api/v1/bluetooth*` and `device-control bluetooth`. Discovery is one bounded 60-second window with explicit stop and timer auto-stop; pairing is one explicit request for one device that registers a one-request agent (confirming only that device object path, refusing PIN/passkey guesses), trusts and connects it; forget removes only that device. Controller classification reads BlueZ Icon/Class of Device, not names. A memory backend backs tests without hardware. | BlueZ D-Bus shapes change, pairing needs a passkey/PIN display flow, or the adapter surface moves to a session-owned rail. |
+| D-080 | 2026-12-30 | Long-tail device types are data-driven capability packs: one `device-control.pack/v1` declaration plus bounded argv tools under `<data>/packs/<id>/`; one generic `pack` strategy projects enabled capabilities onto the ordinary strategy contract over the `pack` transport (class `custom`, scope `pack`). Packs are verified declaratively, fixtures replay only on explicit request, activation selects the exact capability subset, and safety is the most restrictive of capability/action/tool (`ask` needs an explicit grant, `never` always refuses). Packs are local, reviewed and activated by the operator; a hand-built example and fixture test keep the format executable, and `device-capability-setup` skill + Agent Manager profile/workflow carry the search-first/mock-first method. | A device type needs behavior outside the declared modalities, or pack distribution/monetization adds a review and signing authority. |
+| D-081 | 2026-12-30 | Device setup tasks are owner-scoped records submitted to the pinned Agent Manager `device-control/capability-setup` workflow with a deterministic engagement grant (turns/time/spend bounds) and the operator's fixed reviewed grant; the scenario API only records, polls and cancels the exact execution and never runs an agent itself. The approved v4 UI maps the flows to the existing surfaces (Connect tile, Settings Controllers, Live Gamepad selector, Sessions Device setup, Library Device capabilities); one-request bounds and explicit physical-action policy stay unchanged. | Agent Manager workflow execution gains per-phase trace events, the notification ask rail is added, or setup runs move to a separate owner. |
 
 ## Decision Details
 
@@ -7165,6 +7168,78 @@ session and stays the person's explicit share.
 *Gaps.* Attaching to the operator's own signed-in tab still needs the person's
 tab share; `--backend installed`/`remote` remain bound by the Agent Manager run
 profile. Owner: Device Control runtime team.
+
+### D-079 — Host Bluetooth pairing through BlueZ D-Bus (2026-12-30)
+
+*Context.* Controller pairing previously meant leaving Studio for `bluetoothctl`.
+The host's patched MediaTek adapter is powered and BlueZ healthy, but no paired
+controller existed. A shell-out wrapper would duplicate BlueZ's error handling,
+and background scanning or silent pairing violates the app's session rules.
+
+*Decision.* Add `api/internal/bluetooth` with a narrow `Backend` interface and a
+BlueZ D-Bus implementation (`godbus`, no shell). Discovery is bounded by a
+60-second handler window with explicit stop and timer auto-stop. Pair registers
+a one-request `org.bluez.Agent1` object accepting confirmation only for the
+requested device object path (PIN/passkey requests are refused), then trusts and
+connects that exact device. Forget removes one device. `GET /api/v1/bluetooth`,
+`GET /api/v1/bluetooth/devices`, `POST /api/v1/bluetooth/discovery`,
+`POST /api/v1/bluetooth/pair`, `DELETE /api/v1/bluetooth/devices/{address}` and
+`device-control bluetooth status|devices|discover|pair|forget` expose it. The
+memory backend makes the whole flow testable without hardware.
+
+*Evidence.* Package and handler tests cover address normalization, controller
+classification, bounded discovery auto-stop, filtering (controllers + paired,
+`all=1` for everything), explicit pair, forget and powered-off refusals; API and
+CLI builds pass. Live pairing a physical controller is still pending the
+operator's controller (P0).
+
+*Alternatives.* Shelling out to `bluetoothctl`: rejected; parsing prose and
+losing the agent lifecycle is a patch. Auto-pairing on discovery: rejected;
+pairing stays one explicit operator action. Using device names to decide what is
+a controller: rejected; BlueZ Icon/Class of Device is the declared fact.
+
+*Gaps.* No passkey/PIN entry path, no adapter power toggle, and no hardware pair
+proof yet. Owner: Device Control runtime team; P0 needs the operator's pad.
+
+### D-080 — Device capability packs and the generic pack strategy (2026-12-30)
+
+*Context.* Adding a device type meant a new Go strategy package and conformance
+registration. The product wants any device type — ESP32, Raspberry Pi, photo
+frame, pixel speaker, drone — and a setup agent that builds reusable, reviewed
+capabilities. Assuming capabilities from a device class hides abilities the app
+actually exposes.
+
+*Decision.* Add `api/internal/packs` as the single local pack authority:
+`device-control.pack/v1` schema, strict validation (paths, tools, action
+templates, safety, fixtures), declarative verification with opt-in fixture replay
+and `EVIDENCE.md`, activation state with an exact enabled-capability subset, and
+bounded JSON-stdin/stdout tool invocation that enforces the most restrictive of
+capability/action/tool safety. Expose `/api/v1/packs*` and `device-control pack
+list|show|verify|activate|deactivate|invoke`. Add generic `strategy/pack`
+registered over transport `pack`, scope `pack` and class `custom`, projecting
+property/sensor/media/screenshot capabilities onto the ordinary contract and
+declaring only enabled capabilities. Ship a hand-built example pack with fixture
+replay in tests, plus the `device-capability-setup` skill and Agent Manager
+profile/workflow. Activation and physical grants remain explicit operator
+actions; tools never exceed their declared path or safety envelope.
+
+*Evidence.* `internal/packs`, `strategy/pack`, `handlers/packs` tests cover
+validation failures, fixture replay/evidence, activation/safety envelope, schema
+rejection, conformance for every modality, disabled-capability projection and
+the example pack; endpoint/CLI manifests and primitive evidence regenerated and
+tests pass. The generated routing reference includes the new transport kind.
+
+*Alternatives.* A bespoke Go adapter per device type: rejected; it defeats the
+long-tail goal. Letting a pack declare arbitrary shell commands: rejected; argv
+arrays with positional containment and JSON stdin are bounded and testable.
+Replaying fixtures during every verify: rejected; static verification must never
+touch hardware. Letting an activation omit safety: rejected; `ask` stays explicit
+and `never` is final.
+
+*Gaps.* The `POST /api/v1/device-types/setup` endpoint and notification ask rail
+that submit the setup workflow are not wired yet; the first real pack needs a
+hand-built device. UI flows wait on the operator's UX decisions. Owner: Device
+Control runtime and setup-agent teams.
 
 ## Superseded Decisions
 

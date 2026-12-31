@@ -6129,6 +6129,396 @@
       }
     },
     {
+      "id": "packs_list",
+      "path": "/api/v1/packs",
+      "method": "GET",
+      "summary": "List device capability packs with activation and validation state",
+      "description": "",
+      "category": "packs",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "pack_get",
+      "path": "/api/v1/packs/{id}",
+      "method": "GET",
+      "summary": "Read one device capability pack and its activation",
+      "description": "",
+      "category": "packs",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "pack_verify",
+      "path": "/api/v1/packs/{id}/verify",
+      "method": "POST",
+      "summary": "Verify one pack's declaration and optionally replay its fixtures",
+      "description": "",
+      "category": "packs",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "pack_activate",
+      "path": "/api/v1/packs/{id}/activate",
+      "method": "POST",
+      "summary": "Activate a verified pack and select the capabilities the operator enables",
+      "description": "",
+      "category": "packs",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "pack_deactivate",
+      "path": "/api/v1/packs/{id}/deactivate",
+      "method": "POST",
+      "summary": "Remove a pack from the active set without touching any device",
+      "description": "",
+      "category": "packs",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "pack_invoke",
+      "path": "/api/v1/packs/{id}/capabilities/{capability}/actions/{action}",
+      "method": "POST",
+      "summary": "Invoke one bounded pack capability action under its safety policy",
+      "description": "",
+      "category": "packs",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "bluetooth_status",
+      "path": "/api/v1/bluetooth",
+      "method": "GET",
+      "summary": "Read the host Bluetooth adapter state and discovery window",
+      "description": "",
+      "category": "bluetooth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "bluetooth_devices",
+      "path": "/api/v1/bluetooth/devices",
+      "method": "GET",
+      "summary": "List nearby and paired Bluetooth devices, controllers first",
+      "description": "",
+      "category": "bluetooth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "bluetooth_discovery",
+      "path": "/api/v1/bluetooth/discovery",
+      "method": "POST",
+      "summary": "Start or stop a bounded Bluetooth discovery window",
+      "description": "",
+      "category": "bluetooth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "bluetooth_pair",
+      "path": "/api/v1/bluetooth/pair",
+      "method": "POST",
+      "summary": "Pair, trust and connect one Bluetooth device by address",
+      "description": "",
+      "category": "bluetooth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "bluetooth_forget",
+      "path": "/api/v1/bluetooth/devices/{address}",
+      "method": "DELETE",
+      "summary": "Remove one paired Bluetooth device from the host adapter",
+      "description": "",
+      "category": "bluetooth",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_type_setups_list",
+      "path": "/api/v1/device-types/setup",
+      "method": "GET",
+      "summary": "List device type setup tasks newest first",
+      "description": "",
+      "category": "device-types",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_type_setup_create",
+      "path": "/api/v1/device-types/setup",
+      "method": "POST",
+      "summary": "Submit a described device type and reviewed fixed grant to the capability-setup agent",
+      "description": "",
+      "category": "device-types",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_type_setup_get",
+      "path": "/api/v1/device-types/setup/{id}",
+      "method": "GET",
+      "summary": "Read one setup task and refresh its status from Agent Manager",
+      "description": "",
+      "category": "device-types",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_type_setup_cancel",
+      "path": "/api/v1/device-types/setup/{id}",
+      "method": "DELETE",
+      "summary": "Stop one active setup task",
+      "description": "",
+      "category": "device-types",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "workbench_browser_recording",
       "path": "/api/v1/workbench/recordings/program",
       "method": "POST",

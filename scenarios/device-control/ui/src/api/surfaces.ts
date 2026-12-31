@@ -55,6 +55,13 @@ export interface Surface {
     simultaneous_buttons: boolean;
     max_simultaneous_buttons?: number;
   };
+  controller?: {
+    id: string;
+    name: string;
+    kind: string;
+    layout: string;
+    actions: Array<{ id: string; label: string }>;
+  };
 }
 
 export interface Claim extends Surface {
@@ -322,7 +329,7 @@ export function windowsSharingIssue(computer: LinkedComputer) {
 // Inspect never starts the companion or a screen session.
 export function computerRefreshInterval(visible: boolean, live: boolean, roster?: DesktopInventory) {
   if (!visible) return false;
-  if (roster && !roster.unavailable) {
+  if (roster && Array.isArray(roster.computers) && !roster.unavailable) {
     // A repeated observation with the same outcome won't advance the cursor.
     if (roster.computers.some((computer) => computer.online && computer.reason === "probe_pending")) return 1500;
     if (roster.computers.some((computer) =>

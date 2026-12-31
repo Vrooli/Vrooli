@@ -18,6 +18,20 @@ export type Capability = {
   input_steps?: string[];
   key_support?: KeySupport;
 };
+export type AppLaunchResult = {
+  device_id: string;
+  app: string;
+  package?: string;
+  status: string;
+  foreground_package?: string;
+  detail?: string;
+};
+export const launchDeviceApp = (id: string, app: string) =>
+  request<AppLaunchResult>(`/api/v1/devices/${encodeURIComponent(id)}/launch`, {
+    method: "POST",
+    body: JSON.stringify({ app, wake: true }),
+  });
+
 export type DeviceTransport = {
   strategy_id: string;
   name: string;

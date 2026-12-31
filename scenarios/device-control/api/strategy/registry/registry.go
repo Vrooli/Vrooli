@@ -14,6 +14,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
 	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/packs"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
@@ -23,6 +24,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosmirror"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iossimctl"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosxcuitest"
+	packstrategy "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/pack"
 )
 
 type Registry struct {
@@ -40,6 +42,13 @@ type DeviceDeclaration struct {
 
 func New(items ...strategy.Strategy) *Registry {
 	r := &Registry{items: map[string]strategy.Strategy{}, profiles: map[string]strategy.Profile{}}
+	return r.Register(items...)
+}
+
+// Register adds adapters to the registry, replacing an adapter with the same
+// id (for example a store-backed pack strategy after startup resolves the data
+// directory). The profile index is rebuilt from the adapter's declaration.
+func (r *Registry) Register(items ...strategy.Strategy) *Registry {
 	for _, item := range items {
 		if item == nil {
 			continue
@@ -48,6 +57,8 @@ func New(items ...strategy.Strategy) *Registry {
 		r.items[id] = item
 		if profiler, ok := item.(strategy.Profiler); ok {
 			r.profiles[id] = profiler.Profile()
+		} else {
+			delete(r.profiles, id)
 		}
 	}
 	return r
@@ -130,6 +141,7 @@ func DefaultWithEnvironment(env environment.Reader) *Registry {
 		}),
 		iossimctl.NewWithConfig(iossimctl.Config{UDID: strings.TrimSpace(environment.Value(env, "IOS_SIMULATOR_UDID")), HostOS: hostOS}),
 		iosxcuitest.New(), iosmirror.New(),
+		packstrategy.New(packs.New(strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_PACKS_DIR")))),
 	)
 }
 

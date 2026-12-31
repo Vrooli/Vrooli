@@ -1,5 +1,7 @@
 import type { Surface } from "../api/surfaces";
 
+export type ControllerLayout = "xbox" | "switch" | "wii";
+
 export type Profile = NonNullable<Surface["controller_profile"]>;
 
 const standard: Record<number, string[]> = {
@@ -61,6 +63,24 @@ export function axisValues(profile: Profile | undefined, axes: number[]) {
     const clipped = Math.max(-1, Math.min(1, value));
     return [{ name, value: minimum + ((clipped + 1) * (maximum - minimum)) / 2 }];
   });
+}
+
+// Resolve an on-screen stick position into the signed axis values the
+// selected transport publishes. Common names (left-x/left-y/right-x/right-y)
+// are honored before falling back to the standard [left, right] ordering.
+export function stickAxisValues(
+  profile: Profile | undefined,
+  left: { x: number; y: number },
+  right: { x: number; y: number },
+) {
+  const raw = (profile?.axes ?? []).map((axis, index) => {
+    const name = axis.name.toLowerCase();
+    const side = /left|^l/.test(name) ? "left" : /right|^r/.test(name) ? "right" : index < 2 ? "left" : "right";
+    const component = /y/.test(name) ? "y" : /x/.test(name) ? "x" : index % 2 ? "y" : "x";
+    const stick = side === "left" ? left : right;
+    return Math.max(-1, Math.min(1, stick[component]));
+  });
+  return axisValues(profile, raw);
 }
 
 // A dropped connection cannot leave a control pressed. Refresh inside the

@@ -1,0 +1,39 @@
+<!-- Siri Remote A2854 from zfdang/remote-buddy (GPL-3.0), recoloured midnight black; USB-C label removed. -->
+<svg xmlns="http://www.w3.org/2000/svg" class="art-svg remote-svg" viewBox="0 0 240 720" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  <defs>
+    <linearGradient id="siriBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#363d47"/>
+      <stop offset="0.28" stop-color="#1b1f25"/>
+      <stop offset="0.6" stop-color="#090b0e"/>
+      <stop offset="1" stop-color="#252c34"/>
+    </linearGradient>
+    <linearGradient id="siriBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a424d"/>
+      <stop offset="1" stop-color="#1d2228"/>
+    </linearGradient>
+    <linearGradient id="siriPad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3039"/>
+      <stop offset="1" stop-color="#13171c"/>
+    </linearGradient>
+  </defs>
+  <rect x="35" y="20" width="170" height="680" rx="22" fill="url(#siriBody)" stroke="#515b68" stroke-width="2"/>
+  <path d="M55 48c18-13 112-13 130 0" fill="none" stroke="#ffffff1c" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="161" cy="65" r="15" fill="url(#siriBtn)" stroke="#5e6a79" stroke-width="2"/>
+  <circle cx="120" cy="173" r="64" fill="url(#siriPad)" stroke="#515c69" stroke-width="2"/>
+  <circle cx="120" cy="173" r="35" fill="url(#siriBtn)" stroke="#6a7788" stroke-width="2"/>
+  <circle cx="78" cy="290" r="25" fill="url(#siriBtn)" stroke="#4d5865" stroke-width="2"/>
+  <circle cx="162" cy="290" r="25" fill="url(#siriBtn)" stroke="#4d5865" stroke-width="2"/>
+  <circle cx="78" cy="370" r="25" fill="url(#siriBtn)" stroke="#4d5865" stroke-width="2"/>
+  <circle cx="78" cy="450" r="25" fill="url(#siriBtn)" stroke="#4d5865" stroke-width="2"/>
+  <rect x="136" y="345" width="52" height="134" rx="26" fill="url(#siriBtn)" stroke="#4d5865" stroke-width="2"/>
+  <rect x="205" y="230" width="8" height="74" rx="4" fill="#5c6776" stroke="#7b8797" stroke-width="2"/>
+  <g fill="#edf3fa" font-family="system-ui, sans-serif" font-weight="650" font-size="16" text-anchor="middle">
+    <text x="161" y="71" font-size="14">⏻</text>
+    <text x="78" y="296">‹</text>
+    <text x="162" y="296">TV</text>
+    <text x="78" y="376" font-size="13">▶Ⅱ</text>
+    <text x="78" y="456">M</text>
+    <text x="162" y="383">+</text>
+    <text x="162" y="457">−</text>
+  </g>
+</svg>

@@ -6,6 +6,7 @@ import skyline from "./art/skyline.webp";
 import canyon from "./art/canyon.webp";
 import forest from "./art/forest.webp";
 import contours from "./art/contours.webp";
+import { ControllerArt } from "./ControllerArt";
 import "./connections.css";
 
 const scenes = {
@@ -16,19 +17,30 @@ const scenes = {
   ios: [dunes, "#f6dfbf"],
   tv: [canyon, "#ebd4c8"],
   emulator: [contours, "#dcdcf7"],
+  controller: [forest, "#d2ebd9"],
+  custom: [contours, "#e4e1f7"],
 } as const;
 
 // Connection cards and the full-size instructions share one set of illustrations.
 export function ConnectionArt({ kind, compact = false }: { kind: ConnectionKind; compact?: boolean }) {
   const id = useId().replace(/:/g, "");
+  if (kind === "controller") {
+    return (
+      <div className={compact ? "connect-scene controller-scene compact" : "connect-scene controller-scene"} aria-hidden="true">
+        <ControllerArt />
+      </div>
+    );
+  }
   const [scenery, tone] = scenes[kind];
   const phone = kind === "android" || kind === "emulator" || kind === "ios";
   const browser = kind === "browser" || kind === "chrome";
-  const w = phone ? 46 : kind === "tv" ? 152 : 140;
-  const h = phone ? 91 : browser ? 84 : 78;
+  const tvLike = kind === "tv";
+  const custom = kind === "custom";
+  const w = phone ? 46 : tvLike ? 152 : custom ? 86 : 140;
+  const h = phone ? 91 : browser ? 84 : custom ? 72 : tvLike ? 78 : 78;
   const r = phone ? 11 : browser ? 9 : 6;
   const x = (220 - w) / 2,
-    y = kind === "desktop" ? 14 : (120 - h) / 2;
+    y = kind === "desktop" ? 14 : custom ? 16 : tvLike ? 20 : (120 - h) / 2;
   const inset = browser ? 0 : 3;
   return (
     <div
@@ -137,6 +149,13 @@ export function ConnectionArt({ kind, compact = false }: { kind: ConnectionKind;
                 </g>
               )}
             </g>
+            {custom && (
+              <g>
+                <rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx="4" fill="none" stroke="#fff" strokeOpacity=".85" strokeWidth="1.6" strokeDasharray="3 3" />
+                <path d="M110 37l4.2 10.2 11 .8-8.4 7.2 2.6 10.6-9.4-5.6-9.4 5.6 2.6-10.6-8.4-7.2 11-.8z" fill="#fff" opacity=".95" />
+                <circle cx="110" cy="109" r="5" fill="#8d86c9" opacity=".35" />
+              </g>
+            )}
             {browser && (
               <path
                 className="connect-arrow"

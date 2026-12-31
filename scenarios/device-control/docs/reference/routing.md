@@ -8,7 +8,7 @@ This page is the data contract behind `GET /api/v1/devices/{id}/routes`, `GET /a
 
 Every adapter profile declares a protocol `transport_kind` and one or more `transport_roles`; device observations also declare a `device_class` where the adapter can establish it. Those values persist with each transport profile and are preferred by the control plane and Studio; the legacy strategy-id fallback exists only for retained rows written before these fields.
 
-- Transport kinds: `adb`, `tv-remote`, `cast`, `desktop`, `ios-simulator`, `ios-device`, `home-assistant`
+- Transport kinds: `adb`, `tv-remote`, `cast`, `desktop`, `ios-simulator`, `ios-device`, `home-assistant`, `pack`
 - Transport roles: `display`, `input`, `state`, `media`, `property`, `sensor`, `lifecycle`, `recording`, `controller`, `pairing`
 
 ## Capture profiles

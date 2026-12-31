@@ -99,7 +99,7 @@ export function handleHealth(
     ? {
         status: 'pass',
         message: browserStatus.runtime_identity_status === 'reported'
-          ? `Chromium ${browserStatus.version || 'ready'}`
+          ? `Chromium ${browserStatus.version || 'ready'} (${browserStatus.executable_source ?? 'bundled'})`
           : 'Chromium ready; live runtime identity unavailable',
       }
     : {

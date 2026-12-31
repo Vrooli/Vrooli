@@ -53,6 +53,9 @@ const (
 	ClassDesktop   = "desktop"
 	ClassSimulator = "simulator"
 	ClassAppliance = "appliance"
+	// ClassCustom names a device whose class is declared by its pack rather
+	// than a built-in platform adapter.
+	ClassCustom = "custom"
 )
 
 // Discovery scopes name the operator-facing groups a discovery scan can target.
@@ -65,6 +68,9 @@ const (
 	ScopeIOS           = "ios"
 	ScopeIOSSimulator  = "ios-simulator"
 	ScopeHomeAssistant = "home-assistant"
+	// ScopePack answers active device capability packs (assembled by the
+	// operator from a verified, reviewed pack).
+	ScopePack = "pack"
 )
 
 // ScopeAll is the meta-scope that selects every adapter. It is not a declared
@@ -92,6 +98,9 @@ const (
 	TransportKindIOSSimulator  = "ios-simulator"
 	TransportKindIOSDevice     = "ios-device"
 	TransportKindHomeAssistant = "home-assistant"
+	// TransportKindPack is the generic transport for a data-driven pack whose
+	// tools speak whatever protocol the pack documents.
+	TransportKindPack = "pack"
 )
 
 // Transport roles name the capabilities a transport contributes, independent
@@ -115,6 +124,7 @@ func TransportKinds() []string {
 	return slices.Clone([]string{
 		TransportKindADB, TransportKindTVRemote, TransportKindCast, TransportKindDesktop,
 		TransportKindIOSSimulator, TransportKindIOSDevice, TransportKindHomeAssistant,
+		TransportKindPack,
 	})
 }
 
@@ -135,13 +145,13 @@ func IsTransportRole(value string) bool { return slices.Contains(TransportRoles(
 
 // DeviceClasses returns every class an adapter may declare, in stable order.
 func DeviceClasses() []string {
-	return slices.Clone([]string{ClassPhone, ClassTablet, ClassTV, ClassSpeaker, ClassDesktop, ClassSimulator, ClassAppliance})
+	return slices.Clone([]string{ClassPhone, ClassTablet, ClassTV, ClassSpeaker, ClassDesktop, ClassSimulator, ClassAppliance, ClassCustom})
 }
 
 // DiscoveryScopes returns every concrete discovery scope in stable order. ScopeAll
 // is excluded: it is a scan request, not something an adapter declares.
 func DiscoveryScopes() []string {
-	return slices.Clone([]string{ScopeAndroid, ScopeGoogleTV, ScopeDesktop, ScopeIOS, ScopeIOSSimulator, ScopeHomeAssistant})
+	return slices.Clone([]string{ScopeAndroid, ScopeGoogleTV, ScopeDesktop, ScopeIOS, ScopeIOSSimulator, ScopeHomeAssistant, ScopePack})
 }
 
 // Platforms returns every platform an adapter may declare, in stable order.

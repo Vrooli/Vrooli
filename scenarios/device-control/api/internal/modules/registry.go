@@ -19,15 +19,19 @@ package modules
 import (
 	internalbenchmarks "github.com/vrooli/vrooli/scenarios/device-control/api/internal/benchmarks"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/setups"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/surfaces"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/verification"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/workbench"
 
 	benchmarksH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/benchmarks"
+	bluetoothH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/bluetooth"
 	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
 	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
+	deviceTypesH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceTypes"
 	deviceworkspaceH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceworkspace"
 	liveH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/live"
+	packsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/packs"
 
 	apidb "github.com/vrooli/api-core/database"
 	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
@@ -67,6 +71,9 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, deviceworkspaceH.AgentEndpoints...)
 	out = append(out, surfaces.Endpoints...)
 	out = append(out, verification.Endpoints...)
+	out = append(out, packsH.Endpoints...)
+	out = append(out, bluetoothH.Endpoints...)
+	out = append(out, deviceTypesH.Endpoints...)
 	out = append(out, workbench.Endpoints...)
 	out = append(out, browserEndpoints()...)
 	out = append(out, liveH.Endpoints...)
@@ -163,5 +170,6 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(surfaces.Schema),
 		apidb.SchemaProviderFunc(verification.Schema),
 		apidb.SchemaProviderFunc(workbench.Schema),
+		apidb.SchemaProviderFunc(setups.Schema),
 	}
 }

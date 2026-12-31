@@ -15,6 +15,12 @@ jest.mock('playwright-core', () => ({
   },
 }));
 
+// Mock only host-Chrome discovery; keep the real resolution precedence under test.
+jest.mock('../../../src/session/host-chrome', () => ({
+  ...jest.requireActual('../../../src/session/host-chrome'),
+  resolveHostChromeExecutable: jest.fn(),
+}));
+
 // Mock utils to avoid proto dependency chain
 jest.mock('../../../src/utils', () => ({
   logger: {
@@ -52,7 +58,12 @@ import {
   validateInstalledBrowserVersion,
 } from '../../../src/session/browser-manager';
 import { getAudioLaunchArgs } from '../../../src/session/audio';
+import { resolveHostChromeExecutable } from '../../../src/session/host-chrome';
 import type { Config } from '../../../src/config';
+
+const discoverHostChrome = resolveHostChromeExecutable as jest.MockedFunction<
+  typeof resolveHostChromeExecutable
+>;
 
 // Helper to create mock browser
 function createMockBrowser(
@@ -101,6 +112,8 @@ describe('BrowserManager', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default: no host Chrome, so managed sessions use the bundled browser.
+    discoverHostChrome.mockReturnValue(undefined);
     mockBrowser = createMockBrowser();
     (chromium.launch as jest.MockedFunction<typeof chromium.launch>).mockResolvedValue(mockBrowser);
     manager = new BrowserManager(testConfig);
@@ -263,6 +276,7 @@ describe('BrowserManager', () => {
         runtime_identity_status: 'reported',
         family: 'chromium',
         version: '120.0.0.0',
+        executable_source: 'bundled',
       });
     });
 
@@ -432,6 +446,74 @@ describe('BrowserManager', () => {
     });
   });
 
+  describe('managed system-Chrome resolution', () => {
+    const hostChrome = '/opt/google/chrome/chrome';
+
+    it('launches the host Chrome when one is installed', async () => {
+      discoverHostChrome.mockReturnValue(hostChrome);
+      const { mockContext } = createMockContextAndPage();
+      mockBrowser.newContext.mockResolvedValue(mockContext);
+      const hostManager = new BrowserManager(testConfig);
+
+      await hostManager.getBrowser();
+      await hostManager.verifyBrowserLaunch();
+
+      const launchCalls = (chromium.launch as jest.MockedFunction<typeof chromium.launch>).mock.calls;
+      expect(launchCalls[0]?.[0]?.executablePath).toBe(hostChrome);
+      const status = hostManager.getBrowserStatus();
+      expect(status.executable_source).toBe('system_chrome');
+      expect(status.executable).toBe(hostChrome);
+    });
+
+    it('falls back to the bundled browser when no host Chrome exists', async () => {
+      discoverHostChrome.mockReturnValue(undefined);
+      const { mockContext } = createMockContextAndPage();
+      mockBrowser.newContext.mockResolvedValue(mockContext);
+      const bundledManager = new BrowserManager(testConfig);
+
+      await bundledManager.getBrowser();
+      await bundledManager.verifyBrowserLaunch();
+
+      const launchCalls = (chromium.launch as jest.MockedFunction<typeof chromium.launch>).mock.calls;
+      expect(launchCalls[0]?.[0]?.executablePath).toBeUndefined();
+      const status = bundledManager.getBrowserStatus();
+      expect(status.executable_source).toBe('bundled');
+      expect(status.executable).toBeUndefined();
+    });
+
+    it('lets an explicit BROWSER_EXECUTABLE_PATH win over a discovered host Chrome', async () => {
+      discoverHostChrome.mockReturnValue(hostChrome);
+      const configured = {
+        browser: { ...testConfig.browser, executablePath: '/custom/chrome' },
+      } as Config;
+      const configuredManager = new BrowserManager(configured);
+
+      await configuredManager.getBrowser();
+
+      const launchCalls = (chromium.launch as jest.MockedFunction<typeof chromium.launch>).mock.calls;
+      expect(launchCalls[0]?.[0]?.executablePath).toBe('/custom/chrome');
+    });
+
+    it('uses the bundled browser when system-Chrome preference is disabled', async () => {
+      discoverHostChrome.mockReturnValue(hostChrome);
+      const optedOut = {
+        browser: { ...testConfig.browser, preferSystemChrome: false },
+      } as Config;
+      const optedOutManager = new BrowserManager(optedOut);
+
+      await optedOutManager.getBrowser();
+
+      const launchCalls = (chromium.launch as jest.MockedFunction<typeof chromium.launch>).mock.calls;
+      expect(launchCalls[0]?.[0]?.executablePath).toBeUndefined();
+    });
+
+    it('keeps real Chrome and the bundled browser in separate pool entries', () => {
+      expect(getBrowserPoolKey('', 'host_device', false, '', 'managed', hostChrome)).not.toBe(
+        getBrowserPoolKey('', 'host_device', false, '', 'managed', '')
+      );
+    });
+  });
+
   describe('installed executable selection', () => {
     let root: string;
     let executable: string;
@@ -459,6 +541,15 @@ describe('BrowserManager', () => {
       const brokenLink = join(root, 'broken-link');
       symlinkSync(join(root, 'absent-target'), brokenLink);
       expect(() => resolveInstalledExecutablePath(brokenLink)).toThrow('missing or not executable');
+      expect(chromium.launch).not.toHaveBeenCalled();
+    });
+
+    it('ignores host Chrome discovery for the installed backend', async () => {
+      discoverHostChrome.mockReturnValue('/opt/google/chrome/chrome');
+      const installedManager = new BrowserManager(testConfig);
+      await expect(
+        installedManager.getBrowser(undefined, 'host_device', false, '', 'installed')
+      ).rejects.toThrow('absolute BROWSER_EXECUTABLE_PATH');
       expect(chromium.launch).not.toHaveBeenCalled();
     });
 

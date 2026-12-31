@@ -39,6 +39,11 @@ import {
 } from './audio';
 import { BrowserPool, NonRetryableBrowserLaunchError } from './browser-pool';
 import { createAndroidCDPProxy } from './android-cdp-proxy';
+import {
+  resolveHostChromeExecutable,
+  resolveManagedBrowserExecutable,
+  type ResolvedBrowserExecutable,
+} from './host-chrome';
 
 // =============================================================================
 // Types
@@ -54,11 +59,12 @@ export interface BrowserStatus {
   error?: string;
   family?: 'chromium';
   version?: string;
+  /** Where the pooled managed browser's executable came from. */
+  executable_source?: 'configured' | 'system_chrome' | 'bundled';
+  /** Absolute launch path for the pooled managed browser; absent for the bundled browser. */
+  executable?: string;
   audioCapability?: HostAudioCapability;
 }
-
-/** Pool key for the ordinary host-device browser with no fake media. */
-const DEFAULT_BROWSER_KEY = getBrowserPoolKey();
 
 // =============================================================================
 // BrowserManager
@@ -75,6 +81,14 @@ export class BrowserManager {
   private readonly pool = new BrowserPool();
   private config: Config;
 
+  /**
+   * Executable the ordinary managed browser launches from, resolved once.
+   * Also fixes the default pool key so real Chrome and the bundled browser
+   * never share a process.
+   */
+  private readonly managedExecutable: ResolvedBrowserExecutable;
+  private readonly defaultBrowserKey: string;
+
   private browserVerified = false;
   private browserError: string | null = null;
 
@@ -83,6 +97,19 @@ export class BrowserManager {
 
   constructor(config: Config) {
     this.config = config;
+    this.managedExecutable = resolveManagedBrowserExecutable(
+      config.browser.executablePath,
+      config.browser.preferSystemChrome,
+      resolveHostChromeExecutable
+    );
+    this.defaultBrowserKey = getBrowserPoolKey(
+      '',
+      'host_device',
+      false,
+      '',
+      'managed',
+      this.managedExecutable.path ?? ''
+    );
   }
 
   /**
@@ -144,13 +171,15 @@ export class BrowserManager {
       return { healthy: false, runtime_identity_status: 'unavailable', error: this.browserError };
     }
 
-    const defaultBrowser = this.pool.get(DEFAULT_BROWSER_KEY);
+    const defaultBrowser = this.pool.get(this.defaultBrowserKey);
     if (defaultBrowser) {
       return {
         healthy: true,
         runtime_identity_status: 'reported',
         family: 'chromium',
         version: defaultBrowser.version(),
+        executable_source: this.managedExecutable.source,
+        executable: this.managedExecutable.path,
         audioCapability: this.audioCapability,
       };
     }
@@ -185,9 +214,19 @@ export class BrowserManager {
     backend: BrowserBackend = 'managed'
   ): Promise<Browser> {
     const wavPath = fakeMicrophoneWav?.trim() ?? '';
-    let executablePath = backend === 'installed'
-      ? resolveInstalledExecutablePath(this.config.browser.executablePath)
-      : this.config.browser.executablePath || undefined;
+    let executablePath: string | undefined;
+    if (backend === 'installed') {
+      executablePath = resolveInstalledExecutablePath(this.config.browser.executablePath);
+    } else {
+      // Managed sessions prefer the host's real Chrome over Playwright's
+      // bundled browser, which is chrome-headless-shell in headless mode.
+      // An explicit BROWSER_EXECUTABLE_PATH still wins.
+      executablePath = resolveManagedBrowserExecutable(
+        this.config.browser.executablePath,
+        this.config.browser.preferSystemChrome,
+        resolveHostChromeExecutable
+      ).path;
+    }
     if (allowExtensionDebugging && backend !== 'installed') {
       executablePath = resolveExtensionBrowserExecutable(executablePath);
     }
@@ -268,7 +307,8 @@ export class BrowserManager {
     }
     logger.info('browser: launching', {
       headless: this.config.browser.headless,
-      executable: executablePath ? 'configured' : 'auto',
+      backend,
+      executable: executablePath ?? 'bundled',
       provider: 'playwright-core',
       fakeMicrophone: Boolean(fakeMicrophoneFile),
       dedicatedFakeMediaBrowser: Boolean(fakeMicrophoneKey),
@@ -324,6 +364,7 @@ export class BrowserManager {
       version,
       provider: 'playwright-core',
       backend,
+      executable: executablePath ?? 'bundled',
     });
     return browser;
   }
@@ -361,7 +402,7 @@ export class BrowserManager {
           const message = error instanceof Error ? error.message : String(error);
           logger.warn('Failed to recycle idle browser', {
             error: message,
-            browserKey: key === DEFAULT_BROWSER_KEY ? 'default' : key,
+            browserKey: key === this.defaultBrowserKey ? 'default' : key,
           });
           metrics.cleanupFailures.inc({ operation: 'browser_idle_recycle' });
           throw error;
@@ -404,7 +445,7 @@ export class BrowserManager {
           const message = error instanceof Error ? error.message : String(error);
           logger.warn('Failed to close browser', {
             error: message,
-            browserKey: key === DEFAULT_BROWSER_KEY ? 'default' : key,
+            browserKey: key === this.defaultBrowserKey ? 'default' : key,
           });
           metrics.cleanupFailures.inc({ operation: 'browser_close' });
         });
@@ -418,7 +459,7 @@ export class BrowserManager {
    * Check if the default browser is currently connected.
    */
   isConnected(): boolean {
-    return this.pool.get(DEFAULT_BROWSER_KEY) !== undefined;
+    return this.pool.get(this.defaultBrowserKey) !== undefined;
   }
 }
 
@@ -426,15 +467,7 @@ export class BrowserManager {
 function resolveExtensionBrowserExecutable(configured?: string): string | undefined {
   const explicit = process.env.DEVICE_CONTROL_EXTENSION_BROWSER_EXECUTABLE_PATH?.trim();
   if (explicit && existsSync(explicit) && statSync(explicit).isFile()) return explicit;
-  const candidates = process.platform === 'darwin'
-    ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
-    : process.platform === 'win32'
-      ? []
-      : ['/opt/google/chrome/chrome', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-  for (const candidate of candidates) {
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-  }
-  return configured;
+  return resolveHostChromeExecutable() ?? configured;
 }
 
 export function getBrowserPoolKey(

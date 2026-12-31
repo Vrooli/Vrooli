@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Gamepad2 } from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import { getSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import type { Surface } from "../api/surfaces";
 import { updatePreferences, usePreferences, type GamepadLayout } from "../app/preferences";
@@ -16,11 +16,11 @@ import {
   holdMilliseconds,
   limitButtons,
   updateMilliseconds,
-  type ControllerFaceSlot,
+  type ControllerSlots,
 } from "./controller";
 import { useVirtualController } from "./useVirtualController";
+import { GamepadShell } from "./GamepadShell";
 
-type ResolvedLayout = Exclude<GamepadLayout, "auto">;
 const browser: Record<string, string> = {
   DPAD_UP: "ArrowUp",
   DPAD_DOWN: "ArrowDown",
@@ -42,39 +42,41 @@ interface Sample {
   axes: number[];
 }
 const arrows = [
-  ["DPAD_UP", "up", ArrowUp],
-  ["DPAD_LEFT", "left", ArrowLeft],
-  ["DPAD_RIGHT", "right", ArrowRight],
-  ["DPAD_DOWN", "down", ArrowDown],
+  ["DPAD_UP", "up"],
+  ["DPAD_LEFT", "left"],
+  ["DPAD_RIGHT", "right"],
+  ["DPAD_DOWN", "down"],
 ] as const;
-const faceOrder: ControllerFaceSlot[] = ["north", "west", "east", "south"];
 const neutral: Sample = { down: [], axes: [] };
 
-const faceGlyphs: Record<ResolvedLayout, Record<ControllerFaceSlot, string>> = {
-  generic: { south: "A", east: "B", west: "X", north: "Y" },
-  xbox: { south: "A", east: "B", west: "X", north: "Y" },
-  playstation: { south: "✕", east: "○", west: "□", north: "△" },
-  switch: { south: "B", east: "A", west: "Y", north: "X" },
-};
-const shoulderGlyphs: Record<ResolvedLayout, Record<"l1" | "r1" | "l2" | "r2", string>> = {
-  generic: { l1: "L1", r1: "R1", l2: "L2", r2: "R2" },
-  xbox: { l1: "LB", r1: "RB", l2: "LT", r2: "RT" },
-  playstation: { l1: "L1", r1: "R1", l2: "L2", r2: "R2" },
-  switch: { l1: "L", r1: "R", l2: "ZL", r2: "ZR" },
-};
-const centerGlyphs: Record<ResolvedLayout, { select: string; start: string }> = {
-  generic: { select: "SELECT", start: "START" },
-  xbox: { select: "VIEW", start: "MENU" },
-  playstation: { select: "SHARE", start: "OPTIONS" },
-  switch: { select: "−", start: "+" },
-};
+const tvKeyCommands = [
+  "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "DPAD_CENTER",
+  "BACK", "HOME", "MENU", "VOLUME_UP", "VOLUME_DOWN", "VOLUME_MUTE",
+  "MEDIA_PLAY_PAUSE", "MEDIA_NEXT", "MEDIA_PREVIOUS", "SEARCH", "POWER",
+];
 
-function layoutFromPadId(id: string): ResolvedLayout | undefined {
-  const lower = id.toLowerCase();
-  if (/(dualsense|dualshock|playstation|sony|054c)/.test(lower)) return "playstation";
-  if (/(xbox|xinput|microsoft|045e)/.test(lower)) return "xbox";
-  if (/(nintendo|switch|pro controller|joy-con|057e)/.test(lower)) return "switch";
-  return undefined;
+function allowedKeys(surface: Surface): Set<string> | undefined {
+  const capability = surface.device?.capabilities?.find((item) => item.name === "input");
+  const support = capability?.key_support;
+  if (!support || support.mode === "any") return undefined;
+  return new Set((support.keys ?? []).map((key) => key.replace(/^KEYCODE_/i, "").toUpperCase()));
+}
+
+function tvBindings(commands: string[]): Record<number, string> {
+  const allowed = new Set(commands.map((command) => command.toUpperCase()));
+  const pick = (command: string) => (allowed.has(command) ? command : undefined);
+  const entries: Array<[number, string]> = [
+    [0, "DPAD_CENTER"], [1, "BACK"], [2, "MENU"], [3, "SEARCH"],
+    [4, "MEDIA_PREVIOUS"], [5, "MEDIA_NEXT"], [6, "VOLUME_DOWN"], [7, "VOLUME_UP"],
+    [8, "VOLUME_MUTE"], [9, "MEDIA_PLAY_PAUSE"], [10, "VOLUME_MUTE"], [11, "POWER"],
+    [12, "DPAD_UP"], [13, "DPAD_DOWN"], [14, "DPAD_LEFT"], [15, "DPAD_RIGHT"], [16, "HOME"],
+  ];
+  return Object.fromEntries(
+    entries.flatMap(([index, command]) => {
+      const value = pick(command);
+      return value ? [[index, value]] : [];
+    }),
+  );
 }
 
 function padButtons(pad: Gamepad, deadzone: number): Sample {
@@ -86,12 +88,12 @@ function padButtons(pad: Gamepad, deadzone: number): Sample {
 
 export function GamepadControls({ surface, control }: { surface: Surface; control: Control }) {
   const { t } = useTranslation();
-  const { mappings, deadzone, gamepadLayout } = usePreferences();
+  const prefs = usePreferences();
+  const { mappings, deadzone, gamepadLayout } = prefs;
   const [detect, setDetect] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [connected, setConnected] = useState<Pad[]>([]);
   const [current, setCurrent] = useState<number>();
-  const [detectedLayout, setDetectedLayout] = useState<ResolvedLayout>();
   const [sample, setSample] = useState<Sample>(neutral);
   const [disconnected, setDisconnected] = useState(false);
   const [transmit, setTransmit] = useState(false);
@@ -99,17 +101,62 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
   const canHold = surface.capabilities.includes("controller");
   const profile = surface.controller_profile;
   const keyboard = surface.capabilities.includes("keyboard");
+  const keySurface = !canHold && !keyboard && surface.capabilities.includes("key");
+  const tvCommands = useMemo(() => {
+    if (!keySurface) return undefined;
+    const allowed = allowedKeys(surface);
+    return allowed ? tvKeyCommands.filter((key) => allowed.has(key)) : tvKeyCommands;
+  }, [keySurface, surface]);
   const commands = useMemo(() => {
     const names = profile?.buttons?.map(({ name }) => name);
-    return canHold ? (names ?? []) : Object.keys(browser);
-  }, [profile, canHold]);
+    if (canHold) return names ?? [];
+    return keySurface ? (tvCommands ?? []) : Object.keys(browser);
+  }, [profile, canHold, keySurface, tvCommands]);
   const key = JSON.stringify([surface.id, pad?.id ?? ""]);
   const map = mappings[key];
   const { send, enabled } = control;
-  const defaults = useMemo(() => bindings(profile?.buttons, commands), [profile, commands]);
+  const defaults = useMemo(
+    () => (keySurface ? tvBindings(commands) : bindings(profile?.buttons, commands)),
+    [keySurface, profile, commands],
+  );
   const mapping = useCallback((index: number) => map?.[index] ?? defaults[index], [defaults, map]);
-  const slots = useMemo(() => controllerSlots(profile, commands), [profile, commands]);
-  const resolvedLayout: ResolvedLayout = gamepadLayout === "auto" ? (detectedLayout ?? "generic") : gamepadLayout;
+  const tvSlots = useMemo<ControllerSlots | undefined>(() => {
+    if (!keySurface) return undefined;
+    const allowed = allowedKeys(surface);
+    const pick = (command: string) => (!allowed || allowed.has(command) ? command : undefined);
+    return {
+      pad: {
+        DPAD_UP: pick("DPAD_UP"),
+        DPAD_DOWN: pick("DPAD_DOWN"),
+        DPAD_LEFT: pick("DPAD_LEFT"),
+        DPAD_RIGHT: pick("DPAD_RIGHT"),
+      },
+      face: {
+        south: pick("DPAD_CENTER"),
+        east: pick("BACK"),
+        west: pick("MENU"),
+        north: pick("SEARCH"),
+      },
+      shoulders: {
+        l1: pick("MEDIA_PREVIOUS"),
+        r1: pick("MEDIA_NEXT"),
+        l2: pick("VOLUME_DOWN"),
+        r2: pick("VOLUME_UP"),
+      },
+      center: {
+        select: pick("VOLUME_MUTE"),
+        start: pick("MEDIA_PLAY_PAUSE"),
+        home: pick("HOME"),
+      },
+      sticks: { l3: pick("VOLUME_MUTE"), r3: pick("POWER") },
+      extra: [],
+    };
+  }, [keySurface, surface]);
+  const slots = useMemo(
+    () => tvSlots ?? controllerSlots(profile, commands),
+    [tvSlots, profile, commands],
+  );
+  const resolvedLayout: GamepadLayout = gamepadLayout;
   const label = (button: string) => {
     const arrow = arrows.find(([key]) => key === button || key.slice(6) === button.toUpperCase());
     if (arrow) return t(strings.remote[arrow[1]]);
@@ -117,6 +164,14 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
     if (button === "BACK") return t(keyboard ? strings.remote.escape : strings.remote.back);
     if (button === "MENU") return t(keyboard ? strings.remote.tab : strings.remote.menu);
     if (button === "HOME") return t(strings.remote.home);
+    if (button === "VOLUME_UP") return t(strings.remote.volumeUp);
+    if (button === "VOLUME_DOWN") return t(strings.remote.volumeDown);
+    if (button === "VOLUME_MUTE") return t(strings.remote.mute);
+    if (button === "MEDIA_PLAY_PAUSE") return t(strings.remote.playPause);
+    if (button === "MEDIA_NEXT") return t(strings.remote.next);
+    if (button === "MEDIA_PREVIOUS") return t(strings.remote.previous);
+    if (button === "SEARCH") return t(strings.remote.search);
+    if (button === "POWER") return t(strings.remote.power);
     return button.replace(/_/g, " ");
   };
 
@@ -132,25 +187,6 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
   );
 
   const virtual = useVirtualController(enabled && !transmit, canHold, profile, send, dispatch);
-
-  useEffect(() => {
-    const read = () => {
-      try {
-        const pads = Array.from(navigator.getGamepads()).flatMap((item) => (item?.connected ? [item] : []));
-        const active = pads.find((item) => item.index === current) ?? pads[0];
-        setDetectedLayout(active ? layoutFromPadId(active.id) : undefined);
-      } catch {
-        setDetectedLayout(undefined);
-      }
-    };
-    read();
-    window.addEventListener("gamepadconnected", read);
-    window.addEventListener("gamepaddisconnected", read);
-    return () => {
-      window.removeEventListener("gamepadconnected", read);
-      window.removeEventListener("gamepaddisconnected", read);
-    };
-  }, [current]);
 
   useEffect(() => {
     if (!detect) return;
@@ -269,6 +305,13 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
   }, [detect, deadzone, pad, enabled, transmit, canHold, profile, commands, mapping, dispatch, send]);
 
   useEffect(() => {
+    const first = connected[0];
+    if (!first) return;
+    if (current === undefined) setCurrent(first.index);
+    else if (!connected.some((item) => item.index === current)) setCurrent(first.index);
+  }, [connected, current]);
+
+  useEffect(() => {
     if (current !== undefined && !pad) {
       setCurrent(undefined);
       setTransmit(false);
@@ -278,12 +321,36 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
     if (!enabled) setTransmit(false);
   }, [current, pad, enabled]);
 
-  const hasPad = arrows.some(([button]) => slots.pad[button]);
-  const selectedFace = slots.face;
-  const shoulder = slots.shoulders;
-  const center = slots.center;
-  const sticks = slots.sticks;
-  const activeStyle = t(strings.remote.styles[gamepadLayout]);
+  const activeStyle = t(strings.remote.styles[resolvedLayout]);
+  const padFallback = {
+    up: slots.pad.DPAD_UP,
+    down: slots.pad.DPAD_DOWN,
+    left: slots.pad.DPAD_LEFT,
+    right: slots.pad.DPAD_RIGHT,
+  };
+  const extraCommands = useMemo(() => {
+    const all = [
+      ...Object.values(slots.face),
+      ...Object.values(slots.shoulders),
+      ...Object.values(slots.center),
+      ...Object.values(slots.pad),
+      ...Object.values(slots.sticks),
+      ...slots.extra,
+    ].filter((command): command is string => !!command);
+    const used = new Set<string>();
+    if (resolvedLayout === "xbox") {
+      all.forEach((command) => used.add(command));
+    } else if (resolvedLayout === "switch") {
+      Object.values(slots.face).forEach((command) => command && used.add(command));
+      Object.values(slots.shoulders).forEach((command) => command && used.add(command));
+      [slots.center.start, slots.center.home, slots.sticks.l3].forEach((command) => command && used.add(command));
+    } else {
+      Object.values(slots.pad).forEach((command) => command && used.add(command));
+      [slots.face.south, slots.face.west, slots.face.east].forEach((command) => command && used.add(command));
+      Object.values(slots.center).forEach((command) => command && used.add(command));
+    }
+    return [...new Set([...slots.extra, ...all.filter((command) => !used.has(command))])];
+  }, [slots, resolvedLayout]);
   return (
     <div className="stack">
       <div className="controller-setup stack tight">
@@ -293,199 +360,27 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
             value={gamepadLayout}
             onChange={(event) => updatePreferences({ gamepadLayout: event.target.value as GamepadLayout })}
           >
-            {(["auto", "generic", "xbox", "playstation", "switch"] as const).map((style) => (
+            {(["xbox", "switch", "wii"] as const).map((style) => (
               <option key={style} value={style}>
                 {t(strings.remote.styles[style])}
               </option>
             ))}
           </select>
         </label>
-        <div
-          className={`controller-shell layout-${resolvedLayout}`}
-          role="group"
-          aria-label={`${t(strings.remote.gamepad)} · ${activeStyle}`}
-          data-layout={resolvedLayout}
-        >
-          <svg className="controller-shape" viewBox="0 0 320 210" preserveAspectRatio="none" aria-hidden>
-            <defs>
-              <linearGradient id="controller-body-gradient" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" style={{ stopColor: "var(--controller-grip-left)" }} />
-                <stop offset="0.36" style={{ stopColor: "var(--controller-body)" }} />
-                <stop offset="0.64" style={{ stopColor: "var(--controller-body)" }} />
-                <stop offset="1" style={{ stopColor: "var(--controller-grip-right)" }} />
-              </linearGradient>
-              <linearGradient id="controller-shine" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#ffffff" stopOpacity=".2" />
-                <stop offset=".55" stopColor="#ffffff" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M106 32h108c29 0 49 20 57 50l21 68c9 30-11 52-38 42l-49-20c-11-5-22-7-35-7h-20c-13 0-24 2-35 7l-49 20c-27 10-47-12-38-42l21-68c8-30 28-50 57-50z"
-              fill="url(#controller-body-gradient)"
-              stroke="var(--controller-edge)"
-              strokeWidth="3"
-            />
-            <path
-              d="M106 32h108c29 0 49 20 57 50l6 20c-22-14-48-22-77-22H100c-29 0-55 8-77 22l6-20c8-30 28-50 57-50z"
-              fill="url(#controller-shine)"
-            />
-          </svg>
-          {shoulder.l2 && (
-            <button
-              type="button"
-              className="controller-shoulder trigger left"
-              {...virtual.bind(shoulder.l2)}
-              aria-label={label(shoulder.l2)}
-              title={label(shoulder.l2)}
-            >
-              {shoulderGlyphs[resolvedLayout].l2}
-            </button>
-          )}
-          {shoulder.r2 && (
-            <button
-              type="button"
-              className="controller-shoulder trigger right"
-              {...virtual.bind(shoulder.r2)}
-              aria-label={label(shoulder.r2)}
-              title={label(shoulder.r2)}
-            >
-              {shoulderGlyphs[resolvedLayout].r2}
-            </button>
-          )}
-          {shoulder.l1 && (
-            <button
-              type="button"
-              className="controller-shoulder bumper left"
-              {...virtual.bind(shoulder.l1)}
-              aria-label={label(shoulder.l1)}
-              title={label(shoulder.l1)}
-            >
-              {shoulderGlyphs[resolvedLayout].l1}
-            </button>
-          )}
-          {shoulder.r1 && (
-            <button
-              type="button"
-              className="controller-shoulder bumper right"
-              {...virtual.bind(shoulder.r1)}
-              aria-label={label(shoulder.r1)}
-              title={label(shoulder.r1)}
-            >
-              {shoulderGlyphs[resolvedLayout].r1}
-            </button>
-          )}
-          {hasPad && (
-            <div className="controller-dpad" role="group" aria-label={t(strings.remote.arrows)} dir="ltr">
-              {arrows.map(([button, direction, Icon]) => {
-                const command = slots.pad[button];
-                const name = t(strings.remote[direction]);
-                return command ? (
-                  <button
-                    type="button"
-                    key={button}
-                    className={`dpad-control dpad-${direction}`}
-                    {...virtual.bind(command)}
-                    aria-label={name}
-                    title={name}
-                  >
-                    <Icon size={15} aria-hidden />
-                  </button>
-                ) : (
-                  <span key={button} className={`dpad-control dpad-${direction}`} aria-hidden />
-                );
-              })}
-            </div>
-          )}
-          <div className="controller-sticks">
-            {sticks.l3 ? (
-              <button
-                type="button"
-                className="controller-stick left"
-                {...virtual.bind(sticks.l3)}
-                aria-label={label(sticks.l3)}
-                title={label(sticks.l3)}
-              >
-                <span aria-hidden />
-              </button>
-            ) : (
-              <span className="controller-stick left" aria-hidden>
-                <span />
-              </span>
-            )}
-            <span className="controller-stick-decor" aria-hidden />
-            {sticks.r3 ? (
-              <button
-                type="button"
-                className="controller-stick right"
-                {...virtual.bind(sticks.r3)}
-                aria-label={label(sticks.r3)}
-                title={label(sticks.r3)}
-              >
-                <span aria-hidden />
-              </button>
-            ) : (
-              <span className="controller-stick right" aria-hidden>
-                <span />
-              </span>
-            )}
-          </div>
-          <div className="controller-face" role="group" aria-label={t(strings.remote.faceButtons)}>
-            {faceOrder.map((slot) => {
-              const command = selectedFace[slot];
-              if (!command) return null;
-              return (
-                <button
-                  type="button"
-                  key={slot}
-                  className={`face-button face-${slot}`}
-                  {...virtual.bind(command)}
-                  aria-label={label(command)}
-                  title={label(command)}
-                >
-                  <span aria-hidden>{faceGlyphs[resolvedLayout][slot]}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="controller-center">
-            {center.select && (
-              <button
-                type="button"
-                className="controller-mini select"
-                {...virtual.bind(center.select)}
-                aria-label={label(center.select)}
-                title={label(center.select)}
-              >
-                {centerGlyphs[resolvedLayout].select}
-              </button>
-            )}
-            {center.home && (
-              <button
-                type="button"
-                className="controller-mini home"
-                {...virtual.bind(center.home)}
-                aria-label={label(center.home)}
-                title={label(center.home)}
-              >
-                <span aria-hidden>⌂</span>
-              </button>
-            )}
-            {center.start && (
-              <button
-                type="button"
-                className="controller-mini start"
-                {...virtual.bind(center.start)}
-                aria-label={label(center.start)}
-                title={label(center.start)}
-              >
-                {centerGlyphs[resolvedLayout].start}
-              </button>
-            )}
-          </div>
-        </div>
-        {!!slots.extra.length && (
+        <GamepadShell
+          layout={resolvedLayout}
+          slots={slots}
+          label={label}
+          virtual={virtual}
+          canHold={canHold}
+          hasAxes={!!profile?.axes?.length}
+          fallback={padFallback}
+          stickLabels={{ left: t(strings.remote.leftStick), right: t(strings.remote.rightStick) }}
+          ariaLabel={`${t(strings.remote.gamepad)} · ${activeStyle}`}
+        />
+        {!!extraCommands.length && (
           <div className="controller-extra row wrap" role="group" aria-label={t(strings.remote.moreControls)}>
-            {slots.extra.map((command) => (
+            {extraCommands.map((command) => (
               <button type="button" key={command} className="ghost" {...virtual.bind(command)}>
                 {label(command)}
               </button>
@@ -516,20 +411,28 @@ export function GamepadControls({ surface, control }: { surface: Surface; contro
         <>
           {disconnected && <p role="status">{t(strings.remote.disconnected)}</p>}
           {!connected.length && <p className="muted">{t(strings.remote.noGamepad)}</p>}
-          {connected.map((item) => (
-            <button
-              key={item.index}
-              aria-pressed={item.index === current}
-              onClick={() => {
-                setTransmit(false);
-                setSample(neutral);
-                setDisconnected(false);
-                setCurrent(item.index);
-              }}
-            >
-              {item.id}
-            </button>
-          ))}
+          {connected.length > 0 && (
+            <label className="field">
+              {t(strings.controller.selector)}
+              <select
+                value={current === undefined ? "" : String(current)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setTransmit(false);
+                  setSample(neutral);
+                  setDisconnected(false);
+                  setCurrent(value === "" ? undefined : Number(value));
+                }}
+              >
+                <option value="">{t(strings.controller.anyConnected)}</option>
+                {connected.map((item) => (
+                  <option key={item.index} value={item.index}>
+                    {prefs.devices[item.id]?.name || item.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {pad && (
             <>
               <div className="segments">

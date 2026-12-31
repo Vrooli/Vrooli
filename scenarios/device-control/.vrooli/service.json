@@ -122,7 +122,9 @@
             "profileMode": "update_if_unmodified",
             "sources": [
               ".vrooli/agent-manager/prioritize-check-profile.json",
-              ".vrooli/agent-manager/prioritize-check.json"
+              ".vrooli/agent-manager/prioritize-check.json",
+              ".vrooli/agent-manager/capability-setup-profile.json",
+              ".vrooli/agent-manager/capability-setup.json"
             ]
           }
         },
@@ -622,7 +624,8 @@
     },
     "feature": [
       {"source": "skills/verify-website/SKILL.md"},
-      {"source": "skills/browser-agent-access/SKILL.md"}
+      {"source": "skills/browser-agent-access/SKILL.md"},
+      {"source": "skills/device-capability-setup/SKILL.md"}
     ],
     "learning": {
       "scope": "device-control-usage"

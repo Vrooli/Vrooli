@@ -26,13 +26,13 @@ import {
 } from "lucide-react";
 import { iosSimulator, temporaryAndroid, type Surface, type Point } from "../api/surfaces";
 import { strings } from "../consts/strings";
-import { selectors } from "../consts/selectors";
 import { usePreferences } from "../app/preferences";
 import { useTranslation } from "../i18n";
 import { clampPoint, keyCommand, pointer, viewport } from "./inputs";
 import { ConnectionDetails } from "../devices/DeviceDetails";
 import { ObserverControls } from "../components/AgentCursorSetting";
 import { GamepadControls } from "./Gamepad";
+import { TvRemote } from "./TvRemote";
 import { Diagnostics, MediaControls } from "./DeviceState";
 import type { Viewer } from "./useViewer";
 import type { Control } from "./useControl";
@@ -42,13 +42,6 @@ interface Props {
   control: Control;
   viewer: Viewer;
 }
-const directions = [
-  ["DPAD_UP", "up", ArrowUp],
-  ["DPAD_LEFT", "left", ArrowLeft],
-  ["DPAD_CENTER", "select", CornerDownLeft],
-  ["DPAD_RIGHT", "right", ArrowRight],
-  ["DPAD_DOWN", "down", ArrowDown],
-] as const;
 const remoteKeys = [
   ["BACK", "back", Undo2],
   ["HOME", "home", Home],
@@ -57,39 +50,6 @@ const remoteKeys = [
   ["VOLUME_MUTE", "mute", VolumeX],
   ["VOLUME_UP", "volumeUp", Volume2],
 ] as const;
-
-function Remote({ control }: Props) {
-  const { t } = useTranslation();
-  return (
-    <div className="stack remote" data-testid={selectors.pages.deviceRemotePanel}>
-      <div className="directional" dir="ltr">
-        {directions.map(([key, label, Icon]) => (
-          <button
-            key={key}
-            disabled={!control.enabled}
-            aria-label={t(strings.remote[label])}
-            onClick={() => control.send({ type: "key", key: "KEYCODE_" + key })}
-          >
-            {key === "DPAD_CENTER" ? t(strings.remote.select) : <Icon size={22} aria-hidden />}
-          </button>
-        ))}
-      </div>
-      <div className="remote-keys">
-        {remoteKeys.map(([key, label, Icon]) => (
-          <button
-            key={key}
-            disabled={!control.enabled}
-            aria-label={t(strings.remote[label])}
-            title={t(strings.remote[label])}
-            onClick={() => control.send({ type: "key", key: "KEYCODE_" + key })}
-          >
-            <Icon size={21} aria-hidden />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 const commonKeys = [
   ["Tab", "tab", MoveRight],
@@ -310,7 +270,7 @@ function Touch({ control, surface }: Props) {
 
 const modes = [
   ["touch", Hand, Touch, ["tap", "swipe"]],
-  ["tv", Tv, Remote, ["key"]],
+  ["tv", Tv, TvRemote, ["key"]],
   ["media", Music2, MediaControls, ["media"]],
   ["keys", Keyboard, KeyboardControls, ["keyboard", "text", "key"]],
   ["pad", MousePointer2, Touchpad, ["pointer"]],

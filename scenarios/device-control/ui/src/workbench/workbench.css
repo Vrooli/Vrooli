@@ -349,3 +349,21 @@
 }
 .wb-entry .wb-run-detail { display: flex; flex-wrap: wrap; column-gap: 10px; white-space: normal; }
 .wb-run-detail time { font-variant-numeric: tabular-nums; }
+.device-capabilities .wb-entry > button {
+  text-align: start;
+  min-height: 70px;
+  white-space: normal;
+}
+.device-capabilities .wb-entry > button:hover {
+  background: color-mix(in srgb, var(--soft) 40%, transparent);
+}
+.device-capabilities .wb-glyph {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--accent);
+  flex: none;
+}

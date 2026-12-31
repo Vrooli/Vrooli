@@ -30,6 +30,7 @@ export function loadConfig(env: Environment = process.env) {
     browser: {
       headless,
       executablePath: read.privateText('BROWSER_EXECUTABLE_PATH', undefined, 'internal', 'Custom browser path'),
+      preferSystemChrome: read.boolean('DEVICE_CONTROL_BROWSER_PREFER_SYSTEM_CHROME', true, 'advanced', 'Prefer the host-installed Chrome over the bundled Playwright browser for managed sessions'),
       args,
       ignoreHTTPSErrors: read.boolean('IGNORE_HTTPS_ERRORS', false, 'internal', 'Ignore HTTPS certificate errors'),
       fakeMicrophoneFile: read.privateText('DEVICE_CONTROL_BROWSER_FAKE_MICROPHONE_FILE', undefined, 'internal', 'Absolute WAV path for Chromium fake microphone capture during deterministic media qualification'),
