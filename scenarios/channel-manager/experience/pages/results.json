@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "results",
+    "title": "Results",
+    "purpose": "Inspect the link between the published post, a visit and a recorded outcome.",
+    "routes": [
+      "/#/results"
+    ],
+    "prd_refs": [
+      "OT-P0-026"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Inspect the link between the published post, a visit and a recorded outcome."
+    }
+  ]
+}

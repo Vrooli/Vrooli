@@ -1,21 +1,12 @@
-# Decisions — Channel Manager
+# Channel Manager decisions
 
-This document records durable decisions and tradeoffs future agents
-should not accidentally relitigate.
-
-
-Use this document when a choice:
-
-- affects multiple files or future agents,
-- rejects a plausible alternative,
-- changes architecture, deployment, data, security, monetization, or
-  testing direction,
-- needs a revisit trigger.
-
-Routine implementation log entries belong in [`PROGRESS.md`](PROGRESS.md).
-Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
+Record ownership choices and the evidence that would change them.
 
 ## Decision Log
+
+### D-013 — Campaign work and external evidence (2026-12-31)
+
+Operators plan campaigns in the shared workspace. The account ledger remains the authority for governed releases. Imported history keeps its origin. A manual report never upgrades itself to provider verification. Result attribution requires a saved visit and matched outcome. A linked business account confers neither publishing rights nor a paid service grant. See [architecture](../concepts/ARCHITECTURE.md).
 
 ### D-012 — PP9 G5 provider-schedule ownership and estimate boundary (2026-12-11)
 
@@ -29,7 +20,7 @@ Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
 
 **Sizing and decision:** this owner-sized slice is estimated at **6–10 engineer-hours (about 1–1.5 days)**: 2–3h for the revision-bound typed admission and additive durable receipt shape, 2–3h for provider-state and outcome recording seams plus versioned projection, and 2–4h for synthetic lifecycle/replay/outage-safe persistence checks, source docs, and integration. This compares with the existing PRD residual rather than adding an MP2/MP8 or PP9 implementation estimate. MP2/MP8 retain editorial planning, human time reservation, approval, and handoff; Channel Manager owns the external release lifecycle. The current slice does not implement provider controls, credentials, external publication, or a provider client. Provider state and verified receipts enter only through the source-owned recording seam; outage leaves admitted release records intact and local reads available. The projection exposes no credentials or account identity. Revisit the remaining OT-P0-020/-021 scope when provider reconciliation, amendments/cancellation limits, uncertain-attempt recovery, and external asset/consent/cadence reservations are implemented from their owning contracts.
 
-**Evidence:** [Channel Manager PRD](../../PRD.md#operational-targets), [accepted Channel Manager seams](../SEAMS.md#accepted-marketing-i16-scope--2026-10-04), [durable state record and receipt schema](../../api/internal/channelmanager/service.go), [typed release contract](../../../../packages/proto/schemas/channel-manager/v1/channelmanager/channel_manager.proto), [state persistence](../../api/internal/channelmanager/sqlite.go), [receipt projection](../../api/internal/channelmanager/provider_release_snapshot.go), [synthetic lifecycle tests](../../api/internal/channelmanager/service_test.go), [projection leak/replay test](../../api/internal/channelmanager/provider_release_snapshot_test.go), [owner runbook](../operations/RUNBOOK.md#pp9-release-lifecycle-projection), and [PP9 G5 receipt](/home/operator/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/CHANNEL-MANAGER-G5-20261210.md).
+**Evidence:** [Channel Manager PRD](../../PRD.md#operational-targets), [accepted Channel Manager seams](SEAMS.md#accepted-marketing-i16-scope--2026-10-04), [durable state record and receipt schema](../../api/internal/channelmanager/service.go), [typed release contract](../../../../packages/proto/schemas/channel-manager/v1/channelmanager/channel_manager.proto), [state persistence](../../api/internal/channelmanager/sqlite.go), [receipt projection](../../api/internal/channelmanager/provider_release_snapshot.go), [synthetic lifecycle tests](../../api/internal/channelmanager/service_test.go), [projection leak/replay test](../../api/internal/channelmanager/provider_release_snapshot_test.go), [owner runbook](../operations/RUNBOOK.md#pp9-release-lifecycle-projection), and [PP9 G5 receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/CHANNEL-MANAGER-G5-20261210.md).
 
 The requested next owner scope and estimate for attempt recovery, reconciliation, control limits, reservations, and any projection expansion are recorded separately in [PP9 G5 remaining Channel Manager owner scope request](PP9-G5-REMAINING-SCOPE-REQUEST.md); no additional scope is approved by that request.
 
@@ -85,7 +76,7 @@ Two further notes from the same scan, recorded so they are not rediscovered as g
 
 | Date | Superseded Decision | Replacement | Details |
 |---|---|---|---|
-| None yet. | n/a | n/a | Add when a durable decision is replaced. |
+| 2026-12-31 | D-008 limited Content Desk to two questions | D-013 | Current contracts also browse drafts, read explicit handoff records and return outcomes and metrics. Eligibility still fails closed. |
 
 ## Cross-References
 

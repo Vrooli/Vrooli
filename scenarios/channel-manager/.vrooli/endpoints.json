@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -151,6 +151,382 @@
       "summary": "Review bounded browser execution status and artifact references",
       "description": "",
       "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_workspace_read",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "summary": "Read the current campaign, preferences and revision",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Loads the browser workspace document for onboarding and subsequent visits.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_workspace_save",
+      "path": "/api/v1/workspace",
+      "method": "PUT",
+      "summary": "Validate and save a campaign against its current revision",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Persists the browser workspace document with conditional replacement.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_results",
+      "path": "/api/v1/results",
+      "method": "GET",
+      "summary": "Read seven days of attributed campaign activity",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operator dashboard report grouped by published post and UTC day.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_record_result",
+      "path": "/api/v1/results",
+      "method": "POST",
+      "summary": "Record a source receipt for a campaign event",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operator import of dated analytics and checkout evidence.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_released_asset",
+      "path": "/api/v1/released-asset",
+      "method": "GET",
+      "summary": "Search released media or verify one Asset Studio reference",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The composer reads released metadata from Asset Studio without transferring artifact bytes.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_content_drafts",
+      "path": "/api/v1/content-drafts",
+      "method": "GET",
+      "summary": "Browse Content Desk captions or read a saved revision by draft ID",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The composer reads draft previews and the selected current revision without granting approval.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-get-integration",
+      "path": "/api/v1/settings/integration",
+      "method": "GET",
+      "summary": "Check a supported app and resolve its owner UI",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-get-alerts",
+      "path": "/api/v1/settings/alerts",
+      "method": "GET",
+      "summary": "Read Channel Manager notification preferences",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-put-alerts",
+      "path": "/api/v1/settings/alerts",
+      "method": "PUT",
+      "summary": "Change one Channel Manager category for the verified recipient",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-get-billing",
+      "path": "/api/v1/settings/billing",
+      "method": "GET",
+      "summary": "Read business accounts and the selected account's credit usage",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-post-analysis",
+      "path": "/api/v1/settings/analysis",
+      "method": "POST",
+      "summary": "Preview, approve or recover one Device Control diagnosis",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-post-signin",
+      "path": "/api/v1/settings/signin",
+      "method": "POST",
+      "summary": "Start or check a Vrooli device sign-in",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "assistance_task",
+      "path": "/api/v1/assistance/task",
+      "method": "POST",
+      "summary": "Save a draft task",
+      "description": "Save a reviewable Agent Manager task without starting a run.",
+      "category": "assistance",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An operator reviews the public inputs in the channel workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "assistance_reading",
+      "path": "/api/v1/assistance/reading",
+      "method": "POST",
+      "summary": "Preview a Device Control reading",
+      "description": "Verify the operator-selected run and post before returning public comments and views.",
+      "category": "assistance",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The inbox previews a bounded reading before the operator chooses to save it.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
     }
   ]
 }

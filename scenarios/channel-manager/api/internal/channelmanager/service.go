@@ -233,6 +233,9 @@ func (p PortfolioPolicy) Valid() error {
 	if p.MinimumPostGapMinutes < 0 || p.WindowMinutes < 0 || p.MaxPostsPerWindow < 0 {
 		return errors.New("portfolio policy values must not be negative")
 	}
+	if p.WindowMinutes > int((1<<63-1)/time.Minute) || p.MinimumPostGapMinutes > int((1<<63-1)/time.Minute) {
+		return errors.New("portfolio interval too long")
+	}
 	if p.MaxPostsPerWindow > 0 && p.WindowMinutes < 1 {
 		return errors.New("portfolio window must be positive when a ceiling is configured")
 	}
@@ -621,11 +624,26 @@ func (s *Service) ConfigurePortfolioPolicy(policy PortfolioPolicy) error {
 	return nil
 }
 
+// Recheck the current account at each admission boundary. In particular,
+// a warming request cannot reactivate a retired or quarantined account.
+func (i Identity) checkActionAccess() error {
+	if i.Status == "retired" || i.Lifecycle == "retired" {
+		return ErrRetired
+	}
+	if i.Status == "paused" || i.Status == "quarantined" {
+		return ErrPaused
+	}
+	return nil
+}
+
 func (s *Service) StartProgram(identityID, programID string) error {
 	i := s.Identities[identityID]
 	p, ok := s.Programs[programID]
 	if i == nil || !ok || i.PlatformID != p.PlatformID {
 		return errors.New("identity and warming program are incompatible")
+	}
+	if err := i.checkActionAccess(); err != nil {
+		return err
 	}
 	for _, pre := range p.Preconditions {
 		if !i.Attestations[pre] {
@@ -729,11 +747,8 @@ func (s *Service) Enqueue(identityID, kind string, at time.Time, seed uint64, ke
 	if i == nil {
 		return nil, errors.New("identity not found")
 	}
-	if i.Status == "retired" || i.Lifecycle == "retired" {
-		return nil, ErrRetired
-	}
-	if i.Status == "paused" || i.Status == "quarantined" {
-		return nil, ErrPaused
+	if err := i.checkActionAccess(); err != nil {
+		return nil, err
 	}
 	p := s.platformFor(i)
 	if !slices.Contains(p.ActionKinds, kind) {
@@ -808,19 +823,17 @@ func (s *Service) portfolioWindow(identityID, kind string, requested time.Time) 
 			}
 		}
 		if policy.MaxPostsPerWindow > 0 {
-			count := 0
-			var latest time.Time
+			// The lower bound is open. At exactly one period, the earlier
+			// post has expired and must not defer the same slot forever.
+			var active []time.Time
 			for _, action := range s.Actions {
-				if action.Kind != "publish" || action.Status == Cancelled || action.Window.Before(window.Add(-period)) || action.Window.After(window) {
-					continue
-				}
-				count++
-				if action.Window.After(latest) {
-					latest = action.Window
+				if action.Kind == "publish" && action.Status != Cancelled && action.Window.After(window.Add(-period)) && !action.Window.After(window) {
+					active = append(active, action.Window)
 				}
 			}
-			if count >= policy.MaxPostsPerWindow && !latest.IsZero() {
-				window = latest.Add(period)
+			if len(active) >= policy.MaxPostsPerWindow {
+				slices.SortFunc(active, time.Time.Compare)
+				window = active[len(active)-policy.MaxPostsPerWindow].Add(period)
 				deferred, changed = true, true
 			}
 		}
@@ -906,11 +919,8 @@ func (s *Service) authorizeBrowser(identityID, profileKey string, enabledKinds [
 	if account == nil {
 		return errors.New("browser assignment requires a known identity")
 	}
-	if account.Status == "retired" || account.Lifecycle == "retired" {
-		return ErrRetired
-	}
-	if account.Status == "paused" || account.Status == "quarantined" {
-		return ErrPaused
+	if err := account.checkActionAccess(); err != nil {
+		return err
 	}
 	if _, declared := s.BrowserProfiles[profileKey]; !declared {
 		return fmt.Errorf("browser profile key %q is not declared for Channel Manager", profileKey)
@@ -997,6 +1007,9 @@ func (s *Service) RecordExecutionFailure(actionID, code string, at time.Time) er
 	if a == nil {
 		return errors.New("action not found")
 	}
+	if a.Status != Scheduled && a.Status != Due && a.Status != Executing {
+		return errors.New("action cannot accept execution failure")
+	}
 	policy := s.platformFor(s.Identities[a.IdentityID]).Retry
 	a.ExecutionError = code
 	a.AttemptCount++
@@ -1018,14 +1031,11 @@ func (s *Service) RecordExecutionFailure(actionID, code string, at time.Time) er
 			return err
 		}
 	}
-	if a.Status == Executing {
-		err := s.transitionAction(a, ActionFail)
-		if err == nil {
-			s.appendActivity(ActivityEvent{EventType: "action.failed", OccurredAt: at, IdentityID: a.IdentityID, ActionID: a.ID, ExecutionID: a.ExecutionID, ActorType: "system", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, Details: map[string]string{"failure_class": a.FailureClass}})
-		}
+	if err := s.transitionAction(a, ActionFail); err != nil {
 		return err
 	}
-	return errors.New("action cannot accept execution failure")
+	s.appendActivity(ActivityEvent{EventType: "action.failed", OccurredAt: at, IdentityID: a.IdentityID, ActionID: a.ID, ExecutionID: a.ExecutionID, ActorType: "system", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, Details: map[string]string{"failure_class": a.FailureClass}})
+	return nil
 }
 
 // CompleteRelease records the outcome of the already-queued publish action.
@@ -1141,6 +1151,12 @@ func (s *Service) RecordVerifiedReleaseOutcome(actionID, platformPostID, publish
 	receipt, err := s.completeRelease(actionID, platformPostID, publishedURL, firstCommentStatus, firstCommentEvidence, at, "verified_provider_receipt", "system")
 	if err != nil {
 		return nil, err
+	}
+	// A manual report can be corroborated only by the same public facts.
+	// The observation time may differ when a provider response arrives late.
+	if receipt.PlatformPostID != platformPostID || receipt.PublishedURL != publishedURL ||
+		receipt.FirstCommentStatus != firstCommentStatus || receipt.FirstCommentEvidence != firstCommentEvidence {
+		return nil, errors.New("provider evidence conflicts with the completed release")
 	}
 	if receipt.OutcomeSource == "verified_provider_receipt" {
 		return receipt, nil
@@ -1275,6 +1291,11 @@ func (s *Service) MarkReleaseDelivery(releaseID string, delivered bool, delivery
 	if receipt == nil || !receipt.Complete() {
 		return fmt.Errorf("completed release %q not found", releaseID)
 	}
+	// Concurrent deliveries can finish in either order. Acknowledgement
+	// makes this outbox entry terminal, even when an earlier attempt fails.
+	if receipt.DeliveryStatus == "delivered" {
+		return nil
+	}
 	if delivered {
 		receipt.DeliveryStatus, receipt.DeliveryError = "delivered", ""
 		s.appendActivity(ActivityEvent{EventType: "release.delivery_acknowledged", OccurredAt: s.clock.Now().UTC(), IdentityID: receipt.IdentityID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey})
@@ -1290,7 +1311,7 @@ func (s *Service) Eligibility(identityID, lane string) string {
 	if i == nil {
 		return "unknown"
 	}
-	if i.Status != "active" {
+	if i.Status != "active" || i.checkActionAccess() != nil {
 		return "not_eligible"
 	}
 	if slices.Contains(i.LaneGrants, lane) {

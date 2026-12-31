@@ -39,7 +39,7 @@ number in them has been measured on any account this fleet operates. The platfor
 cadence ceilings are conservative guesses chosen to sit safely under any reported
 limit. Treat all of it as a starting hypothesis.
 
-## Two note surfaces, doing different jobs
+## Provenance and observations
 
 - **`provenance`** — why the descriptor was written this way. Authored with it,
   revised when the source changes.
@@ -54,23 +54,15 @@ revise and a constant nobody dares touch.
 
 ## Adding or editing a descriptor
 
-```bash
-channel-manager warming programs validate            # schema + cross-reference checks
-channel-manager platforms validate
+From the scenario directory run the focused validation tests.
+
+```sh
+cd api
+go test ./internal/channelmanager -run 'TestShippedDescriptors|TestRejectUnimplementablePolicy|TestPolicyDirectory'
 ```
 
-Validation checks more than shape. A warming program naming an action kind its
-platform does not declare fails, and so does a program whose counts exceed the
-platform's ceilings — the ceiling always wins, so a badly written program fails at
-plan generation rather than at the platform.
+The tests load shipped JSON and check malformed directories, unsupported actions, impossible phase ranges and missing graduation gates. The account service enforces daily ceilings when it admits actions. A successful descriptor load alone cannot prove an account can accept more work.
 
-## What does not belong here
+## What belongs elsewhere
 
-- **Credentials.** They live in the canonical credential authority; an identity holds a reference and field, never a plaintext value.
-- **Handles and account state.** Those are rows in `identities`, not descriptors.
-- **Comment text.** Warming requires substantive comments, and generating them at
-  scale produces exactly the low-effort pattern the warming exists to avoid. The
-  descriptor declares the constraint; a human or an agent authors each comment
-  (D-009).
-- **Channel strategy.** Which channels are active and what each account is *for* is
-  operator-curated canon in `docs/marketing/strategy/CHANNELS.md`. Read-only input.
+The [account ledger](../docs/concepts/DATA.md) holds operational references, handles and observations. Keep credentials in the credential authority. Channel strategy and editorial review stay outside the descriptors.

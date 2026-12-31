@@ -13,7 +13,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
+        Promise.all(names.filter((name) => name.startsWith("channel-manager-") && name !== CACHE_NAME).map((name) => caches.delete(name)))
       )
       .then(() => self.clients.claim())
   );
@@ -28,7 +28,5 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request))
-  );
+  // Let the browser fetch resources and private workspace data directly.
 });

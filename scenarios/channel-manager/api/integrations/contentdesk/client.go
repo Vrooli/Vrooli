@@ -1,5 +1,5 @@
-// Package contentdesk is Channel Manager's outbound delivery boundary for
-// credential-free publication outcomes and metric samples.
+// Package contentdesk reads saved caption revisions and delivers publication
+// outcomes and metric samples through Content Desk's typed API.
 package contentdesk
 
 import (
@@ -93,4 +93,48 @@ func (c *Client) withBaseURL(ctx context.Context, call func(context.Context, str
 		}
 	}
 	return fmt.Errorf("content desk delivery unavailable: %w", lastErr)
+}
+
+// Draft is the caption selection surface. The list is a short preview only.
+// Resolve the current revision before attaching a caption to a local post.
+type Draft struct {
+	ID       string `json:"id"`
+	Body     string `json:"body"`
+	Channel  string `json:"channel,omitempty"`
+	Revision string `json:"revision,omitempty"`
+}
+
+func (c *Client) Drafts(ctx context.Context, id string) ([]Draft, error) {
+	drafts := []Draft{}
+	err := c.withBaseURL(ctx, func(ctx context.Context, base string) error {
+		client := artifactsconnect.NewArtifactsServiceClient(c.http, base)
+		if id != "" {
+			response, err := client.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: id}))
+			if err != nil {
+				return err
+			}
+			r := response.Msg.CurrentRevision
+			if r == nil || r.DraftId != id || r.RevisionId == "" || !r.HasStoredRevision {
+				return fmt.Errorf("no saved revision for this draft")
+			}
+			drafts = append(drafts, Draft{ID: id, Revision: r.RevisionId, Body: r.Body})
+			return nil
+		}
+		response, err := client.ListDrafts(ctx, connect.NewRequest(&artifactsv1.ListDraftsRequest{}))
+		if err != nil {
+			return err
+		}
+		for _, draft := range response.Msg.Drafts {
+			if draft.Id == "" || strings.TrimSpace(draft.Body) == "" {
+				continue
+			}
+			preview := []rune(draft.Body)
+			if len(preview) > 120 {
+				preview = append(preview[:120], '…')
+			}
+			drafts = append(drafts, Draft{ID: draft.Id, Body: string(preview), Channel: draft.Channel})
+		}
+		return nil
+	})
+	return drafts, err
 }

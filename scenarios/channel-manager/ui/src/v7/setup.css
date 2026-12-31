@@ -1,0 +1,619 @@
+.onboard {
+  min-height: calc(100dvh - var(--review, 0px));
+  background: #f6f9ff;
+  padding: 0 4vw 4vh;
+  overflow-wrap: anywhere;
+}
+.welcomeTop {
+  display: flex;
+  max-width: 1170px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto;
+  height: 88px;
+}
+.welcomeTop .brand,
+.welcomeTop small {
+  margin: 0;
+}
+.welcomeTop small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.welcomeTop small svg {
+  width: 15px;
+}
+.boarding {
+  margin: 2.6vh auto 0;
+  max-width: 1060px;
+  display: grid;
+  grid-template-columns: 0.93fr 1.16fr;
+  min-height: min(690px, 78vh);
+  box-shadow:
+    0 22px 65px #1c428510,
+    0 2px 6px #1c428506;
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid #dde5f3;
+}
+.welcomeArt {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(140deg, #abcfff, #ecf8ff);
+  container-type: inline-size;
+}
+.welcomeArt .scene {
+  background: var(--scene) 91% bottom / auto 100% no-repeat;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 52%;
+  mask-image: linear-gradient(transparent, black 30%);
+  z-index: -1;
+}
+.welcomeArt:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 0% 55%, white, transparent 52%),
+    radial-gradient(ellipse at 53% 0%, #b9e5ff, transparent 60%);
+  z-index: -1;
+}
+.airMail {
+  height: 100%;
+  position: relative;
+}
+.airMail .path {
+  position: absolute;
+  width: 99%;
+  top: 2%;
+  transform: translate(-7%, -5%);
+  opacity: 0.62;
+  animation: routeIn 0.9s ease-out both;
+}
+.plane {
+  position: absolute;
+  top: 4%;
+  right: 11%;
+  transform: rotate(22deg);
+  animation: flyIn 0.7s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  filter: drop-shadow(0 8px 7px #3d73bd36);
+}
+.plane svg {
+  width: 22cqw;
+  height: 22cqw;
+}
+.letter {
+  position: absolute;
+  transform: rotate(-7deg);
+  top: 27%;
+  left: 18%;
+  width: 65%;
+  background: #fffffff2;
+  border-radius: 4.5cqw;
+  padding: 5cqw;
+  box-shadow:
+    0 6px 9px #173a7014,
+    0 28px 45px #183b7436;
+  animation: lift 0.48s ease-out both;
+}
+.letter .row {
+  gap: 2.5cqw;
+}
+.letterBrand {
+  width: 9cqw;
+  height: 9cqw;
+  display: grid;
+  place-items: center;
+  background: var(--pale);
+  color: var(--blue);
+  border-radius: 2.8cqw;
+  animation: lift 0.3s ease-out;
+}
+.letterBrand .lucide {
+  width: 5cqw;
+  height: 5cqw;
+}
+.letterBrand .net {
+  width: 9cqw;
+  height: 9cqw;
+  font-size: 4.5cqw;
+  border-radius: 2.5cqw;
+}
+.letter .row > .lucide {
+  width: 4cqw;
+  color: var(--blue);
+}
+.letter b,
+.letter small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.letter b {
+  font-size: 3.75cqw;
+}
+.letter small {
+  font-size: 3cqw;
+  margin: 2px 0;
+}
+.faux {
+  margin-top: 4cqw;
+  display: grid;
+  gap: 2.1cqw;
+}
+.faux div {
+  background: #dde8fa;
+  height: 1.7cqw;
+  border-radius: 4px;
+}
+.faux div:last-child {
+  width: 60%;
+}
+.faux div:nth-child(2) {
+  width: 88%;
+}
+@keyframes flyIn {
+  from {
+    transform: translate(-120%, 95%) rotate(-6deg);
+    opacity: 0;
+  }
+}
+@keyframes lift {
+  from {
+    transform: translateY(10px);
+    opacity: 0.4;
+  }
+}
+@keyframes routeIn {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.welcomeContent {
+  align-self: center;
+  min-width: 0;
+  padding: 46px clamp(30px, 5vw, 74px);
+}
+.stepLine,
+.nextLine,
+.goalPicks button,
+.networkPicks button,
+.summaryList button,
+.channelTip {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.stepLine {
+  color: #3457b7;
+  font-size: 13px;
+  font-weight: 620;
+  margin-bottom: 26px;
+  justify-content: space-between;
+}
+.stepLine div {
+  display: flex;
+  gap: 6px;
+}
+.stepLine i {
+  width: 28px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 10px;
+}
+.stepLine .filled {
+  background: var(--blue);
+}
+.welcomeContent form {
+  gap: 20px;
+  animation: lift 0.27s ease-out;
+}
+.setupText h1 {
+  font-size: clamp(28px, 2.75vw, 39px);
+  line-height: 1.08;
+  text-wrap: balance;
+  letter-spacing: -0.048em;
+}
+.setupText :focus {
+  outline: 0;
+}
+.setupText p,
+.dayStart p {
+  margin: 10px 0;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+.goalPicks,
+.networkPicks,
+.summaryList {
+  display: grid;
+  gap: 10px;
+}
+.goalPicks button,
+.networkPicks button,
+.summaryList button {
+  padding: 17px 16px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  min-height: 56px;
+  width: 100%;
+  transition: all 0.17s;
+}
+.goalPicks button:hover,
+.networkPicks button:hover,
+.summaryList button:hover {
+  border-color: #98b2f6;
+}
+.goalPicks button[aria-pressed="true"],
+.networkPicks button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--pale) 70%, var(--white));
+  border-color: var(--blue);
+  box-shadow: 0 0 0 0.5px var(--blue);
+}
+.goalPicks button > div:first-child {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #184fcb;
+  background: #e0ebff;
+  border-radius: 14px;
+  flex: none;
+}
+.goalPicks button:nth-child(2) > div:first-child {
+  background: #e8f7f3;
+  color: #117b62;
+}
+.goalPicks button:nth-child(3) > div:first-child {
+  background: #fff1de;
+  color: #b44e13;
+}
+.goalPicks b,
+.summaryList b {
+  font-size: 17px;
+}
+.goalPicks small {
+  line-height: 1.35;
+}
+.goalPicks i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #c5cfe0;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.goalPicks i:has(svg) {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.goalPicks i svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.nextLine {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+.nextLine .primary {
+  margin-left: auto;
+  min-height: 50px;
+  padding-inline: 22px;
+  font-size: 15px;
+}
+.nextLine > .primary:only-child {
+  width: 100%;
+}
+.networkPicks {
+  grid-template-columns: 1fr 1fr;
+}
+.networkPicks button {
+  padding: 13px 12px;
+  gap: 9px;
+  font-size: 15px;
+}
+.networkPicks .net,
+.channelTip .net {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.networkPicks .lucide {
+  width: 16px;
+  color: var(--blue);
+  margin-left: auto;
+}
+.networkPicks .net .lucide {
+  color: white;
+  margin: auto;
+}
+.channelTip {
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.summaryList button {
+  padding: 12px 16px;
+  background: var(--bg);
+}
+.summaryList small {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.summaryList button svg {
+  color: var(--blue);
+  width: 16px;
+}
+.connect .stepLine {
+  margin: 0;
+}
+:is(.connect, .manualImport) label input[type="checkbox"] {
+  min-width: 19px;
+  height: 19px;
+}
+.onboard.quick {
+  background: none;
+  padding: 0;
+  min-height: auto;
+}
+.quick .boarding {
+  display: block;
+  box-shadow: none;
+  border: none;
+  min-height: auto;
+  margin: 0;
+  border-radius: 0;
+}
+.quick .welcomeContent {
+  padding: 0;
+}
+.quick .welcomeArt {
+  height: 124px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+}
+.quick .scene {
+  height: 100%;
+  mask-image: none;
+  background-position: right;
+}
+.quick .letter,
+.quick .airMail .path {
+  display: none;
+}
+.quick .plane {
+  left: 10%;
+  right: auto;
+  top: 12px;
+}
+.quick .stepLine {
+  margin-bottom: 12px;
+}
+.quick h2 {
+  font-size: 24px;
+}
+.dayStart {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin-top: 40px;
+}
+.dayStart .net {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.dayStart p {
+  max-width: 42ch;
+  margin-bottom: 20px;
+}
+.dayStart .paper {
+  padding: 10px 19px;
+  align-self: start;
+}
+.dayStart .result {
+  padding: 17px 0;
+}
+.dayStart .result:last-child {
+  border: 0;
+}
+.dayStart small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 890px) {
+  .boarding {
+    grid-template-columns: 0.76fr 1fr;
+  }
+  .welcomeContent {
+    padding-inline: 25px;
+  }
+  .welcomeArt .letter {
+    width: 76%;
+    left: 11%;
+  }
+  .welcomeArt .path {
+    top: 7%;
+  }
+  .welcomeArt .letter b {
+    font-size: 4.3cqw;
+  }
+  .welcomeArt .plane {
+    top: 7%;
+  }
+}
+@media (max-width: 730px) {
+  .onboard {
+    background: var(--white);
+    padding: 0 20px 24px;
+  }
+  .welcomeTop {
+    height: 64px;
+  }
+  .welcomeTop .brand {
+    font-size: 17px;
+  }
+  .welcomeTop small {
+    font-size: 12px;
+  }
+  .boarding {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    box-shadow: none;
+    border: 0;
+    min-height: auto;
+    border-radius: 0;
+  }
+  .welcomeArt {
+    height: clamp(128px, 19vh, 195px);
+    border-radius: 17px;
+    container-type: normal;
+  }
+  .welcomeArt .scene {
+    height: 100%;
+    background-position: right center;
+    mask-image: none;
+  }
+  .welcomeArt .path {
+    width: 52%;
+    top: -3%;
+    max-width: 190px;
+  }
+  .welcomeArt .plane {
+    top: 2%;
+    left: 29%;
+    right: auto;
+  }
+  .welcomeArt .plane svg {
+    width: 63px;
+    height: 63px;
+  }
+  .welcomeArt .letter {
+    top: 42%;
+    width: 158px;
+    padding: 12px;
+    border-radius: 12px;
+    left: 6%;
+    transform: rotate(-5deg);
+  }
+  .welcomeArt .letter b {
+    font-size: 12px;
+  }
+  .welcomeArt .letter small {
+    font-size: 10px;
+  }
+  .welcomeArt .letterBrand,
+  .welcomeArt .letterBrand .net {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .welcomeArt .letterBrand .lucide {
+    width: 15px;
+  }
+  .welcomeArt .letter .row > .lucide {
+    display: none;
+  }
+  .welcomeArt .letter .row {
+    gap: 7px;
+  }
+  .welcomeArt .faux {
+    margin-top: 8px;
+    gap: 5px;
+  }
+  .welcomeArt .faux div {
+    height: 4px;
+  }
+  .welcomeContent {
+    width: 100%;
+    padding: 20px 0 0;
+  }
+  .stepLine {
+    margin: 0 0 13px;
+  }
+  .stepLine i {
+    width: 22px;
+  }
+  .setupText h1 {
+    font-size: 28px;
+  }
+  .setupText p {
+    font-size: 15px;
+    margin: 9px 0 3px;
+  }
+  .welcomeContent form {
+    gap: 16px;
+  }
+  .goalPicks button {
+    padding: 13px 12px;
+    gap: 11px;
+  }
+  .goalPicks b,
+  .summaryList b {
+    font-size: 15px;
+  }
+  .goalPicks small {
+    font-size: 13px;
+  }
+  .goalPicks button > div:first-child {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+  }
+  .nextLine {
+    margin-top: 0;
+  }
+  .dayStart {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin-top: 24px;
+  }
+  .quick .letter {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .welcomeTop small {
+    font-size: 0;
+  }
+  .onboard:not(.quick) {
+    padding-inline: 15px;
+  }
+  .networkPicks button {
+    padding: 10px 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .networkPicks button .net {
+    width: 21px;
+    height: 21px;
+  }
+  .networkPicks button .lucide {
+    width: 13px;
+  }
+  .goalPicks button > div:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .goalPicks small {
+    font-size: 12px;
+  }
+  .stepLine {
+    font-size: 12px;
+  }
+}

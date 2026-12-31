@@ -1,0 +1,399 @@
+@media (max-width: 375px) {
+  .tabbar .btn {
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .scopeBar .scopeButtons .btn {
+    padding-inline: 0;
+  }
+  .scopeBar .scopeButtons {
+    gap: 10px;
+  }
+  .profileHome .scopeButtons .btn {
+    font-size: 11.5px;
+  }
+}
+.igPreview .art.big {
+  order: -1;
+  aspect-ratio: 3/4;
+  max-height: 350px;
+  height: auto;
+  max-width: 265px;
+  margin: auto;
+}
+.igPreview .row {
+  order: -2;
+}
+.bio .bioActions .btn {
+  min-height: 44px;
+}
+.bio .bioCopy .link {
+  min-height: 44px;
+  margin: -5px 0 -9px;
+}
+.scopeBar > .btn {
+  flex: none;
+}
+@media (max-width: 650px) {
+  .switcher button {
+    font-size: 11.5px;
+    padding-inline: 7px;
+  }
+  .switcher {
+    padding-inline: 4px;
+  }
+  .reviewModes {
+    gap: 0;
+  }
+  .profileHome.gram .gallery {
+    margin-inline: 0;
+  }
+  .profileHome .scopeBar .scopeButtons .btn {
+    padding: 0;
+  }
+  .profileHome .scopeButtons {
+    gap: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .scopeBar > .btn {
+    padding-inline: 0 !important;
+  }
+  .profileHome .scopeBar .scopeButtons {
+    gap: 8px;
+  }
+  .profileHome .scopeBar .scopeButtons .btn {
+    font-size: 11.5px;
+    letter-spacing: -0.012em;
+  }
+  .scopeBar {
+    flex-wrap: wrap;
+  }
+  .profileHome .scopeBar:has(.scopeButtons .btn:nth-child(4)) .scopeButtons {
+    flex-basis: 100%;
+  }
+  .bioHead h2 {
+    font-size: 20px;
+  }
+  .switcher .reviewModes button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.slides {
+  order: -1;
+}
+.slides .row {
+  justify-content: center;
+}
+.slides small {
+  margin: 0;
+}
+.livePlan,
+.livePlan span,
+.setupNudge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.livePlan {
+  justify-content: space-between;
+  color: var(--sub);
+  font-size: 13px;
+  min-height: 45px;
+}
+.livePlan .btn {
+  font-size: 13px;
+}
+.livePlan svg {
+  width: 15px;
+}
+.horizon .nextHorizon {
+  display: none;
+}
+.setupNudge {
+  padding: 14px 17px;
+  background: var(--pale);
+  border-radius: 15px;
+  margin-bottom: 18px;
+}
+.setupNudge b {
+  font-size: 16px;
+}
+.scopeBar {
+  scroll-margin-top: calc(var(--review) + 10px);
+}
+.dayStart h2 {
+  overflow-wrap: anywhere;
+}
+.movie {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 12px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 5% 8%;
+  color: white;
+  background-size: cover;
+  background-position: center;
+  container-type: inline-size;
+  overflow: hidden;
+}
+.movie:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, #10294f 4%, #163572e8 34%, #285c9d55 83%);
+}
+.video9:before {
+  background: linear-gradient(100deg, #442815 5%, #481306c9 38%, #c5711e35 85%);
+}
+.video14:before {
+  background: linear-gradient(100deg, #301d61 3%, #351875dc 35%, #6243df66);
+}
+.movie strong {
+  font-size: 11.6cqw;
+  line-height: 1.03;
+  letter-spacing: -0.055em;
+  width: 74%;
+  max-height: 3.1em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.movie span {
+  font-size: 4cqw;
+  letter-spacing: 0.18em;
+  margin-bottom: 3cqw;
+  color: #fff0bc;
+  font-weight: 650;
+}
+.movie i {
+  position: absolute;
+  right: 9px;
+  bottom: 7px;
+  background: #10121dc9;
+  color: white;
+  padding: 3px 5px;
+  border-radius: 5px;
+  font: 550 12px Archivo;
+}
+@container ph (max-width:785px) {
+  .horizon .nextHorizon {
+    display: inline-flex;
+  }
+  .horizon {
+    flex-wrap: wrap;
+  }
+  .horizon .link {
+    padding: 0;
+  }
+  .horizon .link svg {
+    display: none;
+  }
+}
+@container soc (max-width:350px) {
+  .horizon .nextHorizon,
+  .livePlan .btn,
+  .livePlan {
+    font-size: 11px;
+  }
+  .horizon {
+    gap: 4px;
+  }
+  .scopeBar .scopeButtons .btn {
+    gap: 2px;
+  }
+  .scopeBar .scopeButtons .btn .lucide {
+    display: none;
+  }
+}
+.performanceDate {
+  margin: 0 0 11px;
+}
+.goalTrace {
+  padding: 26px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-top: 22px;
+}
+.goalTrace > div:first-child {
+  flex: 1;
+}
+.goalTrace h2 {
+  margin: 9px 0;
+}
+.goalTrace small {
+  margin-top: 9px;
+}
+.testRun {
+  display: grid;
+  gap: 10px;
+  min-width: 235px;
+}
+.testRun .row .lucide-circle-check {
+  color: #168263;
+}
+.testRun .row {
+  font-size: 14px;
+}
+.testRun small {
+  margin: 0;
+  font-size: 12px;
+}
+.oc-story .btn.scheduledTest {
+  display: flex;
+  margin: 0 0 6px;
+}
+.scheduledTest .net {
+  width: 19px;
+  height: 19px;
+}
+@media (max-width: 680px) {
+  .goalTrace {
+    display: block;
+    padding: 18px;
+  }
+  .testRun {
+    margin-top: 16px;
+  }
+  .testRun .btn {
+    justify-self: start;
+  }
+}
+html[data-ws-mirror] .guide b {
+  color: var(--ws-ink, #222);
+  font-size: 16px;
+}
+html[data-ws-mirror] .guide hr {
+  border-color: var(--ws-line);
+}
+html[data-ws-mirror] .restart {
+  color: var(--ws-ink, #222);
+}
+html[data-ws-mirror] .reviewModes {
+  background: var(--ws-surface-muted);
+}
+html[data-ws-mirror] .reviewModes button:not([aria-pressed="true"]) {
+  color: var(--ws-ink);
+}
+@media (min-width: 841px) and (max-width: 1050px) {
+  header {
+    height: 83px;
+  }
+  .profileHome .bio {
+    row-gap: 9px;
+    padding-bottom: 12px;
+  }
+  .profileHome .bioActions .btn {
+    padding-inline: 14px;
+  }
+  .profileHome .scopeBar {
+    margin-top: 0;
+  }
+}
+@media (min-width: 841px) and (max-height: 800px) {
+  aside {
+    padding-block: 15px;
+  }
+  aside .brand {
+    margin-bottom: 16px;
+  }
+  aside .btn.space {
+    margin-bottom: 10px;
+    min-height: 49px;
+  }
+  aside hr,
+  aside .cap.flex {
+    margin-block: 8px;
+  }
+  aside .cap.flex {
+    margin-bottom: 0;
+  }
+  aside nav {
+    gap: 0;
+  }
+  aside .bottom {
+    padding-top: 6px;
+  }
+  .welcomeTop {
+    height: 65px;
+  }
+  .boarding {
+    margin-top: 0;
+    min-height: min(600px, 86vh);
+  }
+  .welcomeContent {
+    padding-block: 21px;
+  }
+  .goalPicks button {
+    padding-block: 12px;
+  }
+  .onboard {
+    padding-bottom: 1vh;
+  }
+  .welcomeContent form {
+    gap: 14px;
+  }
+}
+.recovered {
+  color: inherit;
+  font-size: 13px;
+}
+.recovered button {
+  padding: 0 4px;
+  text-decoration: underline;
+}
+.toast:has(button) {
+  padding-block: 5px;
+}
+.toast .btn {
+  color: #cedbff;
+  padding: 0 4px;
+  flex: none;
+}
+.toast .btn:hover {
+  background: #2a3b61;
+}
+.readingMetric .tabs {
+  width: 100%;
+}
+.readingMetric .btn {
+  flex: 1;
+  padding: 0 5px;
+  font-size: 13px;
+}
+.readingMetric .btn:last-child {
+  white-space: nowrap;
+}
+html[data-ws-mirror] .recovered button {
+  color: var(--ws-accent);
+}
+@media (max-width: 450px) {
+  .toast:has(button) {
+    font-size: 12px;
+    padding-inline: 11px;
+    gap: 7px;
+  }
+  .toast .btn {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .readingMetric .btn {
+    font-size: 12px;
+  }
+}

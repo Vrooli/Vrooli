@@ -123,3 +123,62 @@ func TestInspectInventoryPathMarksBrokenFileSymlinkAccountingUnknown(t *testing.
 		t.Fatalf("broken target did not make inventory incomplete: %+v", item)
 	}
 }
+
+func TestInventoryRepeatedFilesNeedsWholeContentAcrossDifferentInstalls(t *testing.T) {
+	root := t.TempDir()
+	data := []byte("A long common prefix and middle with differing interior and common suffix.")
+	seen := map[string]inodeInfo{}
+	for _, name := range []string{"sd15", "sdxl", "different"} {
+		path := filepath.Join(root, name)
+		if name == "different" {
+			data[12] = 'x'
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := inspectInventoryPath(&inventoryArtifact{Path: path}, seen); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(root, "shared")
+	if err := os.Link(filepath.Join(root, "sd15"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := inspectInventoryPath(&inventoryArtifact{Path: link}, seen); err != nil {
+		t.Fatal(err)
+	}
+	report := inventoryReport{}
+	report.findRepeatedFiles(seen, 1)
+	if len(report.RepeatedFiles) != 1 {
+		t.Fatalf("groups: %+v", report)
+	}
+	group := report.RepeatedFiles[0]
+	if len(group.Paths) != 2 || group.Paths[0] != filepath.Join(root, "sd15") || group.Paths[1] != filepath.Join(root, "sdxl") || group.FileBytes != int64(len(data)) {
+		t.Fatalf("unexpected repeated files: %+v", group)
+	}
+}
+
+func TestInventoryRepeatedFilesDetectsReplacedInputs(t *testing.T) {
+	root := t.TempDir()
+	seen := map[string]inodeInfo{}
+	for _, name := range []string{"one", "two"} {
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, []byte("same"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := inspectInventoryPath(&inventoryArtifact{Path: path}, seen); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Rename(filepath.Join(root, "one"), filepath.Join(root, "original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "one"), []byte("same"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	report := inventoryReport{}
+	report.findRepeatedFiles(seen, 1)
+	if len(report.RepeatedFiles) != 0 || len(report.Findings) != 1 {
+		t.Fatalf("stale file silently included: %+v", report)
+	}
+}

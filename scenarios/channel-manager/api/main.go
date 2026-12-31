@@ -26,8 +26,10 @@ import (
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
+	"channel-manager/handlers/assistance"
 	channelManagerH "channel-manager/handlers/channelmanager"
 	healthH "channel-manager/handlers/health"
+	"channel-manager/handlers/settings"
 )
 
 // scenarioStorageRoots resolves all filesystem storage classes once at
@@ -115,6 +117,8 @@ func main() {
 		server.Deps{Clock: clock, Logger: log.Default()},
 		healthH.Module(db, "channel-manager-api", "1.0.0"),
 		channelManagerH.ModuleWithClock(channelService, channelStore, clock),
+		settings.Module(),
+		assistance.Module(),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

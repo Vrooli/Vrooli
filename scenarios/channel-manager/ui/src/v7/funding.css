@@ -1,0 +1,25 @@
+.fn-head,.fn-cash .row,.fn-legend,.fn-try,.fn-ticket>div{display:flex;gap:10px;align-items:center}
+.fn-head{justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.fn-emblem,.fn-star{display:grid;place-items:center;background:var(--pale);color:var(--blue);width:44px;height:44px;border-radius:13px;flex:none}
+.fn-head small{margin-top:1px}
+.fn{gap:22px;font-variant-numeric:tabular-nums}
+.fn-book{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 4px 12px #26479e0a}
+.fn-cash{background:radial-gradient(ellipse 86% 65% at 94% 114%,#94c7ffbd,transparent),repeating-radial-gradient(ellipse 48% 70% at 120% 88%,transparent 0px 10px,#edf4ff24 11px,transparent 12px),linear-gradient(127deg,#162f8f,#2456de 58%,#4877ef);color:white;padding:29px 8%}
+.fn-cash small{color:#ebf3ff;margin:0}
+.fn-value{font-weight:620;font-size:52px;letter-spacing:-.055em;line-height:1.14;margin-top:15px}
+.fn-value span{font-weight:480;letter-spacing:-.02em;font-size:19px}
+.fn-cash .btn.primary{color:#153aa1;background:white;border:0}.fn-cash .btn.link{color:white}
+.fn-cash .actions{gap:22px;margin-top:21px}
+.fn-usage{padding:31px 9%;align-self:center}.fn-usage .row b{font-size:17px}
+.fn-bar,.fn-legend i{background:#e3eaf8;border-radius:4px}
+.fn-bar{display:flex;overflow:hidden;height:13px;margin:20px 0 23px;gap:0;border-radius:7px}
+.fn-bar i:first-child,.fn-legend:nth-child(3) i{background:#2b5ce2}
+.fn-bar i:nth-child(2),.fn-legend:nth-child(4) i{background:repeating-linear-gradient(125deg,#ae5e18 0px 2px,#ffbb65 2px 4px)}
+.fn-legend{margin-top:13px;font-size:14px;color:var(--sub)}.fn-legend b{color:var(--ink)}.fn-legend i{height:10px;width:10px;border-radius:3px}
+.fn-try{background:var(--bg);border-radius:16px;padding:18px;gap:15px}.fn-try b,.fn-try>svg{color:var(--blue)}.fn-try:hover{background:var(--pale)}
+.fn-try small{margin-top:3px}.fn-try b{font-size:14px}
+.fn-ticket{background:var(--bg);padding:22px;border-radius:16px}.fn-ticket h3{margin-top:10px}.fn-ticket>div{border-bottom:1px dashed #a5b1cd;padding:14px 0;justify-content:space-between}.fn-ticket>div:last-child{border:0;padding-bottom:0}
+@container settings (max-width:655px){
+ .fn{gap:17px}.fn-book{grid-template-columns:1fr}.fn-usage{padding:19px 22px}.fn-bar{margin:13px 0 14px}.fn-cash{padding:22px}.fn-value{font-size:41px;margin-top:10px}.fn-cash .actions{margin-top:12px}.fn-legend{margin-top:9px}.fn-try{display:grid;padding:16px;gap:8px;grid-template-columns:1fr auto}.fn-try .grow{grid-column:1/-1}.fn-star{display:none}.fn-head .link{font-size:13px}.fn-head small{font-size:12px}
+}
+@media(max-width:520px){dialog[aria-label="Cost preview"] .body{gap:11px}dialog[aria-label="Cost preview"] .sf-row{padding:10px 0;min-height:58px}dialog[aria-label="Cost preview"] .sf-row small{font-size:13px}dialog[aria-label="Cost preview"] .fn-ticket{padding:15px}dialog[aria-label="Cost preview"] .fn-ticket>div{padding:8px 0}dialog[aria-label="Cost preview"] .body>.btn{align-self:stretch}dialog[aria-label="Cost preview"] p{font-size:15px}}

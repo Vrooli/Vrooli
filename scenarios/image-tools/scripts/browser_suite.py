@@ -59,8 +59,12 @@ def execute(cases):
         for script, ids in cases.items():
             start = monotonic()
             print(f"Checking {script} for {', '.join(ids)}", file=sys.stderr, flush=True)
-            proc = subprocess.run(command, cwd=ROOT / "api", stdout=sys.stderr,
-                                  env=case_env(os.environ, bundle, script))
+            # A Go test timeout calls os.Exit before t.TempDir cleanup.
+            # This parent outlives the test and reaps its private photo catalog.
+            with TemporaryDirectory(dir=root, prefix="case-") as work:
+                env = case_env(os.environ, bundle, script)
+                env["TMPDIR"] = env["GOTMPDIR"] = str(Path(work).resolve())
+                proc = subprocess.run(command, cwd=ROOT / "api", stdout=sys.stderr, env=env)
             results[script] = {"requirements": ids, "passed": proc.returncode == 0,
                                "seconds": round(monotonic() - start, 2)}
     print(json.dumps(results, indent=2))

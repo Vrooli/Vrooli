@@ -1,33 +1,36 @@
-/**
- * App tests — smoke only.
- *
- * `App` is a tiny composition of `<Providers>` + `<AppRouter>`. Per-route
- * behaviour lives in `app/routes.test.tsx`, shell wiring in
- * `layout/AppShell.test.tsx`, theme persistence in
- * `theme/ThemeProvider.test.tsx`. This file uses `TestAppRouter` directly
- * because `<App>` mounts `createBrowserRouter`, which doesn't play with the
- * memory-router wrapper inside `renderWithProviders`.
- */
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
-
 import { renderWithProviders } from "./test-utils";
-import { Providers } from "./app/providers";
-import { TestAppRouter } from "./app/routes";
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { selectors } from "./consts/selectors";
+import App from "./App";
+import { request } from "./v7/request";
 
-describe("App composition", () => {
-  afterEach(() => {
-    cleanup();
-  });
+vi.mock("./v7/request", () => ({ request: vi.fn() }));
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  window.history.replaceState(null, "", "/");
+});
 
-  it("renders the shell title (smoke: providers + routes wire up)", () => {
-    renderWithProviders(
-      <Providers>
-        <TestAppRouter initialEntries={["/"]} />
-      </Providers>,
-      { withoutRouter: true },
-    );
-    expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
-  });
+it("opens guided onboarding only after an empty workspace response", async () => {
+  vi.mocked(request).mockResolvedValue({ revision: 0, state: null });
+  renderWithProviders(<App />);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading workspace");
+  expect(
+    await screen.findByTestId(selectors.pages.dashboard),
+  ).toBeInTheDocument();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+it("keeps a failed load separate from a first visit and retries on demand", async () => {
+  vi.mocked(request)
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValueOnce({ revision: 0, state: null });
+  renderWithProviders(<App />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Offline");
+  expect(screen.queryByTestId(selectors.pages.dashboard)).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(
+    await screen.findByTestId(selectors.pages.dashboard),
+  ).toBeInTheDocument();
 });

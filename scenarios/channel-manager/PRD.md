@@ -1,16 +1,12 @@
-# Product Requirements Document (PRD)
-
-> **Template Version**: 2.0
-> **Canonical Reference**: `scenarios/business-health/docs/reference/canonical-prd-template.md`
-> **Validation**: Enforced by `business-health` (`validate scenario channel-manager`)
-> **Policy**: Generated once and treated as read-only (checkboxes may auto-update)
+# Channel Manager Product Requirements
 
 ## 🎯 Overview
 
-- **Purpose**: Own every platform identity the fleet operates and every action taken as one — warming an account into algorithmic trust, keeping its cadence inside platform limits, watching its distribution for decay, and releasing approved content through whichever executor is available. One action queue per identity, because platforms count actions per account and not per workflow.
-- **Primary users/verticals**: The operator running Vrooli's brand and persona-actor accounts across TikTok, Instagram, X, LinkedIn, YouTube, Threads, Bluesky, and Reddit; the `marketing-crew` producer that needs to know whether an account may carry a lane; `content-desk`, which hands off approved drafts and asks a single eligibility question.
-- **Deployment surfaces**: UI (identity roster, today's due actions, warming progress, signal history), CLI (agent- and operator-facing verbs), API (Connect-RPC, called by `content-desk`), and a scheduled sweep that materializes due actions.
-- **Value promise**: Makes multi-account operation survivable. Warming, cadence discipline, and distribution monitoring are the difference between an account that reaches its audience and one throttled permanently — and none of it is tracked anywhere today. It also gives `content-desk` the one answer it cannot compute for itself: whether this identity has earned the right to post this lane.
+**Purpose** — A founder promoting a product needs to know which account will carry the next post, who needs a reply and what evidence connects that work to a customer. Channel Manager brings these decisions together. Its first useful commercial test is one portfolio launch with an attributable order.
+
+An operator can prepare campaign copy, plan a manual handoff and record what happened. Content Desk owns editorial approval of its drafts. Asset Studio owns released media. Booking systems handle attendance and refunds. Platform automation requires a separate decision for each platform and action.
+
+The following targets cover both the operator workspace and the underlying account and release services. The [verification matrix](docs/internal/TESTING.md) distinguishes local checks from external qualification.
 
 ## 🎯 Operational Targets
 
@@ -40,19 +36,26 @@
 - [ ] OT-P0-020 | Exact timed publication package admission | The system shall bind an immutable exact draft/package/media revision, authorized actor, destination identity, route and original-zone requested instant/window in release admission; enforce current eligibility, consent, cadence and asset-use reservation at final admission; return same-request replay and reject changed payload under the same key without immediate-release substitution.
 - [ ] OT-P0-021 | Route-aware uncertain and partial outcome recovery | The system shall retain stable ordered-item and attempt identities, admission/dispatch/provider-held/scheduled/cancel-requested/partial/unknown outcomes and durable reconciliation lookup; recover lost responses and late receipts without duplicate external effects, report actual provider amend/cancel/control limits, and record manual owner reports distinctly from verified outcomes.
 - [ ] OT-P0-022 | Versioned observation and correction lineage | The system shall retain release/item/package/account identity with metric definition/version, interval, source, observation time, unit/denominator and limits; deduplicate identical samples, preserve unknown values and append correction/conflict/supersession lineage for Content Desk learning without fabricating causality.
+- [ ] OT-P0-023 | Launch setup and Today | Guide a new operator from a blank workspace to a campaign and surface pending conversations, publication work and blockers from saved data.
+- [ ] OT-P0-024 | Planner and composer | Plan an account-specific post, preview copy and media, schedule an absolute instant and preserve the exact revision and receipt across manual handoff.
+- [ ] OT-P0-025 | Customer conversations | Preserve the account, source, thread and reply history. Distinguish a suggested or drafted reply from a confirmed response.
+- [ ] OT-P0-026 | Attributable results | Trace recorded outcomes through tagged visits to published posts. Show unlinked outcomes separately, deduplicate evidence and distinguish unknown metrics from measured zero.
+- [ ] OT-P0-027 | Account previews and history | Combine imported and planned posts in the appropriate account layout while preserving source, status and links to the original.
+- [ ] OT-P0-028 | Operator and business settings | Separate private profile, appearance, notifications, publishing policy, integration permissions, business usage and activity. Claim only verified service access.
+- [ ] OT-P0-029 | Durable campaign workspace | Preserve edits across API restarts, reject stale or invalid updates, and recover without replacing existing campaign data or release history.
 
 ### 🟠 P1 – Should have post-launch
 
 - [ ] OT-P1-001 | Browser executor | The system should execute queued actions through `device-control`, binding each identity to its own session profile.
-- [ ] OT-P1-002 | Portfolio separation | The system should enforce minimum posting separation across identities so that portfolio activity does not appear coordinated.
-- [ ] OT-P1-003 | Asset uniqueness | The system should refuse to queue a post carrying an asset already published by another identity.
-- [ ] OT-P1-004 | Disclosure enforcement | The system should require the platform's declared AI-content disclosure on any post from a persona-actor identity.
-- [ ] OT-P1-005 | Retry classification | The system should classify execution failures as retryable or terminal per platform and should back off accordingly.
-- [ ] OT-P1-006 | Observation capture | The system should append run outcomes to the program's observation log so that unvalidated defaults can be revised from evidence.
-- [ ] OT-P1-007 | Publish metrics handoff | The system should return post performance to `content-desk` so that its ledger can answer how published work performed.
-- [ ] OT-P1-008 | First-comment atomicity | The system should treat a post and its first comment as one unit of work, and should report partial completion rather than success when the comment does not land.
+- [x] OT-P1-002 | Portfolio separation | The system should enforce minimum posting separation across identities so that portfolio activity does not appear coordinated.
+- [x] OT-P1-003 | Asset uniqueness | The system should refuse to queue a post carrying an asset already published by another identity.
+- [x] OT-P1-004 | Disclosure enforcement | The system should require the platform's declared AI-content disclosure on any post from a persona-actor identity.
+- [x] OT-P1-005 | Retry classification | The system should classify execution failures as retryable or terminal per platform and should back off accordingly.
+- [x] OT-P1-006 | Observation capture | The system should append run outcomes to the program's observation log so that unvalidated defaults can be revised from evidence.
+- [x] OT-P1-007 | Publish metrics handoff | The system should return post performance to `content-desk` so that its ledger can answer how published work performed.
+- [x] OT-P1-008 | First-comment atomicity | The system should treat a post and its first comment as one unit of work, and should report partial completion rather than success when the comment does not land.
 - [ ] OT-P1-009 | Per-platform post preview | The system should render how a post will appear on its target platform — truncation, media cropping, and disclosure placement — before it is released.
-- [ ] OT-P1-010 | Environment liveness | The system should periodically verify that an identity's environment still presents the attested region and should flag divergence.
+- [x] OT-P1-010 | Environment liveness | The system should periodically verify that an identity's environment still presents the attested region and should flag divergence.
 
 ### 🟢 P2 – Future / expansion
 
@@ -64,24 +67,15 @@
 
 ## 🧱 Tech Direction Snapshot
 
-- Preferred stacks / frameworks: Go API with Connect-RPC proto contracts, Go CLI over cli-core primitives, React + TypeScript + Vite UI — the standard react-vite scenario shape, matching `content-desk` and `asset-studio`.
-- Data + storage expectations: SQLite in-process for identities, queue, sessions, signals, and program state. Platform and warming-program descriptors are versioned JSON files under `data/`, validated against schemas and seeded at boot; the descriptor file is the source of truth and the table is a cache.
-- Integration strategy: the native credential authority for credentials, never a stored token. `device-control` for the browser executor, including per-identity session profiles. `content-desk` calls in for release and eligibility. `asset-studio` answers asset-uniqueness. No direct platform SDK at P0.
-- Non-goals / guardrails: Not a content authoring tool — copy, claims, and approval belong to `content-desk`. Not an asset renderer — that is `asset-studio`. Not a strategy surface — channel priority and account purpose are canon in `docs/marketing/strategy/CHANNELS.md`. The scenario does not provision the environment an identity runs in (device, proxy, region); it records and checks it. It never asserts that an account has been penalized — it reports measurements and flags.
+**Preferred stacks** — React and Vite render the workspace. The Go API owns SQLite persistence, evidence and account policy. CLI and Connect clients share the account and release service. Keep the operator’s display identity, public account and business payer independent. A planned time does not establish provider acceptance.
 
 ## 🤝 Dependencies & Launch Plan
 
-- Required resources: SQLite in-process; the native credential authority for credential references.
-- Scenario dependencies: `content-desk` (release handoff and eligibility, bidirectional), `device-control` (P1 executor and session profiles), `asset-studio` (P1 asset-uniqueness lookup), `vrooli-events` (run correlation, automatic through api-core).
-- Operational risks: Every warming threshold shipped at P0 is unvalidated operator folklore rather than platform documentation, so the programs are hypotheses and the observation log is how they stop being hypotheses. Browser automation of account actions is against most platforms' terms of service and enforcement is account suspension, which makes the executor choice a recorded operator decision per platform rather than a default. Distribution decay is inferred from measurements and can never be confirmed, so a flag is evidence and not a verdict. The environment an identity depends on — device fingerprint, residential proxy, region consistency — sits upstream of this scenario, and a leak there degrades distribution in ways nothing here can detect or repair. Warming spans weeks, so a defect in gate evaluation surfaces slowly and costs an account rather than a retry.
-- Launch sequencing: identities, platform descriptors, and credential isolation first; then the unified queue with cadence enforcement and the manual executor, which is the point at which the scenario is usable end to end without any automation; then warming programs, plan generation, and session scheduling; then signals and baselines, which must precede gates because a gate is evaluated against a measurement this scenario has to already be collecting, and which need history before they mean anything; then gates, quarantine, and graduation; then the eligibility query and release handoff that `content-desk` is already written against; then the operator console. The browser executor is deliberately last of the P1 set — it is the only piece carrying terms-of-service exposure, and everything above it must work manually first.
+Start with one manually operated account. Confirm its public receipt, the source of one conversation and a tagged visit matched to an order. Test retries and missing evidence before expanding automation. Keep setup and planning available without a billing grant. [Service ownership](docs/concepts/INTEGRATIONS.md) and [commercial gates](docs/business/MONETIZATION.md) define the additional evidence required for connected and paid work.
 
 ## 🎨 UX & Branding
 
-- Look & feel: Vrooli Operational Console per root `DESIGN.md` — calm, dense, technical, slate neutrals with blue primary and cyan technical emphasis; light, dark, and system modes first-class. The signature surfaces are an identity roster showing warming stage and health at a glance, a day view of due actions that reads as a work list rather than a dashboard, and a signal history where the baseline is visible behind the series.
-- Accessibility: WCAG AA contrast in both themes, visible focus states, 44px touch targets, no status conveyed by colour alone, reduced motion respected, and full keyboard reachability for completing an action and recording evidence.
-- Voice & messaging: Operational, and non-committal about inference. A flag reads "reach below 40% of 14-day baseline for 3 consecutive posts", never "shadowbanned". A warming program always displays its provenance and confidence beside its numbers, so nobody mistakes folklore for platform documentation.
-- Branding hooks: Inherits the vrooli-default design kit; replace the generic PWA icons when product branding exists.
+Use the [v7 design contract](DESIGN.md). Give first-time operators a guided start and experienced operators direct access to Today, Planner, Inbox, Results, Accounts and Settings. Explain blocked actions where the operator can resolve them. **Accessibility** — Preserve keyboard access, readable narrow layouts and reduced motion. State what was observed and avoid inferring account penalties or customer intent.
 
 ## 📎 Appendix
 

@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "channel-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "703d5efb7b1834abd9d2a8f54f53b14026da63afbd83001ccdd077814409b9ff",
+  "manifest_hash": "5751c2a934226f14e6a5b55fc047b4f11d83130518f990ac4802912ab9d17127",
   "commands": [
     {
       "path": "channel assign-automation",

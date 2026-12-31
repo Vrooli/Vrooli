@@ -3,7 +3,7 @@
     "name": "manual-operator-completes-warming-action",
     "description": "Creates a synthetic identity, starts its manual warming path, queues and completes an action with evidence, then records a reach observation. No platform account, credential, or browser automation is used.",
     "requirement": "CHANMGR-P0-015",
-    "version": "1",
+    "version": "2",
     "labels": {
       "reset": "full",
       "routed_isolation": "true",
@@ -13,32 +13,407 @@
     },
     "execution_mode": "mutating"
   },
-  "settings": {"viewport_width": 1280, "viewport_height": 900},
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 900
+  },
   "nodes": [
-    {"id":"open","action":{"type":"ACTION_TYPE_NAVIGATE","navigate":{"destination_type":"NAVIGATE_DESTINATION_TYPE_SCENARIO","scenario":"channel-manager","scenario_path":"/","wait_until":"NAVIGATE_WAIT_EVENT_NETWORKIDLE","timeout_ms":30000},"metadata":{"label":"Open manual operator console"}}},
-    {"id":"identity","action":{"type":"ACTION_TYPE_INPUT","input":{"selector":"@selector/operator.identityInput","value":"bas-x-identity","clear_first":true},"metadata":{"label":"Enter synthetic identity"}}},
-    {"id":"create","action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"@selector/operator.createButton"},"metadata":{"label":"Create and start warming"}}},
-    {"id":"wait-identity","action":{"type":"ACTION_TYPE_WAIT","wait":{"selector":"@selector/operator.identityReady","state":"WAIT_STATE_VISIBLE","timeout_ms":10000},"metadata":{"label":"Wait for identity warming setup"}}},
-    {"id":"queue","action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"@selector/operator.queueButton"},"metadata":{"label":"Queue manual engagement"}}},
-    {"id":"wait-action","action":{"type":"ACTION_TYPE_WAIT","wait":{"selector":"@selector/operator.actionReady","state":"WAIT_STATE_VISIBLE","timeout_ms":10000},"metadata":{"label":"Wait for queued action"}}},
-    {"id":"select-action","action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"@selector/operator.dueAction"},"metadata":{"label":"Select the queued action for manual completion"}}},
-    {"id":"evidence","action":{"type":"ACTION_TYPE_INPUT","input":{"selector":"@selector/operator.evidenceInput","value":"https://example.test/bas-proof","clear_first":true},"metadata":{"label":"Attach completion evidence"}}},
-    {"id":"complete","action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"@selector/operator.completeButton"},"metadata":{"label":"Record manual completion"}}},
-    {"id":"reach","action":{"type":"ACTION_TYPE_INPUT","input":{"selector":"@selector/operator.reachInput","value":"120","clear_first":true},"metadata":{"label":"Enter reach observation"}}},
-    {"id":"observe","action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"@selector/operator.observeButton"},"metadata":{"label":"Record observation"}}},
-    {"id":"assert","action":{"type":"ACTION_TYPE_ASSERT","assert":{"selector":"@selector/operator.status","mode":"ASSERTION_MODE_VISIBLE","timeout_ms":10000,"failure_message":"Manual operator workflow should report its saved observation"},"metadata":{"label":"Verify saved manual workflow"}}}
+    {
+      "id": "open",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "channel-manager",
+          "scenario_path": "/#/activity",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open manual operator console"
+        }
+      }
+    },
+    {
+      "id": "open-tools",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.open"
+        },
+        "metadata": {
+          "label": "Open operator tools"
+        }
+      }
+    },
+    {
+      "id": "identity",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.identityInput",
+          "value": "bas-x-identity",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Enter synthetic identity"
+        }
+      }
+    },
+    {
+      "id": "handle",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.handle",
+          "value": "@bas_example",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Name the synthetic account"
+        }
+      }
+    },
+    {
+      "id": "environment",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.environment",
+          "value": "bas-isolated",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Use the leased environment reference"
+        }
+      }
+    },
+    {
+      "id": "region",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.region"
+        },
+        "metadata": {
+          "label": "Confirm the synthetic region check"
+        }
+      }
+    },
+    {
+      "id": "fingerprint",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.fingerprint"
+        },
+        "metadata": {
+          "label": "Confirm the synthetic dedicated environment"
+        }
+      }
+    },
+    {
+      "id": "create",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.createButton"
+        },
+        "metadata": {
+          "label": "Save the operator profile"
+        }
+      }
+    },
+    {
+      "id": "program",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.program"
+        },
+        "metadata": {
+          "label": "Review warming prerequisites"
+        }
+      }
+    },
+    {
+      "id": "start",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.start"
+        },
+        "metadata": {
+          "label": "Start manual warming"
+        }
+      }
+    },
+    {
+      "id": "wait-identity",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/operator.identityReady",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 10000
+        },
+        "metadata": {
+          "label": "Wait for identity warming setup"
+        }
+      }
+    },
+    {
+      "id": "queue",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.queueButton"
+        },
+        "metadata": {
+          "label": "Queue manual engagement"
+        }
+      }
+    },
+    {
+      "id": "wait-action",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/operator.actionReady",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 10000
+        },
+        "metadata": {
+          "label": "Wait for queued action"
+        }
+      }
+    },
+    {
+      "id": "select-action",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.dueAction"
+        },
+        "metadata": {
+          "label": "Select the queued action for manual completion"
+        }
+      }
+    },
+    {
+      "id": "evidence",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.evidenceInput",
+          "value": "https://example.test/bas-proof",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Attach completion evidence"
+        }
+      }
+    },
+    {
+      "id": "complete",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.completeButton"
+        },
+        "metadata": {
+          "label": "Record manual completion"
+        }
+      }
+    },
+    {
+      "id": "completed",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/operator.completed",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 10000
+        },
+        "metadata": {
+          "label": "Wait for saved completion"
+        }
+      }
+    },
+    {
+      "id": "open-reach",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.reach"
+        },
+        "metadata": {
+          "label": "Open the reach observation form"
+        }
+      }
+    },
+    {
+      "id": "reach",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.reachInput",
+          "value": "120",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Enter reach observation"
+        }
+      }
+    },
+    {
+      "id": "observe",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.observeButton"
+        },
+        "metadata": {
+          "label": "Record observation"
+        }
+      }
+    },
+    {
+      "id": "assert",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/operator.status",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Manual operator workflow should report its saved observation"
+        },
+        "metadata": {
+          "label": "Verify saved manual workflow"
+        }
+      }
+    }
   ],
   "edges": [
-    {"id":"e1","source":"open","target":"identity","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e2","source":"identity","target":"create","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e3","source":"create","target":"wait-identity","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e4","source":"wait-identity","target":"queue","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e5","source":"queue","target":"wait-action","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e6","source":"wait-action","target":"select-action","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e7","source":"select-action","target":"evidence","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e8","source":"evidence","target":"complete","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e9","source":"complete","target":"reach","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e10","source":"reach","target":"observe","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"},
-    {"id":"e11","source":"observe","target":"assert","type":"WORKFLOW_EDGE_TYPE_SMOOTHSTEP"}
+    {
+      "id": "e1",
+      "source": "open",
+      "target": "open-tools",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e2",
+      "source": "open-tools",
+      "target": "identity",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e3",
+      "source": "identity",
+      "target": "handle",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e4",
+      "source": "handle",
+      "target": "environment",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e5",
+      "source": "environment",
+      "target": "region",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e6",
+      "source": "region",
+      "target": "fingerprint",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e7",
+      "source": "fingerprint",
+      "target": "create",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e8",
+      "source": "create",
+      "target": "program",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e9",
+      "source": "program",
+      "target": "start",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e10",
+      "source": "start",
+      "target": "wait-identity",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e11",
+      "source": "wait-identity",
+      "target": "queue",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e12",
+      "source": "queue",
+      "target": "wait-action",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e13",
+      "source": "wait-action",
+      "target": "select-action",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e14",
+      "source": "select-action",
+      "target": "evidence",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e15",
+      "source": "evidence",
+      "target": "complete",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e16",
+      "source": "complete",
+      "target": "completed",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e17",
+      "source": "completed",
+      "target": "open-reach",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e18",
+      "source": "open-reach",
+      "target": "reach",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e19",
+      "source": "reach",
+      "target": "observe",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e20",
+      "source": "observe",
+      "target": "assert",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
   ]
 }

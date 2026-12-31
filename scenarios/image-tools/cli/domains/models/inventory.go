@@ -66,11 +66,13 @@ type inventoryReport struct {
 	RecordedBytesBasis     string              `json:"recorded_bytes_basis"`
 	Totals                 inventoryTotals     `json:"totals"`
 	Artifacts              []inventoryArtifact `json:"artifacts"`
+	RepeatedFiles          []repeatedFileGroup `json:"repeated_files,omitempty"`
 	DuplicateContentGroups [][]string          `json:"duplicate_content_identity_groups,omitempty"`
 	Findings               []string            `json:"findings,omitempty"`
 }
 
 type inodeInfo struct {
+	path      string
 	stable    bool
 	key       string
 	allocated uint64
@@ -113,6 +115,9 @@ func (h *handlers) inventory(ctx cliapp.RunContext) error {
 	identityRefs := map[string][]string{}
 	report.collectReceipts(modelsResp.Models, adaptersResp.Adapters, usageByModel, readiness, seen, identityRefs)
 	report.groupReceipts(identityRefs)
+	if ctx.BoolFlag("duplicates") {
+		report.findRepeatedFiles(seen, 16<<20)
+	}
 	report.scanCaches(seen)
 	h.addStrays(&report)
 	report.total(seen)
@@ -378,7 +383,7 @@ func filesystemIdentity(info os.FileInfo) string {
 }
 
 func inodeFor(path string, info os.FileInfo) inodeInfo {
-	inode := inodeInfo{key: filepath.Clean(path), info: info}
+	inode := inodeInfo{key: filepath.Clean(path), info: info, path: path}
 	dev, ino := statField(info, "Dev"), statField(info, "Ino")
 	if dev.CanUint() && ino.CanUint() && ino.Uint() != 0 {
 		inode.key = fmt.Sprintf("dev:%d:ino:%d", dev.Uint(), ino.Uint())

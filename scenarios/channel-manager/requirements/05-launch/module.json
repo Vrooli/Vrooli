@@ -1,0 +1,240 @@
+{
+  "_metadata": {
+    "module": "launch",
+    "description": "Campaign workspace and evidence requirements for the Channel Manager v7 design",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "CHANMGR-P0-023",
+      "title": "Launch setup and Today",
+      "description": "Guide a new operator from a blank workspace to a campaign and surface pending conversations, publication work and blockers from saved data.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-023",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Create a campaign, reload and open each Today item. Check empty, offline and populated views at phone and desktop widths.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/profile.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/outcomes.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Open setup only after a successful empty read. Surface failures and retry."
+        }
+      ]
+    },
+    {
+      "id": "CHANMGR-P0-024",
+      "title": "Planner and composer",
+      "description": "Plan an account-specific post, preview copy and media, schedule an absolute instant and preserve the exact revision and receipt across manual handoff.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-024",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Edit an approved post, change the display zone and revoke access to a released asset. Verify approval invalidation, instant stability and a recoverable block on the affected item.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/compose.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/channelmanager/composer_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/channelmanager/workspace_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "CHANMGR-P0-025",
+      "title": "Customer conversations",
+      "description": "Preserve the account, source, thread and reply history. Distinguish a suggested or drafted reply from a confirmed response.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-025",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Record an inbound question, prepare a reply and reload. Check that opening a platform or copying text cannot mark the reply sent.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/inbox.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/assistance/module_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "CHANMGR-P0-026",
+      "title": "Attributable results",
+      "description": "Trace recorded outcomes through tagged visits to published posts. Show unlinked outcomes separately, deduplicate evidence and distinguish unknown metrics from measured zero.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-026",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Replay a receipt, submit conflicting data and compare totals with and without a matching visit. Verify the original evidence remains intact.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/outcomes.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/channelmanager/results_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/channelmanager/results_test.go"
+        }
+      ]
+    },
+    {
+      "id": "CHANMGR-P0-027",
+      "title": "Account previews and history",
+      "description": "Combine imported and planned posts in the appropriate account layout while preserving source, status and links to the original.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-027",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Change account and history filters, inspect an imported item and preview a future post. Confirm the preview changes no publication state.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/profile.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "CHANMGR-P0-028",
+      "title": "Operator and business settings",
+      "description": "Separate private profile, appearance, notifications, publishing policy, integration permissions, business usage and activity. Claim only verified service access.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-028",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Change the display name and time zone, reload and verify public handles and scheduled instants. Disconnect a service and check that no sample account, balance, grant or purchase appears.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/settings.test.jsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/settings/module_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Verify recipient scope, account and receipt selection, authorization and integration probes."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/handlers/channelmanager/notifications_test.go",
+          "notes": "Check opt-in, deduplication and exclusion of private message text from notices."
+        }
+      ]
+    },
+    {
+      "id": "CHANMGR-P0-029",
+      "title": "Durable campaign workspace",
+      "description": "Preserve edits across API restarts, reject stale or invalid updates, and recover without replacing existing campaign data or release history.",
+      "criticality": "P0",
+      "category": "launch",
+      "prd_ref": "OT-P0-029",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "Save from two sessions at the same revision. Require one conflict, reload the winner and verify malformed and unavailable reads never initialize sample content.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/v7/workspace.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/channelmanager/workspace_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/channelmanager/workspace_test.go"
+        }
+      ]
+    }
+  ]
+}

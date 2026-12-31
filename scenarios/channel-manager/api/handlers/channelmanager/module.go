@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -19,15 +21,15 @@ import (
 	contentdesk "channel-manager/integrations/contentdesk"
 	core "channel-manager/internal/channelmanager"
 	"channel-manager/internal/module"
+	"channel-manager/internal/operator"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/connectx"
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/identity"
-	"github.com/vrooli/api-core/localhttp"
 	coremodule "github.com/vrooli/api-core/module"
-	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/schedule"
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
 	channelmanagerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager/channelmanager_v1connect"
@@ -69,46 +71,65 @@ func moduleWithClock(service *core.Service, store core.Store, deliverer contentd
 	}
 	h := &api{service: service, store: store, deliverer: deliverer, browser: browser, assets: assets, clock: clock}
 	return module.Module{Name: "channel-manager", Endpoints: Endpoints, Mount: func(r *mux.Router) {
-		connectPath, connectHandler := channelmanagerconnect.NewChannelManagerServiceHandler(h)
-		connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
-		r.HandleFunc("/api/v1/channel-manager/overview", h.overview).Methods(http.MethodGet)
-		r.HandleFunc("/api/v1/channel-manager/provider-releases", h.providerReleaseSnapshot).Methods(http.MethodGet)
-		r.HandleFunc("/api/v1/channel-manager/identities", h.createIdentity).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}", h.updateIdentity).Methods(http.MethodPut)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}/retire", h.retireIdentity).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}/timeline", h.timeline).Methods(http.MethodGet)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}/start", h.start).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/actions", h.enqueue).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/actions/{id}/complete", h.complete).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/actions/{id}/complete-release", h.completeRelease).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/actions/{id}/dispatch-browser", h.dispatchBrowser).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}/automation", h.assignAutomation).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/portfolio", h.configurePortfolio).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}/observations", h.observe).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/identities/{id}/eligibility", h.eligibility).Methods(http.MethodGet)
-		r.HandleFunc("/api/v1/channel-manager/releases", h.release).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/releases/preview", h.previewRelease).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/channel-manager/releases/{id}/metrics", h.recordMetric).Methods(http.MethodPost)
+		h.mount(r)
+		// The live ledger is cached in memory. A routed playbook must load
+		// its own snapshot and may never mutate that cache, even after a reset.
+		var lease sync.Mutex
+		r.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if !database.IsTestMode(req.Context()) || service == nil || (!strings.HasPrefix(req.URL.Path, "/api/v1/channel-manager/") && !strings.HasPrefix(req.URL.Path, "/"+channelmanagerconnect.ChannelManagerServiceName+"/")) {
+					next.ServeHTTP(w, req)
+					return
+				}
+				lease.Lock()
+				defer lease.Unlock()
+				isolated, err := core.NewWithClock(nil, nil, clock)
+				if err != nil || store.Load(req.Context(), isolated) != nil {
+					writeJSON(w, 503, map[string]string{"error": "Unable to open the playbook ledger."})
+					return
+				}
+				isolated.Platforms, isolated.Programs = service.Platforms, service.Programs
+				isolated.SetBrowserProfileDeclarations(service.BrowserProfiles)
+				local := &api{service: isolated, store: store, clock: clock}
+				router := mux.NewRouter()
+				local.mount(router)
+				router.ServeHTTP(w, req)
+			})
+		})
 	}}
 }
 
-// Browser assignments and dispatch cross into Device Control's private
-// listener. Authorize the inbound operator before using that authority.
-func browserOperator(ctx context.Context) bool {
-	if provenance.FromContext(ctx).IsAgent() {
-		return false
-	}
-	if localhttp.IsOwner(ctx) {
-		return true
-	}
-	p, err := authn.RequireIndependentHuman(ctx)
-	return err == nil && p.IsHuman() && p.Source != identity.SourceUIFailOpen && (p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt))
+func (h *api) mount(r *mux.Router) {
+	connectPath, connectHandler := channelmanagerconnect.NewChannelManagerServiceHandler(h)
+	connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
+	r.HandleFunc("/api/v1/workspace", h.workspace).Methods(http.MethodGet, http.MethodPut)
+	r.HandleFunc("/api/v1/results", h.results).Methods(http.MethodGet, http.MethodPost)
+	r.HandleFunc("/api/v1/released-asset", h.releasedAsset).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/content-drafts", h.contentDrafts).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/channel-manager/overview", h.overview).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/channel-manager/provider-releases", h.providerReleaseSnapshot).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/channel-manager/identities", h.createIdentity).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}", h.updateIdentity).Methods(http.MethodPut)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}/retire", h.retireIdentity).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}/timeline", h.timeline).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}/start", h.start).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/actions", h.enqueue).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/actions/{id}/complete", h.complete).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/actions/{id}/complete-release", h.completeRelease).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/actions/{id}/dispatch-browser", h.dispatchBrowser).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}/automation", h.assignAutomation).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/portfolio", h.configurePortfolio).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}/observations", h.observe).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/identities/{id}/eligibility", h.eligibility).Methods(http.MethodGet)
+	r.HandleFunc("/api/v1/channel-manager/releases", h.release).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/releases/preview", h.previewRelease).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/channel-manager/releases/{id}/metrics", h.recordMetric).Methods(http.MethodPost)
 }
 
 var errBrowserOperator = errors.New("browser automation requires a verified operator")
 
 func requireBrowserOperator(w http.ResponseWriter, r *http.Request) bool {
-	if browserOperator(r.Context()) {
+	if operator.Verified(r.Context()) {
 		return true
 	}
 	writeJSON(w, http.StatusForbidden, map[string]string{"error": errBrowserOperator.Error()})
@@ -116,7 +137,7 @@ func requireBrowserOperator(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (h *api) GetBrowserExecutionReview(ctx context.Context, request *connect.Request[channelmanagerv1.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanagerv1.GetBrowserExecutionReviewResponse], error) {
-	if !browserOperator(ctx) {
+	if !operator.Verified(ctx) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
 	}
 	inspector, ok := h.browser.(core.BrowserInspector)
@@ -249,6 +270,9 @@ func (h *api) GetOverview(_ context.Context, _ *connect.Request[channelmanagerv1
 		response.Identities = append(response.Identities, &channelmanagerv1.Identity{Id: identity.ID, PlatformId: identity.PlatformID, Purpose: identity.Purpose, EnvironmentRef: identity.EnvironmentRef, Status: identity.Status, LaneGrants: identity.LaneGrants, Handle: identity.Handle, DisplayLabel: identity.DisplayLabel, Lifecycle: identity.Lifecycle, AutomationMode: identity.AutomationMode})
 	}
 	for _, action := range h.service.Actions {
+		if action.RolledCount < 0 || action.RolledCount > math.MaxInt32 {
+			return nil, connect.NewError(connect.CodeOutOfRange, errors.New("action roll count is outside the supported range"))
+		}
 		response.Actions = append(response.Actions, &channelmanagerv1.Action{Id: action.ID, IdentityId: action.IdentityID, Kind: action.Kind, Window: action.Window.Format(time.RFC3339), Status: string(action.Status), RolledCount: int32(action.RolledCount)})
 	}
 	return connect.NewResponse(response), nil
@@ -400,7 +424,7 @@ func (h *api) DeliverMetricSample(ctx context.Context, request *connect.Request[
 }
 
 func (h *api) AssignAutomation(ctx context.Context, request *connect.Request[channelmanagerv1.AssignAutomationRequest]) (*connect.Response[channelmanagerv1.AssignAutomationResponse], error) {
-	if !browserOperator(ctx) {
+	if !operator.Verified(ctx) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
 	}
 	h.mu.Lock()
@@ -416,7 +440,7 @@ func (h *api) AssignAutomation(ctx context.Context, request *connect.Request[cha
 }
 
 func (h *api) DispatchBrowserAction(ctx context.Context, request *connect.Request[channelmanagerv1.DispatchBrowserActionRequest]) (*connect.Response[channelmanagerv1.DispatchBrowserActionResponse], error) {
-	if !browserOperator(ctx) {
+	if !operator.Verified(ctx) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
 	}
 	if h.browser == nil {
@@ -442,7 +466,9 @@ func receiptMessage(receipt *core.ReleaseReceipt) *channelmanagerv1.ReleaseRecei
 
 func Schema() string { return core.Schema() }
 
-var Endpoints = []module.EndpointDescriptor{
+var Endpoints = slices.Concat(ledgerEndpoints, workspaceEndpoints, resultsEndpoints, releasedAssetEndpoints)
+
+var ledgerEndpoints = []module.EndpointDescriptor{
 	{
 		ID: "channel_manager_provider_release_snapshot", Path: "/api/v1/channel-manager/provider-releases", Method: http.MethodGet,
 		Summary:     "Read approved release lifecycle metadata",

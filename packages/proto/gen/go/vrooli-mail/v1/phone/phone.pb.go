@@ -703,6 +703,152 @@ func (x *WaitForPhoneCodeResponse) GetSearchScope() string {
 	return ""
 }
 
+// SyncPhoneReader runs the macOS Messages reader on the phone's bridge node
+// and ingests its report into this channel: the reader's host diagnosis updates
+// the stored readiness the setup status reports, and each message it read is
+// captured (deduplicated by message id). Message bodies are captured text; a
+// verification code is ingested as text only and is extracted on demand, never
+// stored as a credential.
+type SyncPhoneReaderRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional when exactly one phone account is registered; otherwise the
+	// account the captured messages belong to.
+	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Maximum recent messages the reader returns (1-200; default 50).
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncPhoneReaderRequest) Reset() {
+	*x = SyncPhoneReaderRequest{}
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPhoneReaderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPhoneReaderRequest) ProtoMessage() {}
+
+func (x *SyncPhoneReaderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPhoneReaderRequest.ProtoReflect.Descriptor instead.
+func (*SyncPhoneReaderRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SyncPhoneReaderRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *SyncPhoneReaderRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SyncPhoneReaderResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The bridge node the reader ran on.
+	NodeId            string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	ReaderAvailable   bool   `protobuf:"varint,3,opt,name=reader_available,json=readerAvailable,proto3" json:"reader_available,omitempty"`
+	MessagesRead      int32  `protobuf:"varint,4,opt,name=messages_read,json=messagesRead,proto3" json:"messages_read,omitempty"`
+	MessagesIngested  int32  `protobuf:"varint,5,opt,name=messages_ingested,json=messagesIngested,proto3" json:"messages_ingested,omitempty"`
+	MessagesDuplicate int32  `protobuf:"varint,6,opt,name=messages_duplicate,json=messagesDuplicate,proto3" json:"messages_duplicate,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SyncPhoneReaderResponse) Reset() {
+	*x = SyncPhoneReaderResponse{}
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPhoneReaderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPhoneReaderResponse) ProtoMessage() {}
+
+func (x *SyncPhoneReaderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPhoneReaderResponse.ProtoReflect.Descriptor instead.
+func (*SyncPhoneReaderResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SyncPhoneReaderResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *SyncPhoneReaderResponse) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SyncPhoneReaderResponse) GetReaderAvailable() bool {
+	if x != nil {
+		return x.ReaderAvailable
+	}
+	return false
+}
+
+func (x *SyncPhoneReaderResponse) GetMessagesRead() int32 {
+	if x != nil {
+		return x.MessagesRead
+	}
+	return 0
+}
+
+func (x *SyncPhoneReaderResponse) GetMessagesIngested() int32 {
+	if x != nil {
+		return x.MessagesIngested
+	}
+	return 0
+}
+
+func (x *SyncPhoneReaderResponse) GetMessagesDuplicate() int32 {
+	if x != nil {
+		return x.MessagesDuplicate
+	}
+	return 0
+}
+
 type GetSetupStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -713,7 +859,7 @@ type GetSetupStatusRequest struct {
 
 func (x *GetSetupStatusRequest) Reset() {
 	*x = GetSetupStatusRequest{}
-	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[10]
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -725,7 +871,7 @@ func (x *GetSetupStatusRequest) String() string {
 func (*GetSetupStatusRequest) ProtoMessage() {}
 
 func (x *GetSetupStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[10]
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -738,7 +884,7 @@ func (x *GetSetupStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSetupStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSetupStatusRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetSetupStatusRequest) GetKind() string {
@@ -767,7 +913,7 @@ type SetupStep struct {
 
 func (x *SetupStep) Reset() {
 	*x = SetupStep{}
-	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[11]
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +925,7 @@ func (x *SetupStep) String() string {
 func (*SetupStep) ProtoMessage() {}
 
 func (x *SetupStep) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[11]
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +938,7 @@ func (x *SetupStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupStep.ProtoReflect.Descriptor instead.
 func (*SetupStep) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetupStep) GetId() string {
@@ -834,7 +980,7 @@ type SetupStatus struct {
 
 func (x *SetupStatus) Reset() {
 	*x = SetupStatus{}
-	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[12]
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -846,7 +992,7 @@ func (x *SetupStatus) String() string {
 func (*SetupStatus) ProtoMessage() {}
 
 func (x *SetupStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[12]
+	mi := &file_vrooli_mail_v1_phone_phone_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -859,7 +1005,7 @@ func (x *SetupStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupStatus.ProtoReflect.Descriptor instead.
 func (*SetupStatus) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetupStatus) GetPlatform() string {
@@ -979,7 +1125,19 @@ const file_vrooli_mail_v1_phone_phone_proto_rawDesc = "" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x16\n" +
 	"\x06sender\x18\x05 \x01(\tR\x06sender\x12#\n" +
 	"\rreceived_unix\x18\x06 \x01(\x03R\freceivedUnix\x12!\n" +
-	"\fsearch_scope\x18\a \x01(\tR\vsearchScope\"G\n" +
+	"\fsearch_scope\x18\a \x01(\tR\vsearchScope\"M\n" +
+	"\x16SyncPhoneReaderRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"\xfd\x01\n" +
+	"\x17SyncPhoneReaderResponse\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12)\n" +
+	"\x10reader_available\x18\x03 \x01(\bR\x0freaderAvailable\x12#\n" +
+	"\rmessages_read\x18\x04 \x01(\x05R\fmessagesRead\x12+\n" +
+	"\x11messages_ingested\x18\x05 \x01(\x05R\x10messagesIngested\x12-\n" +
+	"\x12messages_duplicate\x18\x06 \x01(\x05R\x11messagesDuplicate\"G\n" +
 	"\x15GetSetupStatusRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1a\n" +
 	"\bplatform\x18\x02 \x01(\tR\bplatform\"K\n" +
@@ -996,12 +1154,13 @@ const file_vrooli_mail_v1_phone_phone_proto_rawDesc = "" +
 	"fdaGranted\x12&\n" +
 	"\x0flast_message_at\x18\x06 \x01(\x03R\rlastMessageAt\x12\x14\n" +
 	"\x05ready\x18\a \x01(\bR\x05ready\x12\x12\n" +
-	"\x04kind\x18\b \x01(\tR\x04kind2\x97\x05\n" +
+	"\x04kind\x18\b \x01(\tR\x04kind2\x95\x06\n" +
 	"\fPhoneService\x12\x82\x01\n" +
 	"\x11ListPhoneAccounts\x125.vrooli.vrooli_mail.v1.phone.ListPhoneAccountsRequest\x1a6.vrooli.vrooli_mail.v1.phone.ListPhoneAccountsResponse\x12\x8b\x01\n" +
 	"\x14RegisterPhoneAccount\x128.vrooli.vrooli_mail.v1.phone.RegisterPhoneAccountRequest\x1a9.vrooli.vrooli_mail.v1.phone.RegisterPhoneAccountResponse\x12\x82\x01\n" +
 	"\x11ListPhoneMessages\x125.vrooli.vrooli_mail.v1.phone.ListPhoneMessagesRequest\x1a6.vrooli.vrooli_mail.v1.phone.ListPhoneMessagesResponse\x12\x7f\n" +
-	"\x10WaitForPhoneCode\x124.vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeRequest\x1a5.vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeResponse\x12n\n" +
+	"\x10WaitForPhoneCode\x124.vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeRequest\x1a5.vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeResponse\x12|\n" +
+	"\x0fSyncPhoneReader\x123.vrooli.vrooli_mail.v1.phone.SyncPhoneReaderRequest\x1a4.vrooli.vrooli_mail.v1.phone.SyncPhoneReaderResponse\x12n\n" +
 	"\x0eGetSetupStatus\x122.vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest\x1a(.vrooli.vrooli_mail.v1.phone.SetupStatusBNZLgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/phone;phone_v1b\x06proto3"
 
 var (
@@ -1016,7 +1175,7 @@ func file_vrooli_mail_v1_phone_phone_proto_rawDescGZIP() []byte {
 	return file_vrooli_mail_v1_phone_phone_proto_rawDescData
 }
 
-var file_vrooli_mail_v1_phone_phone_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_vrooli_mail_v1_phone_phone_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_vrooli_mail_v1_phone_phone_proto_goTypes = []any{
 	(*PhoneAccount)(nil),                 // 0: vrooli.vrooli_mail.v1.phone.PhoneAccount
 	(*PhoneMessage)(nil),                 // 1: vrooli.vrooli_mail.v1.phone.PhoneMessage
@@ -1028,27 +1187,31 @@ var file_vrooli_mail_v1_phone_phone_proto_goTypes = []any{
 	(*ListPhoneMessagesResponse)(nil),    // 7: vrooli.vrooli_mail.v1.phone.ListPhoneMessagesResponse
 	(*WaitForPhoneCodeRequest)(nil),      // 8: vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeRequest
 	(*WaitForPhoneCodeResponse)(nil),     // 9: vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeResponse
-	(*GetSetupStatusRequest)(nil),        // 10: vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest
-	(*SetupStep)(nil),                    // 11: vrooli.vrooli_mail.v1.phone.SetupStep
-	(*SetupStatus)(nil),                  // 12: vrooli.vrooli_mail.v1.phone.SetupStatus
+	(*SyncPhoneReaderRequest)(nil),       // 10: vrooli.vrooli_mail.v1.phone.SyncPhoneReaderRequest
+	(*SyncPhoneReaderResponse)(nil),      // 11: vrooli.vrooli_mail.v1.phone.SyncPhoneReaderResponse
+	(*GetSetupStatusRequest)(nil),        // 12: vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest
+	(*SetupStep)(nil),                    // 13: vrooli.vrooli_mail.v1.phone.SetupStep
+	(*SetupStatus)(nil),                  // 14: vrooli.vrooli_mail.v1.phone.SetupStatus
 }
 var file_vrooli_mail_v1_phone_phone_proto_depIdxs = []int32{
 	0,  // 0: vrooli.vrooli_mail.v1.phone.ListPhoneAccountsResponse.accounts:type_name -> vrooli.vrooli_mail.v1.phone.PhoneAccount
 	0,  // 1: vrooli.vrooli_mail.v1.phone.RegisterPhoneAccountResponse.account:type_name -> vrooli.vrooli_mail.v1.phone.PhoneAccount
 	1,  // 2: vrooli.vrooli_mail.v1.phone.ListPhoneMessagesResponse.messages:type_name -> vrooli.vrooli_mail.v1.phone.PhoneMessage
-	11, // 3: vrooli.vrooli_mail.v1.phone.SetupStatus.steps:type_name -> vrooli.vrooli_mail.v1.phone.SetupStep
+	13, // 3: vrooli.vrooli_mail.v1.phone.SetupStatus.steps:type_name -> vrooli.vrooli_mail.v1.phone.SetupStep
 	2,  // 4: vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneAccounts:input_type -> vrooli.vrooli_mail.v1.phone.ListPhoneAccountsRequest
 	4,  // 5: vrooli.vrooli_mail.v1.phone.PhoneService.RegisterPhoneAccount:input_type -> vrooli.vrooli_mail.v1.phone.RegisterPhoneAccountRequest
 	6,  // 6: vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneMessages:input_type -> vrooli.vrooli_mail.v1.phone.ListPhoneMessagesRequest
 	8,  // 7: vrooli.vrooli_mail.v1.phone.PhoneService.WaitForPhoneCode:input_type -> vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeRequest
-	10, // 8: vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus:input_type -> vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest
-	3,  // 9: vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneAccounts:output_type -> vrooli.vrooli_mail.v1.phone.ListPhoneAccountsResponse
-	5,  // 10: vrooli.vrooli_mail.v1.phone.PhoneService.RegisterPhoneAccount:output_type -> vrooli.vrooli_mail.v1.phone.RegisterPhoneAccountResponse
-	7,  // 11: vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneMessages:output_type -> vrooli.vrooli_mail.v1.phone.ListPhoneMessagesResponse
-	9,  // 12: vrooli.vrooli_mail.v1.phone.PhoneService.WaitForPhoneCode:output_type -> vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeResponse
-	12, // 13: vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus:output_type -> vrooli.vrooli_mail.v1.phone.SetupStatus
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
+	10, // 8: vrooli.vrooli_mail.v1.phone.PhoneService.SyncPhoneReader:input_type -> vrooli.vrooli_mail.v1.phone.SyncPhoneReaderRequest
+	12, // 9: vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus:input_type -> vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest
+	3,  // 10: vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneAccounts:output_type -> vrooli.vrooli_mail.v1.phone.ListPhoneAccountsResponse
+	5,  // 11: vrooli.vrooli_mail.v1.phone.PhoneService.RegisterPhoneAccount:output_type -> vrooli.vrooli_mail.v1.phone.RegisterPhoneAccountResponse
+	7,  // 12: vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneMessages:output_type -> vrooli.vrooli_mail.v1.phone.ListPhoneMessagesResponse
+	9,  // 13: vrooli.vrooli_mail.v1.phone.PhoneService.WaitForPhoneCode:output_type -> vrooli.vrooli_mail.v1.phone.WaitForPhoneCodeResponse
+	11, // 14: vrooli.vrooli_mail.v1.phone.PhoneService.SyncPhoneReader:output_type -> vrooli.vrooli_mail.v1.phone.SyncPhoneReaderResponse
+	14, // 15: vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus:output_type -> vrooli.vrooli_mail.v1.phone.SetupStatus
+	10, // [10:16] is the sub-list for method output_type
+	4,  // [4:10] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1065,7 +1228,7 @@ func file_vrooli_mail_v1_phone_phone_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_mail_v1_phone_phone_proto_rawDesc), len(file_vrooli_mail_v1_phone_phone_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

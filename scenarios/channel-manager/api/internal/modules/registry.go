@@ -22,8 +22,10 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"channel-manager/handlers/assistance"
 	channelManagerH "channel-manager/handlers/channelmanager"
 	healthH "channel-manager/handlers/health"
+	"channel-manager/handlers/settings"
 	localdb "channel-manager/internal/database"
 
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
@@ -37,6 +39,8 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
 	out = append(out, channelManagerH.Endpoints...)
+	out = append(out, settings.Endpoints...)
+	out = append(out, assistance.Endpoints...)
 	return out
 }
 

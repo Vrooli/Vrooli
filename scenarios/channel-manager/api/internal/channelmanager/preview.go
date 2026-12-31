@@ -98,5 +98,8 @@ func truncateCaption(caption string, limit int) (string, bool) {
 		return caption, false
 	}
 	runes := []rune(strings.TrimSpace(caption))
+	if len(runes) <= limit {
+		return string(runes), false
+	}
 	return string(runes[:limit]), true
 }

@@ -102,7 +102,7 @@ func TestLibraryFolderRecovery(t *testing.T) {
 	ctx := t.Context()
 	if deadline, ok := t.Deadline(); ok {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, deadline.Add(-min(5*time.Second, time.Until(deadline)/10)))
+		ctx, cancel = context.WithDeadline(ctx, deadline.Add(-min(45*time.Second, time.Until(deadline)/8)))
 		defer cancel()
 	}
 	worker := func() *exec.Cmd {
@@ -116,8 +116,14 @@ func TestLibraryFolderRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	defer func() { _ = cmd.Process.Kill() }()
+	go func() {
+		done <- cmd.Wait()
+		close(done)
+	}()
+	defer func() {
+		_ = cmd.Process.Kill()
+		<-done // A failed assertion must not race the writer against t.TempDir cleanup.
+	}()
 	var hit Asset
 	for {
 		select {
@@ -213,4 +219,19 @@ func TestLibraryFolderRecovery(t *testing.T) {
 		t.Fatalf("missing %d originals: %v", len(want), err)
 	}
 	t.Logf("Fresh catalog verified %d original hashes, one album membership, one name, two revisions and the selected edit, %s elapsed", total, time.Since(started))
+}
+
+// Storage Manager uses this generated frame to distinguish interrupted scale
+// catalogs from model qualification runs with the same top-level test name.
+func TestSyntheticCatalogRetentionFrame(t *testing.T) {
+	images, err := fixtureJPEGs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const ordinal = 29613
+	raw := images[ordinal%len(images)]
+	binary.BigEndian.PutUint32(raw[6:10], ordinal)
+	if len(raw) != 1146 || digestOf(raw) != "000253b3a51fab5c3271e272357ce936335cc278d192109df5ad4308de3a7af8" {
+		t.Fatalf("unexpected synthetic frame %s (%d bytes)", digestOf(raw), len(raw))
+	}
 }

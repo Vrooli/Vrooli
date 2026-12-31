@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../.vrooli/schemas/monetization.schema.json",
+  "version": 2,
+  "bundle_key": "business_suite",
+  "app_key": "channel-manager",
+  "product_shape": "meter_only",
+  "requires_entitlement": false,
+  "features": [],
+  "meters": [
+    {
+      "limit_key": "ai_credits",
+      "class": "A",
+      "enforcement_paths": ["api/handlers/settings/analysis.go"]
+    }
+  ],
+  "account_surface_paths": ["api/handlers/settings/billing.go", "ui/src/v7/funding.jsx"],
+  "journey_probe_paths": ["api/handlers/settings/analysis_test.go"]
+}

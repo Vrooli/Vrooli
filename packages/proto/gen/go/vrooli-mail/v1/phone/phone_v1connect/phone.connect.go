@@ -45,6 +45,9 @@ const (
 	// PhoneServiceWaitForPhoneCodeProcedure is the fully-qualified name of the PhoneService's
 	// WaitForPhoneCode RPC.
 	PhoneServiceWaitForPhoneCodeProcedure = "/vrooli.vrooli_mail.v1.phone.PhoneService/WaitForPhoneCode"
+	// PhoneServiceSyncPhoneReaderProcedure is the fully-qualified name of the PhoneService's
+	// SyncPhoneReader RPC.
+	PhoneServiceSyncPhoneReaderProcedure = "/vrooli.vrooli_mail.v1.phone.PhoneService/SyncPhoneReader"
 	// PhoneServiceGetSetupStatusProcedure is the fully-qualified name of the PhoneService's
 	// GetSetupStatus RPC.
 	PhoneServiceGetSetupStatusProcedure = "/vrooli.vrooli_mail.v1.phone.PhoneService/GetSetupStatus"
@@ -56,6 +59,7 @@ type PhoneServiceClient interface {
 	RegisterPhoneAccount(context.Context, *connect.Request[phone.RegisterPhoneAccountRequest]) (*connect.Response[phone.RegisterPhoneAccountResponse], error)
 	ListPhoneMessages(context.Context, *connect.Request[phone.ListPhoneMessagesRequest]) (*connect.Response[phone.ListPhoneMessagesResponse], error)
 	WaitForPhoneCode(context.Context, *connect.Request[phone.WaitForPhoneCodeRequest]) (*connect.Response[phone.WaitForPhoneCodeResponse], error)
+	SyncPhoneReader(context.Context, *connect.Request[phone.SyncPhoneReaderRequest]) (*connect.Response[phone.SyncPhoneReaderResponse], error)
 	GetSetupStatus(context.Context, *connect.Request[phone.GetSetupStatusRequest]) (*connect.Response[phone.SetupStatus], error)
 }
 
@@ -94,6 +98,12 @@ func NewPhoneServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(phoneServiceMethods.ByName("WaitForPhoneCode")),
 			connect.WithClientOptions(opts...),
 		),
+		syncPhoneReader: connect.NewClient[phone.SyncPhoneReaderRequest, phone.SyncPhoneReaderResponse](
+			httpClient,
+			baseURL+PhoneServiceSyncPhoneReaderProcedure,
+			connect.WithSchema(phoneServiceMethods.ByName("SyncPhoneReader")),
+			connect.WithClientOptions(opts...),
+		),
 		getSetupStatus: connect.NewClient[phone.GetSetupStatusRequest, phone.SetupStatus](
 			httpClient,
 			baseURL+PhoneServiceGetSetupStatusProcedure,
@@ -109,6 +119,7 @@ type phoneServiceClient struct {
 	registerPhoneAccount *connect.Client[phone.RegisterPhoneAccountRequest, phone.RegisterPhoneAccountResponse]
 	listPhoneMessages    *connect.Client[phone.ListPhoneMessagesRequest, phone.ListPhoneMessagesResponse]
 	waitForPhoneCode     *connect.Client[phone.WaitForPhoneCodeRequest, phone.WaitForPhoneCodeResponse]
+	syncPhoneReader      *connect.Client[phone.SyncPhoneReaderRequest, phone.SyncPhoneReaderResponse]
 	getSetupStatus       *connect.Client[phone.GetSetupStatusRequest, phone.SetupStatus]
 }
 
@@ -132,6 +143,11 @@ func (c *phoneServiceClient) WaitForPhoneCode(ctx context.Context, req *connect.
 	return c.waitForPhoneCode.CallUnary(ctx, req)
 }
 
+// SyncPhoneReader calls vrooli.vrooli_mail.v1.phone.PhoneService.SyncPhoneReader.
+func (c *phoneServiceClient) SyncPhoneReader(ctx context.Context, req *connect.Request[phone.SyncPhoneReaderRequest]) (*connect.Response[phone.SyncPhoneReaderResponse], error) {
+	return c.syncPhoneReader.CallUnary(ctx, req)
+}
+
 // GetSetupStatus calls vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus.
 func (c *phoneServiceClient) GetSetupStatus(ctx context.Context, req *connect.Request[phone.GetSetupStatusRequest]) (*connect.Response[phone.SetupStatus], error) {
 	return c.getSetupStatus.CallUnary(ctx, req)
@@ -143,6 +159,7 @@ type PhoneServiceHandler interface {
 	RegisterPhoneAccount(context.Context, *connect.Request[phone.RegisterPhoneAccountRequest]) (*connect.Response[phone.RegisterPhoneAccountResponse], error)
 	ListPhoneMessages(context.Context, *connect.Request[phone.ListPhoneMessagesRequest]) (*connect.Response[phone.ListPhoneMessagesResponse], error)
 	WaitForPhoneCode(context.Context, *connect.Request[phone.WaitForPhoneCodeRequest]) (*connect.Response[phone.WaitForPhoneCodeResponse], error)
+	SyncPhoneReader(context.Context, *connect.Request[phone.SyncPhoneReaderRequest]) (*connect.Response[phone.SyncPhoneReaderResponse], error)
 	GetSetupStatus(context.Context, *connect.Request[phone.GetSetupStatusRequest]) (*connect.Response[phone.SetupStatus], error)
 }
 
@@ -177,6 +194,12 @@ func NewPhoneServiceHandler(svc PhoneServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(phoneServiceMethods.ByName("WaitForPhoneCode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	phoneServiceSyncPhoneReaderHandler := connect.NewUnaryHandler(
+		PhoneServiceSyncPhoneReaderProcedure,
+		svc.SyncPhoneReader,
+		connect.WithSchema(phoneServiceMethods.ByName("SyncPhoneReader")),
+		connect.WithHandlerOptions(opts...),
+	)
 	phoneServiceGetSetupStatusHandler := connect.NewUnaryHandler(
 		PhoneServiceGetSetupStatusProcedure,
 		svc.GetSetupStatus,
@@ -193,6 +216,8 @@ func NewPhoneServiceHandler(svc PhoneServiceHandler, opts ...connect.HandlerOpti
 			phoneServiceListPhoneMessagesHandler.ServeHTTP(w, r)
 		case PhoneServiceWaitForPhoneCodeProcedure:
 			phoneServiceWaitForPhoneCodeHandler.ServeHTTP(w, r)
+		case PhoneServiceSyncPhoneReaderProcedure:
+			phoneServiceSyncPhoneReaderHandler.ServeHTTP(w, r)
 		case PhoneServiceGetSetupStatusProcedure:
 			phoneServiceGetSetupStatusHandler.ServeHTTP(w, r)
 		default:
@@ -218,6 +243,10 @@ func (UnimplementedPhoneServiceHandler) ListPhoneMessages(context.Context, *conn
 
 func (UnimplementedPhoneServiceHandler) WaitForPhoneCode(context.Context, *connect.Request[phone.WaitForPhoneCodeRequest]) (*connect.Response[phone.WaitForPhoneCodeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.phone.PhoneService.WaitForPhoneCode is not implemented"))
+}
+
+func (UnimplementedPhoneServiceHandler) SyncPhoneReader(context.Context, *connect.Request[phone.SyncPhoneReaderRequest]) (*connect.Response[phone.SyncPhoneReaderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.phone.PhoneService.SyncPhoneReader is not implemented"))
 }
 
 func (UnimplementedPhoneServiceHandler) GetSetupStatus(context.Context, *connect.Request[phone.GetSetupStatusRequest]) (*connect.Response[phone.SetupStatus], error) {

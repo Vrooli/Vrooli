@@ -66,7 +66,10 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		Name:        "inventory",
 		Description: "Reconcile installed model and adapter receipts with physical storage and recorded successful use",
 		NeedsAPI:    true,
-		RunCtx:      h.inventory,
+		Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "duplicates", Bool: true, Description: "Hash same-size regular files of at least 16 MiB across installed models and adapters to identify repeated content (read only)"},
+		}},
+		RunCtx: h.inventory,
 	})
 	built = append(built,
 		cliapp.Command{

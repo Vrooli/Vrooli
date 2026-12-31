@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "inbox",
+    "title": "Inbox",
+    "purpose": "Review an inbound question and preserve evidence of any reply.",
+    "routes": [
+      "/#/inbox"
+    ],
+    "prd_refs": [
+      "OT-P0-025"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Review an inbound question and preserve evidence of any reply."
+    }
+  ]
+}

@@ -1,124 +1,45 @@
-# Quickstart — Channel Manager
-
-Get this scenario running locally in under five minutes. The lifecycle
-handles ports, environment variables, and dependencies — you should
-not need to set anything by hand.
-
-If the scenario is already running, go directly to the operation you need.
+# Start Channel Manager locally
 
 ## Prerequisites
 
-- **Vrooli CLI** installed and on `PATH`
-- **Go** matching the versions declared in `api/go.mod` and `cli/go.mod`
-- **Node 20+ and pnpm 9+** for the UI bundle
-
-If the Vrooli CLI is missing, run `make setup` from the Vrooli repository root.
+Use a configured Vrooli checkout with Go, Node and pnpm. Run the commands below from `scenarios/channel-manager`. Local planning uses embedded SQLite. Start without platform credentials.
 
 ## 1 — Setup
 
-From this scenario's directory:
-
-```bash
+```sh
 make setup
 ```
 
-The setup plan is declared in [`.vrooli/service.json`](../.vrooli/service.json). See
-[The Declared Scenario](../../../docs/architecture/the-declared-scenario.md) for
-the shared lifecycle contract.
-
-Use setup for a fresh scaffold or when the lifecycle or dependency gateway
-reports that setup is needed.
-
 ## 2 — Start
 
-```bash
+```sh
 make start
+vrooli scenario wait channel-manager
 ```
 
-See [`.vrooli/service.json`](../.vrooli/service.json) for component and port
-declarations, and [The Declared Scenario](../../../docs/architecture/the-declared-scenario.md) for
-how the lifecycle uses them.
+If the wait fails, inspect `make logs` and the [troubleshooting guide](guides/troubleshooting.md).
 
 ## 3 — Open
 
-```bash
-make open
+```sh
+printf 'http://localhost:%s/\n' "$(vrooli scenario port channel-manager UI_PORT)"
 ```
 
-Or check the URL directly:
+Open the printed URL and [prepare a first campaign](START-HERE.md). Reload after saving to check persistence. If an existing workspace fails to load, recover the read before creating new work.
 
-```bash
-vrooli scenario port channel-manager UI_PORT
-```
+## 4 — Inspect account operations
 
-You should see the example UI rendering live `/health` data and a
-worked example feature pane backed by the local SQLite store.
-
-## 4 — Talk to the API
-
-Through the scenario CLI (preferred — uses the resolved port and token
-automatically):
-
-```bash
+```sh
 channel-manager status
-channel-manager <domain> <command>   # e.g. list/create commands for your domain
+channel-manager channel overview
 ```
 
-Or directly via HTTP:
-
-```bash
-API_PORT=$(vrooli scenario port channel-manager API_PORT)
-curl -s "http://localhost:${API_PORT}/health"
-# Proto-typed calls hit /vrooli.channel_manager.v1.<domain>.<Service>/<Method>
-```
+The CLI reports the identity and action service. Use the [workspace API](reference/api-endpoints.md) for the campaign document.
 
 ## 5 — Run the tests
 
-Run the full suite for scaffold validation or when your change warrants it.
-For a focused change, select the relevant phases with
-`vrooli scenario test <name> --phases <relevant-phases>`.
-
-```bash
-make test
+```sh
+test-genie execute channel-manager --preset comprehensive
 ```
 
-This runs the scenario test lifecycle. The current phase list and
-coverage expectations live in `.vrooli/testing.json`,
-`.github/workflows/test.yml`, and [`internal/TESTING.md`](internal/TESTING.md).
-
-## Common follow-up commands
-
-| Command | What it does |
-|---|---|
-| `make logs` | Tail API + UI logs (or `vrooli scenario logs`) |
-| `make status` | Show running surfaces and their ports |
-| `make stop` | Shut everything down cleanly |
-| `make restart` | `stop` then `start` (preferred over manually restarting individual surfaces) |
-
-For scenario-specific commands beyond the lifecycle, use the scenario
-CLI (`channel-manager --help`) — see
-[`reference/cli-commands.md`](reference/cli-commands.md).
-
-## Troubleshooting
-
-If anything misbehaves on first boot, check
-[`guides/troubleshooting.md`](guides/troubleshooting.md). The most
-common first-time issues are:
-
-- A previous scenario instance still holding ports — `make restart`
-- Stale build artifacts after editing source — `make setup` rebuilds
-- Missing `vrooli` CLI — run workspace-root `make setup`
-
-## Next steps
-
-- Read [`START-HERE.md`](START-HERE.md) before implementing product
-  behavior. It owns the first-session workflow after generation.
-- Read [`concepts/ARCHITECTURE.md`](concepts/ARCHITECTURE.md) for the
-  mental model: three surfaces, proto bridge, layered API, where to
-  add code.
-- Read [`internal/TESTING.md`](internal/TESTING.md) before writing
-  your first non-trivial test.
-- Update `PRD.md` with your operational targets, then add requirement
-  modules under `requirements/`.
-- Append a one-line entry to [`internal/PROGRESS.md`](internal/PROGRESS.md)
-  whenever you land work, so future agents can replay the lifecycle.
+Use the wait command returned by Test Genie and review phase results against the [verification matrix](internal/TESTING.md). Stop a local instance you started with `make stop`.

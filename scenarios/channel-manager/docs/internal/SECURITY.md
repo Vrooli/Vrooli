@@ -1,88 +1,36 @@
-# Security — Channel Manager
+# Access and privacy
 
-This document records the scenario's security and privacy posture.
-Update it before adding auth, user data, external APIs, payment flows,
-secrets, or sensitive business data.
-
-
-Use this document to answer:
-
-- What sensitive data exists?
-- How is access controlled?
-- Where do secrets come from?
-- Which threats are known and how are they mitigated?
-
-**This is the credential-adjacent scenario of the marketing trio.** `content-desk`
-declares that no credential ever enters it and `asset-studio` handles generated
-media; this scenario is the one that references platform credentials and stores
-account handles. Its security posture is correspondingly the strictest of the
-three, and most of it is enforced structurally rather than by policy.
+Decide whether a record can leave the installation, who may request an operation and what further evidence is needed for customer deployment.
 
 ## Data Sensitivity
 
-| Data | Sensitivity | Owner | Details |
-|---|---|---|---|
-| Platform credential | **highest** | credential authority — **not this scenario** | Never stored, cached, logged, or returned here. A manual-only identity may have no authority reference; an automation-capable identity holds an opaque reference only, while authenticated browser state remains in Device Control protected session storage. `CHANMGR-P0-002` asserts this in the suite rather than trusting review. |
-| Account handle | **high** | identities | Marketing canon deliberately keeps handles out of `docs/marketing/` and routes them here. A handle plus a purpose tag reveals which public accounts a single operator controls — the association is the sensitive part, not either field alone. |
-| Environment attestation | **high** | identities | Proxy region and device fingerprint references. Reveals operational setup that, if disclosed, would make the accounts trivially linkable. |
-| Persona reference | medium | identities | Points at an `asset-studio` character. Links a public-facing persona to the operator. |
-| Action record | medium | queue | What was done as an account and when. Not sensitive in isolation; in aggregate it is a behavioural fingerprint. |
-| Metric observation | low | signals | Aggregate figures the platform already reports to the account owner. No individual audience-member data is ever stored. |
-
-### The association is the asset
-
-Individually these fields are unremarkable. Together they answer *"which public
-accounts does this operator control, from where, and behaving how"* — which is
-exactly what platform coordination detection looks for, and exactly what an
-adversary would want. Treat the database as more sensitive than any single row in
-it.
-
-Practical consequences: handles and authority references must not appear in log output at
-default verbosity; the REST and Connect overview contracts redact authority references;
-the REST overview also exposes readiness metadata only, never browser profile or
-workflow references; no endpoint returns a credential value under any
-circumstance, including debug paths, of which there are none; and exports of
-action history should be treated as sensitive artefacts rather than reports.
+A private workspace can contain unpublished drafts, customer messages, account associations and commercial results. Backups, failure downloads and screenshots can reveal all of them. Treat source URLs as sensitive and exclude personal information from result identifiers.
 
 ## Auth And Authorization
 
-The generated template does not include an auth provider. Add auth only
-when product requirements identify protected data or user-specific
-behavior. UI and CLI must not enforce business authorization locally;
-authorization belongs at the API/service layer.
+The [API entry point](../../api/main.go) uses Vrooli authentication and a local owner socket where supported. [Operator verification](../../api/internal/operator/authorize.go) protects privileged peer requests. Use the current verified principal. A local display name, account label, integration preference or selected payer carries no authorization.
+
+The provider release projection requires `channel-manager:read` and intentionally omits provider references. The candidate business account must appear in the verified membership list before requesting its usage. Neither check authorizes platform publication.
 
 ## Secrets
 
-| Secret | Source | Required? | Details |
-|---|---|---|---|
-| Platform credentials (session cookies, tokens, passwords) | credential authority, referenced by Channel Manager and accessed only inside the operator/Device Control boundary | yes | Channel Manager stores an opaque authority reference, not a value. Device Control keeps authenticated browser state in encrypted protected session storage; neither value is returned by this scenario. |
-| `LPBS_SECRET`, gateway credentials | **not applicable** | no | This scenario never charges a credit or checks an entitlement. Metering lives in `device-control`. See `../business/MONETIZATION.md`. |
+The credential authority owns secret values. A platform identity may contain a reference. Device Control owns browser profiles and protected sessions. Keep codes, cookies, login links, tokens and raw service responses out of workspace fields, shared logs and agent tasks. A workspace export includes user-entered text and requires the same care as the original.
 
 ## Threat Model
 
-| Risk | Impact | Mitigation | Status |
-|---|---|---|---|
-| Credential leaks into scenario storage | The highest-severity failure available. A stored token converts a local database into a full account compromise. | Structural: authority-reference-only schema, write rejection for credential-shaped values, and a schema assertion that fails the suite if a credential-shaped column appears. | designed (`CHANMGR-P0-002`) |
-| Credential leaks into logs or errors | Same impact, different path, and easier to do accidentally. | No credential value crosses a function boundary that logs. Error messages from a failed authority read identify the reference, never the value. | designed |
-| Database discloses the whole portfolio | Handles, environments, personas, and behaviour in one place makes every account linkable. | Local-only storage, no hosted tier (`Tier 3` ruled out in `MONETIZATION.md`), no export surface beyond `--json` on read verbs. | designed |
-| Browser executor exfiltrates session state | A shared browser profile would let one identity's cookies reach another, linking the accounts. | Per-identity browser session profiles are mandatory, not optional. Channel Manager rejects either a reused opaque profile reference or a reused scenario-declared profile key. Each dispatch requires D-009 acceptance and `operator-gated` mode; Channel Manager stores neither session contents nor credentials. | implemented (`CHANMGR-P1-001`) |
-| Browser-review endpoint leaks protected evidence | A raw recording, storage path, or session value would bypass Device Control access policy. | Channel Manager calls Device Control's typed execution and replay-manifest APIs with a bounded timeout, and returns only status, failure text, and stable artifact identifiers. It never proxies artifact bytes. | implemented (`CHANMGR-P1-001`) |
-| Compromised Device Control dispatches unauthorized actions | Actions taken as a real account that nobody authorized. | Every action originates from a queue entry; there is no direct-execute path. Action records are permanent, so an unauthorized action is at least reconstructable. | designed (`CHANMGR-P0-006`) |
-| Stale environment silently breaks the invariant | An expired proxy sends traffic from a new IP, and the account is linked or throttled with no signal. | **Not mitigated.** Attestations are point-in-time and unverifiable (D-006). Recorded in `PROBLEMS.md`. | **open gap** |
-| Multi-user access to the operator console | The console exposes the full portfolio; there is no auth. | Single-operator, local-only. Acceptable today; blocking for any shared or hosted deployment. | accepted |
+| Risk | Control and limit |
+| --- | --- |
+| Lost update between tabs | Conditional revision checks reject stale writes. Reconcile the private copy manually. |
+| Forged publication claim | Check identity and destination references. A syntactically valid manual report still needs independent confirmation. |
+| Untrusted public comment drives a task | Review selected inputs, keep external text as data and create only a draft task. Review before any execution. |
+| Cross-account session reuse | Keep browser profiles unique, recheck assignment policy and require a separate operator decision per platform and action. |
+| Disclosure through browser review | Use bounded evidence from the selected run. Leave raw recordings and protected artifacts with Device Control. |
+| Stale usage after switching payer | Clear prior data and ignore late responses. Confirm any financial operation with its service. |
 
 ## Security Gaps
 
-| Gap | Severity | Revisit Trigger |
-|---|---|---|
-| No auth model on the API or console | conditional — acceptable single-operator and local, blocking otherwise | Required before `CHANMGR-P2-004` (multi-operator handoff) or any non-local deployment. |
-| Environment attestations are unverifiable | medium | If an environment provider exposes a programmatic check, or if drift becomes a recurring quarantine cause. See `PROBLEMS.md`. |
-| No credential rotation path | low | Rotation happens in the credential authority; this scenario holds a reference. Becomes real only if an execution failure should trigger a rotation request. |
-| No log redaction policy is implemented yet | medium | Before the first identity is created. The rule is stated here; the enforcement is not written. |
+The workspace is shared within one installation. Verify tenant isolation, record-level permissions, retention, deletion and access logging before multi-user deployment. Environment and account ownership attestations need independent checks. A workspace activity list is editable application data and cannot serve as a tamper-resistant security audit.
 
 ## Cross-References
 
-- [`../concepts/DATA.md`](../concepts/DATA.md) — data ownership and retention
-- [`../concepts/INTEGRATIONS.md`](../concepts/INTEGRATIONS.md) — external services and secrets
-- [`ERROR-HANDLING.md`](ERROR-HANDLING.md) — error response behavior
-- [`PROBLEMS.md`](PROBLEMS.md) — unresolved security debt
+[Data handling](../concepts/DATA.md) · [Execution preflight](../operations/RUNBOOK.md#live-browser-execution-acceptance-operator-gated) · [Decisions](DECISIONS.md)

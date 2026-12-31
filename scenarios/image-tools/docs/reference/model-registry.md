@@ -150,6 +150,16 @@ nothing). It scans each pinned library's default location, the managed root's
 
 `image-tools models containment` prints the pins, the offline flags and the disk
 floor in force. `models inventory` adds a finding when stray bytes exist.
+
+Use `image-tools models inventory --duplicates --json` to find individual
+files shared in content across otherwise different installations. The scan
+groups regular files of at least 16 MiB by size and hashes each candidate
+in full. It counts a hard-linked file once and excludes shared cache roots
+from this extra scan. The `repeated_files` records include each digest, size
+and path. For example, two independent IP-Adapter installs can each need
+their own copy of the same encoder. Those matches provide evidence for
+the installer owner. They confer no permission to remove files.
+
 Cross-filesystem adoption needs shared disk admission and a filesystem that
 supports non-overwriting atomic publication. A failed or interrupted copy keeps
 the source. On Linux, startup checks receipt destinations inside the managed

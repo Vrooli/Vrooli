@@ -1,0 +1,33 @@
+.face.initials {
+  display: grid;
+  place-items: center;
+  background: #dfe9ff;
+  color: #264593;
+  font-weight: 700;
+  border-radius: 50%;
+}
+
+.thread .btn.public-comment {
+  display: inline-flex;
+  min-height: 24px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.mailitem .grow,
+.thread .task > div,
+.thread .bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mailitem p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.thread .task p {
+  white-space: pre-wrap;
+}

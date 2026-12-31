@@ -1,6 +1,6 @@
 ---
 name: "channel-manager"
-description: "Release approved posts from the action queue and manage social and messaging accounts: see platform identities, account health and warming status, the queue of approved posts and actions waiting for release, and record manual warming actions. Operate Channel Manager as the durable account-operations floor: read identity and queue state, record manual warming actions and observations, and keep every write inside the operator's D-009 automation gate."
+description: "Plan social campaigns, prepare posts, review customer conversations, inspect attribution and operate platform identities and the approved action queue. Distinguish recorded evidence from external confirmation."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -8,11 +8,11 @@ metadata:
   modes: ["tools"]
   tags: ["channel", "identity", "warming", "queue", "manual-executor", "social-media", "accounts", "posts", "account-health"]
   status: "active"
-  revision: 1
+  revision: 2
   createdAt: "2026-09-12T00:00:00Z"
-  updatedAt: "2026-09-12T00:00:00Z"
+  updatedAt: "2026-12-31T00:00:00Z"
   requires:
-    scenarios: ["channel-manager", "content-desk"]
+    scenarios: ["channel-manager"]
     commands: ["channel-manager channel"]
   origin:
     kind: "authored"
@@ -20,12 +20,15 @@ metadata:
 
 ## Tools focus: Channel Manager
 
-Channel Manager is the account-operations floor: platform identities, warming
-programs, account health, and one unified action queue per identity that also
-carries releases from Content Desk. Manual execution is the permanent
-first-class executor, not a scaffold. Browser automation is an operator
-decision recorded per platform and action kind (D-009), and it stays disabled
-until that row exists.
+Start with the outcome the operator wants.
+
+- **Prepare a launch** — inspect Today, Planner and Accounts in the campaign workspace. Follow the [first campaign guide](../../docs/START-HERE.md). A planned time schedules a manual handoff.
+- **Review an interested customer** — use Inbox. Keep the original post and evidence together. A draft task gives no permission to contact anyone.
+- **Inspect performance** — follow the [results contract](../../docs/reference/results.md). Match a checkout reference to its tagged visit. Report any missing evidence and keep unattributed orders separate.
+- **Check an integration or payer** — use Settings. Verify the selected account with its owner. Never treat a balance or a healthy service as a grant.
+- **Operate a managed account** — use Activity → Operator tools or the CLI below. Check [operator preflight](../../docs/operations/RUNBOOK.md#live-browser-execution-acceptance-operator-gated) before considering browser dispatch.
+
+The [workspace API](../../docs/reference/api-endpoints.md) uses conditional saves. Preserve pending changes on conflict. A workspace edit cannot authorize a platform action. Avoid returning private workspace content in a diagnostic report.
 
 Every command sits under the `channel` group: `channel-manager channel <command>`.
 
@@ -94,7 +97,7 @@ an authority reference, not a literal.
 
 | Symptom | Move |
 |---|---|
-| The API is unreachable | Pass `--auto-start` or run `vrooli scenario start channel-manager`. Never invoke the API binary directly. Journal which route fixed it. |
+| The API is unreachable | Pass `--auto-start` or run `vrooli scenario start channel-manager` followed by `vrooli scenario wait channel-manager`. Never invoke the API binary directly. Journal which route fixed it. |
 | A metric replay would double-count | Reuse the same `--sample-id`; a new id creates a second sample. Only the sample id is the retry guarantee. |
 | A program asks for more actions than the platform allows | The platform descriptor clamps it at plan generation. Do not edit the program or descriptor to raise the ceiling; report it. |
 | A flag paused an identity and you want to resume | Do not clear the flag. Report the measurement and its observations; an unresolved flag keeps the queue paused. |
@@ -104,12 +107,12 @@ an authority reference, not a literal.
 
 | Situation | Response |
 |---|---|
-| `channel-manager` reports "API unreachable at ..." | Start the scenario via `vrooli scenario start channel-manager` or pass `--auto-start`; do not run the API binary directly. |
+| `channel-manager` reports "API unreachable at ..." | Use the lifecycle start and wait commands above. |
 | `start` refuses with an unsatisfied precondition | An environment attestation is missing. Record the environment reference first; do not bypass the gate. |
 | An eligibility read returns `unknown` | Treat as not eligible. Do not release the draft; report the missing identity or attestation. |
 | An identity is `quarantined` | Terminal. Rebuild a new identity; `quarantined → running` is illegal. |
-| `dispatch-browser` is rejected | Expected while no D-009 acceptance row exists for that platform and action kind. Complete the action manually and record the evidence. |
-| A reading looks empty | An empty list is a measured zero, not a failure. A failure carries a reason; read the reason before retrying. |
+| `dispatch-browser` is rejected | Expected while no D-009 acceptance row exists for that platform and action kind. Check whether the effect occurred before any authorized manual action. |
+| A reading looks empty | Confirm the read succeeded and check its scope. No records can mean missing observations. |
 
 ### Promotion note
 

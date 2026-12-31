@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "title": "Channel Manager Documentation",
-  "description": "Documentation contract for the template-manager generated from the react-vite template",
+  "description": "Campaign operations, account policy, service contracts and verification for Channel Manager.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -74,20 +74,22 @@
         {
           "path": "START-HERE.md",
           "docType": "start-here",
-          "title": "Start Here",
+          "title": "First campaign",
           "aliases": [
             "start",
             "orientation",
             "onboarding"
           ],
-          "description": "First implementation session after scenario generation",
+          "description": "Prepare a post and inspect its outcome.",
           "audience": [
+            "users",
+            "operators",
             "developers",
             "agents"
           ],
           "canonicalFor": [
             "orientation",
-            "first-implementation-session"
+            "first-campaign"
           ],
           "maturity": "active",
           "requiredBy": [
@@ -95,14 +97,11 @@
             "oriented"
           ],
           "completion": "required",
-          "ownerSkills": [
-            "scenario-generation"
-          ],
           "validation": {
             "requiredHeadings": [
-              "Initialization Protocol",
-              "Architecture Rules",
-              "Replacing The Example Domain"
+              "Choose one outcome",
+              "Prepare the post",
+              "Check the outcome"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -156,7 +155,7 @@
             "product-requirements",
             "operational-targets"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "oriented"
           ],
@@ -166,11 +165,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "\ud83c\udfaf Overview",
-              "\ud83c\udfaf Operational Targets",
-              "\ud83e\uddf1 Tech Direction Snapshot",
-              "\ud83e\udd1d Dependencies & Launch Plan",
-              "\ud83c\udfa8 UX & Branding"
+              "🎯 Overview",
+              "🎯 Operational Targets",
+              "🧱 Tech Direction Snapshot",
+              "🤝 Dependencies & Launch Plan",
+              "🎨 UX & Branding"
             ],
             "forbiddenPlaceholders": [
               "[Summarize the permanent capability this scenario adds]",
@@ -186,7 +185,7 @@
             "design-contract",
             "ui-design"
           ],
-          "description": "Canonical scenario UI design language installed from the selected design kit",
+          "description": "Visual hierarchy, interaction states and accessibility requirements for Channel Manager v7.",
           "audience": [
             "developers",
             "agents",
@@ -245,10 +244,10 @@
           "validation": {
             "requiredHeadings": [
               "Prerequisites",
-              "1 \u2014 Setup",
-              "2 \u2014 Start",
-              "3 \u2014 Open",
-              "5 \u2014 Run the tests"
+              "1 — Setup",
+              "2 — Start",
+              "3 — Open",
+              "5 — Run the tests"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -296,7 +295,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Shape",
               "System Boundaries",
               "Contracts And Data Flow",
@@ -339,7 +337,7 @@
             "capability-ownership",
             "domain-map"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "oriented",
             "implemented"
@@ -350,7 +348,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "Domain Details",
               "Shared Concepts",
@@ -484,7 +481,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -519,7 +515,7 @@
             "retention",
             "migrations"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "oriented",
             "implemented",
@@ -531,7 +527,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -567,7 +562,7 @@
             "third-party-services",
             "integration-contracts"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "oriented",
             "implemented",
@@ -580,7 +575,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Dependency Inventory",
               "Vrooli Resources",
               "Scenario Dependencies",
@@ -599,20 +593,19 @@
         {
           "path": "concepts/UI-ARCHITECTURE.md",
           "docType": "ui-architecture",
-          "title": "UI Architecture",
+          "title": "Workspace UI",
           "aliases": [
             "ui-layout",
-            "ui-slots",
-            "slot-taxonomy"
+            "workspace-ui"
           ],
-          "description": "Canonical ui/ source layout and the slot taxonomy consumed by the adoption resolver",
+          "description": "Navigation, state ownership and browser modules.",
           "audience": [
             "developers",
             "agents"
           ],
           "canonicalFor": [
             "ui-architecture",
-            "ui-slot-taxonomy"
+            "workspace-navigation"
           ],
           "maturity": "active",
           "requiredBy": [
@@ -621,11 +614,9 @@
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Source Layout",
-              "Slots Are A Contract",
-              "Adoption Resolver Flow",
-              "Extending The Manifest",
+              "Entry and navigation",
+              "Source layout",
+              "Data flow",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [
@@ -664,7 +655,7 @@
             "pricing-hypothesis",
             "sku-fit"
           ],
-          "maturity": "stub",
+          "maturity": "draft",
           "requiredBy": [
             "monetizable"
           ],
@@ -675,7 +666,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -711,7 +701,7 @@
             "launch-strategy",
             "market-validation"
           ],
-          "maturity": "stub",
+          "maturity": "draft",
           "requiredBy": [
             "monetizable"
           ],
@@ -722,7 +712,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -765,7 +754,7 @@
             "delivery-tiers",
             "release-readiness"
           ],
-          "maturity": "stub",
+          "maturity": "draft",
           "requiredBy": [
             "deployable"
           ],
@@ -776,7 +765,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -808,7 +796,7 @@
             "operator-procedures",
             "incident-response"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],
@@ -818,7 +806,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
               "Common Incidents",
               "Backup / Restore",
@@ -852,7 +839,7 @@
             "health-signals",
             "alerts"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "deployable",
             "monetizable"
@@ -864,7 +851,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
               "Logs",
               "Metrics",
@@ -926,6 +912,28 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "guides/inbox.md",
+          "docType": "inbox-guide",
+          "title": "Review a public reply",
+          "description": "Import a question, review a draft and inspect an existing execution.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Ask Agent Manager",
+              "Preview a Device Control reading"
+            ]
+          }
         }
       ]
     },
@@ -938,15 +946,49 @@
       "extensionPolicy": "Add reference docs for stable lookup tables, wire contracts, configuration keys, schemas, webhooks, or external protocol details. Do not place narrative design or implementation rationale here.",
       "documents": [
         {
+          "path": "reference/results.md",
+          "docType": "campaign-results",
+          "title": "Campaign results and attribution",
+          "aliases": [
+            "results",
+            "attribution",
+            "conversions"
+          ],
+          "description": "Receipt import, validation, attribution and reporting periods.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "campaign-results"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Record evidence",
+              "Import contract",
+              "Interpret the report"
+            ],
+            "requiredLinks": [
+              "../../.vrooli/endpoints.json"
+            ]
+          }
+        },
+        {
           "path": "reference/api-endpoints.md",
           "docType": "api-reference",
-          "title": "API Endpoints",
+          "title": "API endpoints",
           "aliases": [
             "api",
             "api-endpoints",
             "endpoints"
           ],
-          "description": "HTTP API reference (mirrors .vrooli/endpoints.json)",
+          "description": "Campaign documents, result receipts, settings, assistance and release operations.",
           "audience": [
             "developers",
             "agents"
@@ -954,7 +996,7 @@
           "canonicalFor": [
             "api-reference"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented"
@@ -963,7 +1005,9 @@
           "validation": {
             "requiredHeadings": [
               "System",
-              "Notes (CRUD reference)",
+              "Campaign operations",
+              "Result evidence",
+              "Account operations",
               "Adding a new endpoint",
               "Cross-references"
             ],
@@ -978,13 +1022,13 @@
         {
           "path": "reference/cli-commands.md",
           "docType": "cli-reference",
-          "title": "CLI Commands",
+          "title": "CLI commands",
           "aliases": [
             "cli",
             "cli-commands",
             "commands"
           ],
-          "description": "CLI command reference (built-ins + scenario commands)",
+          "description": "Inspect and manage account operations from the CLI.",
           "audience": [
             "operators",
             "developers",
@@ -993,7 +1037,7 @@
           "canonicalFor": [
             "cli-reference"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented"
@@ -1001,11 +1045,9 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Global flags (provided by cli-core)",
-              "Built-in commands (auto-provided by `cli-core`)",
-              "Scenario commands \u2014 `notes` (CRUD reference)",
-              "Output contracts",
-              "Adding a new command",
+              "Read first",
+              "Commands",
+              "Output and recovery",
               "Cross-references"
             ],
             "forbiddenPlaceholders": [
@@ -1083,6 +1125,30 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "reference/component-library-gaps.md",
+          "docType": "component-library-gaps",
+          "title": "Campaign navigation",
+          "description": "Scope and rationale for the campaign workspace shell.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Shell ownership"
+            ],
+            "requiredLinks": [
+              "../../ui/manifest.json",
+              "../../ui/src/v7/app.jsx"
+            ]
+          }
         }
       ]
     },
@@ -1098,13 +1164,13 @@
         {
           "path": "internal/SEAMS.md",
           "docType": "seams",
-          "title": "Seams",
+          "title": "Service boundaries",
           "aliases": [
             "seam",
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry \u2014 every interface and its production / test fake",
+          "description": "Production clients, stores, clock and test substitutes.",
           "audience": [
             "developers",
             "agents"
@@ -1126,13 +1192,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Wire contracts live in proto, not seams",
-              "Workflow transitions are not seams",
+              "Service contracts",
               "Current seams",
-              "Adding a new seam",
-              "Architecture Alignment Notes",
               "UI-side seams",
-              "What is NOT a seam",
+              "Adding a new seam",
               "API contract manifest",
               "Cross-references"
             ],
@@ -1239,7 +1302,7 @@
             "threat-model",
             "secrets"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],
@@ -1249,7 +1312,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1282,7 +1344,7 @@
             "budgets",
             "measurements"
           ],
-          "maturity": "stub",
+          "maturity": "draft",
           "requiredBy": [
             "validated",
             "deployable"
@@ -1294,7 +1356,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1333,7 +1394,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"
@@ -1409,7 +1469,7 @@
             "changelog",
             "handoff-log"
           ],
-          "description": "Lifecycle log \u2014 append a row whenever work lands",
+          "description": "Lifecycle log — append a row whenever work lands",
           "audience": [
             "developers",
             "agents"
@@ -1486,6 +1546,28 @@
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/PP9-G5-REMAINING-SCOPE-REQUEST.md",
+          "docType": "provider-schedule-scope",
+          "title": "Provider schedule recovery scope",
+          "description": "Historical owner request for release reconciliation and provider controls.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "draft",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Existing accepted work and boundary",
+              "Decision gate"
             ]
           }
         }

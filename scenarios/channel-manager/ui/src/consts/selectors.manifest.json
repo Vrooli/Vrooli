@@ -81,9 +81,65 @@
       "testId": "page-dashboard",
       "selector": "[data-testid=\"page-dashboard\"]"
     },
+    "pages.activity": {
+      "testId": "page-activity",
+      "selector": "[data-testid=\"page-activity\"]"
+    },
+    "pages.results": {
+      "testId": "page-results",
+      "selector": "[data-testid=\"page-results\"]"
+    },
+    "pages.accounts": {
+      "testId": "page-accounts",
+      "selector": "[data-testid=\"page-accounts\"]"
+    },
+    "pages.inbox": {
+      "testId": "page-inbox",
+      "selector": "[data-testid=\"page-inbox\"]"
+    },
+    "pages.planner": {
+      "testId": "page-planner",
+      "selector": "[data-testid=\"page-planner\"]"
+    },
     "pages.settings": {
       "testId": "page-settings",
       "selector": "[data-testid=\"page-settings\"]"
+    },
+    "operator.open": {
+      "testId": "operator-open",
+      "selector": "[data-testid=\"operator-open\"]"
+    },
+    "operator.environment": {
+      "testId": "operator-environment",
+      "selector": "[data-testid=\"operator-environment\"]"
+    },
+    "operator.handle": {
+      "testId": "operator-handle",
+      "selector": "[data-testid=\"operator-handle\"]"
+    },
+    "operator.region": {
+      "testId": "operator-region",
+      "selector": "[data-testid=\"operator-region\"]"
+    },
+    "operator.fingerprint": {
+      "testId": "operator-fingerprint",
+      "selector": "[data-testid=\"operator-fingerprint\"]"
+    },
+    "operator.program": {
+      "testId": "operator-program",
+      "selector": "[data-testid=\"operator-program\"]"
+    },
+    "operator.start": {
+      "testId": "operator-start",
+      "selector": "[data-testid=\"operator-start\"]"
+    },
+    "operator.reach": {
+      "testId": "operator-reach",
+      "selector": "[data-testid=\"operator-reach\"]"
+    },
+    "operator.completed": {
+      "testId": "operator-completed",
+      "selector": "[data-testid=\"operator-completed\"]"
     },
     "operator.identityInput": {
       "testId": "operator-identity-input",
@@ -256,7 +312,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "eb3b12d6326637f1e7d80846d71b0509df1c3267ed51792a1bd58172d1b0af5f",
-    "ui/src/consts/selectors.ts": "b407d6de5a9b6b28e36100ff1adb73a9a9760c9cfe8e21afd3e52738d0559322",
+    "ui/src/consts/selectors.ts": "6d2b8ceab805b95e8776f3aaa3558a6e2245eff6605e3826f0106f306dbd6e95",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

@@ -195,10 +195,70 @@
         "subpath": "device-studio.db",
         "regenerable": false,
         "format": "sqlite",
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "The small project metadata store reuses free pages as jobs and notes change. Render outputs and source media live outside SQLite. Review at the database budget without rewriting active project data."
+        },
         "rationale": "Durable Device Studio project, job, note, and capability state in the scenario-owned SQLite database.",
         "budget": {
           "max_bytes": "1GiB",
           "rationale": "Measured at 40,960 bytes on 2026-10-20; alarm-only ceiling for durable project and scenario state, never auto-prune."
+        }
+      },
+      "library_bundles": {
+        "rung": "owned",
+        "kind": "dir",
+        "subpath": "library/bundles",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Versioned device assets and staged bundle revisions support existing project references.",
+        "budget": {
+          "max_bytes": "512MiB",
+          "rationale": "Review growth from 285 MiB observed on December 30, 2026. Preserve every referenced revision."
+        }
+      },
+      "project_media": {
+        "rung": "owned",
+        "kind": "dir",
+        "subpath": "media/projects",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Source media for Device Studio projects must remain available for editing and rendering.",
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "Review growth from 21 MiB observed on December 30, 2026. Preserve every referenced revision."
+        }
+      },
+      "legacy_render_workspaces": {
+        "rung": "owned",
+        "kind": "dir",
+        "subpath": "renderjobs/renderjobs",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Older Device Studio render jobs retain digest-bound worker binaries, immutable closures, inputs, receipts and delivered outputs under the previous blob root. Check job bindings before migration.",
+        "budget": {
+          "max_bytes": "4GiB",
+          "rationale": "Review growth beyond the 2.8 GiB observed on December 30, 2026. New jobs should use the current render workspace."
+        }
+      },
+      "render_workspaces": {
+        "rung": "owned",
+        "kind": "dir",
+        "subpath": "device-studio/renderjobs",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Render jobs hold source media, immutable revision inputs and deliverables. Check project and job references before retirement.",
+        "budget": {
+          "max_bytes": "10GiB",
+          "rationale": "Review threshold based on 7 GiB observed on 2026-12-29."
         }
       },
       "database_wal": {

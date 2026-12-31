@@ -1,0 +1,69 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "campaign",
+    "title": "Follow one campaign",
+    "purpose": "Trace a planned post to its destination and the evidence behind one outcome.",
+    "prd_refs": [
+      "OT-P0-023",
+      "OT-P0-024",
+      "OT-P0-025",
+      "OT-P0-026",
+      "OT-P0-027",
+      "OT-P0-028",
+      "OT-P0-029"
+    ]
+  },
+  "steps": [
+    {
+      "page": "dashboard",
+      "state": "empty",
+      "via": "First visit",
+      "intent": "Choose a goal, enter a destination and prepare the first public profile."
+    },
+    {
+      "page": "settings",
+      "state": "default",
+      "via": "Settings",
+      "intent": "Review the private profile, time zone, publication preferences and available services."
+    },
+    {
+      "page": "accounts",
+      "state": "default",
+      "via": "Accounts",
+      "intent": "Check the public destination and review the original source of imported work."
+    },
+    {
+      "page": "planner",
+      "state": "default",
+      "via": "Planner",
+      "intent": "Review a post and its destination before scheduling a manual handoff."
+    },
+    {
+      "page": "dashboard",
+      "state": "default",
+      "via": "Today",
+      "intent": "Choose work that needs attention and inspect the relevant post."
+    },
+    {
+      "page": "planner",
+      "state": "uncertain",
+      "via": "Post details",
+      "intent": "Reconcile an uncertain handoff at its original destination before retrying."
+    },
+    {
+      "page": "inbox",
+      "state": "default",
+      "via": "Inbox",
+      "intent": "Review an inbound question and preserve evidence of any reply."
+    },
+    {
+      "page": "results",
+      "state": "default",
+      "via": "Results",
+      "intent": "Inspect the link between the published post, a visit and a recorded outcome."
+    }
+  ]
+}

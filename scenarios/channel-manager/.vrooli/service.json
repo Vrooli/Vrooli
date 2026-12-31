@@ -3,6 +3,20 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "retention": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "format": "json",
+        "subpath": "retention/enforcement-receipt.json",
+        "regenerable": true,
+        "rationale": "Storage Manager writes the latest compact retention enforcement receipt in this scenario's state namespace.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "max_age": "30d",
+          "rationale": "This compact receipt is replaceable operational state and is refreshed by each retention enforcement run."
+        }
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",
@@ -21,7 +35,7 @@
     "parent": "vrooli",
     "name": "channel-manager",
     "displayName": "Channel Manager",
-    "description": "Platform identities, warming programs, account health, and the unified action queue that releases approved content",
+    "description": "Plan social posts, manage accounts and customer conversations, and trace campaign results to recorded evidence.",
     "version": "0.0.1",
     "type": "business-application",
     "category": "ai_tools",
@@ -121,7 +135,8 @@
         "enabled": true,
         "required": false,
         "startup_policy": "try_start",
-        "description": "Inbound caller. Releases approved drafts and asks whether an identity is eligible for a lane; this scenario answers rather than calls."
+        "description": "Read selected draft revisions, accept approved release requests and report outcomes and measurements.",
+        "degraded_behavior": "Write captions directly in the composer. Pending release outcomes and measurements remain in the ledger for delivery after reconnection."
       },
       "device-control": {
         "enabled": true,
@@ -136,7 +151,108 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "Metadata-only released-asset provenance verification for uniqueness enforcement (CHANMGR-P1-003)."
+        "description": "Search released media metadata and verify referenced assets before approval.",
+        "degraded_behavior": "Save drafts while release verification is unavailable. Scheduling a referenced asset requires reconnecting Asset Studio."
+      },
+      "agent-manager": {
+        "degraded_behavior": "Local suggestions and manual drafts remain available",
+        "description": "Save reviewable reply and follow-up briefs",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Uses generated Connect client over the local owner socket",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "notification-hub": {
+        "degraded_behavior": "Check workspace activity while delivery settings are unavailable.",
+        "description": "Manage alert delivery and subscriptions.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings resolves the optional notification service over HTTP on demand.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-events": {
+        "degraded_behavior": "The save succeeds and delivery failures are logged. Check Activity for changes.",
+        "description": "Send opt-in review, reply and account alerts.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The API Core event bus discovers the event service after a workspace commit.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "prose-studio": {
+        "degraded_behavior": "Continue writing and revising captions in the composer.",
+        "description": "Open the caption editor.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "graphics-studio": {
+        "degraded_behavior": "Use an existing image link. Saved attachments remain available.",
+        "description": "Open the graphics editor.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "video-studio": {
+        "degraded_behavior": "Use an existing clip link. Saved attachments remain available.",
+        "description": "Open the video editor.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "secrets-manager": {
+        "degraded_behavior": "Sign in directly in the dedicated browser without entering credentials in Channel Manager.",
+        "description": "Open credential management for account sign-in.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-mail": {
+        "degraded_behavior": "Complete verification manually in the browser.",
+        "description": "Review account verification messages in Vrooli Mail.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "landing-page-business-suite": {
+        "degraded_behavior": "Keep recorded results visible. Live site metrics and pricing remain unavailable until reconnection.",
+        "description": "Read site conversion evidence and plan pricing.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Generated protocol clients and discovered site endpoints provide optional reports and pricing at runtime.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "offer-desk": {
+        "degraded_behavior": "Continue reviewing recorded results and retry the catalog lookup after reconnecting.",
+        "description": "Read active offers for campaign review.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "A generated Connect client uses the discovered Offer Desk endpoint only on an operator request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

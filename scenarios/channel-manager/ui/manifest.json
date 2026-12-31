@@ -1,12 +1,11 @@
 {
-  "$schema": "../../../../.vrooli/schemas/scenario-ui-manifest.schema.json",
-  "title": "react-vite template UI manifest",
-  "description": "Declares where UI building blocks live in scenarios generated from the react-vite template. Consumed by react-component-library's adoption resolver to compute canonical filesystem paths for adopted components.",
+  "title": "Channel Manager workspace",
+  "description": "Campaign navigation, shared controls and component adoption paths.",
   "shell": {
     "archetype": "navigated-console",
     "asset": "AppShell",
-    "entry": "ui/src/layout/AppShell.tsx",
-    "export": "AppShell"
+    "entry": "ui/src/v7/app.jsx",
+    "export": "Workspace"
   },
   "contract": {
     "kind": "scenario-ui",
@@ -26,20 +25,20 @@
       "pathPattern": "{dir}/{ComponentName}.tsx"
     },
     "layout-shell": {
-      "dir": "ui/src/layout",
-      "description": "App shell (AppShell, root container components). Shares the layout dir with layout-nav by design.",
+      "dir": "ui/src/v7",
+      "description": "The campaign workspace owns first-run setup and the shared application frame.",
       "pathPattern": "{dir}/{ComponentName}.tsx",
       "multiFile": true
     },
     "layout-nav": {
-      "dir": "ui/src/layout",
-      "description": "Navigation surfaces inside the shell (Sidebar, TopBar, BottomNav). Shares the layout dir with layout-shell by design.",
+      "dir": "ui/src/v7",
+      "description": "The workspace renders grouped navigation, account shortcuts and the phone tab bar.",
       "pathPattern": "{dir}/{ComponentName}.tsx",
       "multiFile": true
     },
     "page": {
-      "dir": "ui/src/pages",
-      "description": "Routed pages mounted under the shell's Outlet.",
+      "dir": "ui/src/v7",
+      "description": "Campaign views share selection and pending writes in Workspace.",
       "pathPattern": "{dir}/{ComponentName}.tsx"
     },
     "feature": {
@@ -81,7 +80,7 @@
       "pathPattern": "{dir}/{locale}.json"
     },
     "theme-token": {
-      "dir": "ui/src/theme",
+      "dir": "ui/src/v7",
       "description": "Theme provider + CSS custom-property tokens.",
       "pathPattern": "{dir}/{kebab-name}.css"
     },

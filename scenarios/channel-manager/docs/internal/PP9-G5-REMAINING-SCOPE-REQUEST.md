@@ -81,7 +81,7 @@ correctness fixes.
 ## Route receipt
 
 Delivered once through `scenarios/research-desk/skills/research-coordination/scripts/inbox.py`
-to `/home/operator/.vrooli/research/topics/marketing-and-presence/INBOX.md`:
+to the [Marketing and Presence inbox](../../../../../.vrooli/research/topics/marketing-and-presence/INBOX.md) under
 `2026-12-11T17:08:02Z · from topic:personal-planner-maturity · decision`.
 The exact ask and both required operator stances are in that inbox entry. The
 manager's response is pending; delivery is not acceptance or an estimate.

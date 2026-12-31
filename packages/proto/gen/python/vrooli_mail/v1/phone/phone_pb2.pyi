@@ -122,6 +122,30 @@ class WaitForPhoneCodeResponse(_message.Message):
     search_scope: str
     def __init__(self, found: _Optional[bool] = ..., account_id: _Optional[str] = ..., message_id: _Optional[str] = ..., code: _Optional[str] = ..., sender: _Optional[str] = ..., received_unix: _Optional[int] = ..., search_scope: _Optional[str] = ...) -> None: ...
 
+class SyncPhoneReaderRequest(_message.Message):
+    __slots__ = ("account_id", "limit")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    limit: int
+    def __init__(self, account_id: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class SyncPhoneReaderResponse(_message.Message):
+    __slots__ = ("account_id", "node_id", "reader_available", "messages_read", "messages_ingested", "messages_duplicate")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    READER_AVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGES_READ_FIELD_NUMBER: _ClassVar[int]
+    MESSAGES_INGESTED_FIELD_NUMBER: _ClassVar[int]
+    MESSAGES_DUPLICATE_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    node_id: str
+    reader_available: bool
+    messages_read: int
+    messages_ingested: int
+    messages_duplicate: int
+    def __init__(self, account_id: _Optional[str] = ..., node_id: _Optional[str] = ..., reader_available: _Optional[bool] = ..., messages_read: _Optional[int] = ..., messages_ingested: _Optional[int] = ..., messages_duplicate: _Optional[int] = ...) -> None: ...
+
 class GetSetupStatusRequest(_message.Message):
     __slots__ = ("kind", "platform")
     KIND_FIELD_NUMBER: _ClassVar[int]

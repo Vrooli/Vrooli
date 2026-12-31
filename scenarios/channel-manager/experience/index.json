@@ -7,20 +7,57 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "channel-manager",
-  "description": "Generated L0 experience contract for Channel Manager. Replace these route identities with product-specific priorities, claims, bindings, states, and journeys as the UI becomes real.",
+  "description": "Plan one campaign, preserve publication evidence and evaluate attributed outcomes.",
   "pages": [
     {
       "id": "dashboard",
+      "title": "Today",
       "path": "pages/dashboard.json",
-      "title": "Dashboard",
+      "status": "active"
+    },
+    {
+      "id": "planner",
+      "title": "Planner",
+      "path": "pages/planner.json",
+      "status": "active"
+    },
+    {
+      "id": "inbox",
+      "title": "Inbox",
+      "path": "pages/inbox.json",
+      "status": "active"
+    },
+    {
+      "id": "results",
+      "title": "Results",
+      "path": "pages/results.json",
+      "status": "active"
+    },
+    {
+      "id": "accounts",
+      "title": "Accounts",
+      "path": "pages/accounts.json",
       "status": "active"
     },
     {
       "id": "settings",
-      "path": "pages/settings.json",
       "title": "Settings",
+      "path": "pages/settings.json",
+      "status": "active"
+    },
+    {
+      "id": "activity",
+      "title": "Activity",
+      "path": "pages/activity.json",
       "status": "active"
     }
   ],
-  "journeys": []
+  "journeys": [
+    {
+      "id": "campaign",
+      "title": "Follow one campaign",
+      "path": "journeys/campaign.json",
+      "status": "draft"
+    }
+  ]
 }

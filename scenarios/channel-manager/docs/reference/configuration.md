@@ -1,49 +1,17 @@
-# Configuration — Channel Manager
-
-How this scenario is configured — env vars consumed by the binaries,
-the `.vrooli/service.json` manifest, and the per-user CLI config file.
-
-The lifecycle (`vrooli scenario start`, `make start`) sets every
-required variable automatically. You only need this reference when
-running a binary by hand or when a scenario adds a new variable.
+# Configuration
 
 ## Environment variables
 
-### Required at runtime (set by the lifecycle)
+The [service manifest](../../.vrooli/service.json) supplies `API_PORT`, `UI_PORT` and `CHANNEL_MANAGER_DATA_DIR` through the scenario lifecycle. The data directory contains immutable policy descriptors. By default the API loads the browser consumer declaration from `.vrooli/device-control/consumer-declaration.json` beside that directory. The optional override is `CHANNEL_MANAGER_DEVICE_CONTROL_DECLARATION_PATH`.
 
-See the [canonical port allocation reference](../../../../docs/reference/port-allocation.md) for API and UI ranges and the full listener policy.
+The UI resolves API calls through `@vrooli/api-base`. The CLI has separate scenario-scoped variables. Use `--api-base` only to target a known installation. See the [CLI environment contract](../../../../packages/cli-core/README.md#scenario-cli-environment).
 
-If the scenario adds WebSocket channels on the existing API or UI server, do
-not add another `ports` entry. Declare an additional port only when the
-scenario starts a separate listener process.
+## Optional account and alert services
 
+Business sign-in uses the shared installation credential store. The account authority defaults to `https://vrooli.com`. Set `LPBS_URL` only to the trusted Landing Page Business Suite issuer that owns the machine session. A test issuer needs an isolated credential store. Sign out of billing to forget the selected account in this tab. To revoke the computer’s shared session, use **Account security** on Vrooli.
 
+**Settings → Notifications → Workspace alerts** opts in to sending generic notices on saved changes. Vrooli Events is discovered locally unless `VROOLI_EVENTS_API_BASE` is configured. Notification Hub verifies the recipient, applies urgency rules and manages devices and quiet hours. The notification publisher skips test-mode workspaces. Publication is best effort with a five-second deadline. A failed delivery leaves the workspace commit intact and records a server warning.
 
-### Optional overrides
-
-| Variable | Default | Purpose |
-|---|---|---|
-| _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
-| `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
-| `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
-
-The browser UI does not read `API_PORT` directly. It resolves API calls through
-the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
-RPC namespace to the API process using the lifecycle-provided `API_PORT`.
-
-### Scenario-prefixed CLI variables
-
-`cli-core` derives a standard set of env vars from the scenario name.
-For `channel-manager` the prefix is the scenario id upper-cased with
-hyphens replaced by underscores (so `my-scenario` → `MY_SCENARIO`).
-The following are recognised, in precedence order (first-found wins);
-substitute your scenario's prefix for `<PREFIX>`:
-
-The standard variable names and order come from `cliapp.StandardScenarioEnv`; see the [CLI Core scenario environment contract](../../../../packages/cli-core/README.md#scenario-cli-environment). Keep scenario-specific additions in this reference.
-
-> **Do not** set the un-prefixed `API_PORT` for a CLI invocation —
-> when CLIs run inside web-console terminals it leaks across scenarios.
-> Use the scenario-prefixed form or the `--api-base` flag.
 ## Service manifest (`.vrooli/service.json`)
 
 Single source of truth for everything the lifecycle needs to know.
@@ -60,118 +28,22 @@ Single source of truth for everything the lifecycle needs to know.
 | `environment` | static env vars set for every lifecycle step |
 | `dependencies.resources` | shared local resources (postgres, redis, qdrant, …) |
 
-The template ships with `dependencies.resources: {}` — SQLite is
-in-process, so no resource is required. Scenarios add resources here
-when they need shared infrastructure.
-
 ## Schema bootstrap
 
-Schema is owned per-domain. `api/internal/<dom>/schema.sql` declares
-each domain's tables and is embedded into the binary through Go's embed directive
-from `api/internal/<dom>/schema.go::Schema()`. Cross-cutting
-infrastructure (postgres extensions, custom types, cross-domain views)
-lives in `api/internal/database/system.sql` — empty by default in
-SQLite scenarios.
-
-The shared registry at `api/internal/modules/registry.go::AllSchemas()`
-collects them in order (system first, then domains alphabetical), and
-`apidb.EnsureSchemas(ctx, db, modules.AllSchemas()...)` from
-`api-core/database` applies them at startup. The path is idempotent —
-all DDL uses `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … ADD COLUMN
-IF NOT EXISTS`, so re-runs on every boot are no-ops.
-
-Channel Manager uses one versioned JSON state document rather than a relational
-schema evolution surface. Its storage contract intentionally has no migration,
-backfill, relocation, or compatibility path: a changed state shape is a new
-greenfield contract and must be validated as such.
-
-See [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#domain-owned-schema)
-for the design rationale and [`../internal/SEAMS.md`](../internal/SEAMS.md)
-for the per-seam table including each domain's `<domain>.Schema` and
-`database.SystemSchema`.
+The [API registry](../../api/internal/modules/registry.go) supplies the SQLite schema at startup. The storage resolver selects the database independently of the descriptors. See [records and compatibility](../concepts/DATA.md).
 
 ## CLI config file
 
-The scenario CLI persists per-user configuration to a JSON file.
-Resolution order (first match wins):
-
-1. `${<PREFIX>_CONFIG_DIR}/config.json` (the scenario-prefixed env var; see "Scenario-prefixed CLI variables" above)
-2. `${XDG_CONFIG_HOME}/vrooli/channel-manager/config.json`
-3. `~/.vrooli/config/channel-manager/config.json`
-4. `~/.config/vrooli/channel-manager/config.json`
-
-File shape:
-
-```json
-{
-  "api_base": "http://localhost:15001/api/v1",
-  "token": "optional-auth-token"
-}
-```
-
-Set values via the CLI rather than editing the file directly:
-
-```bash
-channel-manager configure api_base http://localhost:15001/api/v1
-channel-manager configure token <token>
-```
+CLI Core resolves the configuration directory using `CHANNEL_MANAGER_CONFIG_DIR` and its shared defaults. Prefer lifecycle discovery. A stored `api_base` can point the CLI at a different installation. Check the selected destination before writing. Keep credentials out of command history.
 
 ## API-base resolution precedence
 
-When the CLI calls the API, the base URL is resolved in this order
-(first match wins):
-
-1. `--api-base <url>` flag
-2. Scenario-prefixed env vars (above)
-3. CLI config file (`api_base` field)
-4. Vrooli lifecycle port detection (`vrooli scenario port channel-manager API_PORT`)
-5. Compile-time default (only set if explicitly configured in `app.go`)
-
-If none of these resolve, the command exits with an actionable error
-("API not available — try `--auto-start` or `vrooli scenario start
-channel-manager`").
+For network clients, check the explicit `--api-base` flag, `CHANNEL_MANAGER_API_BASE` or `CHANNEL_MANAGER_API_URL`, the saved API base and lifecycle discovery. The [CLI entry point](../../cli/app.go) selects the owner socket by default for local human sessions where available and disables port discovery in that mode. Agent contexts retain their own scoped access over the network.
 
 ## Test/CI configuration
 
-| File | Owns |
-|---|---|
-| `.vrooli/testing.json` | Test categories — lint, unit, business checks (endpoints, CLI commands), Lighthouse, bundle size |
-| `.vrooli/lighthouse.json` | Lighthouse pages, thresholds, Chrome flags |
-| `.vrooli/endpoints.json` | API endpoint manifest (path, method, status codes, request/response shapes, CLI mapping) |
-| `.github/workflows/test.yml` | CI gate — UI lint + test, Go vet + race + coverage, E2E binary smoke |
-
-These files are read by tooling (`vrooli scenario test`, `test-genie`,
-the doc viewer) — keep them in sync with the code they describe.
-
-### Unit testing policy profile
-
-The `unit.policy_profile` block in `.vrooli/testing.json` declares the
-template's unit-test policy. It is not a list of surfaces. Code Facts discovers
-the actual `api`, `cli`, `ui`, and any additional code surfaces; Unit Health
-joins those observed surfaces to the profile and reports drift.
-
-The React/Vite template requires three roles:
-
-| Role | Policy class | Baseline |
-|---|---|---|
-| `api` | `go_service` | Go `go test`, 75% total coverage, `api/internal/testutil`, production-import guardrail. |
-| `cli` | `go_cli` | Go `go test`, 75% total coverage, `cli/internal/testutil`, app smoke test, production-import guardrail. |
-| `ui` | `react_vite_ui` | Vitest through pnpm, jsdom setup, V8 coverage, 85% coverage thresholds, `ui/src/test-utils/renderWithProviders.tsx`. |
-
-Scenario customizations are monotonic: they may add surfaces, add stricter
-checks, or raise thresholds. They may not weaken the template baseline unless
-the policy includes a waiver with an owner, reason, expiry or revisit trigger,
-and the Unit Health finding evidence it addresses.
-
-`unit.policy_profile` is the only unit-infrastructure contract emitted by this
-template. Test orchestration knobs such as phase timeouts and presets stay in
-their own top-level blocks; unit surfaces are discovered by Code Facts and
-governed by the policy profile.
+The [test policy](../../.vrooli/testing.json) governs lint, unit and suite checks. The [endpoint manifest](../../.vrooli/endpoints.json) describes registered service operations. Use the [verification matrix](../internal/TESTING.md) to determine what a passing phase establishes.
 
 ## Cross-references
 
-- [`QUICKSTART.md`](../QUICKSTART.md) — boot the scenario in 5 minutes
-- [`api-endpoints.md`](api-endpoints.md) — endpoint reference
-- [`cli-commands.md`](cli-commands.md) — CLI command reference
-- [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for env/port/lifecycle issues
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — why these surfaces exist
+[Quickstart](../QUICKSTART.md) · [API](api-endpoints.md) · [CLI](cli-commands.md)

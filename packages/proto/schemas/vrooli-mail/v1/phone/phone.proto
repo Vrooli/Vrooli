@@ -85,6 +85,29 @@ message WaitForPhoneCodeResponse {
   string search_scope = 7;
 }
 
+// SyncPhoneReader runs the macOS Messages reader on the phone's bridge node
+// and ingests its report into this channel: the reader's host diagnosis updates
+// the stored readiness the setup status reports, and each message it read is
+// captured (deduplicated by message id). Message bodies are captured text; a
+// verification code is ingested as text only and is extracted on demand, never
+// stored as a credential.
+message SyncPhoneReaderRequest {
+  // Optional when exactly one phone account is registered; otherwise the
+  // account the captured messages belong to.
+  string account_id = 1;
+  // Maximum recent messages the reader returns (1-200; default 50).
+  int32 limit = 2;
+}
+message SyncPhoneReaderResponse {
+  string account_id = 1;
+  // The bridge node the reader ran on.
+  string node_id = 2;
+  bool reader_available = 3;
+  int32 messages_read = 4;
+  int32 messages_ingested = 5;
+  int32 messages_duplicate = 6;
+}
+
 message GetSetupStatusRequest {
   string kind = 1;
   string platform = 2;
@@ -114,5 +137,6 @@ service PhoneService {
   rpc RegisterPhoneAccount(RegisterPhoneAccountRequest) returns (RegisterPhoneAccountResponse);
   rpc ListPhoneMessages(ListPhoneMessagesRequest) returns (ListPhoneMessagesResponse);
   rpc WaitForPhoneCode(WaitForPhoneCodeRequest) returns (WaitForPhoneCodeResponse);
+  rpc SyncPhoneReader(SyncPhoneReaderRequest) returns (SyncPhoneReaderResponse);
   rpc GetSetupStatus(GetSetupStatusRequest) returns (SetupStatus);
 }

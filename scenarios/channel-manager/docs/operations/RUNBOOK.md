@@ -1,15 +1,6 @@
-# Runbook — Channel Manager
+# Channel Manager runbook
 
-This document records operator procedures for running, diagnosing,
-recovering, and maintaining the scenario.
-
-
-Use this document to answer:
-
-- How do I start, stop, and inspect the scenario?
-- What checks should I run during an incident?
-- How do I back up or restore state?
-- Where should operational issues be recorded?
+Recover a private workspace, inspect account operations and reconcile external release evidence.
 
 ## Start / Stop / Status
 
@@ -18,36 +9,19 @@ Use lifecycle-managed commands from the scenario directory:
 ```bash
 make setup
 make start
-make status
-make logs
-make stop
-make test
+vrooli scenario wait channel-manager
 ```
 
-Do not start API/UI binaries directly. The lifecycle owns process
+Use `make status` for a snapshot, `make logs` for diagnostics and `make stop` to shut down. After each restart run `vrooli scenario wait channel-manager` once. The lifecycle owns process
 naming, ports, health checks, and logs.
 
 ## The daily loop
 
-At P0 every action is executed by hand, so the operator *is* the executor. This is
-the core procedure, not a fallback. Create the identity first with its public
-metadata, purpose, goals, notes, lifecycle, and environment reference; a
-credential-authority reference is optional for manual work and is never a
-credential value:
+Open Today for campaign work. Use Activity → Operator tools for the managed identities and queue. The same operations are available through the CLI. Use public metadata and an environment reference. Keep any credential value in the credential authority.
 
-```bash
-channel-manager channel create --id "<identity>" --platform "<platform>" --purpose "<purpose>" --environment "<environment>" --handle "<public-handle>" --label "<operator-label>" --goals "<goal-a,goal-b>" --notes "<operator-note>"
-channel-manager channel overview
-channel-manager channel complete "<action-id>" --evidence "<url-or-note>"
-channel-manager channel observe "<identity>" --value 1240
-channel-manager channel timeline "<identity>"
-```
+Run `channel-manager channel overview` to identify the managed account and pending action. Use [the CLI reference](../reference/cli-commands.md) for creation, completion, observations and timeline inspection. In Operator tools, record the original evidence against the selected action and confirm it appears in that identity’s timeline.
 
-Two habits matter more than the commands. **Complete actions inside their window** —
-the window is the point, and an action executed hours late is a different
-behavioural signature from the one the program declared. And **record a metric
-observation whenever the platform shows you one**, even casually; a baseline is only
-as regular as the operator, and nothing downstream works without it.
+Complete an action inside its window. A late action may fall into a different cadence period. Record observations with their actual time and source so subsequent comparisons have a consistent baseline.
 
 ## Live browser-execution acceptance (operator-gated)
 
@@ -107,7 +81,7 @@ is "almost none of them."
 
 | Data | Backup Procedure | Restore Procedure | Status |
 |---|---|---|---|
-| SQLite database | Include the scenario data dir in the machine's normal backup. | Restore the file with the scenario stopped. | **Irreplaceable.** Action records, release records, metric observations, and program observations are the only record of what was done as real accounts, and no second copy exists anywhere (`DATA.md` § Rebuild contract). |
+| SQLite database | Back up the entire resolved SQLite store consistently, including workspace and result receipts. | Restore the file with the scenario stopped. | **Irreplaceable.** Action records, release records, metric observations, and program observations are the only record of what was done as real accounts, and no second copy exists anywhere as described in [stored records](../concepts/DATA.md). |
 | Descriptors under `data/` | Versioned in git. | Restore the files, then restart the lifecycle so boot-time validation reloads them. | Fully recoverable. |
 | Baselines | None needed. | Recomputed from observations. | Rebuildable cache. |
 | Credentials | **Not here.** The credential authority owns them and has its own recovery-bundle story. | n/a | Backing up this database never backs up a credential — by design. |

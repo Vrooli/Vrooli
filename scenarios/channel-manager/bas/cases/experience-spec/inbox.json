@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-inbox-spec-smoke",
+    "description": "Generated observer smoke for active experience page inbox.",
+    "requirement": "OT-P0-025",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "inbox",
+      "surface": "experience-inbox"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-inbox",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "channel-manager",
+          "scenario_path": "/#/inbox",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Inbox"
+        }
+      }
+    },
+    {
+      "id": "wait-inbox-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.inbox",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Inbox page visible"
+        }
+      }
+    }
+  ]
+}

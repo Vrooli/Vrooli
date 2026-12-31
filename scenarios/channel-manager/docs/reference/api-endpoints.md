@@ -1,102 +1,49 @@
-# API Endpoints — Channel Manager
-
-Human-readable reference for the API. The machine-readable
-source of truth is [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) —
-doc generators, Postman collection builders, and SDK stubs read it
-directly. The CI gate fails if the JSON drifts from the registered
-handlers or from the CLI commands it claims to mirror.
-
-Wire shapes for every endpoint live in
-`packages/proto/schemas/channel-manager/v1/<domain>/<file>.proto`.
-Proto-typed calls use generated Connect-RPC handlers and clients.
-Tests, handlers, UI clients, and CLI handlers all consume generated
-types — no hand-written struct mirror exists to drift.
-
-Connect-RPC errors use Connect's canonical error envelope and code set.
-REST exceptions, such as multipart uploads, use the template error
-envelope (`packages/proto/schemas/channel-manager/v1/shared/errors.proto`):
-
-```json
-{ "code": "<canonical_code>", "message": "<human readable>", "details": [...] }
-```
-
-Canonical REST codes used today: `invalid_request` (400),
-`not_found` (404), `internal` (500). Add to the proto enum when a new
-REST-exception failure mode appears.
-
----
+# Channel Manager API
 
 ## System
 
-### `GET /health`
+Use `GET /health` to check API readiness. For registered operations consult [endpoint metadata](../../.vrooli/endpoints.json). The [router](../../api/handlers/channelmanager/module.go) also mounts account operations used by the CLI. Resolve the base through Vrooli and preserve the caller’s verified identity.
 
-Service health check. Returns API readiness plus dependency status.
-Also mounted at `/api/v1/health` for client callers.
-This is an operational REST exception by design: lifecycle systems,
-load balancers, and curl probes must be able to read it without a Connect
-client.
+## Campaign operations
 
-| | |
-|---|---|
-| **Auth** | None |
-| **Response** | `Response { status: string, readiness: bool, service: string, timestamp: string, version: string, uptime_seconds: int64, dependencies: map<string, DependencyStatus> }` |
-| **Errors** | None — always returns 200 and reports an unhealthy status if a dependency fails |
-| **CLI** | `channel-manager status` |
+Paths in this table are relative to `/api/v1`. JSON requests must use the appropriate content type. Use synthetic observations in an isolated test workspace.
 
-```bash
-curl "http://localhost:${API_PORT}/health"
-```
+| Method and path | Contract |
+| --- | --- |
+| GET `/workspace` | Returns `{revision,state}`. Revision zero with null state is a new workspace. |
+| PUT `/workspace` | Send the last read revision and the complete state. Use the returned revision for the next write. Over 8 MiB returns 413. A stale revision returns 409. Policy validation failures return 422. |
+| GET `/content-drafts` | Browse Content Desk drafts. Supply `id` to read a selected draft. |
+| GET `/released-asset` | Search released media with `q` or resolve one release with `id`. |
+| GET `/results` | Returns `through` and daily observations for a seven-day UTC window. |
+| POST `/results` | Record one result event. Creation returns 201, matching replay 200 and conflicting reuse 409. |
+| POST `/assistance/task` | Save an Agent Manager task for review. Use `kind` of `reply` or `followup`, the post and the comment for a reply. |
+| POST `/assistance/reading` | Preview an existing Device Control reading for review. |
+| GET `/settings/integration` | Resolve a supported service by display `name` and check readiness. |
+| GET or PUT `/settings/alerts` | Read scoped Notification Hub preferences or update one category. |
+| GET `/settings/billing` | Read memberships. Supply `account` for selected-account usage or add `receipt` for a reservation belonging to that payer. |
+| POST `/settings/signin` | Send `action` of `begin`, then `check` or `cancel` with the returned user `code`. The device secret stays in server memory. |
+| POST `/settings/analysis` | Preview a failed Device Control run, approve a bounded diagnosis or check an interrupted request. |
 
-The proto type lives at `packages/proto/schemas/channel-manager/v1/shared/health.proto`
-and mirrors `api-core/health.Response` field-for-field.
+## Device Control review
 
----
+Use a verified operator session. Test-mode workspaces cannot access live account services. The [owner contract](../../api/handlers/settings/analysis.go) accepts three actions.
 
-## Domain endpoints — `<domain>`
+- `preview` takes a failed `execution_id`, an issue category and `locale` of `en`. It returns six facts, an evidence fingerprint, output bound and each eligible route’s provider cost ceiling in USD micros.
+- `run` requires those same inputs, the returned `fingerprint`, one stable UUID `operation_id`, explicit `approved: true` and the chosen `source` and `max_cost_micros`. Local review requires a zero ceiling. Credit review also requires `expected_payer`, checked against the linked issuer’s actual default owner account. Device Control rechecks evidence and payer at dispatch. Changing any reviewed term requires fresh approval.
+- `receipt` reads the original paid request using the same terms and operation ID. It cannot create a grant, reservation or model request. If the outcome remains unknown, keep the original ID for reconciliation. Never submit a replacement operation until the owner confirms the original outcome.
 
-Each product domain exposes its endpoints under
-`POST /vrooli.channel_manager.v1.<domain>.<Domain>Service/<Method>`
-for proto-typed Connect-RPC calls, with REST exceptions (such as
-multipart uploads) mounted at explicit REST paths. Document your
-domain's endpoints here as you build them — one section per RPC, with
-its auth, request/response proto shapes, error codes, and CLI mirror.
+## Result evidence
 
-The scaffold ships one fully worked CRUD vertical slice as a copyable
-reference (see the fenced example below); `template-manager detemplate
-<scenario>` removes it once your real domains are green.
+See the [receipt import contract](results.md) for accepted event types, timestamp rules, attribution fields and examples.
 
----
+## Account operations
+
+Use [ChannelManagerService](../../../../packages/proto/schemas/channel-manager/v1/channelmanager/channel_manager.proto) for cross-scenario reads, eligibility, revision-bound release admission, outcome and metric delivery, automation assignment and browser review. Reuse the original release key on retry. For a filtered view of provider facts see [GET /api/v1/channel-manager/provider-releases](../operations/RUNBOOK.md#pp9-release-lifecycle-projection).
 
 ## Adding a new endpoint
 
-For a new domain, copy the worked vertical slice in the fenced example
-above first, then replace it once your real domain is green.
-
-For an endpoint inside an existing domain:
-
-1. Add or extend the `.proto` messages and service in
-   `packages/proto/schemas/channel-manager/v1/<domain>/`, then run
-   `make generate`.
-2. Implement the generated handler method in
-   `handlers/<domain>/connect_handler.go`; keep it thin.
-3. Update endpoint metadata in `handlers/<domain>/module.go`.
-4. If the endpoint has a CLI mirror, bind it (or list it in `omitted[]`
-   with a reason) in `cli/manifest.json` — the single source of truth for
-   the CLI surface.
-5. Run `make endpoints`; do not edit
-   [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) by hand.
-6. Update this document and add tests for the touched layers.
-7. Add a row to [`internal/SEAMS.md`](../internal/SEAMS.md) if you
-   introduced a new interface that production wires once and tests
-   substitute.
-
-The CI gate enforces endpoint-manifest freshness and the API↔CLI mapping
-contract (every Connect endpoint is bound or omitted in `cli/manifest.json`).
+Declare the operation in its owning module. Update the generated client contract for RPCs and document CLI bindings or omissions. Run `make endpoints` and test both success and refusal through the mounted handler.
 
 ## Cross-references
 
-- [`cli-commands.md`](cli-commands.md) — CLI commands that mirror these endpoints
-- [`configuration.md`](configuration.md) — env vars (e.g., `API_PORT`)
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#proto-as-the-canonical-contract) — proto bridge details
-- [`../internal/SEAMS.md`](../internal/SEAMS.md) — handler/service/repository seams
-- [`../internal/TESTING.md`](../internal/TESTING.md) — endpoint test patterns
+[CLI](cli-commands.md) · [Configuration](configuration.md) · [Verification](../internal/TESTING.md)

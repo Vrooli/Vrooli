@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	searchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/asset-studio/v1/search"
+	searchconnect "github.com/vrooli/vrooli/packages/proto/gen/go/asset-studio/v1/search/search_v1connect"
 	studiov1 "github.com/vrooli/vrooli/packages/proto/gen/go/asset-studio/v1/studio"
 	studioconnect "github.com/vrooli/vrooli/packages/proto/gen/go/asset-studio/v1/studio/studio_v1connect"
 )
@@ -40,5 +42,54 @@ func TestClientResolvesReleasedAssetReference(t *testing.T) {
 	reference, err := client.ResolveReleasedAsset(t.Context(), "asset-1")
 	if err != nil || reference.ID != "asset-1" {
 		t.Fatalf("reference=%+v err=%v", reference, err)
+	}
+}
+
+type searchHandler struct {
+	searchconnect.UnimplementedSearchServiceHandler
+}
+
+func (searchHandler) Search(_ context.Context, request *connect.Request[searchv1.SearchRequest]) (*connect.Response[searchv1.SearchResponse], error) {
+	if request.Msg.Query != "valley" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
+	}
+	return connect.NewResponse(&searchv1.SearchResponse{Results: []*searchv1.SearchResult{
+		{Id: "identity", Title: "Unrelated", Kind: "identity"},
+		{Id: "a1", Title: "Valley", Kind: "released-asset", Snippet: "Private metadata"},
+	}}), nil
+}
+
+type changedHandler struct {
+	studioconnect.UnimplementedStudioServiceHandler
+}
+
+func (changedHandler) GetReleasedAssetReference(_ context.Context, request *connect.Request[studiov1.GetReleasedAssetReferenceRequest]) (*connect.Response[studiov1.GetReleasedAssetReferenceResponse], error) {
+	a := &studiov1.AssetReference{Id: "a1", Status: "released", AltText: "Valley", MediaType: "image/png", AiGenerated: true, Disclosure: "Generated image"}
+	if request.Msg.AssetId == "draft" {
+		a.Id = "draft"
+		a.Status = "draft"
+	}
+	return connect.NewResponse(&studiov1.GetReleasedAssetReferenceResponse{Asset: a}), nil
+}
+
+func TestComposerSearchAndRelease(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(searchconnect.NewSearchServiceHandler(searchHandler{}))
+	mux.Handle(studioconnect.NewStudioServiceHandler(changedHandler{}))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	client := &Client{resolver: staticResolver{server.URL}, http: server.Client()}
+	items, err := client.SearchReleased(t.Context(), "valley")
+	if err != nil || len(items) != 1 || items[0].ID != "a1" || items[0].Alt != "Valley" {
+		t.Fatalf("search: %+v %v", items, err)
+	}
+	for _, id := range []string{"draft", "different"} {
+		if _, err := client.ResolveReleasedAsset(t.Context(), id); err == nil {
+			t.Fatalf("accepted %q", id)
+		}
+	}
+	ref, err := client.ResolveReleasedAsset(t.Context(), "a1")
+	if err != nil || !ref.AI || ref.Disclosure != "Generated image" || ref.MediaType != "image/png" {
+		t.Fatalf("ref: %+v %v", ref, err)
 	}
 }

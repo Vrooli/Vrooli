@@ -15,7 +15,7 @@ type SQLExecutor interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-const schema = `CREATE TABLE IF NOT EXISTS channel_manager_state (id INTEGER PRIMARY KEY CHECK(id=1), state_json TEXT NOT NULL);`
+const schema = `CREATE TABLE IF NOT EXISTS channel_manager_state (id INTEGER PRIMARY KEY CHECK(id=1), state_json TEXT NOT NULL);` + workspaceSchema + resultsSchema
 
 func Schema() string { return schema }
 

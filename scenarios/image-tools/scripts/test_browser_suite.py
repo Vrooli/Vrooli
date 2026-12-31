@@ -43,6 +43,12 @@ class BrowserSuiteTest(TestCase):
 
         def run(command, **options):
             calls.append((command, options))
+            if len(calls) == 4:
+                root = Path(options["env"]["TMPDIR"])
+                self.assertEqual(root, Path(options["env"]["GOTMPDIR"]))
+                (root / "unreaped-catalog.db").write_text("fixture")
+            elif len(calls) == 5:
+                self.assertFalse(Path(calls[3][1]["env"]["GOTMPDIR"]).exists())
             return subprocess.CompletedProcess(command, 1 if len(calls) == 4 else 0)
 
         output = StringIO()

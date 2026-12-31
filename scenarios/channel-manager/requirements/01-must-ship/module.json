@@ -69,9 +69,9 @@
         },
         {
           "type": "test",
-          "phase": "security",
-          "status": "implemented",
-          "notes": "A schema assertion fails the suite if any table in this scenario gains a column matching credential-shaped names."
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Verify the schema cannot introduce a credential value column."
         }
       ]
     },
@@ -619,18 +619,17 @@
           "notes": "Every program shipped in the data directory declares a confidence value and a revisit trigger."
         },
         {
-          "type": "test",
-          "ref": "ui/src/pages/DashboardPage.test.tsx::DashboardPage renders roster, due work, provenance, flags, and a purposeful empty state",
-          "phase": "ui",
-          "status": "implemented",
-          "notes": "The warming program view renders confidence and source kind adjacent to the program's numeric ranges."
+          "type": "manual",
+          "status": "planned",
+          "notes": "In Activity, open Operator tools and inspect a warming program. Check its confidence, source and revisit trigger before applying it.",
+          "phase": "business"
         }
       ]
     },
     {
       "id": "CHANMGR-P0-019",
       "title": "Operator console",
-      "status": "complete",
+      "status": "in_progress",
       "prd_ref": "OT-P0-019",
       "category": "ui",
       "criticality": "P0",
@@ -642,31 +641,16 @@
       "validation": [
         {
           "type": "test",
-          "ref": "ui/src/pages/DashboardPage.test.tsx::DashboardPage renders roster, due work, provenance, flags, and a purposeful empty state",
-          "phase": "ui",
+          "ref": "ui/src/v7/Operations.test.tsx",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "The roster renders identities with status and flag state conveyed by label as well as colour."
+          "notes": "Check the managed account, pending work, separate browser consent, release completion and retry after a failed read."
         },
         {
-          "type": "test",
-          "ref": "ui/src/pages/DashboardPage.test.tsx::DashboardPage guides a credential-free keyboard manual completion and observation",
-          "phase": "ui",
-          "status": "implemented",
-          "notes": "The due-actions view supports completing an action and attaching evidence via keyboard alone."
-        },
-        {
-          "type": "test",
-          "ref": "ui/src/layout/AppShell.a11y.test.tsx::AppShell accessibility renders the shell without axe violations in English",
-          "phase": "accessibility",
-          "status": "implemented",
-          "notes": "Every console surface meets WCAG AA contrast in both themes with visible focus states."
-        },
-        {
-          "type": "test",
-          "ref": "ui/src/pages/DashboardPage.test.tsx::DashboardPage keeps the console recoverable when the saved work list temporarily fails",
-          "phase": "ui",
-          "status": "implemented",
-          "notes": "Empty, loading, and error states render purposefully for the roster, due actions, and signal history."
+          "type": "manual",
+          "status": "planned",
+          "notes": "Complete a due action using only the keyboard. Confirm evidence, flag history and baseline labels. Check focus and contrast in both themes.",
+          "phase": "business"
         }
       ]
     }

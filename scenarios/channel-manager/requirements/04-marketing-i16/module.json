@@ -17,7 +17,14 @@
         {
           "type": "manual",
           "status": "planned",
-          "notes": "Full approved Marketing dossier/native-contract cases; implementation and native qualification not yet established."
+          "notes": "Full approved Marketing dossier/native-contract cases; implementation and native qualification not yet established.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/channelmanager/release_safety_test.go"
         }
       ]
     },
@@ -32,7 +39,14 @@
         {
           "type": "manual",
           "status": "planned",
-          "notes": "Full approved Marketing dossier/native-contract cases; implementation and native qualification not yet established."
+          "notes": "Full approved Marketing dossier/native-contract cases; implementation and native qualification not yet established.",
+          "phase": "business"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/channelmanager/release_safety_test.go"
         }
       ]
     },
@@ -47,7 +61,8 @@
         {
           "type": "manual",
           "status": "planned",
-          "notes": "Full approved Marketing dossier/native-contract cases; implementation and native qualification not yet established."
+          "notes": "Full approved Marketing dossier/native-contract cases; implementation and native qualification not yet established.",
+          "phase": "business"
         }
       ]
     }

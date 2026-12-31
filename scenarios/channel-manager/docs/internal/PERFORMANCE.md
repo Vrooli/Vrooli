@@ -1,50 +1,26 @@
-# Performance — Channel Manager
+# Performance checks
 
-This document records performance budgets, current measurements, known
-constraints, and regression procedures.
-
-
-Use this document to answer:
-
-- What performance matters for this scenario?
-- What budgets or thresholds apply?
-- How are measurements captured?
-- What performance risks remain?
+Detect regressions in workspace load, editing and recovery before increasing campaign volume.
 
 ## Budgets
 
-| Surface | Budget | Measurement | Status |
-|---|---|---|---|
-| UI build | 5-10 minutes accepted for current Vite module graph | lifecycle/test-genie build logs | inherited |
-| API health | responsive under lifecycle health timeout | `/health` check | active |
-| UI health | responsive under lifecycle health timeout | `/health` check | active |
+The workspace write path limits the entire request to 8 MiB. Count embedded images, inactive campaigns, conversations and activity when evaluating that limit. Leave enough room for further edits.
 
 ## Current Measurements
 
-| Measurement | Value | Source | Date |
-|---|---|---|---|
-| None captured yet. | n/a | n/a | 2026-07-28 |
+There is no measured production latency baseline. A lifecycle health response does not measure time to usable content.
 
 ## Known Constraints
 
-- Vite production builds may process thousands of modules and take
-  several minutes.
-- Performance budgets for real product workflows must be defined after
-  domains and UX flows are known.
+The writer queues complete snapshots. Slow asset checks can delay later edits. Long histories increase the cost of every save. SQLite is configured with a single open connection.
 
 ## Regression Procedure
 
-1. Run `make test`.
-2. Capture relevant API/UI command timing.
-3. For UI interaction regressions, use `ui/perf/README.md` and the
-   provided capture template.
-4. Record persistent findings in this document or
-   [`PROBLEMS.md`](PROBLEMS.md) depending on whether they are accepted
-   constraints or unresolved debt.
+1. Measure first content and first usable action in an empty and a populated isolated workspace at desktop and phone widths.
+2. Save several drafts while a service lookup is pending. Record request sizes and time until the last write commits.
+3. Compare the saved revision and post order after reload. Check that delayed saves or rejected payloads leave the latest edits recoverable.
+4. Report fixture size, build, viewport, timings and any unavailable measurement alongside the run.
 
 ## Cross-References
 
-- [`../operations/OBSERVABILITY.md`](../operations/OBSERVABILITY.md) — signals and telemetry
-- [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md) — release checklist
-- [`TESTING.md`](TESTING.md) — coverage and test expectations
-- [`PROBLEMS.md`](PROBLEMS.md) — unresolved performance debt
+[Signals](../operations/OBSERVABILITY.md) · [Verification](TESTING.md)

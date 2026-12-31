@@ -4,9 +4,40 @@
   "schemaVersion": "1.0.0",
   "page": {
     "id": "dashboard",
-    "title": "Dashboard",
-    "routes": ["/"],
-    "purpose": "Give the operator the first useful view of Channel Manager and make the primary next action clear.",
-    "prd_refs": ["OT-P0-001"]
-  }
+    "title": "Today",
+    "routes": [
+      "/"
+    ],
+    "purpose": "Choose the next account, publishing or conversation action and check results against recorded evidence.",
+    "prd_refs": [
+      "OT-P0-023",
+      "OT-P0-029"
+    ]
+  },
+  "states": [
+    {
+      "id": "empty",
+      "description": "Choose a goal, enter a destination and prepare the first public profile."
+    },
+    {
+      "id": "default",
+      "description": "Choose work that needs attention and inspect the relevant post."
+    },
+    {
+      "id": "loading",
+      "description": "Show a skeleton until the campaign read resolves."
+    },
+    {
+      "id": "request-error",
+      "description": "Offer retry without opening an empty workspace."
+    },
+    {
+      "id": "saving",
+      "description": "Indicate pending changes."
+    },
+    {
+      "id": "stale",
+      "description": "Keep local edits available for download before reloading."
+    }
+  ]
 }

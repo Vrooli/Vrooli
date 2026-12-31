@@ -56,3 +56,30 @@ func TestClientDeliversTypedReleaseAndMetric(t *testing.T) {
 	require.NoError(t, client.DeliverRelease(context.Background(), ReleaseOutcome{ReceiptID: "release-1", DraftID: "draft-1", Status: "published", PlatformPostID: "post-1", PublishedURL: "https://example.test/post-1", PublishedAt: now}))
 	require.NoError(t, client.DeliverMetric(context.Background(), MetricSample{ID: "sample-1", ReleaseID: "release-1", DraftID: "draft-1", Metric: "impressions", Value: 2, ObservedAt: now}))
 }
+
+func (artifactsHandler) ListDrafts(context.Context, *connect.Request[artifactsv1.ListDraftsRequest]) (*connect.Response[artifactsv1.ListDraftsResponse], error) {
+	return connect.NewResponse(&artifactsv1.ListDraftsResponse{Drafts: []*artifactsv1.Draft{
+		{Id: "empty"}, {Id: "d1", Body: "First preview", Channel: "X"},
+	}}), nil
+}
+func (artifactsHandler) GetDraftCurrentRevision(_ context.Context, request *connect.Request[artifactsv1.GetDraftCurrentRevisionRequest]) (*connect.Response[artifactsv1.GetDraftCurrentRevisionResponse], error) {
+	return connect.NewResponse(&artifactsv1.GetDraftCurrentRevisionResponse{CurrentRevision: &artifactsv1.DraftCurrentRevision{
+		DraftId: "d1", RevisionId: "r1", HasStoredRevision: request.Msg.Id != "missing", Body: "Latest revision",
+	}}), nil
+}
+
+func TestComposerDraftRevision(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(artifactsconnect.NewArtifactsServiceHandler(artifactsHandler{}))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	client := &Client{resolver: staticResolver{server.URL}, http: server.Client()}
+	previews, err := client.Drafts(t.Context(), "")
+	require.NoError(t, err)
+	require.Equal(t, []Draft{{ID: "d1", Channel: "X", Body: "First preview"}}, previews)
+	drafts, err := client.Drafts(t.Context(), "d1")
+	require.NoError(t, err)
+	require.Equal(t, []Draft{{ID: "d1", Body: "Latest revision", Revision: "r1"}}, drafts)
+	_, err = client.Drafts(t.Context(), "missing")
+	require.Error(t, err)
+}

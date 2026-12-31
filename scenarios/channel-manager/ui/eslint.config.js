@@ -8,6 +8,18 @@ import tseslint from "typescript-eslint";
 import stringsPlugin from "./eslint-rules/index.js";
 
 export default tseslint.config(
+  {
+    files: ["src/v7/**/*.{js,jsx}"],
+    extends: [js.configs.recommended, jsxA11y.flatConfigs.strict],
+    languageOptions: {
+      parser: tseslint.parser,
+      globals: globals.browser,
+      parserOptions: {ecmaFeatures: { jsx: true }},
+    },
+    plugins: {"react-hooks":reactHooks},
+    // CRITICAL: Preserve hook order across onboarding, account changes and loading states.
+    rules: {"react-hooks/rules-of-hooks":"error"},
+  },
   { ignores: ["dist", "node_modules", "coverage", "src/**/flow/generated/**"] },
   {
     extends: [

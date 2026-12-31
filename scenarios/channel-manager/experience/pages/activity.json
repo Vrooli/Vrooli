@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "activity",
+    "title": "Activity",
+    "purpose": "Inspect the recorded activity behind the selected account or campaign.",
+    "routes": [
+      "/#/activity"
+    ],
+    "prd_refs": [
+      "OT-P0-019"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Inspect the recorded activity behind the selected account or campaign."
+    }
+  ]
+}

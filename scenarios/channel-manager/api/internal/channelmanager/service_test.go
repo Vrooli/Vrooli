@@ -631,3 +631,14 @@ func TestBrowserDispatchRechecksLivePolicyBeforeUsingOwner(t *testing.T) {
 		})
 	}
 }
+
+func TestPortfolioLimitExpiresAtExactBoundary(t *testing.T) {
+	s := fixture(t)
+	s.Portfolio = PortfolioPolicy{MaxPostsPerWindow: 1, WindowMinutes: 15}
+	now := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	s.Actions["posted"] = &Action{Kind: "publish", IdentityID: "one", Window: now, Status: Succeeded}
+	next, deferred := s.portfolioWindow("two", "publish", now.Add(time.Minute))
+	if !deferred || !next.Equal(now.Add(15*time.Minute)) {
+		t.Fatalf("expected next slot at 09:15, got %v", next)
+	}
+}

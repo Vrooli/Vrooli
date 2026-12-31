@@ -1,12 +1,9 @@
-# UI Manifest Reference
+# UI ownership
 
 ## Shared contract
 
-Read the [UI Manifest Reference shared guide](../../../template-manager/docs/reference/ui-manifest.md). Template Manager owns
-the common contract and its implementation references.
+See the [shared UI manifest reference](../../../template-manager/docs/reference/ui-manifest.md) for reusable component metadata.
 
 ## Scenario details
 
-Read the scenario’s `.vrooli/ui-manifest.json` overlay when present.
-Record local path overrides here only when they need rationale beyond the
-declaration itself.
+The [UI manifest](../../ui/manifest.json) declares the [workspace shell](component-library-gaps.md). The [v7 design](../../DESIGN.md) and [workspace source map](../concepts/UI-ARCHITECTURE.md) describe the running product. The [experience index](../../experience/index.json) owns route identity and operator intent. Validate changes with `experience-manager spec validate channel-manager --json`.

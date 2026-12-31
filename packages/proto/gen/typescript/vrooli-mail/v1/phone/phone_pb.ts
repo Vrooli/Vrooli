@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-mail/v1/phone/phone.proto.
  */
 export const file_vrooli_mail_v1_phone_phone: GenFile = /*@__PURE__*/
-  fileDesc("CiB2cm9vbGktbWFpbC92MS9waG9uZS9waG9uZS5wcm90bxIbdnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lIpYBCgxQaG9uZUFjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSGwoTcHJvdmlkZXJfYWNjb3VudF9pZBgDIAEoCRISCgpiaW5kaW5nX2lkGAQgASgJEhQKDGRpc3BsYXlfbmFtZRgFIAEoCRIPCgdhZGRyZXNzGAYgASgJEhAKCHBsYXRmb3JtGAcgASgJIqoBCgxQaG9uZU1lc3NhZ2USEgoKYWNjb3VudF9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIOCgZzZW5kZXIYBCABKAkSGAoQcmVjZWl2ZWRfdW5peF9tcxgFIAEoAxIMCgRib2R5GAYgASgJEhgKEGluZ2VzdGVkX3VuaXhfbXMYByABKAMSEAoIcGxhdGZvcm0YCCABKAkiGgoYTGlzdFBob25lQWNjb3VudHNSZXF1ZXN0IlgKGUxpc3RQaG9uZUFjY291bnRzUmVzcG9uc2USOwoIYWNjb3VudHMYASADKAsyKS52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuUGhvbmVBY2NvdW50InwKG1JlZ2lzdGVyUGhvbmVBY2NvdW50UmVxdWVzdBIQCghwcm92aWRlchgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEhIKCmJpbmRpbmdfaWQYAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEhAKCHBsYXRmb3JtGAUgASgJIloKHFJlZ2lzdGVyUGhvbmVBY2NvdW50UmVzcG9uc2USOgoHYWNjb3VudBgBIAEoCzIpLnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5QaG9uZUFjY291bnQiPQoYTGlzdFBob25lTWVzc2FnZXNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSDQoFbGltaXQYAiABKAUiWAoZTGlzdFBob25lTWVzc2FnZXNSZXNwb25zZRI7CghtZXNzYWdlcxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5QaG9uZU1lc3NhZ2UilwEKF1dhaXRGb3JQaG9uZUNvZGVSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSFAoMc2VuZGVyX3F1ZXJ5GAIgASgJEg8KB3B1cnBvc2UYAyABKAkSEgoKc2luY2VfdW5peBgEIAEoAxIXCg90aW1lb3V0X3NlY29uZHMYBSABKAUSFAoMZXhjbHVkZV9jb2RlGAYgASgJIpwBChhXYWl0Rm9yUGhvbmVDb2RlUmVzcG9uc2USDQoFZm91bmQYASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRISCgptZXNzYWdlX2lkGAMgASgJEgwKBGNvZGUYBCABKAkSDgoGc2VuZGVyGAUgASgJEhUKDXJlY2VpdmVkX3VuaXgYBiABKAMSFAoMc2VhcmNoX3Njb3BlGAcgASgJIjcKFUdldFNldHVwU3RhdHVzUmVxdWVzdBIMCgRraW5kGAEgASgJEhAKCHBsYXRmb3JtGAIgASgJIjcKCVNldHVwU3RlcBIKCgJpZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDgoGZGV0YWlsGAMgASgJItkBCgtTZXR1cFN0YXR1cxIQCghwbGF0Zm9ybRgBIAEoCRI1CgVzdGVwcxgCIAMoCzImLnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5TZXR1cFN0ZXASGgoSbWVzc2FnZXNfc2lnbmVkX2luGAMgASgIEhoKEmZvcndhcmRpbmdfZW5hYmxlZBgEIAEoCBITCgtmZGFfZ3JhbnRlZBgFIAEoCBIXCg9sYXN0X21lc3NhZ2VfYXQYBiABKAMSDQoFcmVhZHkYByABKAgSDAoEa2luZBgIIAEoCTKXBQoMUGhvbmVTZXJ2aWNlEoIBChFMaXN0UGhvbmVBY2NvdW50cxI1LnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5MaXN0UGhvbmVBY2NvdW50c1JlcXVlc3QaNi52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuTGlzdFBob25lQWNjb3VudHNSZXNwb25zZRKLAQoUUmVnaXN0ZXJQaG9uZUFjY291bnQSOC52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuUmVnaXN0ZXJQaG9uZUFjY291bnRSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLlJlZ2lzdGVyUGhvbmVBY2NvdW50UmVzcG9uc2USggEKEUxpc3RQaG9uZU1lc3NhZ2VzEjUudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLkxpc3RQaG9uZU1lc3NhZ2VzUmVxdWVzdBo2LnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5MaXN0UGhvbmVNZXNzYWdlc1Jlc3BvbnNlEn8KEFdhaXRGb3JQaG9uZUNvZGUSNC52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuV2FpdEZvclBob25lQ29kZVJlcXVlc3QaNS52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuV2FpdEZvclBob25lQ29kZVJlc3BvbnNlEm4KDkdldFNldHVwU3RhdHVzEjIudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLkdldFNldHVwU3RhdHVzUmVxdWVzdBooLnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5TZXR1cFN0YXR1c0JOWkxnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1tYWlsL3YxL3Bob25lO3Bob25lX3YxYgZwcm90bzM");
+  fileDesc("CiB2cm9vbGktbWFpbC92MS9waG9uZS9waG9uZS5wcm90bxIbdnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lIpYBCgxQaG9uZUFjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSGwoTcHJvdmlkZXJfYWNjb3VudF9pZBgDIAEoCRISCgpiaW5kaW5nX2lkGAQgASgJEhQKDGRpc3BsYXlfbmFtZRgFIAEoCRIPCgdhZGRyZXNzGAYgASgJEhAKCHBsYXRmb3JtGAcgASgJIqoBCgxQaG9uZU1lc3NhZ2USEgoKYWNjb3VudF9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIOCgZzZW5kZXIYBCABKAkSGAoQcmVjZWl2ZWRfdW5peF9tcxgFIAEoAxIMCgRib2R5GAYgASgJEhgKEGluZ2VzdGVkX3VuaXhfbXMYByABKAMSEAoIcGxhdGZvcm0YCCABKAkiGgoYTGlzdFBob25lQWNjb3VudHNSZXF1ZXN0IlgKGUxpc3RQaG9uZUFjY291bnRzUmVzcG9uc2USOwoIYWNjb3VudHMYASADKAsyKS52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuUGhvbmVBY2NvdW50InwKG1JlZ2lzdGVyUGhvbmVBY2NvdW50UmVxdWVzdBIQCghwcm92aWRlchgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEhIKCmJpbmRpbmdfaWQYAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEhAKCHBsYXRmb3JtGAUgASgJIloKHFJlZ2lzdGVyUGhvbmVBY2NvdW50UmVzcG9uc2USOgoHYWNjb3VudBgBIAEoCzIpLnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5QaG9uZUFjY291bnQiPQoYTGlzdFBob25lTWVzc2FnZXNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSDQoFbGltaXQYAiABKAUiWAoZTGlzdFBob25lTWVzc2FnZXNSZXNwb25zZRI7CghtZXNzYWdlcxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5QaG9uZU1lc3NhZ2UilwEKF1dhaXRGb3JQaG9uZUNvZGVSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSFAoMc2VuZGVyX3F1ZXJ5GAIgASgJEg8KB3B1cnBvc2UYAyABKAkSEgoKc2luY2VfdW5peBgEIAEoAxIXCg90aW1lb3V0X3NlY29uZHMYBSABKAUSFAoMZXhjbHVkZV9jb2RlGAYgASgJIpwBChhXYWl0Rm9yUGhvbmVDb2RlUmVzcG9uc2USDQoFZm91bmQYASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRISCgptZXNzYWdlX2lkGAMgASgJEgwKBGNvZGUYBCABKAkSDgoGc2VuZGVyGAUgASgJEhUKDXJlY2VpdmVkX3VuaXgYBiABKAMSFAoMc2VhcmNoX3Njb3BlGAcgASgJIjsKFlN5bmNQaG9uZVJlYWRlclJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoBSKmAQoXU3luY1Bob25lUmVhZGVyUmVzcG9uc2USEgoKYWNjb3VudF9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhgKEHJlYWRlcl9hdmFpbGFibGUYAyABKAgSFQoNbWVzc2FnZXNfcmVhZBgEIAEoBRIZChFtZXNzYWdlc19pbmdlc3RlZBgFIAEoBRIaChJtZXNzYWdlc19kdXBsaWNhdGUYBiABKAUiNwoVR2V0U2V0dXBTdGF0dXNSZXF1ZXN0EgwKBGtpbmQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkiNwoJU2V0dXBTdGVwEgoKAmlkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIOCgZkZXRhaWwYAyABKAki2QEKC1NldHVwU3RhdHVzEhAKCHBsYXRmb3JtGAEgASgJEjUKBXN0ZXBzGAIgAygLMiYudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLlNldHVwU3RlcBIaChJtZXNzYWdlc19zaWduZWRfaW4YAyABKAgSGgoSZm9yd2FyZGluZ19lbmFibGVkGAQgASgIEhMKC2ZkYV9ncmFudGVkGAUgASgIEhcKD2xhc3RfbWVzc2FnZV9hdBgGIAEoAxINCgVyZWFkeRgHIAEoCBIMCgRraW5kGAggASgJMpUGCgxQaG9uZVNlcnZpY2USggEKEUxpc3RQaG9uZUFjY291bnRzEjUudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLkxpc3RQaG9uZUFjY291bnRzUmVxdWVzdBo2LnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5MaXN0UGhvbmVBY2NvdW50c1Jlc3BvbnNlEosBChRSZWdpc3RlclBob25lQWNjb3VudBI4LnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5SZWdpc3RlclBob25lQWNjb3VudFJlcXVlc3QaOS52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuUmVnaXN0ZXJQaG9uZUFjY291bnRSZXNwb25zZRKCAQoRTGlzdFBob25lTWVzc2FnZXMSNS52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuTGlzdFBob25lTWVzc2FnZXNSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLkxpc3RQaG9uZU1lc3NhZ2VzUmVzcG9uc2USfwoQV2FpdEZvclBob25lQ29kZRI0LnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5XYWl0Rm9yUGhvbmVDb2RlUmVxdWVzdBo1LnZyb29saS52cm9vbGlfbWFpbC52MS5waG9uZS5XYWl0Rm9yUGhvbmVDb2RlUmVzcG9uc2USfAoPU3luY1Bob25lUmVhZGVyEjMudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLlN5bmNQaG9uZVJlYWRlclJlcXVlc3QaNC52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuU3luY1Bob25lUmVhZGVyUmVzcG9uc2USbgoOR2V0U2V0dXBTdGF0dXMSMi52cm9vbGkudnJvb2xpX21haWwudjEucGhvbmUuR2V0U2V0dXBTdGF0dXNSZXF1ZXN0GigudnJvb2xpLnZyb29saV9tYWlsLnYxLnBob25lLlNldHVwU3RhdHVzQk5aTGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLW1haWwvdjEvcGhvbmU7cGhvbmVfdjFiBnByb3RvMw");
 
 /**
  * The phone channel is the second communications channel alongside email.
@@ -348,6 +348,84 @@ export const WaitForPhoneCodeResponseSchema: GenMessage<WaitForPhoneCodeResponse
   messageDesc(file_vrooli_mail_v1_phone_phone, 9);
 
 /**
+ * SyncPhoneReader runs the macOS Messages reader on the phone's bridge node
+ * and ingests its report into this channel: the reader's host diagnosis updates
+ * the stored readiness the setup status reports, and each message it read is
+ * captured (deduplicated by message id). Message bodies are captured text; a
+ * verification code is ingested as text only and is extracted on demand, never
+ * stored as a credential.
+ *
+ * @generated from message vrooli.vrooli_mail.v1.phone.SyncPhoneReaderRequest
+ */
+export type SyncPhoneReaderRequest = Message<"vrooli.vrooli_mail.v1.phone.SyncPhoneReaderRequest"> & {
+  /**
+   * Optional when exactly one phone account is registered; otherwise the
+   * account the captured messages belong to.
+   *
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * Maximum recent messages the reader returns (1-200; default 50).
+   *
+   * @generated from field: int32 limit = 2;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.phone.SyncPhoneReaderRequest.
+ * Use `create(SyncPhoneReaderRequestSchema)` to create a new message.
+ */
+export const SyncPhoneReaderRequestSchema: GenMessage<SyncPhoneReaderRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_phone_phone, 10);
+
+/**
+ * @generated from message vrooli.vrooli_mail.v1.phone.SyncPhoneReaderResponse
+ */
+export type SyncPhoneReaderResponse = Message<"vrooli.vrooli_mail.v1.phone.SyncPhoneReaderResponse"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * The bridge node the reader ran on.
+   *
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: bool reader_available = 3;
+   */
+  readerAvailable: boolean;
+
+  /**
+   * @generated from field: int32 messages_read = 4;
+   */
+  messagesRead: number;
+
+  /**
+   * @generated from field: int32 messages_ingested = 5;
+   */
+  messagesIngested: number;
+
+  /**
+   * @generated from field: int32 messages_duplicate = 6;
+   */
+  messagesDuplicate: number;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.phone.SyncPhoneReaderResponse.
+ * Use `create(SyncPhoneReaderResponseSchema)` to create a new message.
+ */
+export const SyncPhoneReaderResponseSchema: GenMessage<SyncPhoneReaderResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_phone_phone, 11);
+
+/**
  * @generated from message vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest
  */
 export type GetSetupStatusRequest = Message<"vrooli.vrooli_mail.v1.phone.GetSetupStatusRequest"> & {
@@ -367,7 +445,7 @@ export type GetSetupStatusRequest = Message<"vrooli.vrooli_mail.v1.phone.GetSetu
  * Use `create(GetSetupStatusRequestSchema)` to create a new message.
  */
 export const GetSetupStatusRequestSchema: GenMessage<GetSetupStatusRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_phone_phone, 10);
+  messageDesc(file_vrooli_mail_v1_phone_phone, 12);
 
 /**
  * SetupStep.status is one of done | todo | blocked.
@@ -396,7 +474,7 @@ export type SetupStep = Message<"vrooli.vrooli_mail.v1.phone.SetupStep"> & {
  * Use `create(SetupStepSchema)` to create a new message.
  */
 export const SetupStepSchema: GenMessage<SetupStep> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_phone_phone, 11);
+  messageDesc(file_vrooli_mail_v1_phone_phone, 13);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.phone.SetupStatus
@@ -452,7 +530,7 @@ export type SetupStatus = Message<"vrooli.vrooli_mail.v1.phone.SetupStatus"> & {
  * Use `create(SetupStatusSchema)` to create a new message.
  */
 export const SetupStatusSchema: GenMessage<SetupStatus> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_phone_phone, 12);
+  messageDesc(file_vrooli_mail_v1_phone_phone, 14);
 
 /**
  * @generated from service vrooli.vrooli_mail.v1.phone.PhoneService
@@ -489,6 +567,14 @@ export const PhoneService: GenService<{
     methodKind: "unary";
     input: typeof WaitForPhoneCodeRequestSchema;
     output: typeof WaitForPhoneCodeResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_mail.v1.phone.PhoneService.SyncPhoneReader
+   */
+  syncPhoneReader: {
+    methodKind: "unary";
+    input: typeof SyncPhoneReaderRequestSchema;
+    output: typeof SyncPhoneReaderResponseSchema;
   },
   /**
    * @generated from rpc vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus

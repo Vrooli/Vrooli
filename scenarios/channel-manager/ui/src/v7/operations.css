@@ -1,0 +1,89 @@
+.ops {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 17px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.ops .row > select {
+  flex: 1;
+}
+.ops .row > .line {
+  flex-shrink: 0;
+}
+.ops .tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ops .tabs .btn {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  justify-content: center;
+}
+.ops .op-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr));
+  gap: 14px;
+}
+.ops .op-check,
+.ops .op-event,
+.ops .op-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ops .op-head,
+.ops [role="status"],
+.ops [role="alert"] {
+  border-radius: 14px;
+  padding: 15px;
+  background: var(--pale);
+}
+.ops [role="alert"] {
+  border: 1px solid #de6c42;
+}
+.ops .op-event > svg,
+.ops .op-head > svg {
+  color: var(--blue);
+}
+.ops .op-event {
+  padding: 6px 0;
+}
+.ops .op-check input {
+  accent-color: var(--blue);
+  width: 18px;
+  min-height: 18px;
+  flex: none;
+}
+.ops form button {
+  align-self: flex-start;
+}
+.ops details {
+  margin: 0;
+  border-top: none;
+}
+.ops summary {
+  text-transform: capitalize;
+}
+.ops select,
+.ops label {
+  min-width: 0;
+}
+.ops summary small {
+  text-transform: none;
+}
+.ops input,
+.ops select {
+  max-width: 100%;
+}
+@media (max-width: 530px) {
+  .ops .tabs .btn {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .ops .row {
+    flex-wrap: wrap;
+  }
+}

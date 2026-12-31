@@ -1,79 +1,30 @@
-# Deployment — Channel Manager
+# Deployment readiness
 
-This document records supported delivery tiers, packaging assumptions,
-runtime dependencies, and deployment readiness.
+Define where the app can be used and what evidence is required before widening access.
 
+## Supported Tiers
 
-Use this document to answer:
-
-- Where can this scenario run?
-- What runtime assumptions must hold?
-- What blocks desktop, mobile, cloud, SaaS, or enterprise packaging?
-- What must pass before deployment?
-
-## Supported Deployment Targets
-
-The target names below describe this scenario's product choices. They do not
-use the project-wide deployment Tier 1/2 numbering; see the
-[Deployment Hub](../../../../docs/deployment/README.md#two-tier-vocabularies).
-
-| Tier | Status | Requirements | Blockers |
-|---|---|---|---|
-| Local Vrooli stack | active | Vrooli lifecycle, Go, Node/pnpm, SQLite path | Replace template reference domains before product deployment. |
-| Desktop/mobile app | **target** | Cross-platform runtime, packaged UI/API, storage resolver | The intended shape. Runs on the operator's own device and network, which is what makes warming function at all. See `../business/MONETIZATION.md` § Deployment tier. |
-| Self-hosted full runtime | viable | Standard Vrooli runtime | Same reasoning as the device-local target — the operator's own hardware and network. |
-| Managed cloud / hosted Vrooli | **ruled out** | — | **Not deferred — excluded on technical grounds.** Precondition `residential-proxy-locked` requires a residential IP pinned per identity for the account's life. Hosted execution originates from datacenter IPs, which is precisely the fingerprint warming exists to avoid. Revisit only if the warming capability is dropped entirely. |
-| Enterprise/self-host | deferred | Install docs, backup/restore, support model, **auth** | Blocked on the auth gap in `../internal/SECURITY.md`. The console exposes the whole portfolio and has no access control. |
-
-### Why deployment target is a correctness concern here
-
-For most scenarios the deployment tier decides where data lives. For this one it
-decides **whether the product works**. An identity's distribution depends on its
-traffic originating from a consistent residential IP in one region; hosted execution
-breaks that invariant no matter how well the software behaves. That is why managed
-hosting is recorded as excluded rather than as future work.
-
-The corollary is a genuine constraint on device-local packaging: the app must run
-unattended for scheduled actions to fire in their windows. "Runs locally" and "runs
-only when someone is looking at it" are different things, and the second one is not
-sufficient.
+Use a private Vrooli installation with a trusted operator. A responsive UI can run in a phone browser. Packaged mobile distribution, shared hosting and multi-tenant billing remain unqualified.
 
 ## Runtime Requirements
 
-- API port: assigned by lifecycle as `API_PORT`.
-- UI port: assigned by lifecycle as `UI_PORT`.
-- Storage: embedded SQLite, resolved from the scenario id by `api-core/storage`.
-- Resources: none external by default.
-- Network: local API/UI communication.
+The Go API needs lifecycle configuration, writable SQLite storage, policy descriptors and the browser consumer declaration. The UI uses the installation’s API proxy. Service availability varies by operation. See [integrations](../concepts/INTEGRATIONS.md).
 
 ## Packaging
 
-| Surface | Packaging Details |
-|---|---|
-| API | Go binary built by scenario lifecycle. |
-| UI | Vite production bundle served by `ui/server.js`. |
-| CLI | Go CLI installed through scenario manifest install hooks. |
-| Proto | Schemas live under `packages/proto/schemas/channel-manager/`; generated clients are shared artifacts. |
+Keep bundled fonts and their licenses, local visual assets, descriptors and declared profile keys with the release. Keep customer data, login sessions and secrets out of bundles. Use the deployment coordinator for any actual deployment.
 
 ## Release Checklist
 
-- [ ] `make setup` passes.
-- [ ] `make test` passes.
-- [ ] PRD operational targets have linked requirements.
-- [ ] Template reference domain has been replaced or explicitly retained
-      with product justification.
-- [ ] `docs/manifest.json` maturity reflects current docs.
-- [ ] `RUNBOOK.md`, `OBSERVABILITY.md`, `SECURITY.md`, and
-      `MONETIZATION.md` are active or explicitly not-applicable.
+1. Back up the database and verify restoration in isolation.
+2. Run the [verification matrix](../internal/TESTING.md). Check both new and existing workspaces.
+3. Reconcile pending external actions before changing executors. Verify recipient, account and permission boundaries.
+4. Qualify each paid operation with its owner before enabling it. Document any unsupported distribution.
 
 ## Rollback
 
-Local development rollback is source-control based. For deployed
-targets, document the deployment-specific rollback path before release.
+Stop writes and preserve a consistent database copy before replacing the build. Verify the previous version can read the stored formats. Reconcile newer receipts with providers before resuming from a backup. A code rollback cannot undo publication or settlement.
 
 ## Cross-References
 
-- [`RUNBOOK.md`](RUNBOOK.md) — operator procedures
-- [`OBSERVABILITY.md`](OBSERVABILITY.md) — health and telemetry
-- [`../concepts/INTEGRATIONS.md`](../concepts/INTEGRATIONS.md) — dependencies
-- [`../reference/configuration.md`](../reference/configuration.md) — env vars and lifecycle config
+[Runbook](RUNBOOK.md) · [Security gaps](../internal/SECURITY.md) · [Business readiness](../business/MONETIZATION.md)
