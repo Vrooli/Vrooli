@@ -605,6 +605,10 @@ type GetEligibilityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	IdentityId    string                 `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
 	Lane          string                 `protobuf:"bytes,2,opt,name=lane,proto3" json:"lane,omitempty"`
+	Destination   string                 `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
+	Action        string                 `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	FormatKind    string                 `protobuf:"bytes,5,opt,name=format_kind,json=formatKind,proto3" json:"format_kind,omitempty"`
+	Route         string                 `protobuf:"bytes,6,opt,name=route,proto3" json:"route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -653,11 +657,55 @@ func (x *GetEligibilityRequest) GetLane() string {
 	return ""
 }
 
+func (x *GetEligibilityRequest) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *GetEligibilityRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *GetEligibilityRequest) GetFormatKind() string {
+	if x != nil {
+		return x.FormatKind
+	}
+	return ""
+}
+
+func (x *GetEligibilityRequest) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
 type GetEligibilityResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Eligibility   string                 `protobuf:"bytes,1,opt,name=eligibility,proto3" json:"eligibility,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Eligibility          string                 `protobuf:"bytes,1,opt,name=eligibility,proto3" json:"eligibility,omitempty"`
+	Reason               string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	IdentityRevision     string                 `protobuf:"bytes,3,opt,name=identity_revision,json=identityRevision,proto3" json:"identity_revision,omitempty"`
+	Destination          string                 `protobuf:"bytes,4,opt,name=destination,proto3" json:"destination,omitempty"`
+	Route                string                 `protobuf:"bytes,5,opt,name=route,proto3" json:"route,omitempty"`
+	CheckedAt            string                 `protobuf:"bytes,6,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	ExpiresAt            string                 `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Repair               string                 `protobuf:"bytes,8,opt,name=repair,proto3" json:"repair,omitempty"`
+	PlatformId           string                 `protobuf:"bytes,9,opt,name=platform_id,json=platformId,proto3" json:"platform_id,omitempty"`
+	Action               string                 `protobuf:"bytes,10,opt,name=action,proto3" json:"action,omitempty"`
+	FormatKind           string                 `protobuf:"bytes,11,opt,name=format_kind,json=formatKind,proto3" json:"format_kind,omitempty"`
+	SupportedFormats     []string               `protobuf:"bytes,12,rep,name=supported_formats,json=supportedFormats,proto3" json:"supported_formats,omitempty"`
+	DescriptorCapturedAt string                 `protobuf:"bytes,13,opt,name=descriptor_captured_at,json=descriptorCapturedAt,proto3" json:"descriptor_captured_at,omitempty"`
+	SourceReferences     []string               `protobuf:"bytes,14,rep,name=source_references,json=sourceReferences,proto3" json:"source_references,omitempty"`
+	DailyCeiling         int32                  `protobuf:"varint,15,opt,name=daily_ceiling,json=dailyCeiling,proto3" json:"daily_ceiling,omitempty"`
+	AttestedAt           string                 `protobuf:"bytes,16,opt,name=attested_at,json=attestedAt,proto3" json:"attested_at,omitempty"`
+	Lane                 string                 `protobuf:"bytes,17,opt,name=lane,proto3" json:"lane,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetEligibilityResponse) Reset() {
@@ -697,6 +745,118 @@ func (x *GetEligibilityResponse) GetEligibility() string {
 	return ""
 }
 
+func (x *GetEligibilityResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetIdentityRevision() string {
+	if x != nil {
+		return x.IdentityRevision
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetCheckedAt() string {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetRepair() string {
+	if x != nil {
+		return x.Repair
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetPlatformId() string {
+	if x != nil {
+		return x.PlatformId
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetFormatKind() string {
+	if x != nil {
+		return x.FormatKind
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetSupportedFormats() []string {
+	if x != nil {
+		return x.SupportedFormats
+	}
+	return nil
+}
+
+func (x *GetEligibilityResponse) GetDescriptorCapturedAt() string {
+	if x != nil {
+		return x.DescriptorCapturedAt
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetSourceReferences() []string {
+	if x != nil {
+		return x.SourceReferences
+	}
+	return nil
+}
+
+func (x *GetEligibilityResponse) GetDailyCeiling() int32 {
+	if x != nil {
+		return x.DailyCeiling
+	}
+	return 0
+}
+
+func (x *GetEligibilityResponse) GetAttestedAt() string {
+	if x != nil {
+		return x.AttestedAt
+	}
+	return ""
+}
+
+func (x *GetEligibilityResponse) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
 type SubmitReleaseRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IdentityId     string                 `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
@@ -710,6 +870,8 @@ type SubmitReleaseRequest struct {
 	DisclosureVisible bool `protobuf:"varint,6,opt,name=disclosure_visible,json=disclosureVisible,proto3" json:"disclosure_visible,omitempty"`
 	// Immutable approved Content Desk revision used for this exact release.
 	DraftRevisionId string `protobuf:"bytes,7,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	PackageDigest   string `protobuf:"bytes,8,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	DecisionId      string `protobuf:"bytes,9,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -793,6 +955,20 @@ func (x *SubmitReleaseRequest) GetDraftRevisionId() string {
 	return ""
 }
 
+func (x *SubmitReleaseRequest) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *SubmitReleaseRequest) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
 type ReleaseReceipt struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -803,6 +979,20 @@ type ReleaseReceipt struct {
 	PublishedUrl       string                 `protobuf:"bytes,6,opt,name=published_url,json=publishedUrl,proto3" json:"published_url,omitempty"`
 	FirstCommentStatus string                 `protobuf:"bytes,7,opt,name=first_comment_status,json=firstCommentStatus,proto3" json:"first_comment_status,omitempty"`
 	DraftRevisionId    string                 `protobuf:"bytes,8,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	PackageDigest      string                 `protobuf:"bytes,9,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	DecisionId         string                 `protobuf:"bytes,10,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	ScheduledAt        string                 `protobuf:"bytes,11,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
+	AttemptId          string                 `protobuf:"bytes,12,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	NextAction         string                 `protobuf:"bytes,13,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	OutcomeSource      string                 `protobuf:"bytes,14,opt,name=outcome_source,json=outcomeSource,proto3" json:"outcome_source,omitempty"`
+	DeliveryStatus     string                 `protobuf:"bytes,15,opt,name=delivery_status,json=deliveryStatus,proto3" json:"delivery_status,omitempty"`
+	ObservationId      string                 `protobuf:"bytes,16,opt,name=observation_id,json=observationId,proto3" json:"observation_id,omitempty"`
+	Preview            *ReleasePreview        `protobuf:"bytes,17,opt,name=preview,proto3" json:"preview,omitempty"`
+	PublishedAt        string                 `protobuf:"bytes,18,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	AttemptStatus      string                 `protobuf:"bytes,19,opt,name=attempt_status,json=attemptStatus,proto3" json:"attempt_status,omitempty"`
+	DeliveryError      string                 `protobuf:"bytes,20,opt,name=delivery_error,json=deliveryError,proto3" json:"delivery_error,omitempty"`
+	Observations       []*ReleaseObservation  `protobuf:"bytes,21,rep,name=observations,proto3" json:"observations,omitempty"`
+	ApprovedAt         string                 `protobuf:"bytes,22,opt,name=approved_at,json=approvedAt,proto3" json:"approved_at,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -893,6 +1083,188 @@ func (x *ReleaseReceipt) GetDraftRevisionId() string {
 	return ""
 }
 
+func (x *ReleaseReceipt) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetScheduledAt() string {
+	if x != nil {
+		return x.ScheduledAt
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetNextAction() string {
+	if x != nil {
+		return x.NextAction
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetOutcomeSource() string {
+	if x != nil {
+		return x.OutcomeSource
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetDeliveryStatus() string {
+	if x != nil {
+		return x.DeliveryStatus
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetObservationId() string {
+	if x != nil {
+		return x.ObservationId
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetPreview() *ReleasePreview {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+func (x *ReleaseReceipt) GetPublishedAt() string {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetAttemptStatus() string {
+	if x != nil {
+		return x.AttemptStatus
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetDeliveryError() string {
+	if x != nil {
+		return x.DeliveryError
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetObservations() []*ReleaseObservation {
+	if x != nil {
+		return x.Observations
+	}
+	return nil
+}
+
+func (x *ReleaseReceipt) GetApprovedAt() string {
+	if x != nil {
+		return x.ApprovedAt
+	}
+	return ""
+}
+
+type ReleaseObservation struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Source             string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	ObservedAt         string                 `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	PublishedAt        string                 `protobuf:"bytes,4,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	DeliveryStatus     string                 `protobuf:"bytes,5,opt,name=delivery_status,json=deliveryStatus,proto3" json:"delivery_status,omitempty"`
+	FirstCommentStatus string                 `protobuf:"bytes,6,opt,name=first_comment_status,json=firstCommentStatus,proto3" json:"first_comment_status,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ReleaseObservation) Reset() {
+	*x = ReleaseObservation{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseObservation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseObservation) ProtoMessage() {}
+
+func (x *ReleaseObservation) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseObservation.ProtoReflect.Descriptor instead.
+func (*ReleaseObservation) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReleaseObservation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReleaseObservation) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ReleaseObservation) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *ReleaseObservation) GetPublishedAt() string {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return ""
+}
+
+func (x *ReleaseObservation) GetDeliveryStatus() string {
+	if x != nil {
+		return x.DeliveryStatus
+	}
+	return ""
+}
+
+func (x *ReleaseObservation) GetFirstCommentStatus() string {
+	if x != nil {
+		return x.FirstCommentStatus
+	}
+	return ""
+}
+
 type SubmitReleaseResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Receipt       *ReleaseReceipt        `protobuf:"bytes,1,opt,name=receipt,proto3" json:"receipt,omitempty"`
@@ -902,7 +1274,7 @@ type SubmitReleaseResponse struct {
 
 func (x *SubmitReleaseResponse) Reset() {
 	*x = SubmitReleaseResponse{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[12]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -914,7 +1286,7 @@ func (x *SubmitReleaseResponse) String() string {
 func (*SubmitReleaseResponse) ProtoMessage() {}
 
 func (x *SubmitReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[12]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -927,7 +1299,7 @@ func (x *SubmitReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitReleaseResponse.ProtoReflect.Descriptor instead.
 func (*SubmitReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{12}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SubmitReleaseResponse) GetReceipt() *ReleaseReceipt {
@@ -946,7 +1318,7 @@ type DeliverReleaseOutcomeRequest struct {
 
 func (x *DeliverReleaseOutcomeRequest) Reset() {
 	*x = DeliverReleaseOutcomeRequest{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[13]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -958,7 +1330,7 @@ func (x *DeliverReleaseOutcomeRequest) String() string {
 func (*DeliverReleaseOutcomeRequest) ProtoMessage() {}
 
 func (x *DeliverReleaseOutcomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[13]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -971,7 +1343,7 @@ func (x *DeliverReleaseOutcomeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverReleaseOutcomeRequest.ProtoReflect.Descriptor instead.
 func (*DeliverReleaseOutcomeRequest) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{13}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeliverReleaseOutcomeRequest) GetReleaseId() string {
@@ -990,7 +1362,7 @@ type DeliverReleaseOutcomeResponse struct {
 
 func (x *DeliverReleaseOutcomeResponse) Reset() {
 	*x = DeliverReleaseOutcomeResponse{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[14]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1002,7 +1374,7 @@ func (x *DeliverReleaseOutcomeResponse) String() string {
 func (*DeliverReleaseOutcomeResponse) ProtoMessage() {}
 
 func (x *DeliverReleaseOutcomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[14]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1015,7 +1387,7 @@ func (x *DeliverReleaseOutcomeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverReleaseOutcomeResponse.ProtoReflect.Descriptor instead.
 func (*DeliverReleaseOutcomeResponse) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{14}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeliverReleaseOutcomeResponse) GetDeliveryStatus() string {
@@ -1034,7 +1406,7 @@ type DeliverMetricSampleRequest struct {
 
 func (x *DeliverMetricSampleRequest) Reset() {
 	*x = DeliverMetricSampleRequest{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[15]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1418,7 @@ func (x *DeliverMetricSampleRequest) String() string {
 func (*DeliverMetricSampleRequest) ProtoMessage() {}
 
 func (x *DeliverMetricSampleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[15]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1431,7 @@ func (x *DeliverMetricSampleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverMetricSampleRequest.ProtoReflect.Descriptor instead.
 func (*DeliverMetricSampleRequest) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{15}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeliverMetricSampleRequest) GetSampleId() string {
@@ -1078,7 +1450,7 @@ type DeliverMetricSampleResponse struct {
 
 func (x *DeliverMetricSampleResponse) Reset() {
 	*x = DeliverMetricSampleResponse{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[16]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1090,7 +1462,7 @@ func (x *DeliverMetricSampleResponse) String() string {
 func (*DeliverMetricSampleResponse) ProtoMessage() {}
 
 func (x *DeliverMetricSampleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[16]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1103,7 +1475,7 @@ func (x *DeliverMetricSampleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverMetricSampleResponse.ProtoReflect.Descriptor instead.
 func (*DeliverMetricSampleResponse) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{16}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeliverMetricSampleResponse) GetDeliveryStatus() string {
@@ -1132,7 +1504,7 @@ type AssignAutomationRequest struct {
 
 func (x *AssignAutomationRequest) Reset() {
 	*x = AssignAutomationRequest{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[17]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1516,7 @@ func (x *AssignAutomationRequest) String() string {
 func (*AssignAutomationRequest) ProtoMessage() {}
 
 func (x *AssignAutomationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[17]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1529,7 @@ func (x *AssignAutomationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignAutomationRequest.ProtoReflect.Descriptor instead.
 func (*AssignAutomationRequest) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{17}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AssignAutomationRequest) GetIdentityId() string {
@@ -1211,7 +1583,7 @@ type AssignAutomationResponse struct {
 
 func (x *AssignAutomationResponse) Reset() {
 	*x = AssignAutomationResponse{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[18]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1595,7 @@ func (x *AssignAutomationResponse) String() string {
 func (*AssignAutomationResponse) ProtoMessage() {}
 
 func (x *AssignAutomationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[18]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1608,7 @@ func (x *AssignAutomationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignAutomationResponse.ProtoReflect.Descriptor instead.
 func (*AssignAutomationResponse) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{18}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AssignAutomationResponse) GetIdentityId() string {
@@ -1255,7 +1627,7 @@ type DispatchBrowserActionRequest struct {
 
 func (x *DispatchBrowserActionRequest) Reset() {
 	*x = DispatchBrowserActionRequest{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[19]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1267,7 +1639,7 @@ func (x *DispatchBrowserActionRequest) String() string {
 func (*DispatchBrowserActionRequest) ProtoMessage() {}
 
 func (x *DispatchBrowserActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[19]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1280,7 +1652,7 @@ func (x *DispatchBrowserActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DispatchBrowserActionRequest.ProtoReflect.Descriptor instead.
 func (*DispatchBrowserActionRequest) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{19}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DispatchBrowserActionRequest) GetActionId() string {
@@ -1299,7 +1671,7 @@ type DispatchBrowserActionResponse struct {
 
 func (x *DispatchBrowserActionResponse) Reset() {
 	*x = DispatchBrowserActionResponse{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[20]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +1683,7 @@ func (x *DispatchBrowserActionResponse) String() string {
 func (*DispatchBrowserActionResponse) ProtoMessage() {}
 
 func (x *DispatchBrowserActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[20]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +1696,7 @@ func (x *DispatchBrowserActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DispatchBrowserActionResponse.ProtoReflect.Descriptor instead.
 func (*DispatchBrowserActionResponse) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{20}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DispatchBrowserActionResponse) GetExecutionId() string {
@@ -1345,7 +1717,7 @@ type GetBrowserExecutionReviewRequest struct {
 
 func (x *GetBrowserExecutionReviewRequest) Reset() {
 	*x = GetBrowserExecutionReviewRequest{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[21]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1357,7 +1729,7 @@ func (x *GetBrowserExecutionReviewRequest) String() string {
 func (*GetBrowserExecutionReviewRequest) ProtoMessage() {}
 
 func (x *GetBrowserExecutionReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[21]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1370,7 +1742,7 @@ func (x *GetBrowserExecutionReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBrowserExecutionReviewRequest.ProtoReflect.Descriptor instead.
 func (*GetBrowserExecutionReviewRequest) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{21}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetBrowserExecutionReviewRequest) GetActionId() string {
@@ -1392,7 +1764,7 @@ type GetBrowserExecutionReviewResponse struct {
 
 func (x *GetBrowserExecutionReviewResponse) Reset() {
 	*x = GetBrowserExecutionReviewResponse{}
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[22]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1776,7 @@ func (x *GetBrowserExecutionReviewResponse) String() string {
 func (*GetBrowserExecutionReviewResponse) ProtoMessage() {}
 
 func (x *GetBrowserExecutionReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[22]
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1789,7 @@ func (x *GetBrowserExecutionReviewResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetBrowserExecutionReviewResponse.ProtoReflect.Descriptor instead.
 func (*GetBrowserExecutionReviewResponse) Descriptor() ([]byte, []int) {
-	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{22}
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetBrowserExecutionReviewResponse) GetExecutionId() string {
@@ -1446,6 +1818,701 @@ func (x *GetBrowserExecutionReviewResponse) GetArtifactRefs() []string {
 		return x.ArtifactRefs
 	}
 	return nil
+}
+
+// Owner-only. A manual destination is an attestation, never an API grant.
+type ActivateIdentityRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	IdentityId         string                 `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	Destination        string                 `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
+	Lanes              []string               `protobuf:"bytes,3,rep,name=lanes,proto3" json:"lanes,omitempty"`
+	ProofRef           string                 `protobuf:"bytes,4,opt,name=proof_ref,json=proofRef,proto3" json:"proof_ref,omitempty"`
+	ExpiresAt          string                 `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpectedRevision   string                 `protobuf:"bytes,6,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Disconnect         bool                   `protobuf:"varint,7,opt,name=disconnect,proto3" json:"disconnect,omitempty"`
+	WorkspaceProfileId string                 `protobuf:"bytes,8,opt,name=workspace_profile_id,json=workspaceProfileId,proto3" json:"workspace_profile_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ActivateIdentityRequest) Reset() {
+	*x = ActivateIdentityRequest{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivateIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivateIdentityRequest) ProtoMessage() {}
+
+func (x *ActivateIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivateIdentityRequest.ProtoReflect.Descriptor instead.
+func (*ActivateIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ActivateIdentityRequest) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *ActivateIdentityRequest) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *ActivateIdentityRequest) GetLanes() []string {
+	if x != nil {
+		return x.Lanes
+	}
+	return nil
+}
+
+func (x *ActivateIdentityRequest) GetProofRef() string {
+	if x != nil {
+		return x.ProofRef
+	}
+	return ""
+}
+
+func (x *ActivateIdentityRequest) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *ActivateIdentityRequest) GetExpectedRevision() string {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return ""
+}
+
+func (x *ActivateIdentityRequest) GetDisconnect() bool {
+	if x != nil {
+		return x.Disconnect
+	}
+	return false
+}
+
+func (x *ActivateIdentityRequest) GetWorkspaceProfileId() string {
+	if x != nil {
+		return x.WorkspaceProfileId
+	}
+	return ""
+}
+
+type GetReleaseRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ReleaseId      string                 `protobuf:"bytes,1,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetReleaseRequest) Reset() {
+	*x = GetReleaseRequest{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReleaseRequest) ProtoMessage() {}
+
+func (x *GetReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReleaseRequest.ProtoReflect.Descriptor instead.
+func (*GetReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetReleaseRequest) GetReleaseId() string {
+	if x != nil {
+		return x.ReleaseId
+	}
+	return ""
+}
+
+func (x *GetReleaseRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type WorkspaceReleaseRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	PostId            int64                  `protobuf:"varint,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	WorkspaceRevision int64                  `protobuf:"varint,2,opt,name=workspace_revision,json=workspaceRevision,proto3" json:"workspace_revision,omitempty"`
+	IdentityId        string                 `protobuf:"bytes,3,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	Lane              string                 `protobuf:"bytes,4,opt,name=lane,proto3" json:"lane,omitempty"`
+	ExpiresAt         string                 `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Explicit UTC offset, including on a daylight saving fold.
+	ScheduledAt string `protobuf:"bytes,6,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
+	// Required for admission, ignored for preview.
+	PackageDigest  string `protobuf:"bytes,7,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	IdempotencyKey string `protobuf:"bytes,8,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WorkspaceReleaseRequest) Reset() {
+	*x = WorkspaceReleaseRequest{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceReleaseRequest) ProtoMessage() {}
+
+func (x *WorkspaceReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceReleaseRequest.ProtoReflect.Descriptor instead.
+func (*WorkspaceReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *WorkspaceReleaseRequest) GetPostId() int64 {
+	if x != nil {
+		return x.PostId
+	}
+	return 0
+}
+
+func (x *WorkspaceReleaseRequest) GetWorkspaceRevision() int64 {
+	if x != nil {
+		return x.WorkspaceRevision
+	}
+	return 0
+}
+
+func (x *WorkspaceReleaseRequest) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *WorkspaceReleaseRequest) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
+func (x *WorkspaceReleaseRequest) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *WorkspaceReleaseRequest) GetScheduledAt() string {
+	if x != nil {
+		return x.ScheduledAt
+	}
+	return ""
+}
+
+func (x *WorkspaceReleaseRequest) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *WorkspaceReleaseRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type ReleaseControlRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReleaseId     string                 `protobuf:"bytes,1,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
+	PackageDigest string                 `protobuf:"bytes,2,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseControlRequest) Reset() {
+	*x = ReleaseControlRequest{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseControlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseControlRequest) ProtoMessage() {}
+
+func (x *ReleaseControlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseControlRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseControlRequest) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ReleaseControlRequest) GetReleaseId() string {
+	if x != nil {
+		return x.ReleaseId
+	}
+	return ""
+}
+
+func (x *ReleaseControlRequest) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+type ReportPublicationRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	ReleaseId            string                 `protobuf:"bytes,1,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
+	AttemptId            string                 `protobuf:"bytes,2,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	PlatformPostId       string                 `protobuf:"bytes,3,opt,name=platform_post_id,json=platformPostId,proto3" json:"platform_post_id,omitempty"`
+	PublishedUrl         string                 `protobuf:"bytes,4,opt,name=published_url,json=publishedUrl,proto3" json:"published_url,omitempty"`
+	PublishedAt          string                 `protobuf:"bytes,5,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	FirstCommentStatus   string                 `protobuf:"bytes,6,opt,name=first_comment_status,json=firstCommentStatus,proto3" json:"first_comment_status,omitempty"`
+	FirstCommentEvidence string                 `protobuf:"bytes,7,opt,name=first_comment_evidence,json=firstCommentEvidence,proto3" json:"first_comment_evidence,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ReportPublicationRequest) Reset() {
+	*x = ReportPublicationRequest{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportPublicationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportPublicationRequest) ProtoMessage() {}
+
+func (x *ReportPublicationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportPublicationRequest.ProtoReflect.Descriptor instead.
+func (*ReportPublicationRequest) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ReportPublicationRequest) GetReleaseId() string {
+	if x != nil {
+		return x.ReleaseId
+	}
+	return ""
+}
+
+func (x *ReportPublicationRequest) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *ReportPublicationRequest) GetPlatformPostId() string {
+	if x != nil {
+		return x.PlatformPostId
+	}
+	return ""
+}
+
+func (x *ReportPublicationRequest) GetPublishedUrl() string {
+	if x != nil {
+		return x.PublishedUrl
+	}
+	return ""
+}
+
+func (x *ReportPublicationRequest) GetPublishedAt() string {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return ""
+}
+
+func (x *ReportPublicationRequest) GetFirstCommentStatus() string {
+	if x != nil {
+		return x.FirstCommentStatus
+	}
+	return ""
+}
+
+func (x *ReportPublicationRequest) GetFirstCommentEvidence() string {
+	if x != nil {
+		return x.FirstCommentEvidence
+	}
+	return ""
+}
+
+type ReleasePreview struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Body             string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
+	Title            string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	DestinationUrl   string                 `protobuf:"bytes,3,opt,name=destination_url,json=destinationUrl,proto3" json:"destination_url,omitempty"`
+	Destination      string                 `protobuf:"bytes,4,opt,name=destination,proto3" json:"destination,omitempty"`
+	Route            string                 `protobuf:"bytes,5,opt,name=route,proto3" json:"route,omitempty"`
+	IdentityId       string                 `protobuf:"bytes,6,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	IdentityRevision string                 `protobuf:"bytes,7,opt,name=identity_revision,json=identityRevision,proto3" json:"identity_revision,omitempty"`
+	Lane             string                 `protobuf:"bytes,8,opt,name=lane,proto3" json:"lane,omitempty"`
+	Visibility       string                 `protobuf:"bytes,9,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	TimeZone         string                 `protobuf:"bytes,10,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	ExpiresAt        string                 `protobuf:"bytes,11,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Disclosure       string                 `protobuf:"bytes,12,opt,name=disclosure,proto3" json:"disclosure,omitempty"`
+	FirstComment     string                 `protobuf:"bytes,13,opt,name=first_comment,json=firstComment,proto3" json:"first_comment,omitempty"`
+	FormatKind       string                 `protobuf:"bytes,14,opt,name=format_kind,json=formatKind,proto3" json:"format_kind,omitempty"`
+	Media            []*ReleaseMedia        `protobuf:"bytes,15,rep,name=media,proto3" json:"media,omitempty"`
+	Origin           string                 `protobuf:"bytes,16,opt,name=origin,proto3" json:"origin,omitempty"`
+	PlatformId       string                 `protobuf:"bytes,17,opt,name=platform_id,json=platformId,proto3" json:"platform_id,omitempty"`
+	WorkspacePostId  int64                  `protobuf:"varint,18,opt,name=workspace_post_id,json=workspacePostId,proto3" json:"workspace_post_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ReleasePreview) Reset() {
+	*x = ReleasePreview{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleasePreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleasePreview) ProtoMessage() {}
+
+func (x *ReleasePreview) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleasePreview.ProtoReflect.Descriptor instead.
+func (*ReleasePreview) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ReleasePreview) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetDestinationUrl() string {
+	if x != nil {
+		return x.DestinationUrl
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetIdentityRevision() string {
+	if x != nil {
+		return x.IdentityRevision
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetDisclosure() string {
+	if x != nil {
+		return x.Disclosure
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetFirstComment() string {
+	if x != nil {
+		return x.FirstComment
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetFormatKind() string {
+	if x != nil {
+		return x.FormatKind
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetMedia() []*ReleaseMedia {
+	if x != nil {
+		return x.Media
+	}
+	return nil
+}
+
+func (x *ReleasePreview) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetPlatformId() string {
+	if x != nil {
+		return x.PlatformId
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetWorkspacePostId() int64 {
+	if x != nil {
+		return x.WorkspacePostId
+	}
+	return 0
+}
+
+type ReleaseMedia struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AssetId        string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	Role           string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	MediaType      string                 `protobuf:"bytes,3,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	ContentSha256  string                 `protobuf:"bytes,4,opt,name=content_sha256,json=contentSha256,proto3" json:"content_sha256,omitempty"`
+	ReleaseVersion string                 `protobuf:"bytes,5,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	AltText        string                 `protobuf:"bytes,6,opt,name=alt_text,json=altText,proto3" json:"alt_text,omitempty"`
+	Language       string                 `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"`
+	ByteLength     int64                  `protobuf:"varint,8,opt,name=byte_length,json=byteLength,proto3" json:"byte_length,omitempty"`
+	Width          int32                  `protobuf:"varint,9,opt,name=width,proto3" json:"width,omitempty"`
+	Height         int32                  `protobuf:"varint,10,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ReleaseMedia) Reset() {
+	*x = ReleaseMedia{}
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseMedia) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseMedia) ProtoMessage() {}
+
+func (x *ReleaseMedia) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseMedia.ProtoReflect.Descriptor instead.
+func (*ReleaseMedia) Descriptor() ([]byte, []int) {
+	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ReleaseMedia) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetContentSha256() string {
+	if x != nil {
+		return x.ContentSha256
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetAltText() string {
+	if x != nil {
+		return x.AltText
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *ReleaseMedia) GetByteLength() int64 {
+	if x != nil {
+		return x.ByteLength
+	}
+	return 0
+}
+
+func (x *ReleaseMedia) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ReleaseMedia) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
 }
 
 var File_channel_manager_v1_channelmanager_channel_manager_proto protoreflect.FileDescriptor
@@ -1504,13 +2571,40 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"\x1fGetManualHandoffRecordsResponse\x12Y\n" +
 	"\breleases\x18\x01 \x03(\v2=.vrooli.channel_manager.v1.channelmanager.ManualReleaseRecordR\breleases\x12c\n" +
 	"\x0emetric_samples\x18\x02 \x03(\v2<.vrooli.channel_manager.v1.channelmanager.ManualMetricSampleR\rmetricSamples\x12\x1b\n" +
-	"\tdraft_ids\x18\x03 \x03(\tR\bdraftIds\"L\n" +
+	"\tdraft_ids\x18\x03 \x03(\tR\bdraftIds\"\xbd\x01\n" +
 	"\x15GetEligibilityRequest\x12\x1f\n" +
 	"\videntity_id\x18\x01 \x01(\tR\n" +
 	"identityId\x12\x12\n" +
-	"\x04lane\x18\x02 \x01(\tR\x04lane\":\n" +
+	"\x04lane\x18\x02 \x01(\tR\x04lane\x12 \n" +
+	"\vdestination\x18\x03 \x01(\tR\vdestination\x12\x16\n" +
+	"\x06action\x18\x04 \x01(\tR\x06action\x12\x1f\n" +
+	"\vformat_kind\x18\x05 \x01(\tR\n" +
+	"formatKind\x12\x14\n" +
+	"\x05route\x18\x06 \x01(\tR\x05route\"\xd1\x04\n" +
 	"\x16GetEligibilityResponse\x12 \n" +
-	"\veligibility\x18\x01 \x01(\tR\veligibility\"\x87\x02\n" +
+	"\veligibility\x18\x01 \x01(\tR\veligibility\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12+\n" +
+	"\x11identity_revision\x18\x03 \x01(\tR\x10identityRevision\x12 \n" +
+	"\vdestination\x18\x04 \x01(\tR\vdestination\x12\x14\n" +
+	"\x05route\x18\x05 \x01(\tR\x05route\x12\x1d\n" +
+	"\n" +
+	"checked_at\x18\x06 \x01(\tR\tcheckedAt\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\a \x01(\tR\texpiresAt\x12\x16\n" +
+	"\x06repair\x18\b \x01(\tR\x06repair\x12\x1f\n" +
+	"\vplatform_id\x18\t \x01(\tR\n" +
+	"platformId\x12\x16\n" +
+	"\x06action\x18\n" +
+	" \x01(\tR\x06action\x12\x1f\n" +
+	"\vformat_kind\x18\v \x01(\tR\n" +
+	"formatKind\x12+\n" +
+	"\x11supported_formats\x18\f \x03(\tR\x10supportedFormats\x124\n" +
+	"\x16descriptor_captured_at\x18\r \x01(\tR\x14descriptorCapturedAt\x12+\n" +
+	"\x11source_references\x18\x0e \x03(\tR\x10sourceReferences\x12#\n" +
+	"\rdaily_ceiling\x18\x0f \x01(\x05R\fdailyCeiling\x12\x1f\n" +
+	"\vattested_at\x18\x10 \x01(\tR\n" +
+	"attestedAt\x12\x12\n" +
+	"\x04lane\x18\x11 \x01(\tR\x04lane\"\xcf\x02\n" +
 	"\x14SubmitReleaseRequest\x12\x1f\n" +
 	"\videntity_id\x18\x01 \x01(\tR\n" +
 	"identityId\x12\x12\n" +
@@ -1519,7 +2613,10 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
 	"\tasset_ids\x18\x05 \x03(\tR\bassetIds\x12-\n" +
 	"\x12disclosure_visible\x18\x06 \x01(\bR\x11disclosureVisible\x12*\n" +
-	"\x11draft_revision_id\x18\a \x01(\tR\x0fdraftRevisionId\"\x9d\x02\n" +
+	"\x11draft_revision_id\x18\a \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0epackage_digest\x18\b \x01(\tR\rpackageDigest\x12\x1f\n" +
+	"\vdecision_id\x18\t \x01(\tR\n" +
+	"decisionId\"\x87\a\n" +
 	"\x0eReleaseReceipt\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bdraft_id\x18\x02 \x01(\tR\adraftId\x12\x1b\n" +
@@ -1528,7 +2625,34 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"\x10platform_post_id\x18\x05 \x01(\tR\x0eplatformPostId\x12#\n" +
 	"\rpublished_url\x18\x06 \x01(\tR\fpublishedUrl\x120\n" +
 	"\x14first_comment_status\x18\a \x01(\tR\x12firstCommentStatus\x12*\n" +
-	"\x11draft_revision_id\x18\b \x01(\tR\x0fdraftRevisionId\"k\n" +
+	"\x11draft_revision_id\x18\b \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0epackage_digest\x18\t \x01(\tR\rpackageDigest\x12\x1f\n" +
+	"\vdecision_id\x18\n" +
+	" \x01(\tR\n" +
+	"decisionId\x12!\n" +
+	"\fscheduled_at\x18\v \x01(\tR\vscheduledAt\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\f \x01(\tR\tattemptId\x12\x1f\n" +
+	"\vnext_action\x18\r \x01(\tR\n" +
+	"nextAction\x12%\n" +
+	"\x0eoutcome_source\x18\x0e \x01(\tR\routcomeSource\x12'\n" +
+	"\x0fdelivery_status\x18\x0f \x01(\tR\x0edeliveryStatus\x12%\n" +
+	"\x0eobservation_id\x18\x10 \x01(\tR\robservationId\x12R\n" +
+	"\apreview\x18\x11 \x01(\v28.vrooli.channel_manager.v1.channelmanager.ReleasePreviewR\apreview\x12!\n" +
+	"\fpublished_at\x18\x12 \x01(\tR\vpublishedAt\x12%\n" +
+	"\x0eattempt_status\x18\x13 \x01(\tR\rattemptStatus\x12%\n" +
+	"\x0edelivery_error\x18\x14 \x01(\tR\rdeliveryError\x12`\n" +
+	"\fobservations\x18\x15 \x03(\v2<.vrooli.channel_manager.v1.channelmanager.ReleaseObservationR\fobservations\x12\x1f\n" +
+	"\vapproved_at\x18\x16 \x01(\tR\n" +
+	"approvedAt\"\xdb\x01\n" +
+	"\x12ReleaseObservation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1f\n" +
+	"\vobserved_at\x18\x03 \x01(\tR\n" +
+	"observedAt\x12!\n" +
+	"\fpublished_at\x18\x04 \x01(\tR\vpublishedAt\x12'\n" +
+	"\x0fdelivery_status\x18\x05 \x01(\tR\x0edeliveryStatus\x120\n" +
+	"\x14first_comment_status\x18\x06 \x01(\tR\x12firstCommentStatus\"k\n" +
 	"\x15SubmitReleaseResponse\x12R\n" +
 	"\areceipt\x18\x01 \x01(\v28.vrooli.channel_manager.v1.channelmanager.ReleaseReceiptR\areceipt\"=\n" +
 	"\x1cDeliverReleaseOutcomeRequest\x12\x1d\n" +
@@ -1561,16 +2685,111 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"\fexecution_id\x18\x01 \x01(\tR\vexecutionId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
 	"\afailure\x18\x03 \x01(\tR\afailure\x12#\n" +
-	"\rartifact_refs\x18\x04 \x03(\tR\fartifactRefs2\xcc\v\n" +
+	"\rartifact_refs\x18\x04 \x03(\tR\fartifactRefs\"\xad\x02\n" +
+	"\x17ActivateIdentityRequest\x12\x1f\n" +
+	"\videntity_id\x18\x01 \x01(\tR\n" +
+	"identityId\x12 \n" +
+	"\vdestination\x18\x02 \x01(\tR\vdestination\x12\x14\n" +
+	"\x05lanes\x18\x03 \x03(\tR\x05lanes\x12\x1b\n" +
+	"\tproof_ref\x18\x04 \x01(\tR\bproofRef\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\tR\texpiresAt\x12+\n" +
+	"\x11expected_revision\x18\x06 \x01(\tR\x10expectedRevision\x12\x1e\n" +
+	"\n" +
+	"disconnect\x18\a \x01(\bR\n" +
+	"disconnect\x120\n" +
+	"\x14workspace_profile_id\x18\b \x01(\tR\x12workspaceProfileId\"[\n" +
+	"\x11GetReleaseRequest\x12\x1d\n" +
+	"\n" +
+	"release_id\x18\x01 \x01(\tR\treleaseId\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\xa8\x02\n" +
+	"\x17WorkspaceReleaseRequest\x12\x17\n" +
+	"\apost_id\x18\x01 \x01(\x03R\x06postId\x12-\n" +
+	"\x12workspace_revision\x18\x02 \x01(\x03R\x11workspaceRevision\x12\x1f\n" +
+	"\videntity_id\x18\x03 \x01(\tR\n" +
+	"identityId\x12\x12\n" +
+	"\x04lane\x18\x04 \x01(\tR\x04lane\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\tR\texpiresAt\x12!\n" +
+	"\fscheduled_at\x18\x06 \x01(\tR\vscheduledAt\x12%\n" +
+	"\x0epackage_digest\x18\a \x01(\tR\rpackageDigest\x12'\n" +
+	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\"]\n" +
+	"\x15ReleaseControlRequest\x12\x1d\n" +
+	"\n" +
+	"release_id\x18\x01 \x01(\tR\treleaseId\x12%\n" +
+	"\x0epackage_digest\x18\x02 \x01(\tR\rpackageDigest\"\xb2\x02\n" +
+	"\x18ReportPublicationRequest\x12\x1d\n" +
+	"\n" +
+	"release_id\x18\x01 \x01(\tR\treleaseId\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x02 \x01(\tR\tattemptId\x12(\n" +
+	"\x10platform_post_id\x18\x03 \x01(\tR\x0eplatformPostId\x12#\n" +
+	"\rpublished_url\x18\x04 \x01(\tR\fpublishedUrl\x12!\n" +
+	"\fpublished_at\x18\x05 \x01(\tR\vpublishedAt\x120\n" +
+	"\x14first_comment_status\x18\x06 \x01(\tR\x12firstCommentStatus\x124\n" +
+	"\x16first_comment_evidence\x18\a \x01(\tR\x14firstCommentEvidence\"\xf2\x04\n" +
+	"\x0eReleasePreview\x12\x12\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12'\n" +
+	"\x0fdestination_url\x18\x03 \x01(\tR\x0edestinationUrl\x12 \n" +
+	"\vdestination\x18\x04 \x01(\tR\vdestination\x12\x14\n" +
+	"\x05route\x18\x05 \x01(\tR\x05route\x12\x1f\n" +
+	"\videntity_id\x18\x06 \x01(\tR\n" +
+	"identityId\x12+\n" +
+	"\x11identity_revision\x18\a \x01(\tR\x10identityRevision\x12\x12\n" +
+	"\x04lane\x18\b \x01(\tR\x04lane\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\t \x01(\tR\n" +
+	"visibility\x12\x1b\n" +
+	"\ttime_zone\x18\n" +
+	" \x01(\tR\btimeZone\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\v \x01(\tR\texpiresAt\x12\x1e\n" +
+	"\n" +
+	"disclosure\x18\f \x01(\tR\n" +
+	"disclosure\x12#\n" +
+	"\rfirst_comment\x18\r \x01(\tR\ffirstComment\x12\x1f\n" +
+	"\vformat_kind\x18\x0e \x01(\tR\n" +
+	"formatKind\x12L\n" +
+	"\x05media\x18\x0f \x03(\v26.vrooli.channel_manager.v1.channelmanager.ReleaseMediaR\x05media\x12\x16\n" +
+	"\x06origin\x18\x10 \x01(\tR\x06origin\x12\x1f\n" +
+	"\vplatform_id\x18\x11 \x01(\tR\n" +
+	"platformId\x12*\n" +
+	"\x11workspace_post_id\x18\x12 \x01(\x03R\x0fworkspacePostId\"\xb2\x02\n" +
+	"\fReleaseMedia\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x12\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x03 \x01(\tR\tmediaType\x12%\n" +
+	"\x0econtent_sha256\x18\x04 \x01(\tR\rcontentSha256\x12'\n" +
+	"\x0frelease_version\x18\x05 \x01(\tR\x0ereleaseVersion\x12\x19\n" +
+	"\balt_text\x18\x06 \x01(\tR\aaltText\x12\x1a\n" +
+	"\blanguage\x18\a \x01(\tR\blanguage\x12\x1f\n" +
+	"\vbyte_length\x18\b \x01(\x03R\n" +
+	"byteLength\x12\x14\n" +
+	"\x05width\x18\t \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\n" +
+	" \x01(\x05R\x06height2\x98\x17\n" +
 	"\x15ChannelManagerService\x12\x8a\x01\n" +
 	"\vGetOverview\x12<.vrooli.channel_manager.v1.channelmanager.GetOverviewRequest\x1a=.vrooli.channel_manager.v1.channelmanager.GetOverviewResponse\x12\xae\x01\n" +
 	"\x17GetManualHandoffRecords\x12H.vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsRequest\x1aI.vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse\x12\x93\x01\n" +
 	"\x0eGetEligibility\x12?.vrooli.channel_manager.v1.channelmanager.GetEligibilityRequest\x1a@.vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse\x12\x90\x01\n" +
-	"\rSubmitRelease\x12>.vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest\x1a?.vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse\x12\xa8\x01\n" +
+	"\rSubmitRelease\x12>.vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest\x1a?.vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse\x12\x92\x01\n" +
+	"\x0fSubmitReleaseV2\x12>.vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest\x1a?.vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse\x12\x97\x01\n" +
+	"\x10ActivateIdentity\x12A.vrooli.channel_manager.v1.channelmanager.ActivateIdentityRequest\x1a@.vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse\x12\x83\x01\n" +
+	"\n" +
+	"GetRelease\x12;.vrooli.channel_manager.v1.channelmanager.GetReleaseRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\x96\x01\n" +
+	"\x17PrepareWorkspaceRelease\x12A.vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\x94\x01\n" +
+	"\x15AdmitWorkspaceRelease\x12A.vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\x89\x01\n" +
+	"\fBeginRelease\x12?.vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\x8a\x01\n" +
+	"\rCancelRelease\x12?.vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\x8d\x01\n" +
+	"\x10ReconcileRelease\x12?.vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\x91\x01\n" +
+	"\x11ReportPublication\x12B.vrooli.channel_manager.v1.channelmanager.ReportPublicationRequest\x1a8.vrooli.channel_manager.v1.channelmanager.ReleaseReceipt\x12\xa8\x01\n" +
 	"\x15DeliverReleaseOutcome\x12F.vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest\x1aG.vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse\x12\xa2\x01\n" +
 	"\x13DeliverMetricSample\x12D.vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest\x1aE.vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse\x12\x99\x01\n" +
 	"\x10AssignAutomation\x12A.vrooli.channel_manager.v1.channelmanager.AssignAutomationRequest\x1aB.vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse\x12\xa8\x01\n" +
-	"\x15DispatchBrowserAction\x12F.vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest\x1aG.vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse\x12\xb4\x01\n" +
+	"\x15DispatchBrowserAction\x12F.vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest\x1aG.vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse\x12\xa7\x01\n" +
+	"\x14RecoverBrowserAction\x12F.vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest\x1aG.vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse\x12\xb4\x01\n" +
 	"\x19GetBrowserExecutionReview\x12J.vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewRequest\x1aK.vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponseBdZbgithub.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager;channelmanager_v1b\x06proto3"
 
 var (
@@ -1585,7 +2804,7 @@ func file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescGZIP() 
 	return file_channel_manager_v1_channelmanager_channel_manager_proto_rawDescData
 }
 
-var file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_channel_manager_v1_channelmanager_channel_manager_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_channel_manager_v1_channelmanager_channel_manager_proto_goTypes = []any{
 	(*GetOverviewRequest)(nil),                // 0: vrooli.channel_manager.v1.channelmanager.GetOverviewRequest
 	(*Identity)(nil),                          // 1: vrooli.channel_manager.v1.channelmanager.Identity
@@ -1599,47 +2818,78 @@ var file_channel_manager_v1_channelmanager_channel_manager_proto_goTypes = []any
 	(*GetEligibilityResponse)(nil),            // 9: vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse
 	(*SubmitReleaseRequest)(nil),              // 10: vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest
 	(*ReleaseReceipt)(nil),                    // 11: vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
-	(*SubmitReleaseResponse)(nil),             // 12: vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
-	(*DeliverReleaseOutcomeRequest)(nil),      // 13: vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest
-	(*DeliverReleaseOutcomeResponse)(nil),     // 14: vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse
-	(*DeliverMetricSampleRequest)(nil),        // 15: vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest
-	(*DeliverMetricSampleResponse)(nil),       // 16: vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse
-	(*AssignAutomationRequest)(nil),           // 17: vrooli.channel_manager.v1.channelmanager.AssignAutomationRequest
-	(*AssignAutomationResponse)(nil),          // 18: vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse
-	(*DispatchBrowserActionRequest)(nil),      // 19: vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
-	(*DispatchBrowserActionResponse)(nil),     // 20: vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
-	(*GetBrowserExecutionReviewRequest)(nil),  // 21: vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewRequest
-	(*GetBrowserExecutionReviewResponse)(nil), // 22: vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponse
+	(*ReleaseObservation)(nil),                // 12: vrooli.channel_manager.v1.channelmanager.ReleaseObservation
+	(*SubmitReleaseResponse)(nil),             // 13: vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
+	(*DeliverReleaseOutcomeRequest)(nil),      // 14: vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest
+	(*DeliverReleaseOutcomeResponse)(nil),     // 15: vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse
+	(*DeliverMetricSampleRequest)(nil),        // 16: vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest
+	(*DeliverMetricSampleResponse)(nil),       // 17: vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse
+	(*AssignAutomationRequest)(nil),           // 18: vrooli.channel_manager.v1.channelmanager.AssignAutomationRequest
+	(*AssignAutomationResponse)(nil),          // 19: vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse
+	(*DispatchBrowserActionRequest)(nil),      // 20: vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
+	(*DispatchBrowserActionResponse)(nil),     // 21: vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
+	(*GetBrowserExecutionReviewRequest)(nil),  // 22: vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewRequest
+	(*GetBrowserExecutionReviewResponse)(nil), // 23: vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponse
+	(*ActivateIdentityRequest)(nil),           // 24: vrooli.channel_manager.v1.channelmanager.ActivateIdentityRequest
+	(*GetReleaseRequest)(nil),                 // 25: vrooli.channel_manager.v1.channelmanager.GetReleaseRequest
+	(*WorkspaceReleaseRequest)(nil),           // 26: vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest
+	(*ReleaseControlRequest)(nil),             // 27: vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest
+	(*ReportPublicationRequest)(nil),          // 28: vrooli.channel_manager.v1.channelmanager.ReportPublicationRequest
+	(*ReleasePreview)(nil),                    // 29: vrooli.channel_manager.v1.channelmanager.ReleasePreview
+	(*ReleaseMedia)(nil),                      // 30: vrooli.channel_manager.v1.channelmanager.ReleaseMedia
 }
 var file_channel_manager_v1_channelmanager_channel_manager_proto_depIdxs = []int32{
 	1,  // 0: vrooli.channel_manager.v1.channelmanager.GetOverviewResponse.identities:type_name -> vrooli.channel_manager.v1.channelmanager.Identity
 	2,  // 1: vrooli.channel_manager.v1.channelmanager.GetOverviewResponse.actions:type_name -> vrooli.channel_manager.v1.channelmanager.Action
 	5,  // 2: vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse.releases:type_name -> vrooli.channel_manager.v1.channelmanager.ManualReleaseRecord
 	6,  // 3: vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse.metric_samples:type_name -> vrooli.channel_manager.v1.channelmanager.ManualMetricSample
-	11, // 4: vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse.receipt:type_name -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
-	0,  // 5: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetOverview:input_type -> vrooli.channel_manager.v1.channelmanager.GetOverviewRequest
-	4,  // 6: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords:input_type -> vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsRequest
-	8,  // 7: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetEligibility:input_type -> vrooli.channel_manager.v1.channelmanager.GetEligibilityRequest
-	10, // 8: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitRelease:input_type -> vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest
-	13, // 9: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverReleaseOutcome:input_type -> vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest
-	15, // 10: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverMetricSample:input_type -> vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest
-	17, // 11: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AssignAutomation:input_type -> vrooli.channel_manager.v1.channelmanager.AssignAutomationRequest
-	19, // 12: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DispatchBrowserAction:input_type -> vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
-	21, // 13: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetBrowserExecutionReview:input_type -> vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewRequest
-	3,  // 14: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetOverview:output_type -> vrooli.channel_manager.v1.channelmanager.GetOverviewResponse
-	7,  // 15: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords:output_type -> vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse
-	9,  // 16: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetEligibility:output_type -> vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse
-	12, // 17: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitRelease:output_type -> vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
-	14, // 18: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverReleaseOutcome:output_type -> vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse
-	16, // 19: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverMetricSample:output_type -> vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse
-	18, // 20: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AssignAutomation:output_type -> vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse
-	20, // 21: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DispatchBrowserAction:output_type -> vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
-	22, // 22: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetBrowserExecutionReview:output_type -> vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponse
-	14, // [14:23] is the sub-list for method output_type
-	5,  // [5:14] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	29, // 4: vrooli.channel_manager.v1.channelmanager.ReleaseReceipt.preview:type_name -> vrooli.channel_manager.v1.channelmanager.ReleasePreview
+	12, // 5: vrooli.channel_manager.v1.channelmanager.ReleaseReceipt.observations:type_name -> vrooli.channel_manager.v1.channelmanager.ReleaseObservation
+	11, // 6: vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse.receipt:type_name -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	30, // 7: vrooli.channel_manager.v1.channelmanager.ReleasePreview.media:type_name -> vrooli.channel_manager.v1.channelmanager.ReleaseMedia
+	0,  // 8: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetOverview:input_type -> vrooli.channel_manager.v1.channelmanager.GetOverviewRequest
+	4,  // 9: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords:input_type -> vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsRequest
+	8,  // 10: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetEligibility:input_type -> vrooli.channel_manager.v1.channelmanager.GetEligibilityRequest
+	10, // 11: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitRelease:input_type -> vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest
+	10, // 12: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitReleaseV2:input_type -> vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest
+	24, // 13: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ActivateIdentity:input_type -> vrooli.channel_manager.v1.channelmanager.ActivateIdentityRequest
+	25, // 14: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetRelease:input_type -> vrooli.channel_manager.v1.channelmanager.GetReleaseRequest
+	26, // 15: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.PrepareWorkspaceRelease:input_type -> vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest
+	26, // 16: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AdmitWorkspaceRelease:input_type -> vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest
+	27, // 17: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.BeginRelease:input_type -> vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest
+	27, // 18: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.CancelRelease:input_type -> vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest
+	27, // 19: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReconcileRelease:input_type -> vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest
+	28, // 20: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReportPublication:input_type -> vrooli.channel_manager.v1.channelmanager.ReportPublicationRequest
+	14, // 21: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverReleaseOutcome:input_type -> vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest
+	16, // 22: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverMetricSample:input_type -> vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest
+	18, // 23: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AssignAutomation:input_type -> vrooli.channel_manager.v1.channelmanager.AssignAutomationRequest
+	20, // 24: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DispatchBrowserAction:input_type -> vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
+	20, // 25: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.RecoverBrowserAction:input_type -> vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
+	22, // 26: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetBrowserExecutionReview:input_type -> vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewRequest
+	3,  // 27: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetOverview:output_type -> vrooli.channel_manager.v1.channelmanager.GetOverviewResponse
+	7,  // 28: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords:output_type -> vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse
+	9,  // 29: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetEligibility:output_type -> vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse
+	13, // 30: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitRelease:output_type -> vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
+	13, // 31: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitReleaseV2:output_type -> vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
+	9,  // 32: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ActivateIdentity:output_type -> vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse
+	11, // 33: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetRelease:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	11, // 34: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.PrepareWorkspaceRelease:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	11, // 35: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AdmitWorkspaceRelease:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	11, // 36: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.BeginRelease:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	11, // 37: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.CancelRelease:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	11, // 38: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReconcileRelease:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	11, // 39: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReportPublication:output_type -> vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
+	15, // 40: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverReleaseOutcome:output_type -> vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse
+	17, // 41: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverMetricSample:output_type -> vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse
+	19, // 42: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AssignAutomation:output_type -> vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse
+	21, // 43: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DispatchBrowserAction:output_type -> vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
+	21, // 44: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.RecoverBrowserAction:output_type -> vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
+	23, // 45: vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetBrowserExecutionReview:output_type -> vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponse
+	27, // [27:46] is the sub-list for method output_type
+	8,  // [8:27] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_channel_manager_v1_channelmanager_channel_manager_proto_init() }
@@ -1653,7 +2903,7 @@ func file_channel_manager_v1_channelmanager_channel_manager_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc), len(file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

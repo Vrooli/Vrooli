@@ -201,6 +201,12 @@ type AssetReference struct {
 	MediaType           string                 `protobuf:"bytes,8,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
 	ParentAssetId       string                 `protobuf:"bytes,9,opt,name=parent_asset_id,json=parentAssetId,proto3" json:"parent_asset_id,omitempty"`
 	DerivationOperation string                 `protobuf:"bytes,10,opt,name=derivation_operation,json=derivationOperation,proto3" json:"derivation_operation,omitempty"`
+	ContentSha256       string                 `protobuf:"bytes,11,opt,name=content_sha256,json=contentSha256,proto3" json:"content_sha256,omitempty"`
+	ByteLength          int64                  `protobuf:"varint,12,opt,name=byte_length,json=byteLength,proto3" json:"byte_length,omitempty"`
+	ReleaseVersion      string                 `protobuf:"bytes,13,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	RightsRef           string                 `protobuf:"bytes,14,opt,name=rights_ref,json=rightsRef,proto3" json:"rights_ref,omitempty"`
+	ProducingScenario   string                 `protobuf:"bytes,15,opt,name=producing_scenario,json=producingScenario,proto3" json:"producing_scenario,omitempty"`
+	ProducerVersion     string                 `protobuf:"bytes,16,opt,name=producer_version,json=producerVersion,proto3" json:"producer_version,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -301,6 +307,48 @@ func (x *AssetReference) GetParentAssetId() string {
 func (x *AssetReference) GetDerivationOperation() string {
 	if x != nil {
 		return x.DerivationOperation
+	}
+	return ""
+}
+
+func (x *AssetReference) GetContentSha256() string {
+	if x != nil {
+		return x.ContentSha256
+	}
+	return ""
+}
+
+func (x *AssetReference) GetByteLength() int64 {
+	if x != nil {
+		return x.ByteLength
+	}
+	return 0
+}
+
+func (x *AssetReference) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *AssetReference) GetRightsRef() string {
+	if x != nil {
+		return x.RightsRef
+	}
+	return ""
+}
+
+func (x *AssetReference) GetProducingScenario() string {
+	if x != nil {
+		return x.ProducingScenario
+	}
+	return ""
+}
+
+func (x *AssetReference) GetProducerVersion() string {
+	if x != nil {
+		return x.ProducerVersion
 	}
 	return ""
 }
@@ -2108,16 +2156,210 @@ func (*JudgeConformanceResponse) Descriptor() ([]byte, []int) {
 	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{32}
 }
 
-type ReleaseAssetRequest struct {
+type GetAssetCandidateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AssetId       string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *GetAssetCandidateRequest) Reset() {
+	*x = GetAssetCandidateRequest{}
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAssetCandidateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAssetCandidateRequest) ProtoMessage() {}
+
+func (x *GetAssetCandidateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAssetCandidateRequest.ProtoReflect.Descriptor instead.
+func (*GetAssetCandidateRequest) Descriptor() ([]byte, []int) {
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetAssetCandidateRequest) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+type GetAssetCandidateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Asset         *AssetReference        `protobuf:"bytes,1,opt,name=asset,proto3" json:"asset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAssetCandidateResponse) Reset() {
+	*x = GetAssetCandidateResponse{}
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAssetCandidateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAssetCandidateResponse) ProtoMessage() {}
+
+func (x *GetAssetCandidateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAssetCandidateResponse.ProtoReflect.Descriptor instead.
+func (*GetAssetCandidateResponse) Descriptor() ([]byte, []int) {
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *GetAssetCandidateResponse) GetAsset() *AssetReference {
+	if x != nil {
+		return x.Asset
+	}
+	return nil
+}
+
+type WithdrawReleaseRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AssetId        string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	ReleaseVersion string                 `protobuf:"bytes,2,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	Reason         string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WithdrawReleaseRequest) Reset() {
+	*x = WithdrawReleaseRequest{}
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawReleaseRequest) ProtoMessage() {}
+
+func (x *WithdrawReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawReleaseRequest.ProtoReflect.Descriptor instead.
+func (*WithdrawReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *WithdrawReleaseRequest) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *WithdrawReleaseRequest) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *WithdrawReleaseRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type WithdrawReleaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Asset         *AssetReference        `protobuf:"bytes,1,opt,name=asset,proto3" json:"asset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawReleaseResponse) Reset() {
+	*x = WithdrawReleaseResponse{}
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawReleaseResponse) ProtoMessage() {}
+
+func (x *WithdrawReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawReleaseResponse.ProtoReflect.Descriptor instead.
+func (*WithdrawReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *WithdrawReleaseResponse) GetAsset() *AssetReference {
+	if x != nil {
+		return x.Asset
+	}
+	return nil
+}
+
+type ReleaseAssetRequest struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	AssetId               string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	RightsRef             string                 `protobuf:"bytes,2,opt,name=rights_ref,json=rightsRef,proto3" json:"rights_ref,omitempty"`
+	ExpectedContentSha256 string                 `protobuf:"bytes,3,opt,name=expected_content_sha256,json=expectedContentSha256,proto3" json:"expected_content_sha256,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
 func (x *ReleaseAssetRequest) Reset() {
 	*x = ReleaseAssetRequest{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[33]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2129,7 +2371,7 @@ func (x *ReleaseAssetRequest) String() string {
 func (*ReleaseAssetRequest) ProtoMessage() {}
 
 func (x *ReleaseAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[33]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2142,12 +2384,26 @@ func (x *ReleaseAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseAssetRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseAssetRequest) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{33}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ReleaseAssetRequest) GetAssetId() string {
 	if x != nil {
 		return x.AssetId
+	}
+	return ""
+}
+
+func (x *ReleaseAssetRequest) GetRightsRef() string {
+	if x != nil {
+		return x.RightsRef
+	}
+	return ""
+}
+
+func (x *ReleaseAssetRequest) GetExpectedContentSha256() string {
+	if x != nil {
+		return x.ExpectedContentSha256
 	}
 	return ""
 }
@@ -2161,7 +2417,7 @@ type ReleaseAssetResponse struct {
 
 func (x *ReleaseAssetResponse) Reset() {
 	*x = ReleaseAssetResponse{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[34]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2173,7 +2429,7 @@ func (x *ReleaseAssetResponse) String() string {
 func (*ReleaseAssetResponse) ProtoMessage() {}
 
 func (x *ReleaseAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[34]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2186,7 +2442,7 @@ func (x *ReleaseAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseAssetResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseAssetResponse) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{34}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ReleaseAssetResponse) GetAsset() *AssetReference {
@@ -2205,7 +2461,7 @@ type GetReleasedAssetReferenceRequest struct {
 
 func (x *GetReleasedAssetReferenceRequest) Reset() {
 	*x = GetReleasedAssetReferenceRequest{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[35]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2217,7 +2473,7 @@ func (x *GetReleasedAssetReferenceRequest) String() string {
 func (*GetReleasedAssetReferenceRequest) ProtoMessage() {}
 
 func (x *GetReleasedAssetReferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[35]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2230,7 +2486,7 @@ func (x *GetReleasedAssetReferenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleasedAssetReferenceRequest.ProtoReflect.Descriptor instead.
 func (*GetReleasedAssetReferenceRequest) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{35}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetReleasedAssetReferenceRequest) GetAssetId() string {
@@ -2249,7 +2505,7 @@ type GetReleasedAssetReferenceResponse struct {
 
 func (x *GetReleasedAssetReferenceResponse) Reset() {
 	*x = GetReleasedAssetReferenceResponse{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[36]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2261,7 +2517,7 @@ func (x *GetReleasedAssetReferenceResponse) String() string {
 func (*GetReleasedAssetReferenceResponse) ProtoMessage() {}
 
 func (x *GetReleasedAssetReferenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[36]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2274,7 +2530,7 @@ func (x *GetReleasedAssetReferenceResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetReleasedAssetReferenceResponse.ProtoReflect.Descriptor instead.
 func (*GetReleasedAssetReferenceResponse) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{36}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetReleasedAssetReferenceResponse) GetAsset() *AssetReference {
@@ -2315,14 +2571,16 @@ type ExternalProvenance struct {
 	// near-identical type would be the drift this scenario keeps paying for.
 	Conditioning *ConditioningReference `protobuf:"bytes,8,opt,name=conditioning,proto3" json:"conditioning,omitempty"`
 	// parameters is the producer's own sampler settings as JSON, kept opaque.
-	Parameters    string `protobuf:"bytes,9,opt,name=parameters,proto3" json:"parameters,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Parameters string `protobuf:"bytes,9,opt,name=parameters,proto3" json:"parameters,omitempty"`
+	// Opaque version/cut identifier, never a file path or download URL.
+	ProducerVersion string `protobuf:"bytes,10,opt,name=producer_version,json=producerVersion,proto3" json:"producer_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ExternalProvenance) Reset() {
 	*x = ExternalProvenance{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[37]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2334,7 +2592,7 @@ func (x *ExternalProvenance) String() string {
 func (*ExternalProvenance) ProtoMessage() {}
 
 func (x *ExternalProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[37]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2347,7 +2605,7 @@ func (x *ExternalProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalProvenance.ProtoReflect.Descriptor instead.
 func (*ExternalProvenance) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{37}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ExternalProvenance) GetProducingScenario() string {
@@ -2413,6 +2671,13 @@ func (x *ExternalProvenance) GetParameters() string {
 	return ""
 }
 
+func (x *ExternalProvenance) GetProducerVersion() string {
+	if x != nil {
+		return x.ProducerVersion
+	}
+	return ""
+}
+
 type IngestExternalAssetRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Image     []byte                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
@@ -2427,15 +2692,16 @@ type IngestExternalAssetRequest struct {
 	// actor_id and actor_kind record who asked. Release requires an operator
 	// verdict, and an ingress that dropped the actor would leave that verdict
 	// attributed to nobody.
-	ActorId       string `protobuf:"bytes,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	ActorKind     string `protobuf:"bytes,9,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ActorId        string `protobuf:"bytes,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorKind      string `protobuf:"bytes,9,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
+	IdempotencyKey string `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *IngestExternalAssetRequest) Reset() {
 	*x = IngestExternalAssetRequest{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[38]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2447,7 +2713,7 @@ func (x *IngestExternalAssetRequest) String() string {
 func (*IngestExternalAssetRequest) ProtoMessage() {}
 
 func (x *IngestExternalAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[38]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2460,7 +2726,7 @@ func (x *IngestExternalAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestExternalAssetRequest.ProtoReflect.Descriptor instead.
 func (*IngestExternalAssetRequest) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{38}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *IngestExternalAssetRequest) GetImage() []byte {
@@ -2526,6 +2792,13 @@ func (x *IngestExternalAssetRequest) GetActorKind() string {
 	return ""
 }
 
+func (x *IngestExternalAssetRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
 type IngestExternalAssetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Asset         *AssetReference        `protobuf:"bytes,1,opt,name=asset,proto3" json:"asset,omitempty"`
@@ -2535,7 +2808,7 @@ type IngestExternalAssetResponse struct {
 
 func (x *IngestExternalAssetResponse) Reset() {
 	*x = IngestExternalAssetResponse{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[39]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2547,7 +2820,7 @@ func (x *IngestExternalAssetResponse) String() string {
 func (*IngestExternalAssetResponse) ProtoMessage() {}
 
 func (x *IngestExternalAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[39]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2560,7 +2833,7 @@ func (x *IngestExternalAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestExternalAssetResponse.ProtoReflect.Descriptor instead.
 func (*IngestExternalAssetResponse) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{39}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *IngestExternalAssetResponse) GetAsset() *AssetReference {
@@ -2579,7 +2852,7 @@ type ImportCanonRequest struct {
 
 func (x *ImportCanonRequest) Reset() {
 	*x = ImportCanonRequest{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[40]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2591,7 +2864,7 @@ func (x *ImportCanonRequest) String() string {
 func (*ImportCanonRequest) ProtoMessage() {}
 
 func (x *ImportCanonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[40]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2604,7 +2877,7 @@ func (x *ImportCanonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportCanonRequest.ProtoReflect.Descriptor instead.
 func (*ImportCanonRequest) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{40}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ImportCanonRequest) GetRoot() string {
@@ -2625,7 +2898,7 @@ type ImportCanonResponse struct {
 
 func (x *ImportCanonResponse) Reset() {
 	*x = ImportCanonResponse{}
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[41]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2637,7 +2910,7 @@ func (x *ImportCanonResponse) String() string {
 func (*ImportCanonResponse) ProtoMessage() {}
 
 func (x *ImportCanonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[41]
+	mi := &file_asset_studio_v1_studio_studio_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2650,7 +2923,7 @@ func (x *ImportCanonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportCanonResponse.ProtoReflect.Descriptor instead.
 func (*ImportCanonResponse) Descriptor() ([]byte, []int) {
-	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{41}
+	return file_asset_studio_v1_studio_studio_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ImportCanonResponse) GetCreated() int32 {
@@ -2697,7 +2970,7 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"referenced\x1a9\n" +
 	"\vTraitsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbe\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa8\x04\n" +
 	"\x0eAssetReference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x19\n" +
@@ -2712,7 +2985,15 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"media_type\x18\b \x01(\tR\tmediaType\x12&\n" +
 	"\x0fparent_asset_id\x18\t \x01(\tR\rparentAssetId\x121\n" +
 	"\x14derivation_operation\x18\n" +
-	" \x01(\tR\x13derivationOperation\"+\n" +
+	" \x01(\tR\x13derivationOperation\x12%\n" +
+	"\x0econtent_sha256\x18\v \x01(\tR\rcontentSha256\x12\x1f\n" +
+	"\vbyte_length\x18\f \x01(\x03R\n" +
+	"byteLength\x12'\n" +
+	"\x0frelease_version\x18\r \x01(\tR\x0ereleaseVersion\x12\x1d\n" +
+	"\n" +
+	"rights_ref\x18\x0e \x01(\tR\trightsRef\x12-\n" +
+	"\x12producing_scenario\x18\x0f \x01(\tR\x11producingScenario\x12)\n" +
+	"\x10producer_version\x18\x10 \x01(\tR\x0fproducerVersion\"+\n" +
 	"\x15ListIdentitiesRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\"a\n" +
 	"\x16ListIdentitiesResponse\x12G\n" +
@@ -2857,15 +3138,28 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"actor_kind\x18\x04 \x01(\tR\tactorKind\x12\x16\n" +
 	"\x06passed\x18\x05 \x01(\bR\x06passed\x12\x14\n" +
 	"\x05basis\x18\x06 \x01(\tR\x05basis\"\x1a\n" +
-	"\x18JudgeConformanceResponse\"0\n" +
+	"\x18JudgeConformanceResponse\"5\n" +
+	"\x18GetAssetCandidateRequest\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\"`\n" +
+	"\x19GetAssetCandidateResponse\x12C\n" +
+	"\x05asset\x18\x01 \x01(\v2-.vrooli.asset_studio.v1.studio.AssetReferenceR\x05asset\"t\n" +
+	"\x16WithdrawReleaseRequest\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\x12'\n" +
+	"\x0frelease_version\x18\x02 \x01(\tR\x0ereleaseVersion\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"^\n" +
+	"\x17WithdrawReleaseResponse\x12C\n" +
+	"\x05asset\x18\x01 \x01(\v2-.vrooli.asset_studio.v1.studio.AssetReferenceR\x05asset\"\x87\x01\n" +
 	"\x13ReleaseAssetRequest\x12\x19\n" +
-	"\basset_id\x18\x01 \x01(\tR\aassetId\"[\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x1d\n" +
+	"\n" +
+	"rights_ref\x18\x02 \x01(\tR\trightsRef\x126\n" +
+	"\x17expected_content_sha256\x18\x03 \x01(\tR\x15expectedContentSha256\"[\n" +
 	"\x14ReleaseAssetResponse\x12C\n" +
 	"\x05asset\x18\x01 \x01(\v2-.vrooli.asset_studio.v1.studio.AssetReferenceR\x05asset\"=\n" +
 	" GetReleasedAssetReferenceRequest\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\tR\aassetId\"h\n" +
 	"!GetReleasedAssetReferenceResponse\x12C\n" +
-	"\x05asset\x18\x01 \x01(\v2-.vrooli.asset_studio.v1.studio.AssetReferenceR\x05asset\"\xe7\x02\n" +
+	"\x05asset\x18\x01 \x01(\v2-.vrooli.asset_studio.v1.studio.AssetReferenceR\x05asset\"\x92\x03\n" +
 	"\x12ExternalProvenance\x12-\n" +
 	"\x12producing_scenario\x18\x01 \x01(\tR\x11producingScenario\x12\x1a\n" +
 	"\bstrategy\x18\x02 \x01(\tR\bstrategy\x12!\n" +
@@ -2877,7 +3171,9 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"\fconditioning\x18\b \x01(\v24.vrooli.asset_studio.v1.studio.ConditioningReferenceR\fconditioning\x12\x1e\n" +
 	"\n" +
 	"parameters\x18\t \x01(\tR\n" +
-	"parameters\"\xc7\x02\n" +
+	"parameters\x12)\n" +
+	"\x10producer_version\x18\n" +
+	" \x01(\tR\x0fproducerVersion\"\xf0\x02\n" +
 	"\x1aIngestExternalAssetRequest\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\fR\x05image\x12\x1d\n" +
 	"\n" +
@@ -2893,7 +3189,9 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"provenance\x12\x19\n" +
 	"\bactor_id\x18\b \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
-	"actor_kind\x18\t \x01(\tR\tactorKind\"b\n" +
+	"actor_kind\x18\t \x01(\tR\tactorKind\x12'\n" +
+	"\x0fidempotency_key\x18\n" +
+	" \x01(\tR\x0eidempotencyKey\"b\n" +
 	"\x1bIngestExternalAssetResponse\x12C\n" +
 	"\x05asset\x18\x01 \x01(\v2-.vrooli.asset_studio.v1.studio.AssetReferenceR\x05asset\"(\n" +
 	"\x12ImportCanonRequest\x12\x12\n" +
@@ -2901,7 +3199,7 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"\x13ImportCanonResponse\x12\x18\n" +
 	"\acreated\x18\x01 \x01(\x05R\acreated\x12\x18\n" +
 	"\arevised\x18\x02 \x01(\x05R\arevised\x12\x16\n" +
-	"\x06errors\x18\x03 \x03(\tR\x06errors2\xb1\x10\n" +
+	"\x06errors\x18\x03 \x03(\tR\x06errors2\xbd\x12\n" +
 	"\rStudioService\x12}\n" +
 	"\x0eListIdentities\x124.vrooli.asset_studio.v1.studio.ListIdentitiesRequest\x1a5.vrooli.asset_studio.v1.studio.ListIdentitiesResponse\x12}\n" +
 	"\x0eCreateIdentity\x124.vrooli.asset_studio.v1.studio.CreateIdentityRequest\x1a5.vrooli.asset_studio.v1.studio.CreateIdentityResponse\x12}\n" +
@@ -2915,7 +3213,9 @@ const file_asset_studio_v1_studio_studio_proto_rawDesc = "" +
 	"\tGetRender\x12/.vrooli.asset_studio.v1.studio.GetRenderRequest\x1a0.vrooli.asset_studio.v1.studio.GetRenderResponse\x12\x80\x01\n" +
 	"\x0fSelectCandidate\x125.vrooli.asset_studio.v1.studio.SelectCandidateRequest\x1a6.vrooli.asset_studio.v1.studio.SelectCandidateResponse\x12\x83\x01\n" +
 	"\x10JudgeConformance\x126.vrooli.asset_studio.v1.studio.JudgeConformanceRequest\x1a7.vrooli.asset_studio.v1.studio.JudgeConformanceResponse\x12w\n" +
-	"\fReleaseAsset\x122.vrooli.asset_studio.v1.studio.ReleaseAssetRequest\x1a3.vrooli.asset_studio.v1.studio.ReleaseAssetResponse\x12\x9e\x01\n" +
+	"\fReleaseAsset\x122.vrooli.asset_studio.v1.studio.ReleaseAssetRequest\x1a3.vrooli.asset_studio.v1.studio.ReleaseAssetResponse\x12\x86\x01\n" +
+	"\x11GetAssetCandidate\x127.vrooli.asset_studio.v1.studio.GetAssetCandidateRequest\x1a8.vrooli.asset_studio.v1.studio.GetAssetCandidateResponse\x12\x80\x01\n" +
+	"\x0fWithdrawRelease\x125.vrooli.asset_studio.v1.studio.WithdrawReleaseRequest\x1a6.vrooli.asset_studio.v1.studio.WithdrawReleaseResponse\x12\x9e\x01\n" +
 	"\x19GetReleasedAssetReference\x12?.vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceRequest\x1a@.vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse\x12t\n" +
 	"\vImportCanon\x121.vrooli.asset_studio.v1.studio.ImportCanonRequest\x1a2.vrooli.asset_studio.v1.studio.ImportCanonResponse\x12\x8c\x01\n" +
 	"\x13IngestExternalAsset\x129.vrooli.asset_studio.v1.studio.IngestExternalAssetRequest\x1a:.vrooli.asset_studio.v1.studio.IngestExternalAssetResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/asset-studio/v1/studio;studio_v1b\x06proto3"
@@ -2932,7 +3232,7 @@ func file_asset_studio_v1_studio_studio_proto_rawDescGZIP() []byte {
 	return file_asset_studio_v1_studio_studio_proto_rawDescData
 }
 
-var file_asset_studio_v1_studio_studio_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_asset_studio_v1_studio_studio_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_asset_studio_v1_studio_studio_proto_goTypes = []any{
 	(*ConditioningReference)(nil),             // 0: vrooli.asset_studio.v1.studio.ConditioningReference
 	(*Identity)(nil),                          // 1: vrooli.asset_studio.v1.studio.Identity
@@ -2967,27 +3267,31 @@ var file_asset_studio_v1_studio_studio_proto_goTypes = []any{
 	(*SelectCandidateResponse)(nil),           // 30: vrooli.asset_studio.v1.studio.SelectCandidateResponse
 	(*JudgeConformanceRequest)(nil),           // 31: vrooli.asset_studio.v1.studio.JudgeConformanceRequest
 	(*JudgeConformanceResponse)(nil),          // 32: vrooli.asset_studio.v1.studio.JudgeConformanceResponse
-	(*ReleaseAssetRequest)(nil),               // 33: vrooli.asset_studio.v1.studio.ReleaseAssetRequest
-	(*ReleaseAssetResponse)(nil),              // 34: vrooli.asset_studio.v1.studio.ReleaseAssetResponse
-	(*GetReleasedAssetReferenceRequest)(nil),  // 35: vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceRequest
-	(*GetReleasedAssetReferenceResponse)(nil), // 36: vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse
-	(*ExternalProvenance)(nil),                // 37: vrooli.asset_studio.v1.studio.ExternalProvenance
-	(*IngestExternalAssetRequest)(nil),        // 38: vrooli.asset_studio.v1.studio.IngestExternalAssetRequest
-	(*IngestExternalAssetResponse)(nil),       // 39: vrooli.asset_studio.v1.studio.IngestExternalAssetResponse
-	(*ImportCanonRequest)(nil),                // 40: vrooli.asset_studio.v1.studio.ImportCanonRequest
-	(*ImportCanonResponse)(nil),               // 41: vrooli.asset_studio.v1.studio.ImportCanonResponse
-	nil,                                       // 42: vrooli.asset_studio.v1.studio.Identity.TraitsEntry
-	nil,                                       // 43: vrooli.asset_studio.v1.studio.ResolveSpecRequest.FieldsEntry
+	(*GetAssetCandidateRequest)(nil),          // 33: vrooli.asset_studio.v1.studio.GetAssetCandidateRequest
+	(*GetAssetCandidateResponse)(nil),         // 34: vrooli.asset_studio.v1.studio.GetAssetCandidateResponse
+	(*WithdrawReleaseRequest)(nil),            // 35: vrooli.asset_studio.v1.studio.WithdrawReleaseRequest
+	(*WithdrawReleaseResponse)(nil),           // 36: vrooli.asset_studio.v1.studio.WithdrawReleaseResponse
+	(*ReleaseAssetRequest)(nil),               // 37: vrooli.asset_studio.v1.studio.ReleaseAssetRequest
+	(*ReleaseAssetResponse)(nil),              // 38: vrooli.asset_studio.v1.studio.ReleaseAssetResponse
+	(*GetReleasedAssetReferenceRequest)(nil),  // 39: vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceRequest
+	(*GetReleasedAssetReferenceResponse)(nil), // 40: vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse
+	(*ExternalProvenance)(nil),                // 41: vrooli.asset_studio.v1.studio.ExternalProvenance
+	(*IngestExternalAssetRequest)(nil),        // 42: vrooli.asset_studio.v1.studio.IngestExternalAssetRequest
+	(*IngestExternalAssetResponse)(nil),       // 43: vrooli.asset_studio.v1.studio.IngestExternalAssetResponse
+	(*ImportCanonRequest)(nil),                // 44: vrooli.asset_studio.v1.studio.ImportCanonRequest
+	(*ImportCanonResponse)(nil),               // 45: vrooli.asset_studio.v1.studio.ImportCanonResponse
+	nil,                                       // 46: vrooli.asset_studio.v1.studio.Identity.TraitsEntry
+	nil,                                       // 47: vrooli.asset_studio.v1.studio.ResolveSpecRequest.FieldsEntry
 }
 var file_asset_studio_v1_studio_studio_proto_depIdxs = []int32{
-	42, // 0: vrooli.asset_studio.v1.studio.Identity.traits:type_name -> vrooli.asset_studio.v1.studio.Identity.TraitsEntry
+	46, // 0: vrooli.asset_studio.v1.studio.Identity.traits:type_name -> vrooli.asset_studio.v1.studio.Identity.TraitsEntry
 	0,  // 1: vrooli.asset_studio.v1.studio.Identity.conditioning_references:type_name -> vrooli.asset_studio.v1.studio.ConditioningReference
 	1,  // 2: vrooli.asset_studio.v1.studio.ListIdentitiesResponse.identities:type_name -> vrooli.asset_studio.v1.studio.Identity
 	1,  // 3: vrooli.asset_studio.v1.studio.CreateIdentityRequest.identity:type_name -> vrooli.asset_studio.v1.studio.Identity
 	1,  // 4: vrooli.asset_studio.v1.studio.CreateIdentityResponse.identity:type_name -> vrooli.asset_studio.v1.studio.Identity
 	1,  // 5: vrooli.asset_studio.v1.studio.ReviseIdentityRequest.identity:type_name -> vrooli.asset_studio.v1.studio.Identity
 	1,  // 6: vrooli.asset_studio.v1.studio.ReviseIdentityResponse.identity:type_name -> vrooli.asset_studio.v1.studio.Identity
-	43, // 7: vrooli.asset_studio.v1.studio.ResolveSpecRequest.fields:type_name -> vrooli.asset_studio.v1.studio.ResolveSpecRequest.FieldsEntry
+	47, // 7: vrooli.asset_studio.v1.studio.ResolveSpecRequest.fields:type_name -> vrooli.asset_studio.v1.studio.ResolveSpecRequest.FieldsEntry
 	12, // 8: vrooli.asset_studio.v1.studio.CreateRenderRequest.composition_slots:type_name -> vrooli.asset_studio.v1.studio.CompositionSlot
 	2,  // 9: vrooli.asset_studio.v1.studio.CreateRenderResponse.candidates:type_name -> vrooli.asset_studio.v1.studio.AssetReference
 	16, // 10: vrooli.asset_studio.v1.studio.AnalyzeConformanceResponse.advisory:type_name -> vrooli.asset_studio.v1.studio.AdvisoryConformance
@@ -2997,48 +3301,54 @@ var file_asset_studio_v1_studio_studio_proto_depIdxs = []int32{
 	2,  // 14: vrooli.asset_studio.v1.studio.Render.candidates:type_name -> vrooli.asset_studio.v1.studio.AssetReference
 	26, // 15: vrooli.asset_studio.v1.studio.GetRenderResponse.render:type_name -> vrooli.asset_studio.v1.studio.Render
 	2,  // 16: vrooli.asset_studio.v1.studio.SelectCandidateResponse.selected:type_name -> vrooli.asset_studio.v1.studio.AssetReference
-	2,  // 17: vrooli.asset_studio.v1.studio.ReleaseAssetResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
-	2,  // 18: vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
-	0,  // 19: vrooli.asset_studio.v1.studio.ExternalProvenance.conditioning:type_name -> vrooli.asset_studio.v1.studio.ConditioningReference
-	37, // 20: vrooli.asset_studio.v1.studio.IngestExternalAssetRequest.provenance:type_name -> vrooli.asset_studio.v1.studio.ExternalProvenance
-	2,  // 21: vrooli.asset_studio.v1.studio.IngestExternalAssetResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
-	3,  // 22: vrooli.asset_studio.v1.studio.StudioService.ListIdentities:input_type -> vrooli.asset_studio.v1.studio.ListIdentitiesRequest
-	5,  // 23: vrooli.asset_studio.v1.studio.StudioService.CreateIdentity:input_type -> vrooli.asset_studio.v1.studio.CreateIdentityRequest
-	7,  // 24: vrooli.asset_studio.v1.studio.StudioService.ReviseIdentity:input_type -> vrooli.asset_studio.v1.studio.ReviseIdentityRequest
-	9,  // 25: vrooli.asset_studio.v1.studio.StudioService.ResolveSpec:input_type -> vrooli.asset_studio.v1.studio.ResolveSpecRequest
-	11, // 26: vrooli.asset_studio.v1.studio.StudioService.CreateRender:input_type -> vrooli.asset_studio.v1.studio.CreateRenderRequest
-	14, // 27: vrooli.asset_studio.v1.studio.StudioService.RegenerateRender:input_type -> vrooli.asset_studio.v1.studio.RegenerateRenderRequest
-	17, // 28: vrooli.asset_studio.v1.studio.StudioService.AnalyzeConformance:input_type -> vrooli.asset_studio.v1.studio.AnalyzeConformanceRequest
-	20, // 29: vrooli.asset_studio.v1.studio.StudioService.CommissionAgent:input_type -> vrooli.asset_studio.v1.studio.CommissionAgentRequest
-	23, // 30: vrooli.asset_studio.v1.studio.StudioService.SetCampaignBudget:input_type -> vrooli.asset_studio.v1.studio.SetCampaignBudgetRequest
-	27, // 31: vrooli.asset_studio.v1.studio.StudioService.GetRender:input_type -> vrooli.asset_studio.v1.studio.GetRenderRequest
-	29, // 32: vrooli.asset_studio.v1.studio.StudioService.SelectCandidate:input_type -> vrooli.asset_studio.v1.studio.SelectCandidateRequest
-	31, // 33: vrooli.asset_studio.v1.studio.StudioService.JudgeConformance:input_type -> vrooli.asset_studio.v1.studio.JudgeConformanceRequest
-	33, // 34: vrooli.asset_studio.v1.studio.StudioService.ReleaseAsset:input_type -> vrooli.asset_studio.v1.studio.ReleaseAssetRequest
-	35, // 35: vrooli.asset_studio.v1.studio.StudioService.GetReleasedAssetReference:input_type -> vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceRequest
-	40, // 36: vrooli.asset_studio.v1.studio.StudioService.ImportCanon:input_type -> vrooli.asset_studio.v1.studio.ImportCanonRequest
-	38, // 37: vrooli.asset_studio.v1.studio.StudioService.IngestExternalAsset:input_type -> vrooli.asset_studio.v1.studio.IngestExternalAssetRequest
-	4,  // 38: vrooli.asset_studio.v1.studio.StudioService.ListIdentities:output_type -> vrooli.asset_studio.v1.studio.ListIdentitiesResponse
-	6,  // 39: vrooli.asset_studio.v1.studio.StudioService.CreateIdentity:output_type -> vrooli.asset_studio.v1.studio.CreateIdentityResponse
-	8,  // 40: vrooli.asset_studio.v1.studio.StudioService.ReviseIdentity:output_type -> vrooli.asset_studio.v1.studio.ReviseIdentityResponse
-	10, // 41: vrooli.asset_studio.v1.studio.StudioService.ResolveSpec:output_type -> vrooli.asset_studio.v1.studio.ResolveSpecResponse
-	13, // 42: vrooli.asset_studio.v1.studio.StudioService.CreateRender:output_type -> vrooli.asset_studio.v1.studio.CreateRenderResponse
-	15, // 43: vrooli.asset_studio.v1.studio.StudioService.RegenerateRender:output_type -> vrooli.asset_studio.v1.studio.RegenerateRenderResponse
-	18, // 44: vrooli.asset_studio.v1.studio.StudioService.AnalyzeConformance:output_type -> vrooli.asset_studio.v1.studio.AnalyzeConformanceResponse
-	21, // 45: vrooli.asset_studio.v1.studio.StudioService.CommissionAgent:output_type -> vrooli.asset_studio.v1.studio.CommissionAgentResponse
-	24, // 46: vrooli.asset_studio.v1.studio.StudioService.SetCampaignBudget:output_type -> vrooli.asset_studio.v1.studio.SetCampaignBudgetResponse
-	28, // 47: vrooli.asset_studio.v1.studio.StudioService.GetRender:output_type -> vrooli.asset_studio.v1.studio.GetRenderResponse
-	30, // 48: vrooli.asset_studio.v1.studio.StudioService.SelectCandidate:output_type -> vrooli.asset_studio.v1.studio.SelectCandidateResponse
-	32, // 49: vrooli.asset_studio.v1.studio.StudioService.JudgeConformance:output_type -> vrooli.asset_studio.v1.studio.JudgeConformanceResponse
-	34, // 50: vrooli.asset_studio.v1.studio.StudioService.ReleaseAsset:output_type -> vrooli.asset_studio.v1.studio.ReleaseAssetResponse
-	36, // 51: vrooli.asset_studio.v1.studio.StudioService.GetReleasedAssetReference:output_type -> vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse
-	41, // 52: vrooli.asset_studio.v1.studio.StudioService.ImportCanon:output_type -> vrooli.asset_studio.v1.studio.ImportCanonResponse
-	39, // 53: vrooli.asset_studio.v1.studio.StudioService.IngestExternalAsset:output_type -> vrooli.asset_studio.v1.studio.IngestExternalAssetResponse
-	38, // [38:54] is the sub-list for method output_type
-	22, // [22:38] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	2,  // 17: vrooli.asset_studio.v1.studio.GetAssetCandidateResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
+	2,  // 18: vrooli.asset_studio.v1.studio.WithdrawReleaseResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
+	2,  // 19: vrooli.asset_studio.v1.studio.ReleaseAssetResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
+	2,  // 20: vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
+	0,  // 21: vrooli.asset_studio.v1.studio.ExternalProvenance.conditioning:type_name -> vrooli.asset_studio.v1.studio.ConditioningReference
+	41, // 22: vrooli.asset_studio.v1.studio.IngestExternalAssetRequest.provenance:type_name -> vrooli.asset_studio.v1.studio.ExternalProvenance
+	2,  // 23: vrooli.asset_studio.v1.studio.IngestExternalAssetResponse.asset:type_name -> vrooli.asset_studio.v1.studio.AssetReference
+	3,  // 24: vrooli.asset_studio.v1.studio.StudioService.ListIdentities:input_type -> vrooli.asset_studio.v1.studio.ListIdentitiesRequest
+	5,  // 25: vrooli.asset_studio.v1.studio.StudioService.CreateIdentity:input_type -> vrooli.asset_studio.v1.studio.CreateIdentityRequest
+	7,  // 26: vrooli.asset_studio.v1.studio.StudioService.ReviseIdentity:input_type -> vrooli.asset_studio.v1.studio.ReviseIdentityRequest
+	9,  // 27: vrooli.asset_studio.v1.studio.StudioService.ResolveSpec:input_type -> vrooli.asset_studio.v1.studio.ResolveSpecRequest
+	11, // 28: vrooli.asset_studio.v1.studio.StudioService.CreateRender:input_type -> vrooli.asset_studio.v1.studio.CreateRenderRequest
+	14, // 29: vrooli.asset_studio.v1.studio.StudioService.RegenerateRender:input_type -> vrooli.asset_studio.v1.studio.RegenerateRenderRequest
+	17, // 30: vrooli.asset_studio.v1.studio.StudioService.AnalyzeConformance:input_type -> vrooli.asset_studio.v1.studio.AnalyzeConformanceRequest
+	20, // 31: vrooli.asset_studio.v1.studio.StudioService.CommissionAgent:input_type -> vrooli.asset_studio.v1.studio.CommissionAgentRequest
+	23, // 32: vrooli.asset_studio.v1.studio.StudioService.SetCampaignBudget:input_type -> vrooli.asset_studio.v1.studio.SetCampaignBudgetRequest
+	27, // 33: vrooli.asset_studio.v1.studio.StudioService.GetRender:input_type -> vrooli.asset_studio.v1.studio.GetRenderRequest
+	29, // 34: vrooli.asset_studio.v1.studio.StudioService.SelectCandidate:input_type -> vrooli.asset_studio.v1.studio.SelectCandidateRequest
+	31, // 35: vrooli.asset_studio.v1.studio.StudioService.JudgeConformance:input_type -> vrooli.asset_studio.v1.studio.JudgeConformanceRequest
+	37, // 36: vrooli.asset_studio.v1.studio.StudioService.ReleaseAsset:input_type -> vrooli.asset_studio.v1.studio.ReleaseAssetRequest
+	33, // 37: vrooli.asset_studio.v1.studio.StudioService.GetAssetCandidate:input_type -> vrooli.asset_studio.v1.studio.GetAssetCandidateRequest
+	35, // 38: vrooli.asset_studio.v1.studio.StudioService.WithdrawRelease:input_type -> vrooli.asset_studio.v1.studio.WithdrawReleaseRequest
+	39, // 39: vrooli.asset_studio.v1.studio.StudioService.GetReleasedAssetReference:input_type -> vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceRequest
+	44, // 40: vrooli.asset_studio.v1.studio.StudioService.ImportCanon:input_type -> vrooli.asset_studio.v1.studio.ImportCanonRequest
+	42, // 41: vrooli.asset_studio.v1.studio.StudioService.IngestExternalAsset:input_type -> vrooli.asset_studio.v1.studio.IngestExternalAssetRequest
+	4,  // 42: vrooli.asset_studio.v1.studio.StudioService.ListIdentities:output_type -> vrooli.asset_studio.v1.studio.ListIdentitiesResponse
+	6,  // 43: vrooli.asset_studio.v1.studio.StudioService.CreateIdentity:output_type -> vrooli.asset_studio.v1.studio.CreateIdentityResponse
+	8,  // 44: vrooli.asset_studio.v1.studio.StudioService.ReviseIdentity:output_type -> vrooli.asset_studio.v1.studio.ReviseIdentityResponse
+	10, // 45: vrooli.asset_studio.v1.studio.StudioService.ResolveSpec:output_type -> vrooli.asset_studio.v1.studio.ResolveSpecResponse
+	13, // 46: vrooli.asset_studio.v1.studio.StudioService.CreateRender:output_type -> vrooli.asset_studio.v1.studio.CreateRenderResponse
+	15, // 47: vrooli.asset_studio.v1.studio.StudioService.RegenerateRender:output_type -> vrooli.asset_studio.v1.studio.RegenerateRenderResponse
+	18, // 48: vrooli.asset_studio.v1.studio.StudioService.AnalyzeConformance:output_type -> vrooli.asset_studio.v1.studio.AnalyzeConformanceResponse
+	21, // 49: vrooli.asset_studio.v1.studio.StudioService.CommissionAgent:output_type -> vrooli.asset_studio.v1.studio.CommissionAgentResponse
+	24, // 50: vrooli.asset_studio.v1.studio.StudioService.SetCampaignBudget:output_type -> vrooli.asset_studio.v1.studio.SetCampaignBudgetResponse
+	28, // 51: vrooli.asset_studio.v1.studio.StudioService.GetRender:output_type -> vrooli.asset_studio.v1.studio.GetRenderResponse
+	30, // 52: vrooli.asset_studio.v1.studio.StudioService.SelectCandidate:output_type -> vrooli.asset_studio.v1.studio.SelectCandidateResponse
+	32, // 53: vrooli.asset_studio.v1.studio.StudioService.JudgeConformance:output_type -> vrooli.asset_studio.v1.studio.JudgeConformanceResponse
+	38, // 54: vrooli.asset_studio.v1.studio.StudioService.ReleaseAsset:output_type -> vrooli.asset_studio.v1.studio.ReleaseAssetResponse
+	34, // 55: vrooli.asset_studio.v1.studio.StudioService.GetAssetCandidate:output_type -> vrooli.asset_studio.v1.studio.GetAssetCandidateResponse
+	36, // 56: vrooli.asset_studio.v1.studio.StudioService.WithdrawRelease:output_type -> vrooli.asset_studio.v1.studio.WithdrawReleaseResponse
+	40, // 57: vrooli.asset_studio.v1.studio.StudioService.GetReleasedAssetReference:output_type -> vrooli.asset_studio.v1.studio.GetReleasedAssetReferenceResponse
+	45, // 58: vrooli.asset_studio.v1.studio.StudioService.ImportCanon:output_type -> vrooli.asset_studio.v1.studio.ImportCanonResponse
+	43, // 59: vrooli.asset_studio.v1.studio.StudioService.IngestExternalAsset:output_type -> vrooli.asset_studio.v1.studio.IngestExternalAssetResponse
+	42, // [42:60] is the sub-list for method output_type
+	24, // [24:42] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_asset_studio_v1_studio_studio_proto_init() }
@@ -3052,7 +3362,7 @@ func file_asset_studio_v1_studio_studio_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_asset_studio_v1_studio_studio_proto_rawDesc), len(file_asset_studio_v1_studio_studio_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   44,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

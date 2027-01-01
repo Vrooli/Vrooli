@@ -194,7 +194,9 @@ func normalizePackagePatterns(patterns []string) ([]string, error) {
 		if pattern == "" {
 			return nil, ExtractError{Kind: ExtractErrorInvalidInput, Message: "package_patterns contains an empty pattern"}
 		}
-		if filepath.IsAbs(pattern) || strings.HasPrefix(filepath.Clean(pattern), "..") {
+		// "./..." is Go's recursive module query. Its cleaned path begins
+		// with three dots, but it contains no parent path component.
+		if !filepath.IsLocal(pattern) {
 			return nil, ExtractError{Kind: ExtractErrorInvalidInput, Message: "package_patterns must be module-relative Go patterns"}
 		}
 		if pattern != "." && !strings.HasPrefix(pattern, "./") {

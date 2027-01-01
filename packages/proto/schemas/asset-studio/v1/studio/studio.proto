@@ -25,6 +25,9 @@ service StudioService {
   rpc SelectCandidate(SelectCandidateRequest) returns (SelectCandidateResponse);
   rpc JudgeConformance(JudgeConformanceRequest) returns (JudgeConformanceResponse);
   rpc ReleaseAsset(ReleaseAssetRequest) returns (ReleaseAssetResponse);
+  // Read an exact private take for comparison. Never confers release authority.
+  rpc GetAssetCandidate(GetAssetCandidateRequest) returns (GetAssetCandidateResponse);
+  rpc WithdrawRelease(WithdrawReleaseRequest) returns (WithdrawReleaseResponse);
   rpc GetReleasedAssetReference(GetReleasedAssetReferenceRequest) returns (GetReleasedAssetReferenceResponse);
   rpc ImportCanon(ImportCanonRequest) returns (ImportCanonResponse);
   // IngestExternalAsset admits bytes another scenario produced.
@@ -69,6 +72,12 @@ message AssetReference {
   string media_type = 8;
   string parent_asset_id = 9;
   string derivation_operation = 10;
+  string content_sha256 = 11;
+  int64 byte_length = 12;
+  string release_version = 13;
+  string rights_ref = 14;
+  string producing_scenario = 15;
+  string producer_version = 16;
 }
 message ListIdentitiesRequest {
   string kind = 1;
@@ -229,8 +238,24 @@ message JudgeConformanceRequest {
   string basis = 6;
 }
 message JudgeConformanceResponse {}
+message GetAssetCandidateRequest {
+  string asset_id = 1;
+}
+message GetAssetCandidateResponse {
+  AssetReference asset = 1;
+}
+message WithdrawReleaseRequest {
+  string asset_id = 1;
+  string release_version = 2;
+  string reason = 3;
+}
+message WithdrawReleaseResponse {
+  AssetReference asset = 1;
+}
 message ReleaseAssetRequest {
   string asset_id = 1;
+  string rights_ref = 2;
+  string expected_content_sha256 = 3;
 }
 message ReleaseAssetResponse {
   AssetReference asset = 1;
@@ -272,6 +297,8 @@ message ExternalProvenance {
   ConditioningReference conditioning = 8;
   // parameters is the producer's own sampler settings as JSON, kept opaque.
   string parameters = 9;
+  // Opaque version/cut identifier, never a file path or download URL.
+  string producer_version = 10;
 }
 
 message IngestExternalAssetRequest {
@@ -289,6 +316,7 @@ message IngestExternalAssetRequest {
   // attributed to nobody.
   string actor_id = 8;
   string actor_kind = 9;
+  string idempotency_key = 10;
 }
 message IngestExternalAssetResponse {
   AssetReference asset = 1;

@@ -727,28 +727,48 @@ class ReadNativeUsageRequest(_message.Message):
     def __init__(self, session_id: _Optional[str] = ..., thread_ids: _Optional[_Iterable[str]] = ..., start: _Optional[str] = ..., end: _Optional[str] = ...) -> None: ...
 
 class NativeUsageTotals(_message.Message):
-    __slots__ = ("input_tokens", "cached_input_tokens", "uncached_input_tokens", "output_tokens")
+    __slots__ = ("input_tokens", "cached_input_tokens", "uncached_input_tokens", "output_tokens", "reasoning_output_tokens", "reasoning_responses")
     INPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
     CACHED_INPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
     UNCACHED_INPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
     OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    REASONING_OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    REASONING_RESPONSES_FIELD_NUMBER: _ClassVar[int]
     input_tokens: int
     cached_input_tokens: int
     uncached_input_tokens: int
     output_tokens: int
-    def __init__(self, input_tokens: _Optional[int] = ..., cached_input_tokens: _Optional[int] = ..., uncached_input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ...) -> None: ...
+    reasoning_output_tokens: int
+    reasoning_responses: int
+    def __init__(self, input_tokens: _Optional[int] = ..., cached_input_tokens: _Optional[int] = ..., uncached_input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., reasoning_output_tokens: _Optional[int] = ..., reasoning_responses: _Optional[int] = ...) -> None: ...
+
+class NativeModelUsage(_message.Message):
+    __slots__ = ("model", "responses", "usage")
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    RESPONSES_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
+    model: str
+    responses: int
+    usage: NativeUsageTotals
+    def __init__(self, model: _Optional[str] = ..., responses: _Optional[int] = ..., usage: _Optional[_Union[NativeUsageTotals, _Mapping]] = ...) -> None: ...
 
 class NativeUsageReport(_message.Message):
-    __slots__ = ("responses", "duplicates", "incomplete", "usage")
+    __slots__ = ("responses", "duplicates", "incomplete", "usage", "by_model", "first_response_at", "last_response_at")
     RESPONSES_FIELD_NUMBER: _ClassVar[int]
     DUPLICATES_FIELD_NUMBER: _ClassVar[int]
     INCOMPLETE_FIELD_NUMBER: _ClassVar[int]
     USAGE_FIELD_NUMBER: _ClassVar[int]
+    BY_MODEL_FIELD_NUMBER: _ClassVar[int]
+    FIRST_RESPONSE_AT_FIELD_NUMBER: _ClassVar[int]
+    LAST_RESPONSE_AT_FIELD_NUMBER: _ClassVar[int]
     responses: int
     duplicates: int
     incomplete: int
     usage: NativeUsageTotals
-    def __init__(self, responses: _Optional[int] = ..., duplicates: _Optional[int] = ..., incomplete: _Optional[int] = ..., usage: _Optional[_Union[NativeUsageTotals, _Mapping]] = ...) -> None: ...
+    by_model: _containers.RepeatedCompositeFieldContainer[NativeModelUsage]
+    first_response_at: str
+    last_response_at: str
+    def __init__(self, responses: _Optional[int] = ..., duplicates: _Optional[int] = ..., incomplete: _Optional[int] = ..., usage: _Optional[_Union[NativeUsageTotals, _Mapping]] = ..., by_model: _Optional[_Iterable[_Union[NativeModelUsage, _Mapping]]] = ..., first_response_at: _Optional[str] = ..., last_response_at: _Optional[str] = ...) -> None: ...
 
 class NativeModelContext(_message.Message):
     __slots__ = ("model", "effort", "count")
@@ -779,15 +799,17 @@ class NativeThreadUsage(_message.Message):
     def __init__(self, thread_id: _Optional[str] = ..., status: _Optional[str] = ..., report: _Optional[_Union[NativeUsageReport, _Mapping]] = ..., observed_model: _Optional[str] = ..., observed_provider: _Optional[str] = ..., observed_effort: _Optional[str] = ..., model_contexts: _Optional[_Iterable[_Union[NativeModelContext, _Mapping]]] = ...) -> None: ...
 
 class ReadNativeUsageResponse(_message.Message):
-    __slots__ = ("origin", "pricing", "status", "threads", "total")
+    __slots__ = ("origin", "pricing", "status", "threads", "total", "request")
     ORIGIN_FIELD_NUMBER: _ClassVar[int]
     PRICING_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     THREADS_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_FIELD_NUMBER: _ClassVar[int]
     origin: str
     pricing: str
     status: str
     threads: _containers.RepeatedCompositeFieldContainer[NativeThreadUsage]
     total: NativeUsageReport
-    def __init__(self, origin: _Optional[str] = ..., pricing: _Optional[str] = ..., status: _Optional[str] = ..., threads: _Optional[_Iterable[_Union[NativeThreadUsage, _Mapping]]] = ..., total: _Optional[_Union[NativeUsageReport, _Mapping]] = ...) -> None: ...
+    request: ReadNativeUsageRequest
+    def __init__(self, origin: _Optional[str] = ..., pricing: _Optional[str] = ..., status: _Optional[str] = ..., threads: _Optional[_Iterable[_Union[NativeThreadUsage, _Mapping]]] = ..., total: _Optional[_Union[NativeUsageReport, _Mapping]] = ..., request: _Optional[_Union[ReadNativeUsageRequest, _Mapping]] = ...) -> None: ...

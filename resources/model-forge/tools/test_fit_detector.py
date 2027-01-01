@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -143,6 +144,38 @@ class IntegrationTests(unittest.TestCase):
         reading = json.loads(scored.stdout)
         self.assertEqual(reading["reliability"], "fitted")
         self.assertGreater(reading["ai_likelihood"], 0.5)
+
+    def test_threshold_from_full_corpus_sits_above_every_human_row(self):
+        directory = Path(self.temp.name)
+        rows = self.write_corpus(directory)
+        out = directory / "cal.json"
+        result = subprocess.run(
+            [sys.executable, str(TOOLS_DIR / "fit_detector.py"),
+             "--rows", str(rows), "--prosedetect", str(self.binary),
+             "--out", str(out), "--json", "--iters", "1500",
+             "--threshold-from-full-corpus", "--threshold-margin", "0.05"],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary["threshold_rule"], "full-corpus-reference")
+        calibration = json.loads(out.read_text())
+        flag = calibration["thresholds"]["flag"]
+        self.assertGreater(flag, calibration["thresholds"]["human_max"])
+
+        # Every human row must score below the blocking band.
+        humans = [row for row in synthetic_corpus() if row["label"] == "human"]
+        payload = "".join(json.dumps({"id": row["id"], "text": row["text"]}) + "\n" for row in humans)
+        extracted = subprocess.run([str(self.binary), "features", "--jsonl"],
+                                   input=payload, capture_output=True, text=True)
+        self.assertEqual(extracted.returncode, 0, extracted.stderr)
+        weights = {f["name"]: f for f in calibration["features"]}
+        for line in extracted.stdout.splitlines():
+            if not line.strip():
+                continue
+            vector = {f["name"]: f["value"] for f in json.loads(line)["vector"]["features"]}
+            z = calibration["intercept"] + sum(
+                w["weight"] * (vector[name] - w["mean"]) / w["scale"] for name, w in weights.items())
+            self.assertLess(1 / (1 + math.exp(-z)), flag)
 
     def test_fit_is_byte_identical_across_runs(self):
         directory = Path(self.temp.name)

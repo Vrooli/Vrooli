@@ -45,6 +45,33 @@ const (
 	// ChannelManagerServiceSubmitReleaseProcedure is the fully-qualified name of the
 	// ChannelManagerService's SubmitRelease RPC.
 	ChannelManagerServiceSubmitReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/SubmitRelease"
+	// ChannelManagerServiceSubmitReleaseV2Procedure is the fully-qualified name of the
+	// ChannelManagerService's SubmitReleaseV2 RPC.
+	ChannelManagerServiceSubmitReleaseV2Procedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/SubmitReleaseV2"
+	// ChannelManagerServiceActivateIdentityProcedure is the fully-qualified name of the
+	// ChannelManagerService's ActivateIdentity RPC.
+	ChannelManagerServiceActivateIdentityProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ActivateIdentity"
+	// ChannelManagerServiceGetReleaseProcedure is the fully-qualified name of the
+	// ChannelManagerService's GetRelease RPC.
+	ChannelManagerServiceGetReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetRelease"
+	// ChannelManagerServicePrepareWorkspaceReleaseProcedure is the fully-qualified name of the
+	// ChannelManagerService's PrepareWorkspaceRelease RPC.
+	ChannelManagerServicePrepareWorkspaceReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/PrepareWorkspaceRelease"
+	// ChannelManagerServiceAdmitWorkspaceReleaseProcedure is the fully-qualified name of the
+	// ChannelManagerService's AdmitWorkspaceRelease RPC.
+	ChannelManagerServiceAdmitWorkspaceReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/AdmitWorkspaceRelease"
+	// ChannelManagerServiceBeginReleaseProcedure is the fully-qualified name of the
+	// ChannelManagerService's BeginRelease RPC.
+	ChannelManagerServiceBeginReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/BeginRelease"
+	// ChannelManagerServiceCancelReleaseProcedure is the fully-qualified name of the
+	// ChannelManagerService's CancelRelease RPC.
+	ChannelManagerServiceCancelReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/CancelRelease"
+	// ChannelManagerServiceReconcileReleaseProcedure is the fully-qualified name of the
+	// ChannelManagerService's ReconcileRelease RPC.
+	ChannelManagerServiceReconcileReleaseProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ReconcileRelease"
+	// ChannelManagerServiceReportPublicationProcedure is the fully-qualified name of the
+	// ChannelManagerService's ReportPublication RPC.
+	ChannelManagerServiceReportPublicationProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ReportPublication"
 	// ChannelManagerServiceDeliverReleaseOutcomeProcedure is the fully-qualified name of the
 	// ChannelManagerService's DeliverReleaseOutcome RPC.
 	ChannelManagerServiceDeliverReleaseOutcomeProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/DeliverReleaseOutcome"
@@ -57,6 +84,9 @@ const (
 	// ChannelManagerServiceDispatchBrowserActionProcedure is the fully-qualified name of the
 	// ChannelManagerService's DispatchBrowserAction RPC.
 	ChannelManagerServiceDispatchBrowserActionProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/DispatchBrowserAction"
+	// ChannelManagerServiceRecoverBrowserActionProcedure is the fully-qualified name of the
+	// ChannelManagerService's RecoverBrowserAction RPC.
+	ChannelManagerServiceRecoverBrowserActionProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/RecoverBrowserAction"
 	// ChannelManagerServiceGetBrowserExecutionReviewProcedure is the fully-qualified name of the
 	// ChannelManagerService's GetBrowserExecutionReview RPC.
 	ChannelManagerServiceGetBrowserExecutionReviewProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetBrowserExecutionReview"
@@ -69,10 +99,22 @@ type ChannelManagerServiceClient interface {
 	GetManualHandoffRecords(context.Context, *connect.Request[channelmanager.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanager.GetManualHandoffRecordsResponse], error)
 	GetEligibility(context.Context, *connect.Request[channelmanager.GetEligibilityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error)
 	SubmitRelease(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error)
+	// A distinct method prevents a v1 server treating a future release as immediate.
+	SubmitReleaseV2(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error)
+	ActivateIdentity(context.Context, *connect.Request[channelmanager.ActivateIdentityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error)
+	GetRelease(context.Context, *connect.Request[channelmanager.GetReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	PrepareWorkspaceRelease(context.Context, *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	AdmitWorkspaceRelease(context.Context, *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	BeginRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	CancelRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	ReconcileRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	ReportPublication(context.Context, *connect.Request[channelmanager.ReportPublicationRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
 	DeliverReleaseOutcome(context.Context, *connect.Request[channelmanager.DeliverReleaseOutcomeRequest]) (*connect.Response[channelmanager.DeliverReleaseOutcomeResponse], error)
 	DeliverMetricSample(context.Context, *connect.Request[channelmanager.DeliverMetricSampleRequest]) (*connect.Response[channelmanager.DeliverMetricSampleResponse], error)
 	AssignAutomation(context.Context, *connect.Request[channelmanager.AssignAutomationRequest]) (*connect.Response[channelmanager.AssignAutomationResponse], error)
 	DispatchBrowserAction(context.Context, *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error)
+	// Recover the stored execution identifier by key. Never submits a workflow.
+	RecoverBrowserAction(context.Context, *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error)
 	GetBrowserExecutionReview(context.Context, *connect.Request[channelmanager.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanager.GetBrowserExecutionReviewResponse], error)
 }
 
@@ -112,6 +154,60 @@ func NewChannelManagerServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(channelManagerServiceMethods.ByName("SubmitRelease")),
 			connect.WithClientOptions(opts...),
 		),
+		submitReleaseV2: connect.NewClient[channelmanager.SubmitReleaseRequest, channelmanager.SubmitReleaseResponse](
+			httpClient,
+			baseURL+ChannelManagerServiceSubmitReleaseV2Procedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("SubmitReleaseV2")),
+			connect.WithClientOptions(opts...),
+		),
+		activateIdentity: connect.NewClient[channelmanager.ActivateIdentityRequest, channelmanager.GetEligibilityResponse](
+			httpClient,
+			baseURL+ChannelManagerServiceActivateIdentityProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("ActivateIdentity")),
+			connect.WithClientOptions(opts...),
+		),
+		getRelease: connect.NewClient[channelmanager.GetReleaseRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServiceGetReleaseProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("GetRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		prepareWorkspaceRelease: connect.NewClient[channelmanager.WorkspaceReleaseRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServicePrepareWorkspaceReleaseProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("PrepareWorkspaceRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		admitWorkspaceRelease: connect.NewClient[channelmanager.WorkspaceReleaseRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServiceAdmitWorkspaceReleaseProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("AdmitWorkspaceRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		beginRelease: connect.NewClient[channelmanager.ReleaseControlRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServiceBeginReleaseProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("BeginRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelRelease: connect.NewClient[channelmanager.ReleaseControlRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServiceCancelReleaseProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("CancelRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		reconcileRelease: connect.NewClient[channelmanager.ReleaseControlRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServiceReconcileReleaseProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("ReconcileRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		reportPublication: connect.NewClient[channelmanager.ReportPublicationRequest, channelmanager.ReleaseReceipt](
+			httpClient,
+			baseURL+ChannelManagerServiceReportPublicationProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("ReportPublication")),
+			connect.WithClientOptions(opts...),
+		),
 		deliverReleaseOutcome: connect.NewClient[channelmanager.DeliverReleaseOutcomeRequest, channelmanager.DeliverReleaseOutcomeResponse](
 			httpClient,
 			baseURL+ChannelManagerServiceDeliverReleaseOutcomeProcedure,
@@ -136,6 +232,12 @@ func NewChannelManagerServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(channelManagerServiceMethods.ByName("DispatchBrowserAction")),
 			connect.WithClientOptions(opts...),
 		),
+		recoverBrowserAction: connect.NewClient[channelmanager.DispatchBrowserActionRequest, channelmanager.DispatchBrowserActionResponse](
+			httpClient,
+			baseURL+ChannelManagerServiceRecoverBrowserActionProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("RecoverBrowserAction")),
+			connect.WithClientOptions(opts...),
+		),
 		getBrowserExecutionReview: connect.NewClient[channelmanager.GetBrowserExecutionReviewRequest, channelmanager.GetBrowserExecutionReviewResponse](
 			httpClient,
 			baseURL+ChannelManagerServiceGetBrowserExecutionReviewProcedure,
@@ -151,10 +253,20 @@ type channelManagerServiceClient struct {
 	getManualHandoffRecords   *connect.Client[channelmanager.GetManualHandoffRecordsRequest, channelmanager.GetManualHandoffRecordsResponse]
 	getEligibility            *connect.Client[channelmanager.GetEligibilityRequest, channelmanager.GetEligibilityResponse]
 	submitRelease             *connect.Client[channelmanager.SubmitReleaseRequest, channelmanager.SubmitReleaseResponse]
+	submitReleaseV2           *connect.Client[channelmanager.SubmitReleaseRequest, channelmanager.SubmitReleaseResponse]
+	activateIdentity          *connect.Client[channelmanager.ActivateIdentityRequest, channelmanager.GetEligibilityResponse]
+	getRelease                *connect.Client[channelmanager.GetReleaseRequest, channelmanager.ReleaseReceipt]
+	prepareWorkspaceRelease   *connect.Client[channelmanager.WorkspaceReleaseRequest, channelmanager.ReleaseReceipt]
+	admitWorkspaceRelease     *connect.Client[channelmanager.WorkspaceReleaseRequest, channelmanager.ReleaseReceipt]
+	beginRelease              *connect.Client[channelmanager.ReleaseControlRequest, channelmanager.ReleaseReceipt]
+	cancelRelease             *connect.Client[channelmanager.ReleaseControlRequest, channelmanager.ReleaseReceipt]
+	reconcileRelease          *connect.Client[channelmanager.ReleaseControlRequest, channelmanager.ReleaseReceipt]
+	reportPublication         *connect.Client[channelmanager.ReportPublicationRequest, channelmanager.ReleaseReceipt]
 	deliverReleaseOutcome     *connect.Client[channelmanager.DeliverReleaseOutcomeRequest, channelmanager.DeliverReleaseOutcomeResponse]
 	deliverMetricSample       *connect.Client[channelmanager.DeliverMetricSampleRequest, channelmanager.DeliverMetricSampleResponse]
 	assignAutomation          *connect.Client[channelmanager.AssignAutomationRequest, channelmanager.AssignAutomationResponse]
 	dispatchBrowserAction     *connect.Client[channelmanager.DispatchBrowserActionRequest, channelmanager.DispatchBrowserActionResponse]
+	recoverBrowserAction      *connect.Client[channelmanager.DispatchBrowserActionRequest, channelmanager.DispatchBrowserActionResponse]
 	getBrowserExecutionReview *connect.Client[channelmanager.GetBrowserExecutionReviewRequest, channelmanager.GetBrowserExecutionReviewResponse]
 }
 
@@ -178,6 +290,57 @@ func (c *channelManagerServiceClient) GetEligibility(ctx context.Context, req *c
 // SubmitRelease calls vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitRelease.
 func (c *channelManagerServiceClient) SubmitRelease(ctx context.Context, req *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error) {
 	return c.submitRelease.CallUnary(ctx, req)
+}
+
+// SubmitReleaseV2 calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitReleaseV2.
+func (c *channelManagerServiceClient) SubmitReleaseV2(ctx context.Context, req *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error) {
+	return c.submitReleaseV2.CallUnary(ctx, req)
+}
+
+// ActivateIdentity calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ActivateIdentity.
+func (c *channelManagerServiceClient) ActivateIdentity(ctx context.Context, req *connect.Request[channelmanager.ActivateIdentityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error) {
+	return c.activateIdentity.CallUnary(ctx, req)
+}
+
+// GetRelease calls vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetRelease.
+func (c *channelManagerServiceClient) GetRelease(ctx context.Context, req *connect.Request[channelmanager.GetReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.getRelease.CallUnary(ctx, req)
+}
+
+// PrepareWorkspaceRelease calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.PrepareWorkspaceRelease.
+func (c *channelManagerServiceClient) PrepareWorkspaceRelease(ctx context.Context, req *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.prepareWorkspaceRelease.CallUnary(ctx, req)
+}
+
+// AdmitWorkspaceRelease calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AdmitWorkspaceRelease.
+func (c *channelManagerServiceClient) AdmitWorkspaceRelease(ctx context.Context, req *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.admitWorkspaceRelease.CallUnary(ctx, req)
+}
+
+// BeginRelease calls vrooli.channel_manager.v1.channelmanager.ChannelManagerService.BeginRelease.
+func (c *channelManagerServiceClient) BeginRelease(ctx context.Context, req *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.beginRelease.CallUnary(ctx, req)
+}
+
+// CancelRelease calls vrooli.channel_manager.v1.channelmanager.ChannelManagerService.CancelRelease.
+func (c *channelManagerServiceClient) CancelRelease(ctx context.Context, req *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.cancelRelease.CallUnary(ctx, req)
+}
+
+// ReconcileRelease calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReconcileRelease.
+func (c *channelManagerServiceClient) ReconcileRelease(ctx context.Context, req *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.reconcileRelease.CallUnary(ctx, req)
+}
+
+// ReportPublication calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReportPublication.
+func (c *channelManagerServiceClient) ReportPublication(ctx context.Context, req *connect.Request[channelmanager.ReportPublicationRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return c.reportPublication.CallUnary(ctx, req)
 }
 
 // DeliverReleaseOutcome calls
@@ -204,6 +367,12 @@ func (c *channelManagerServiceClient) DispatchBrowserAction(ctx context.Context,
 	return c.dispatchBrowserAction.CallUnary(ctx, req)
 }
 
+// RecoverBrowserAction calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.RecoverBrowserAction.
+func (c *channelManagerServiceClient) RecoverBrowserAction(ctx context.Context, req *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error) {
+	return c.recoverBrowserAction.CallUnary(ctx, req)
+}
+
 // GetBrowserExecutionReview calls
 // vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetBrowserExecutionReview.
 func (c *channelManagerServiceClient) GetBrowserExecutionReview(ctx context.Context, req *connect.Request[channelmanager.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanager.GetBrowserExecutionReviewResponse], error) {
@@ -217,10 +386,22 @@ type ChannelManagerServiceHandler interface {
 	GetManualHandoffRecords(context.Context, *connect.Request[channelmanager.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanager.GetManualHandoffRecordsResponse], error)
 	GetEligibility(context.Context, *connect.Request[channelmanager.GetEligibilityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error)
 	SubmitRelease(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error)
+	// A distinct method prevents a v1 server treating a future release as immediate.
+	SubmitReleaseV2(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error)
+	ActivateIdentity(context.Context, *connect.Request[channelmanager.ActivateIdentityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error)
+	GetRelease(context.Context, *connect.Request[channelmanager.GetReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	PrepareWorkspaceRelease(context.Context, *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	AdmitWorkspaceRelease(context.Context, *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	BeginRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	CancelRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	ReconcileRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
+	ReportPublication(context.Context, *connect.Request[channelmanager.ReportPublicationRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error)
 	DeliverReleaseOutcome(context.Context, *connect.Request[channelmanager.DeliverReleaseOutcomeRequest]) (*connect.Response[channelmanager.DeliverReleaseOutcomeResponse], error)
 	DeliverMetricSample(context.Context, *connect.Request[channelmanager.DeliverMetricSampleRequest]) (*connect.Response[channelmanager.DeliverMetricSampleResponse], error)
 	AssignAutomation(context.Context, *connect.Request[channelmanager.AssignAutomationRequest]) (*connect.Response[channelmanager.AssignAutomationResponse], error)
 	DispatchBrowserAction(context.Context, *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error)
+	// Recover the stored execution identifier by key. Never submits a workflow.
+	RecoverBrowserAction(context.Context, *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error)
 	GetBrowserExecutionReview(context.Context, *connect.Request[channelmanager.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanager.GetBrowserExecutionReviewResponse], error)
 }
 
@@ -255,6 +436,60 @@ func NewChannelManagerServiceHandler(svc ChannelManagerServiceHandler, opts ...c
 		connect.WithSchema(channelManagerServiceMethods.ByName("SubmitRelease")),
 		connect.WithHandlerOptions(opts...),
 	)
+	channelManagerServiceSubmitReleaseV2Handler := connect.NewUnaryHandler(
+		ChannelManagerServiceSubmitReleaseV2Procedure,
+		svc.SubmitReleaseV2,
+		connect.WithSchema(channelManagerServiceMethods.ByName("SubmitReleaseV2")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceActivateIdentityHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceActivateIdentityProcedure,
+		svc.ActivateIdentity,
+		connect.WithSchema(channelManagerServiceMethods.ByName("ActivateIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceGetReleaseHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceGetReleaseProcedure,
+		svc.GetRelease,
+		connect.WithSchema(channelManagerServiceMethods.ByName("GetRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServicePrepareWorkspaceReleaseHandler := connect.NewUnaryHandler(
+		ChannelManagerServicePrepareWorkspaceReleaseProcedure,
+		svc.PrepareWorkspaceRelease,
+		connect.WithSchema(channelManagerServiceMethods.ByName("PrepareWorkspaceRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceAdmitWorkspaceReleaseHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceAdmitWorkspaceReleaseProcedure,
+		svc.AdmitWorkspaceRelease,
+		connect.WithSchema(channelManagerServiceMethods.ByName("AdmitWorkspaceRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceBeginReleaseHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceBeginReleaseProcedure,
+		svc.BeginRelease,
+		connect.WithSchema(channelManagerServiceMethods.ByName("BeginRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceCancelReleaseHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceCancelReleaseProcedure,
+		svc.CancelRelease,
+		connect.WithSchema(channelManagerServiceMethods.ByName("CancelRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceReconcileReleaseHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceReconcileReleaseProcedure,
+		svc.ReconcileRelease,
+		connect.WithSchema(channelManagerServiceMethods.ByName("ReconcileRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceReportPublicationHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceReportPublicationProcedure,
+		svc.ReportPublication,
+		connect.WithSchema(channelManagerServiceMethods.ByName("ReportPublication")),
+		connect.WithHandlerOptions(opts...),
+	)
 	channelManagerServiceDeliverReleaseOutcomeHandler := connect.NewUnaryHandler(
 		ChannelManagerServiceDeliverReleaseOutcomeProcedure,
 		svc.DeliverReleaseOutcome,
@@ -279,6 +514,12 @@ func NewChannelManagerServiceHandler(svc ChannelManagerServiceHandler, opts ...c
 		connect.WithSchema(channelManagerServiceMethods.ByName("DispatchBrowserAction")),
 		connect.WithHandlerOptions(opts...),
 	)
+	channelManagerServiceRecoverBrowserActionHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceRecoverBrowserActionProcedure,
+		svc.RecoverBrowserAction,
+		connect.WithSchema(channelManagerServiceMethods.ByName("RecoverBrowserAction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	channelManagerServiceGetBrowserExecutionReviewHandler := connect.NewUnaryHandler(
 		ChannelManagerServiceGetBrowserExecutionReviewProcedure,
 		svc.GetBrowserExecutionReview,
@@ -295,6 +536,24 @@ func NewChannelManagerServiceHandler(svc ChannelManagerServiceHandler, opts ...c
 			channelManagerServiceGetEligibilityHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceSubmitReleaseProcedure:
 			channelManagerServiceSubmitReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceSubmitReleaseV2Procedure:
+			channelManagerServiceSubmitReleaseV2Handler.ServeHTTP(w, r)
+		case ChannelManagerServiceActivateIdentityProcedure:
+			channelManagerServiceActivateIdentityHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceGetReleaseProcedure:
+			channelManagerServiceGetReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServicePrepareWorkspaceReleaseProcedure:
+			channelManagerServicePrepareWorkspaceReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceAdmitWorkspaceReleaseProcedure:
+			channelManagerServiceAdmitWorkspaceReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceBeginReleaseProcedure:
+			channelManagerServiceBeginReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceCancelReleaseProcedure:
+			channelManagerServiceCancelReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceReconcileReleaseProcedure:
+			channelManagerServiceReconcileReleaseHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceReportPublicationProcedure:
+			channelManagerServiceReportPublicationHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceDeliverReleaseOutcomeProcedure:
 			channelManagerServiceDeliverReleaseOutcomeHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceDeliverMetricSampleProcedure:
@@ -303,6 +562,8 @@ func NewChannelManagerServiceHandler(svc ChannelManagerServiceHandler, opts ...c
 			channelManagerServiceAssignAutomationHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceDispatchBrowserActionProcedure:
 			channelManagerServiceDispatchBrowserActionHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceRecoverBrowserActionProcedure:
+			channelManagerServiceRecoverBrowserActionHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceGetBrowserExecutionReviewProcedure:
 			channelManagerServiceGetBrowserExecutionReviewHandler.ServeHTTP(w, r)
 		default:
@@ -330,6 +591,42 @@ func (UnimplementedChannelManagerServiceHandler) SubmitRelease(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitRelease is not implemented"))
 }
 
+func (UnimplementedChannelManagerServiceHandler) SubmitReleaseV2(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitReleaseV2 is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) ActivateIdentity(context.Context, *connect.Request[channelmanager.ActivateIdentityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ActivateIdentity is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) GetRelease(context.Context, *connect.Request[channelmanager.GetReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetRelease is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) PrepareWorkspaceRelease(context.Context, *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.PrepareWorkspaceRelease is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) AdmitWorkspaceRelease(context.Context, *connect.Request[channelmanager.WorkspaceReleaseRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AdmitWorkspaceRelease is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) BeginRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.BeginRelease is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) CancelRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.CancelRelease is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) ReconcileRelease(context.Context, *connect.Request[channelmanager.ReleaseControlRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReconcileRelease is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) ReportPublication(context.Context, *connect.Request[channelmanager.ReportPublicationRequest]) (*connect.Response[channelmanager.ReleaseReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReportPublication is not implemented"))
+}
+
 func (UnimplementedChannelManagerServiceHandler) DeliverReleaseOutcome(context.Context, *connect.Request[channelmanager.DeliverReleaseOutcomeRequest]) (*connect.Response[channelmanager.DeliverReleaseOutcomeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverReleaseOutcome is not implemented"))
 }
@@ -344,6 +641,10 @@ func (UnimplementedChannelManagerServiceHandler) AssignAutomation(context.Contex
 
 func (UnimplementedChannelManagerServiceHandler) DispatchBrowserAction(context.Context, *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DispatchBrowserAction is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) RecoverBrowserAction(context.Context, *connect.Request[channelmanager.DispatchBrowserActionRequest]) (*connect.Response[channelmanager.DispatchBrowserActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.RecoverBrowserAction is not implemented"))
 }
 
 func (UnimplementedChannelManagerServiceHandler) GetBrowserExecutionReview(context.Context, *connect.Request[channelmanager.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanager.GetBrowserExecutionReviewResponse], error) {

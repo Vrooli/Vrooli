@@ -57,12 +57,33 @@ const (
 	// ArtifactsServiceAdoptAgentSuggestionProcedure is the fully-qualified name of the
 	// ArtifactsService's AdoptAgentSuggestion RPC.
 	ArtifactsServiceAdoptAgentSuggestionProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/AdoptAgentSuggestion"
+	// ArtifactsServiceListReleaseTargetsProcedure is the fully-qualified name of the ArtifactsService's
+	// ListReleaseTargets RPC.
+	ArtifactsServiceListReleaseTargetsProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/ListReleaseTargets"
+	// ArtifactsServiceGetReleaseReadinessProcedure is the fully-qualified name of the
+	// ArtifactsService's GetReleaseReadiness RPC.
+	ArtifactsServiceGetReleaseReadinessProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/GetReleaseReadiness"
+	// ArtifactsServiceResolveApprovedReleaseProcedure is the fully-qualified name of the
+	// ArtifactsService's ResolveApprovedRelease RPC.
+	ArtifactsServiceResolveApprovedReleaseProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/ResolveApprovedRelease"
+	// ArtifactsServiceRecordStudioReturnProcedure is the fully-qualified name of the ArtifactsService's
+	// RecordStudioReturn RPC.
+	ArtifactsServiceRecordStudioReturnProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/RecordStudioReturn"
+	// ArtifactsServiceDecideStudioReturnProcedure is the fully-qualified name of the ArtifactsService's
+	// DecideStudioReturn RPC.
+	ArtifactsServiceDecideStudioReturnProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/DecideStudioReturn"
+	// ArtifactsServiceListStudioReturnsProcedure is the fully-qualified name of the ArtifactsService's
+	// ListStudioReturns RPC.
+	ArtifactsServiceListStudioReturnsProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/ListStudioReturns"
 	// ArtifactsServiceSubmitReleaseDraftProcedure is the fully-qualified name of the ArtifactsService's
 	// SubmitReleaseDraft RPC.
 	ArtifactsServiceSubmitReleaseDraftProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/SubmitReleaseDraft"
 	// ArtifactsServiceRecordReleaseOutcomeProcedure is the fully-qualified name of the
 	// ArtifactsService's RecordReleaseOutcome RPC.
 	ArtifactsServiceRecordReleaseOutcomeProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/RecordReleaseOutcome"
+	// ArtifactsServiceRecordReleaseOutcomeV2Procedure is the fully-qualified name of the
+	// ArtifactsService's RecordReleaseOutcomeV2 RPC.
+	ArtifactsServiceRecordReleaseOutcomeV2Procedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/RecordReleaseOutcomeV2"
 	// ArtifactsServiceTransitionDraftProcedure is the fully-qualified name of the ArtifactsService's
 	// TransitionDraft RPC.
 	ArtifactsServiceTransitionDraftProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/TransitionDraft"
@@ -88,8 +109,17 @@ type ArtifactsServiceClient interface {
 	CommissionAgentWork(context.Context, *connect.Request[artifacts.CommissionAgentWorkRequest]) (*connect.Response[artifacts.CommissionAgentWorkResponse], error)
 	GetAgentWorkResult(context.Context, *connect.Request[artifacts.GetAgentWorkResultRequest]) (*connect.Response[artifacts.GetAgentWorkResultResponse], error)
 	AdoptAgentSuggestion(context.Context, *connect.Request[artifacts.AdoptAgentSuggestionRequest]) (*connect.Response[artifacts.AdoptAgentSuggestionResponse], error)
+	ListReleaseTargets(context.Context, *connect.Request[artifacts.ListReleaseTargetsRequest]) (*connect.Response[artifacts.ListReleaseTargetsResponse], error)
+	GetReleaseReadiness(context.Context, *connect.Request[artifacts.GetReleaseReadinessRequest]) (*connect.Response[artifacts.GetReleaseReadinessResponse], error)
+	ResolveApprovedRelease(context.Context, *connect.Request[artifacts.ResolveApprovedReleaseRequest]) (*connect.Response[artifacts.ResolveApprovedReleaseResponse], error)
+	RecordStudioReturn(context.Context, *connect.Request[artifacts.RecordStudioReturnRequest]) (*connect.Response[artifacts.RecordStudioReturnResponse], error)
+	DecideStudioReturn(context.Context, *connect.Request[artifacts.DecideStudioReturnRequest]) (*connect.Response[artifacts.DecideStudioReturnResponse], error)
+	ListStudioReturns(context.Context, *connect.Request[artifacts.ListStudioReturnsRequest]) (*connect.Response[artifacts.ListStudioReturnsResponse], error)
 	SubmitReleaseDraft(context.Context, *connect.Request[artifacts.SubmitReleaseDraftRequest]) (*connect.Response[artifacts.SubmitReleaseDraftResponse], error)
+	// V1 refuses all callbacks. A distinct route prevents an older owner
+	// silently ignoring the source revision and applying a stale observation.
 	RecordReleaseOutcome(context.Context, *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error)
+	RecordReleaseOutcomeV2(context.Context, *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error)
 	TransitionDraft(context.Context, *connect.Request[artifacts.TransitionDraftRequest]) (*connect.Response[artifacts.TransitionDraftResponse], error)
 	ApproveDraft(context.Context, *connect.Request[artifacts.ApproveDraftRequest]) (*connect.Response[artifacts.ApproveDraftResponse], error)
 	GetDraftCurrentRevision(context.Context, *connect.Request[artifacts.GetDraftCurrentRevisionRequest]) (*connect.Response[artifacts.GetDraftCurrentRevisionResponse], error)
@@ -156,6 +186,42 @@ func NewArtifactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(artifactsServiceMethods.ByName("AdoptAgentSuggestion")),
 			connect.WithClientOptions(opts...),
 		),
+		listReleaseTargets: connect.NewClient[artifacts.ListReleaseTargetsRequest, artifacts.ListReleaseTargetsResponse](
+			httpClient,
+			baseURL+ArtifactsServiceListReleaseTargetsProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ListReleaseTargets")),
+			connect.WithClientOptions(opts...),
+		),
+		getReleaseReadiness: connect.NewClient[artifacts.GetReleaseReadinessRequest, artifacts.GetReleaseReadinessResponse](
+			httpClient,
+			baseURL+ArtifactsServiceGetReleaseReadinessProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("GetReleaseReadiness")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveApprovedRelease: connect.NewClient[artifacts.ResolveApprovedReleaseRequest, artifacts.ResolveApprovedReleaseResponse](
+			httpClient,
+			baseURL+ArtifactsServiceResolveApprovedReleaseProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ResolveApprovedRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		recordStudioReturn: connect.NewClient[artifacts.RecordStudioReturnRequest, artifacts.RecordStudioReturnResponse](
+			httpClient,
+			baseURL+ArtifactsServiceRecordStudioReturnProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("RecordStudioReturn")),
+			connect.WithClientOptions(opts...),
+		),
+		decideStudioReturn: connect.NewClient[artifacts.DecideStudioReturnRequest, artifacts.DecideStudioReturnResponse](
+			httpClient,
+			baseURL+ArtifactsServiceDecideStudioReturnProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("DecideStudioReturn")),
+			connect.WithClientOptions(opts...),
+		),
+		listStudioReturns: connect.NewClient[artifacts.ListStudioReturnsRequest, artifacts.ListStudioReturnsResponse](
+			httpClient,
+			baseURL+ArtifactsServiceListStudioReturnsProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ListStudioReturns")),
+			connect.WithClientOptions(opts...),
+		),
 		submitReleaseDraft: connect.NewClient[artifacts.SubmitReleaseDraftRequest, artifacts.SubmitReleaseDraftResponse](
 			httpClient,
 			baseURL+ArtifactsServiceSubmitReleaseDraftProcedure,
@@ -166,6 +232,12 @@ func NewArtifactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+ArtifactsServiceRecordReleaseOutcomeProcedure,
 			connect.WithSchema(artifactsServiceMethods.ByName("RecordReleaseOutcome")),
+			connect.WithClientOptions(opts...),
+		),
+		recordReleaseOutcomeV2: connect.NewClient[artifacts.RecordReleaseOutcomeRequest, artifacts.RecordReleaseOutcomeResponse](
+			httpClient,
+			baseURL+ArtifactsServiceRecordReleaseOutcomeV2Procedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("RecordReleaseOutcomeV2")),
 			connect.WithClientOptions(opts...),
 		),
 		transitionDraft: connect.NewClient[artifacts.TransitionDraftRequest, artifacts.TransitionDraftResponse](
@@ -205,8 +277,15 @@ type artifactsServiceClient struct {
 	commissionAgentWork     *connect.Client[artifacts.CommissionAgentWorkRequest, artifacts.CommissionAgentWorkResponse]
 	getAgentWorkResult      *connect.Client[artifacts.GetAgentWorkResultRequest, artifacts.GetAgentWorkResultResponse]
 	adoptAgentSuggestion    *connect.Client[artifacts.AdoptAgentSuggestionRequest, artifacts.AdoptAgentSuggestionResponse]
+	listReleaseTargets      *connect.Client[artifacts.ListReleaseTargetsRequest, artifacts.ListReleaseTargetsResponse]
+	getReleaseReadiness     *connect.Client[artifacts.GetReleaseReadinessRequest, artifacts.GetReleaseReadinessResponse]
+	resolveApprovedRelease  *connect.Client[artifacts.ResolveApprovedReleaseRequest, artifacts.ResolveApprovedReleaseResponse]
+	recordStudioReturn      *connect.Client[artifacts.RecordStudioReturnRequest, artifacts.RecordStudioReturnResponse]
+	decideStudioReturn      *connect.Client[artifacts.DecideStudioReturnRequest, artifacts.DecideStudioReturnResponse]
+	listStudioReturns       *connect.Client[artifacts.ListStudioReturnsRequest, artifacts.ListStudioReturnsResponse]
 	submitReleaseDraft      *connect.Client[artifacts.SubmitReleaseDraftRequest, artifacts.SubmitReleaseDraftResponse]
 	recordReleaseOutcome    *connect.Client[artifacts.RecordReleaseOutcomeRequest, artifacts.RecordReleaseOutcomeResponse]
+	recordReleaseOutcomeV2  *connect.Client[artifacts.RecordReleaseOutcomeRequest, artifacts.RecordReleaseOutcomeResponse]
 	transitionDraft         *connect.Client[artifacts.TransitionDraftRequest, artifacts.TransitionDraftResponse]
 	approveDraft            *connect.Client[artifacts.ApproveDraftRequest, artifacts.ApproveDraftResponse]
 	getDraftCurrentRevision *connect.Client[artifacts.GetDraftCurrentRevisionRequest, artifacts.GetDraftCurrentRevisionResponse]
@@ -255,6 +334,37 @@ func (c *artifactsServiceClient) AdoptAgentSuggestion(ctx context.Context, req *
 	return c.adoptAgentSuggestion.CallUnary(ctx, req)
 }
 
+// ListReleaseTargets calls vrooli.content_desk.v1.artifacts.ArtifactsService.ListReleaseTargets.
+func (c *artifactsServiceClient) ListReleaseTargets(ctx context.Context, req *connect.Request[artifacts.ListReleaseTargetsRequest]) (*connect.Response[artifacts.ListReleaseTargetsResponse], error) {
+	return c.listReleaseTargets.CallUnary(ctx, req)
+}
+
+// GetReleaseReadiness calls vrooli.content_desk.v1.artifacts.ArtifactsService.GetReleaseReadiness.
+func (c *artifactsServiceClient) GetReleaseReadiness(ctx context.Context, req *connect.Request[artifacts.GetReleaseReadinessRequest]) (*connect.Response[artifacts.GetReleaseReadinessResponse], error) {
+	return c.getReleaseReadiness.CallUnary(ctx, req)
+}
+
+// ResolveApprovedRelease calls
+// vrooli.content_desk.v1.artifacts.ArtifactsService.ResolveApprovedRelease.
+func (c *artifactsServiceClient) ResolveApprovedRelease(ctx context.Context, req *connect.Request[artifacts.ResolveApprovedReleaseRequest]) (*connect.Response[artifacts.ResolveApprovedReleaseResponse], error) {
+	return c.resolveApprovedRelease.CallUnary(ctx, req)
+}
+
+// RecordStudioReturn calls vrooli.content_desk.v1.artifacts.ArtifactsService.RecordStudioReturn.
+func (c *artifactsServiceClient) RecordStudioReturn(ctx context.Context, req *connect.Request[artifacts.RecordStudioReturnRequest]) (*connect.Response[artifacts.RecordStudioReturnResponse], error) {
+	return c.recordStudioReturn.CallUnary(ctx, req)
+}
+
+// DecideStudioReturn calls vrooli.content_desk.v1.artifacts.ArtifactsService.DecideStudioReturn.
+func (c *artifactsServiceClient) DecideStudioReturn(ctx context.Context, req *connect.Request[artifacts.DecideStudioReturnRequest]) (*connect.Response[artifacts.DecideStudioReturnResponse], error) {
+	return c.decideStudioReturn.CallUnary(ctx, req)
+}
+
+// ListStudioReturns calls vrooli.content_desk.v1.artifacts.ArtifactsService.ListStudioReturns.
+func (c *artifactsServiceClient) ListStudioReturns(ctx context.Context, req *connect.Request[artifacts.ListStudioReturnsRequest]) (*connect.Response[artifacts.ListStudioReturnsResponse], error) {
+	return c.listStudioReturns.CallUnary(ctx, req)
+}
+
 // SubmitReleaseDraft calls vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft.
 func (c *artifactsServiceClient) SubmitReleaseDraft(ctx context.Context, req *connect.Request[artifacts.SubmitReleaseDraftRequest]) (*connect.Response[artifacts.SubmitReleaseDraftResponse], error) {
 	return c.submitReleaseDraft.CallUnary(ctx, req)
@@ -264,6 +374,12 @@ func (c *artifactsServiceClient) SubmitReleaseDraft(ctx context.Context, req *co
 // vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome.
 func (c *artifactsServiceClient) RecordReleaseOutcome(ctx context.Context, req *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error) {
 	return c.recordReleaseOutcome.CallUnary(ctx, req)
+}
+
+// RecordReleaseOutcomeV2 calls
+// vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcomeV2.
+func (c *artifactsServiceClient) RecordReleaseOutcomeV2(ctx context.Context, req *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error) {
+	return c.recordReleaseOutcomeV2.CallUnary(ctx, req)
 }
 
 // TransitionDraft calls vrooli.content_desk.v1.artifacts.ArtifactsService.TransitionDraft.
@@ -298,8 +414,17 @@ type ArtifactsServiceHandler interface {
 	CommissionAgentWork(context.Context, *connect.Request[artifacts.CommissionAgentWorkRequest]) (*connect.Response[artifacts.CommissionAgentWorkResponse], error)
 	GetAgentWorkResult(context.Context, *connect.Request[artifacts.GetAgentWorkResultRequest]) (*connect.Response[artifacts.GetAgentWorkResultResponse], error)
 	AdoptAgentSuggestion(context.Context, *connect.Request[artifacts.AdoptAgentSuggestionRequest]) (*connect.Response[artifacts.AdoptAgentSuggestionResponse], error)
+	ListReleaseTargets(context.Context, *connect.Request[artifacts.ListReleaseTargetsRequest]) (*connect.Response[artifacts.ListReleaseTargetsResponse], error)
+	GetReleaseReadiness(context.Context, *connect.Request[artifacts.GetReleaseReadinessRequest]) (*connect.Response[artifacts.GetReleaseReadinessResponse], error)
+	ResolveApprovedRelease(context.Context, *connect.Request[artifacts.ResolveApprovedReleaseRequest]) (*connect.Response[artifacts.ResolveApprovedReleaseResponse], error)
+	RecordStudioReturn(context.Context, *connect.Request[artifacts.RecordStudioReturnRequest]) (*connect.Response[artifacts.RecordStudioReturnResponse], error)
+	DecideStudioReturn(context.Context, *connect.Request[artifacts.DecideStudioReturnRequest]) (*connect.Response[artifacts.DecideStudioReturnResponse], error)
+	ListStudioReturns(context.Context, *connect.Request[artifacts.ListStudioReturnsRequest]) (*connect.Response[artifacts.ListStudioReturnsResponse], error)
 	SubmitReleaseDraft(context.Context, *connect.Request[artifacts.SubmitReleaseDraftRequest]) (*connect.Response[artifacts.SubmitReleaseDraftResponse], error)
+	// V1 refuses all callbacks. A distinct route prevents an older owner
+	// silently ignoring the source revision and applying a stale observation.
 	RecordReleaseOutcome(context.Context, *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error)
+	RecordReleaseOutcomeV2(context.Context, *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error)
 	TransitionDraft(context.Context, *connect.Request[artifacts.TransitionDraftRequest]) (*connect.Response[artifacts.TransitionDraftResponse], error)
 	ApproveDraft(context.Context, *connect.Request[artifacts.ApproveDraftRequest]) (*connect.Response[artifacts.ApproveDraftResponse], error)
 	GetDraftCurrentRevision(context.Context, *connect.Request[artifacts.GetDraftCurrentRevisionRequest]) (*connect.Response[artifacts.GetDraftCurrentRevisionResponse], error)
@@ -361,6 +486,42 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 		connect.WithSchema(artifactsServiceMethods.ByName("AdoptAgentSuggestion")),
 		connect.WithHandlerOptions(opts...),
 	)
+	artifactsServiceListReleaseTargetsHandler := connect.NewUnaryHandler(
+		ArtifactsServiceListReleaseTargetsProcedure,
+		svc.ListReleaseTargets,
+		connect.WithSchema(artifactsServiceMethods.ByName("ListReleaseTargets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceGetReleaseReadinessHandler := connect.NewUnaryHandler(
+		ArtifactsServiceGetReleaseReadinessProcedure,
+		svc.GetReleaseReadiness,
+		connect.WithSchema(artifactsServiceMethods.ByName("GetReleaseReadiness")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceResolveApprovedReleaseHandler := connect.NewUnaryHandler(
+		ArtifactsServiceResolveApprovedReleaseProcedure,
+		svc.ResolveApprovedRelease,
+		connect.WithSchema(artifactsServiceMethods.ByName("ResolveApprovedRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceRecordStudioReturnHandler := connect.NewUnaryHandler(
+		ArtifactsServiceRecordStudioReturnProcedure,
+		svc.RecordStudioReturn,
+		connect.WithSchema(artifactsServiceMethods.ByName("RecordStudioReturn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceDecideStudioReturnHandler := connect.NewUnaryHandler(
+		ArtifactsServiceDecideStudioReturnProcedure,
+		svc.DecideStudioReturn,
+		connect.WithSchema(artifactsServiceMethods.ByName("DecideStudioReturn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceListStudioReturnsHandler := connect.NewUnaryHandler(
+		ArtifactsServiceListStudioReturnsProcedure,
+		svc.ListStudioReturns,
+		connect.WithSchema(artifactsServiceMethods.ByName("ListStudioReturns")),
+		connect.WithHandlerOptions(opts...),
+	)
 	artifactsServiceSubmitReleaseDraftHandler := connect.NewUnaryHandler(
 		ArtifactsServiceSubmitReleaseDraftProcedure,
 		svc.SubmitReleaseDraft,
@@ -371,6 +532,12 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 		ArtifactsServiceRecordReleaseOutcomeProcedure,
 		svc.RecordReleaseOutcome,
 		connect.WithSchema(artifactsServiceMethods.ByName("RecordReleaseOutcome")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceRecordReleaseOutcomeV2Handler := connect.NewUnaryHandler(
+		ArtifactsServiceRecordReleaseOutcomeV2Procedure,
+		svc.RecordReleaseOutcomeV2,
+		connect.WithSchema(artifactsServiceMethods.ByName("RecordReleaseOutcomeV2")),
 		connect.WithHandlerOptions(opts...),
 	)
 	artifactsServiceTransitionDraftHandler := connect.NewUnaryHandler(
@@ -415,10 +582,24 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 			artifactsServiceGetAgentWorkResultHandler.ServeHTTP(w, r)
 		case ArtifactsServiceAdoptAgentSuggestionProcedure:
 			artifactsServiceAdoptAgentSuggestionHandler.ServeHTTP(w, r)
+		case ArtifactsServiceListReleaseTargetsProcedure:
+			artifactsServiceListReleaseTargetsHandler.ServeHTTP(w, r)
+		case ArtifactsServiceGetReleaseReadinessProcedure:
+			artifactsServiceGetReleaseReadinessHandler.ServeHTTP(w, r)
+		case ArtifactsServiceResolveApprovedReleaseProcedure:
+			artifactsServiceResolveApprovedReleaseHandler.ServeHTTP(w, r)
+		case ArtifactsServiceRecordStudioReturnProcedure:
+			artifactsServiceRecordStudioReturnHandler.ServeHTTP(w, r)
+		case ArtifactsServiceDecideStudioReturnProcedure:
+			artifactsServiceDecideStudioReturnHandler.ServeHTTP(w, r)
+		case ArtifactsServiceListStudioReturnsProcedure:
+			artifactsServiceListStudioReturnsHandler.ServeHTTP(w, r)
 		case ArtifactsServiceSubmitReleaseDraftProcedure:
 			artifactsServiceSubmitReleaseDraftHandler.ServeHTTP(w, r)
 		case ArtifactsServiceRecordReleaseOutcomeProcedure:
 			artifactsServiceRecordReleaseOutcomeHandler.ServeHTTP(w, r)
+		case ArtifactsServiceRecordReleaseOutcomeV2Procedure:
+			artifactsServiceRecordReleaseOutcomeV2Handler.ServeHTTP(w, r)
 		case ArtifactsServiceTransitionDraftProcedure:
 			artifactsServiceTransitionDraftHandler.ServeHTTP(w, r)
 		case ArtifactsServiceApproveDraftProcedure:
@@ -468,12 +649,40 @@ func (UnimplementedArtifactsServiceHandler) AdoptAgentSuggestion(context.Context
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.AdoptAgentSuggestion is not implemented"))
 }
 
+func (UnimplementedArtifactsServiceHandler) ListReleaseTargets(context.Context, *connect.Request[artifacts.ListReleaseTargetsRequest]) (*connect.Response[artifacts.ListReleaseTargetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.ListReleaseTargets is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) GetReleaseReadiness(context.Context, *connect.Request[artifacts.GetReleaseReadinessRequest]) (*connect.Response[artifacts.GetReleaseReadinessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.GetReleaseReadiness is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) ResolveApprovedRelease(context.Context, *connect.Request[artifacts.ResolveApprovedReleaseRequest]) (*connect.Response[artifacts.ResolveApprovedReleaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.ResolveApprovedRelease is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) RecordStudioReturn(context.Context, *connect.Request[artifacts.RecordStudioReturnRequest]) (*connect.Response[artifacts.RecordStudioReturnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.RecordStudioReturn is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) DecideStudioReturn(context.Context, *connect.Request[artifacts.DecideStudioReturnRequest]) (*connect.Response[artifacts.DecideStudioReturnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.DecideStudioReturn is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) ListStudioReturns(context.Context, *connect.Request[artifacts.ListStudioReturnsRequest]) (*connect.Response[artifacts.ListStudioReturnsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.ListStudioReturns is not implemented"))
+}
+
 func (UnimplementedArtifactsServiceHandler) SubmitReleaseDraft(context.Context, *connect.Request[artifacts.SubmitReleaseDraftRequest]) (*connect.Response[artifacts.SubmitReleaseDraftResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft is not implemented"))
 }
 
 func (UnimplementedArtifactsServiceHandler) RecordReleaseOutcome(context.Context, *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) RecordReleaseOutcomeV2(context.Context, *connect.Request[artifacts.RecordReleaseOutcomeRequest]) (*connect.Response[artifacts.RecordReleaseOutcomeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcomeV2 is not implemented"))
 }
 
 func (UnimplementedArtifactsServiceHandler) TransitionDraft(context.Context, *connect.Request[artifacts.TransitionDraftRequest]) (*connect.Response[artifacts.TransitionDraftResponse], error) {

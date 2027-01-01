@@ -35,6 +35,7 @@ type Draft struct {
 	ScenarioName  string                 `protobuf:"bytes,10,opt,name=scenario_name,json=scenarioName,proto3" json:"scenario_name,omitempty"`
 	ProjectId     string                 `protobuf:"bytes,11,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	OneOff        bool                   `protobuf:"varint,12,opt,name=one_off,json=oneOff,proto3" json:"one_off,omitempty"`
+	Creative      *CreativeContext       `protobuf:"bytes,13,opt,name=creative,proto3" json:"creative,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -153,6 +154,13 @@ func (x *Draft) GetOneOff() bool {
 	return false
 }
 
+func (x *Draft) GetCreative() *CreativeContext {
+	if x != nil {
+		return x.Creative
+	}
+	return nil
+}
+
 type ListDraftsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -246,6 +254,7 @@ type CreateDraftRequest struct {
 	ProjectId      string                 `protobuf:"bytes,9,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	OneOff         bool                   `protobuf:"varint,11,opt,name=one_off,json=oneOff,proto3" json:"one_off,omitempty"`
+	Creative       *CreativeContext       `protobuf:"bytes,12,opt,name=creative,proto3" json:"creative,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -355,6 +364,13 @@ func (x *CreateDraftRequest) GetOneOff() bool {
 		return x.OneOff
 	}
 	return false
+}
+
+func (x *CreateDraftRequest) GetCreative() *CreativeContext {
+	if x != nil {
+		return x.Creative
+	}
+	return nil
 }
 
 type CreateDraftResponse struct {
@@ -472,10 +488,12 @@ func (x *DraftRevisionGuard) GetIdempotencyKey() string {
 }
 
 type UpdateDraftBodyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Body          string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	Guard         *DraftRevisionGuard    `protobuf:"bytes,3,opt,name=guard,proto3" json:"guard,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Body  string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	Guard *DraftRevisionGuard    `protobuf:"bytes,3,opt,name=guard,proto3" json:"guard,omitempty"`
+	// Omit to preserve the saved context. A change requires a revision guard.
+	Creative      *CreativeContext `protobuf:"bytes,4,opt,name=creative,proto3" json:"creative,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -527,6 +545,13 @@ func (x *UpdateDraftBodyRequest) GetBody() string {
 func (x *UpdateDraftBodyRequest) GetGuard() *DraftRevisionGuard {
 	if x != nil {
 		return x.Guard
+	}
+	return nil
+}
+
+func (x *UpdateDraftBodyRequest) GetCreative() *CreativeContext {
+	if x != nil {
+		return x.Creative
 	}
 	return nil
 }
@@ -586,16 +611,28 @@ func (x *UpdateDraftBodyResponse) GetRevisionId() string {
 // DraftAttachment carries Asset Studio metadata only. Artifact bytes remain
 // behind the Asset Studio BlobStore boundary.
 type DraftAttachment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	DraftId       string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
-	AssetId       string                 `protobuf:"bytes,3,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
-	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
-	AspectRatio   string                 `protobuf:"bytes,5,opt,name=aspect_ratio,json=aspectRatio,proto3" json:"aspect_ratio,omitempty"`
-	AltText       string                 `protobuf:"bytes,6,opt,name=alt_text,json=altText,proto3" json:"alt_text,omitempty"`
-	Position      int32                  `protobuf:"varint,7,opt,name=position,proto3" json:"position,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DraftId           string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	AssetId           string                 `protobuf:"bytes,3,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	Role              string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	AspectRatio       string                 `protobuf:"bytes,5,opt,name=aspect_ratio,json=aspectRatio,proto3" json:"aspect_ratio,omitempty"`
+	AltText           string                 `protobuf:"bytes,6,opt,name=alt_text,json=altText,proto3" json:"alt_text,omitempty"`
+	Position          int32                  `protobuf:"varint,7,opt,name=position,proto3" json:"position,omitempty"`
+	ContentSha256     string                 `protobuf:"bytes,8,opt,name=content_sha256,json=contentSha256,proto3" json:"content_sha256,omitempty"`
+	ByteLength        int64                  `protobuf:"varint,9,opt,name=byte_length,json=byteLength,proto3" json:"byte_length,omitempty"`
+	ReleaseVersion    string                 `protobuf:"bytes,10,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	RightsRef         string                 `protobuf:"bytes,11,opt,name=rights_ref,json=rightsRef,proto3" json:"rights_ref,omitempty"`
+	Disclosure        string                 `protobuf:"bytes,12,opt,name=disclosure,proto3" json:"disclosure,omitempty"`
+	MediaType         string                 `protobuf:"bytes,13,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	ProducingScenario string                 `protobuf:"bytes,14,opt,name=producing_scenario,json=producingScenario,proto3" json:"producing_scenario,omitempty"`
+	ProducerVersion   string                 `protobuf:"bytes,15,opt,name=producer_version,json=producerVersion,proto3" json:"producer_version,omitempty"`
+	Width             int32                  `protobuf:"varint,16,opt,name=width,proto3" json:"width,omitempty"`
+	Height            int32                  `protobuf:"varint,17,opt,name=height,proto3" json:"height,omitempty"`
+	AiGenerated       bool                   `protobuf:"varint,18,opt,name=ai_generated,json=aiGenerated,proto3" json:"ai_generated,omitempty"`
+	Language          string                 `protobuf:"bytes,19,opt,name=language,proto3" json:"language,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *DraftAttachment) Reset() {
@@ -677,6 +714,90 @@ func (x *DraftAttachment) GetPosition() int32 {
 	return 0
 }
 
+func (x *DraftAttachment) GetContentSha256() string {
+	if x != nil {
+		return x.ContentSha256
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetByteLength() int64 {
+	if x != nil {
+		return x.ByteLength
+	}
+	return 0
+}
+
+func (x *DraftAttachment) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetRightsRef() string {
+	if x != nil {
+		return x.RightsRef
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetDisclosure() string {
+	if x != nil {
+		return x.Disclosure
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetProducingScenario() string {
+	if x != nil {
+		return x.ProducingScenario
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetProducerVersion() string {
+	if x != nil {
+		return x.ProducerVersion
+	}
+	return ""
+}
+
+func (x *DraftAttachment) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *DraftAttachment) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *DraftAttachment) GetAiGenerated() bool {
+	if x != nil {
+		return x.AiGenerated
+	}
+	return false
+}
+
+func (x *DraftAttachment) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 type AttachReleasedAssetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DraftId       string                 `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
@@ -685,6 +806,8 @@ type AttachReleasedAssetRequest struct {
 	AspectRatio   string                 `protobuf:"bytes,4,opt,name=aspect_ratio,json=aspectRatio,proto3" json:"aspect_ratio,omitempty"`
 	AltText       string                 `protobuf:"bytes,5,opt,name=alt_text,json=altText,proto3" json:"alt_text,omitempty"`
 	Position      int32                  `protobuf:"varint,6,opt,name=position,proto3" json:"position,omitempty"`
+	Language      string                 `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"`
+	Guard         *DraftRevisionGuard    `protobuf:"bytes,8,opt,name=guard,proto3" json:"guard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -759,6 +882,20 @@ func (x *AttachReleasedAssetRequest) GetPosition() int32 {
 		return x.Position
 	}
 	return 0
+}
+
+func (x *AttachReleasedAssetRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AttachReleasedAssetRequest) GetGuard() *DraftRevisionGuard {
+	if x != nil {
+		return x.Guard
+	}
+	return nil
 }
 
 type AttachReleasedAssetResponse struct {
@@ -1226,7 +1363,10 @@ type SubmitReleaseDraftRequest struct {
 	IdempotencyKey string                 `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Confirmation from the descriptor-derived preview. This must be true for
 	// a persona identity whose target platform requires AI disclosure.
-	DisclosureVisible bool `protobuf:"varint,5,opt,name=disclosure_visible,json=disclosureVisible,proto3" json:"disclosure_visible,omitempty"`
+	DisclosureVisible bool   `protobuf:"varint,5,opt,name=disclosure_visible,json=disclosureVisible,proto3" json:"disclosure_visible,omitempty"`
+	DraftRevisionId   string `protobuf:"bytes,6,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	PackageDigest     string `protobuf:"bytes,7,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	DecisionId        string `protobuf:"bytes,8,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1294,6 +1434,27 @@ func (x *SubmitReleaseDraftRequest) GetDisclosureVisible() bool {
 		return x.DisclosureVisible
 	}
 	return false
+}
+
+func (x *SubmitReleaseDraftRequest) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
+	}
+	return ""
+}
+
+func (x *SubmitReleaseDraftRequest) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *SubmitReleaseDraftRequest) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
 }
 
 type SubmitReleaseDraftResponse struct {
@@ -1367,15 +1528,22 @@ func (x *SubmitReleaseDraftResponse) GetReleaseStatus() string {
 // RecordReleaseOutcome is Channel Manager's idempotent completion callback.
 // It is accepted only for a real published or partial platform outcome.
 type RecordReleaseOutcomeRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ReceiptId      string                 `protobuf:"bytes,1,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
-	DraftId        string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
-	Status         string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	PlatformPostId string                 `protobuf:"bytes,4,opt,name=platform_post_id,json=platformPostId,proto3" json:"platform_post_id,omitempty"`
-	PublishedUrl   string                 `protobuf:"bytes,5,opt,name=published_url,json=publishedUrl,proto3" json:"published_url,omitempty"`
-	PublishedAt    string                 `protobuf:"bytes,6,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ReceiptId          string                 `protobuf:"bytes,1,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
+	DraftId            string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	Status             string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	PlatformPostId     string                 `protobuf:"bytes,4,opt,name=platform_post_id,json=platformPostId,proto3" json:"platform_post_id,omitempty"`
+	PublishedUrl       string                 `protobuf:"bytes,5,opt,name=published_url,json=publishedUrl,proto3" json:"published_url,omitempty"`
+	PublishedAt        string                 `protobuf:"bytes,6,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	DraftRevisionId    string                 `protobuf:"bytes,7,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	ObservationId      string                 `protobuf:"bytes,8,opt,name=observation_id,json=observationId,proto3" json:"observation_id,omitempty"`
+	EvidenceSource     string                 `protobuf:"bytes,9,opt,name=evidence_source,json=evidenceSource,proto3" json:"evidence_source,omitempty"`
+	PackageDigest      string                 `protobuf:"bytes,10,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	AttemptId          string                 `protobuf:"bytes,11,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	ObservedAt         string                 `protobuf:"bytes,12,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	FirstCommentStatus string                 `protobuf:"bytes,13,opt,name=first_comment_status,json=firstCommentStatus,proto3" json:"first_comment_status,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *RecordReleaseOutcomeRequest) Reset() {
@@ -1450,10 +1618,62 @@ func (x *RecordReleaseOutcomeRequest) GetPublishedAt() string {
 	return ""
 }
 
+func (x *RecordReleaseOutcomeRequest) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeRequest) GetObservationId() string {
+	if x != nil {
+		return x.ObservationId
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeRequest) GetEvidenceSource() string {
+	if x != nil {
+		return x.EvidenceSource
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeRequest) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeRequest) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeRequest) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeRequest) GetFirstCommentStatus() string {
+	if x != nil {
+		return x.FirstCommentStatus
+	}
+	return ""
+}
+
 type RecordReleaseOutcomeResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Draft           *Draft                 `protobuf:"bytes,1,opt,name=draft,proto3" json:"draft,omitempty"`
 	PublishRecordId string                 `protobuf:"bytes,2,opt,name=publish_record_id,json=publishRecordId,proto3" json:"publish_record_id,omitempty"`
+	ReceiptId       string                 `protobuf:"bytes,3,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
+	DraftRevisionId string                 `protobuf:"bytes,4,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	ObservationId   string                 `protobuf:"bytes,5,opt,name=observation_id,json=observationId,proto3" json:"observation_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1498,6 +1718,27 @@ func (x *RecordReleaseOutcomeResponse) GetDraft() *Draft {
 func (x *RecordReleaseOutcomeResponse) GetPublishRecordId() string {
 	if x != nil {
 		return x.PublishRecordId
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeResponse) GetReceiptId() string {
+	if x != nil {
+		return x.ReceiptId
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeResponse) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
+	}
+	return ""
+}
+
+func (x *RecordReleaseOutcomeResponse) GetObservationId() string {
+	if x != nil {
+		return x.ObservationId
 	}
 	return ""
 }
@@ -1607,8 +1848,11 @@ type ApproveDraftRequest struct {
 	// matches inside the same transaction that records the human-only action.
 	ExpectedRevisionId string `protobuf:"bytes,4,opt,name=expected_revision_id,json=expectedRevisionId,proto3" json:"expected_revision_id,omitempty"`
 	ExpectedBody       string `protobuf:"bytes,5,opt,name=expected_body,json=expectedBody,proto3" json:"expected_body,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Destination-bound approval requires the exact package from GetReleaseReadiness.
+	Intent                *ReleaseIntent `protobuf:"bytes,6,opt,name=intent,proto3" json:"intent,omitempty"`
+	ExpectedPackageDigest string         `protobuf:"bytes,7,opt,name=expected_package_digest,json=expectedPackageDigest,proto3" json:"expected_package_digest,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ApproveDraftRequest) Reset() {
@@ -1676,9 +1920,25 @@ func (x *ApproveDraftRequest) GetExpectedBody() string {
 	return ""
 }
 
+func (x *ApproveDraftRequest) GetIntent() *ReleaseIntent {
+	if x != nil {
+		return x.Intent
+	}
+	return nil
+}
+
+func (x *ApproveDraftRequest) GetExpectedPackageDigest() string {
+	if x != nil {
+		return x.ExpectedPackageDigest
+	}
+	return ""
+}
+
 type ApproveDraftResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Draft         *Draft                 `protobuf:"bytes,1,opt,name=draft,proto3" json:"draft,omitempty"`
+	DecisionId    string                 `protobuf:"bytes,2,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	PackageDigest string                 `protobuf:"bytes,3,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1718,6 +1978,20 @@ func (x *ApproveDraftResponse) GetDraft() *Draft {
 		return x.Draft
 	}
 	return nil
+}
+
+func (x *ApproveDraftResponse) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *ApproveDraftResponse) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
 }
 
 // DraftCurrentRevision is an artifact's effective body plus only the editorial
@@ -1986,6 +2260,8 @@ type DraftRevisionSnapshot struct {
 	ActorKind     string                 `protobuf:"bytes,4,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
 	Capacity      string                 `protobuf:"bytes,5,opt,name=capacity,proto3" json:"capacity,omitempty"`
 	CreatedAt     string                 `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Attachments   []*DraftAttachment     `protobuf:"bytes,7,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	Creative      *CreativeContext       `protobuf:"bytes,8,opt,name=creative,proto3" json:"creative,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2060,6 +2336,20 @@ func (x *DraftRevisionSnapshot) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *DraftRevisionSnapshot) GetAttachments() []*DraftAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+func (x *DraftRevisionSnapshot) GetCreative() *CreativeContext {
+	if x != nil {
+		return x.Creative
+	}
+	return nil
 }
 
 type GetDraftRevisionRequest struct {
@@ -2158,11 +2448,1709 @@ func (x *GetDraftRevisionResponse) GetRevision() *DraftRevisionSnapshot {
 	return nil
 }
 
+// A window is an RFC3339 pair with explicit offsets in time_zone (IANA).
+// An intent is private and consumes no calendar capacity.
+type ReleaseIntent struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	IdentityId         string                 `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	Lane               string                 `protobuf:"bytes,2,opt,name=lane,proto3" json:"lane,omitempty"`
+	Destination        string                 `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
+	Route              string                 `protobuf:"bytes,4,opt,name=route,proto3" json:"route,omitempty"`
+	Visibility         string                 `protobuf:"bytes,5,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	DestinationUrl     string                 `protobuf:"bytes,6,opt,name=destination_url,json=destinationUrl,proto3" json:"destination_url,omitempty"`
+	ScheduledAt        string                 `protobuf:"bytes,7,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
+	ExpiresAt          string                 `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	TimeZone           string                 `protobuf:"bytes,9,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	Disclosure         string                 `protobuf:"bytes,10,opt,name=disclosure,proto3" json:"disclosure,omitempty"`
+	FirstComment       string                 `protobuf:"bytes,11,opt,name=first_comment,json=firstComment,proto3" json:"first_comment,omitempty"`
+	EditorialPackageId string                 `protobuf:"bytes,12,opt,name=editorial_package_id,json=editorialPackageId,proto3" json:"editorial_package_id,omitempty"`
+	BrandVersion       string                 `protobuf:"bytes,13,opt,name=brand_version,json=brandVersion,proto3" json:"brand_version,omitempty"`
+	Title              string                 `protobuf:"bytes,14,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ReleaseIntent) Reset() {
+	*x = ReleaseIntent{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseIntent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseIntent) ProtoMessage() {}
+
+func (x *ReleaseIntent) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseIntent.ProtoReflect.Descriptor instead.
+func (*ReleaseIntent) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ReleaseIntent) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetDestinationUrl() string {
+	if x != nil {
+		return x.DestinationUrl
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetScheduledAt() string {
+	if x != nil {
+		return x.ScheduledAt
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetDisclosure() string {
+	if x != nil {
+		return x.Disclosure
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetFirstComment() string {
+	if x != nil {
+		return x.FirstComment
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetEditorialPackageId() string {
+	if x != nil {
+		return x.EditorialPackageId
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetBrandVersion() string {
+	if x != nil {
+		return x.BrandVersion
+	}
+	return ""
+}
+
+func (x *ReleaseIntent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type GetReleaseReadinessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DraftId       string                 `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	Intent        *ReleaseIntent         `protobuf:"bytes,2,opt,name=intent,proto3" json:"intent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReleaseReadinessRequest) Reset() {
+	*x = GetReleaseReadinessRequest{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReleaseReadinessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReleaseReadinessRequest) ProtoMessage() {}
+
+func (x *GetReleaseReadinessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReleaseReadinessRequest.ProtoReflect.Descriptor instead.
+func (*GetReleaseReadinessRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *GetReleaseReadinessRequest) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessRequest) GetIntent() *ReleaseIntent {
+	if x != nil {
+		return x.Intent
+	}
+	return nil
+}
+
+type ReadinessReason struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Owner         string                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
+	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	Evidence      string                 `protobuf:"bytes,4,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadinessReason) Reset() {
+	*x = ReadinessReason{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadinessReason) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadinessReason) ProtoMessage() {}
+
+func (x *ReadinessReason) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadinessReason.ProtoReflect.Descriptor instead.
+func (*ReadinessReason) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ReadinessReason) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *ReadinessReason) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ReadinessReason) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ReadinessReason) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+type GetReleaseReadinessResponse struct {
+	state                 protoimpl.MessageState          `protogen:"open.v1"`
+	AsOf                  string                          `protobuf:"bytes,1,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	WorkScope             string                          `protobuf:"bytes,2,opt,name=work_scope,json=workScope,proto3" json:"work_scope,omitempty"`
+	Decision              string                          `protobuf:"bytes,3,opt,name=decision,proto3" json:"decision,omitempty"`
+	Reasons               []*ReadinessReason              `protobuf:"bytes,4,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	NextPrivateAction     string                          `protobuf:"bytes,5,opt,name=next_private_action,json=nextPrivateAction,proto3" json:"next_private_action,omitempty"`
+	Approval              string                          `protobuf:"bytes,6,opt,name=approval,proto3" json:"approval,omitempty"`
+	Execution             string                          `protobuf:"bytes,7,opt,name=execution,proto3" json:"execution,omitempty"`
+	CustomerOutcome       string                          `protobuf:"bytes,8,opt,name=customer_outcome,json=customerOutcome,proto3" json:"customer_outcome,omitempty"`
+	ExternalActionAllowed bool                            `protobuf:"varint,9,opt,name=external_action_allowed,json=externalActionAllowed,proto3" json:"external_action_allowed,omitempty"`
+	Preview               *ResolveApprovedReleaseResponse `protobuf:"bytes,10,opt,name=preview,proto3" json:"preview,omitempty"`
+	DraftStatus           string                          `protobuf:"bytes,11,opt,name=draft_status,json=draftStatus,proto3" json:"draft_status,omitempty"`
+	ReviewRunId           string                          `protobuf:"bytes,12,opt,name=review_run_id,json=reviewRunId,proto3" json:"review_run_id,omitempty"`
+	EligibilityCheckedAt  string                          `protobuf:"bytes,13,opt,name=eligibility_checked_at,json=eligibilityCheckedAt,proto3" json:"eligibility_checked_at,omitempty"`
+	EligibilityExpiresAt  string                          `protobuf:"bytes,14,opt,name=eligibility_expires_at,json=eligibilityExpiresAt,proto3" json:"eligibility_expires_at,omitempty"`
+	Channel               string                          `protobuf:"bytes,15,opt,name=channel,proto3" json:"channel,omitempty"`
+	HandoffKey            string                          `protobuf:"bytes,16,opt,name=handoff_key,json=handoffKey,proto3" json:"handoff_key,omitempty"`
+	ReleaseId             string                          `protobuf:"bytes,17,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
+	EvidenceSource        string                          `protobuf:"bytes,18,opt,name=evidence_source,json=evidenceSource,proto3" json:"evidence_source,omitempty"`
+	ObservedAt            string                          `protobuf:"bytes,19,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ReceiptRevisionId     string                          `protobuf:"bytes,20,opt,name=receipt_revision_id,json=receiptRevisionId,proto3" json:"receipt_revision_id,omitempty"`
+	ReceiptPackageDigest  string                          `protobuf:"bytes,21,opt,name=receipt_package_digest,json=receiptPackageDigest,proto3" json:"receipt_package_digest,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *GetReleaseReadinessResponse) Reset() {
+	*x = GetReleaseReadinessResponse{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReleaseReadinessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReleaseReadinessResponse) ProtoMessage() {}
+
+func (x *GetReleaseReadinessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReleaseReadinessResponse.ProtoReflect.Descriptor instead.
+func (*GetReleaseReadinessResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetReleaseReadinessResponse) GetAsOf() string {
+	if x != nil {
+		return x.AsOf
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetWorkScope() string {
+	if x != nil {
+		return x.WorkScope
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetDecision() string {
+	if x != nil {
+		return x.Decision
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetReasons() []*ReadinessReason {
+	if x != nil {
+		return x.Reasons
+	}
+	return nil
+}
+
+func (x *GetReleaseReadinessResponse) GetNextPrivateAction() string {
+	if x != nil {
+		return x.NextPrivateAction
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetApproval() string {
+	if x != nil {
+		return x.Approval
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetExecution() string {
+	if x != nil {
+		return x.Execution
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetCustomerOutcome() string {
+	if x != nil {
+		return x.CustomerOutcome
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetExternalActionAllowed() bool {
+	if x != nil {
+		return x.ExternalActionAllowed
+	}
+	return false
+}
+
+func (x *GetReleaseReadinessResponse) GetPreview() *ResolveApprovedReleaseResponse {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+func (x *GetReleaseReadinessResponse) GetDraftStatus() string {
+	if x != nil {
+		return x.DraftStatus
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetReviewRunId() string {
+	if x != nil {
+		return x.ReviewRunId
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetEligibilityCheckedAt() string {
+	if x != nil {
+		return x.EligibilityCheckedAt
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetEligibilityExpiresAt() string {
+	if x != nil {
+		return x.EligibilityExpiresAt
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetHandoffKey() string {
+	if x != nil {
+		return x.HandoffKey
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetReleaseId() string {
+	if x != nil {
+		return x.ReleaseId
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetEvidenceSource() string {
+	if x != nil {
+		return x.EvidenceSource
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetReceiptRevisionId() string {
+	if x != nil {
+		return x.ReceiptRevisionId
+	}
+	return ""
+}
+
+func (x *GetReleaseReadinessResponse) GetReceiptPackageDigest() string {
+	if x != nil {
+		return x.ReceiptPackageDigest
+	}
+	return ""
+}
+
+type ResolveApprovedReleaseRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	DraftId         string                 `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	DraftRevisionId string                 `protobuf:"bytes,2,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	PackageDigest   string                 `protobuf:"bytes,3,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	DecisionId      string                 `protobuf:"bytes,4,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ResolveApprovedReleaseRequest) Reset() {
+	*x = ResolveApprovedReleaseRequest{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveApprovedReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveApprovedReleaseRequest) ProtoMessage() {}
+
+func (x *ResolveApprovedReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveApprovedReleaseRequest.ProtoReflect.Descriptor instead.
+func (*ResolveApprovedReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ResolveApprovedReleaseRequest) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseRequest) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseRequest) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseRequest) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+// A preview has no decision_id. Only ResolveApprovedRelease can confirm authority.
+type ResolveApprovedReleaseResponse struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	DraftId                string                 `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	DraftRevisionId        string                 `protobuf:"bytes,2,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	PackageDigest          string                 `protobuf:"bytes,3,opt,name=package_digest,json=packageDigest,proto3" json:"package_digest,omitempty"`
+	DecisionId             string                 `protobuf:"bytes,4,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	IdentityId             string                 `protobuf:"bytes,5,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	Lane                   string                 `protobuf:"bytes,6,opt,name=lane,proto3" json:"lane,omitempty"`
+	Body                   string                 `protobuf:"bytes,7,opt,name=body,proto3" json:"body,omitempty"`
+	ApprovedAt             string                 `protobuf:"bytes,8,opt,name=approved_at,json=approvedAt,proto3" json:"approved_at,omitempty"`
+	ScheduledAt            string                 `protobuf:"bytes,9,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
+	ExpiresAt              string                 `protobuf:"bytes,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	FirstComment           string                 `protobuf:"bytes,11,opt,name=first_comment,json=firstComment,proto3" json:"first_comment,omitempty"`
+	Route                  string                 `protobuf:"bytes,12,opt,name=route,proto3" json:"route,omitempty"`
+	IdentityRevision       string                 `protobuf:"bytes,13,opt,name=identity_revision,json=identityRevision,proto3" json:"identity_revision,omitempty"`
+	DestinationUrl         string                 `protobuf:"bytes,14,opt,name=destination_url,json=destinationUrl,proto3" json:"destination_url,omitempty"`
+	Visibility             string                 `protobuf:"bytes,15,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	TimeZone               string                 `protobuf:"bytes,16,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	CampaignId             string                 `protobuf:"bytes,17,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	ProjectId              string                 `protobuf:"bytes,18,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	DisclosureVisible      bool                   `protobuf:"varint,19,opt,name=disclosure_visible,json=disclosureVisible,proto3" json:"disclosure_visible,omitempty"`
+	Attachments            []*DraftAttachment     `protobuf:"bytes,20,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	Destination            string                 `protobuf:"bytes,21,opt,name=destination,proto3" json:"destination,omitempty"`
+	FormatKind             string                 `protobuf:"bytes,22,opt,name=format_kind,json=formatKind,proto3" json:"format_kind,omitempty"`
+	Disclosure             string                 `protobuf:"bytes,23,opt,name=disclosure,proto3" json:"disclosure,omitempty"`
+	EditorialPackageId     string                 `protobuf:"bytes,24,opt,name=editorial_package_id,json=editorialPackageId,proto3" json:"editorial_package_id,omitempty"`
+	EditorialPackageDigest string                 `protobuf:"bytes,25,opt,name=editorial_package_digest,json=editorialPackageDigest,proto3" json:"editorial_package_digest,omitempty"`
+	BrandVersion           string                 `protobuf:"bytes,26,opt,name=brand_version,json=brandVersion,proto3" json:"brand_version,omitempty"`
+	PlatformId             string                 `protobuf:"bytes,27,opt,name=platform_id,json=platformId,proto3" json:"platform_id,omitempty"`
+	Title                  string                 `protobuf:"bytes,28,opt,name=title,proto3" json:"title,omitempty"`
+	SourceWorkId           string                 `protobuf:"bytes,29,opt,name=source_work_id,json=sourceWorkId,proto3" json:"source_work_id,omitempty"`
+	BrandId                string                 `protobuf:"bytes,30,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	BrandDigest            string                 `protobuf:"bytes,31,opt,name=brand_digest,json=brandDigest,proto3" json:"brand_digest,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ResolveApprovedReleaseResponse) Reset() {
+	*x = ResolveApprovedReleaseResponse{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveApprovedReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveApprovedReleaseResponse) ProtoMessage() {}
+
+func (x *ResolveApprovedReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveApprovedReleaseResponse.ProtoReflect.Descriptor instead.
+func (*ResolveApprovedReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetPackageDigest() string {
+	if x != nil {
+		return x.PackageDigest
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetApprovedAt() string {
+	if x != nil {
+		return x.ApprovedAt
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetScheduledAt() string {
+	if x != nil {
+		return x.ScheduledAt
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetFirstComment() string {
+	if x != nil {
+		return x.FirstComment
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetIdentityRevision() string {
+	if x != nil {
+		return x.IdentityRevision
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDestinationUrl() string {
+	if x != nil {
+		return x.DestinationUrl
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDisclosureVisible() bool {
+	if x != nil {
+		return x.DisclosureVisible
+	}
+	return false
+}
+
+func (x *ResolveApprovedReleaseResponse) GetAttachments() []*DraftAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetFormatKind() string {
+	if x != nil {
+		return x.FormatKind
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetDisclosure() string {
+	if x != nil {
+		return x.Disclosure
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetEditorialPackageId() string {
+	if x != nil {
+		return x.EditorialPackageId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetEditorialPackageDigest() string {
+	if x != nil {
+		return x.EditorialPackageDigest
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetBrandVersion() string {
+	if x != nil {
+		return x.BrandVersion
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetPlatformId() string {
+	if x != nil {
+		return x.PlatformId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetSourceWorkId() string {
+	if x != nil {
+		return x.SourceWorkId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
+}
+
+func (x *ResolveApprovedReleaseResponse) GetBrandDigest() string {
+	if x != nil {
+		return x.BrandDigest
+	}
+	return ""
+}
+
+// Studio jobs stay with their producer. A private, versioned asset may be
+// retained for comparison before it is released. Selection requires a fresh
+// released reference and a matching draft revision.
+type RecordStudioReturnRequest struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Guard                 *DraftRevisionGuard    `protobuf:"bytes,1,opt,name=guard,proto3" json:"guard,omitempty"`
+	ProjectId             string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	CampaignId            string                 `protobuf:"bytes,3,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	AssetId               string                 `protobuf:"bytes,4,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	ExpectedContentSha256 string                 `protobuf:"bytes,5,opt,name=expected_content_sha256,json=expectedContentSha256,proto3" json:"expected_content_sha256,omitempty"`
+	ProducingScenario     string                 `protobuf:"bytes,6,opt,name=producing_scenario,json=producingScenario,proto3" json:"producing_scenario,omitempty"`
+	ProducerVersion       string                 `protobuf:"bytes,7,opt,name=producer_version,json=producerVersion,proto3" json:"producer_version,omitempty"`
+	Role                  string                 `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
+	AltText               string                 `protobuf:"bytes,9,opt,name=alt_text,json=altText,proto3" json:"alt_text,omitempty"`
+	Position              int32                  `protobuf:"varint,10,opt,name=position,proto3" json:"position,omitempty"`
+	AspectRatio           string                 `protobuf:"bytes,11,opt,name=aspect_ratio,json=aspectRatio,proto3" json:"aspect_ratio,omitempty"`
+	Brief                 string                 `protobuf:"bytes,12,opt,name=brief,proto3" json:"brief,omitempty"`
+	ParentReturnId        string                 `protobuf:"bytes,13,opt,name=parent_return_id,json=parentReturnId,proto3" json:"parent_return_id,omitempty"`
+	Language              string                 `protobuf:"bytes,14,opt,name=language,proto3" json:"language,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *RecordStudioReturnRequest) Reset() {
+	*x = RecordStudioReturnRequest{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordStudioReturnRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordStudioReturnRequest) ProtoMessage() {}
+
+func (x *RecordStudioReturnRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordStudioReturnRequest.ProtoReflect.Descriptor instead.
+func (*RecordStudioReturnRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *RecordStudioReturnRequest) GetGuard() *DraftRevisionGuard {
+	if x != nil {
+		return x.Guard
+	}
+	return nil
+}
+
+func (x *RecordStudioReturnRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetExpectedContentSha256() string {
+	if x != nil {
+		return x.ExpectedContentSha256
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetProducingScenario() string {
+	if x != nil {
+		return x.ProducingScenario
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetProducerVersion() string {
+	if x != nil {
+		return x.ProducerVersion
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetAltText() string {
+	if x != nil {
+		return x.AltText
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetPosition() int32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *RecordStudioReturnRequest) GetAspectRatio() string {
+	if x != nil {
+		return x.AspectRatio
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetBrief() string {
+	if x != nil {
+		return x.Brief
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetParentReturnId() string {
+	if x != nil {
+		return x.ParentReturnId
+	}
+	return ""
+}
+
+func (x *RecordStudioReturnRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+type StudioReturn struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DraftId        string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	ProjectId      string                 `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	CampaignId     string                 `protobuf:"bytes,4,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	BaseRevisionId string                 `protobuf:"bytes,5,opt,name=base_revision_id,json=baseRevisionId,proto3" json:"base_revision_id,omitempty"`
+	Disposition    string                 `protobuf:"bytes,6,opt,name=disposition,proto3" json:"disposition,omitempty"`
+	Candidate      *DraftAttachment       `protobuf:"bytes,7,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	ReturnedAt     string                 `protobuf:"bytes,8,opt,name=returned_at,json=returnedAt,proto3" json:"returned_at,omitempty"`
+	RevisionId     string                 `protobuf:"bytes,9,opt,name=revision_id,json=revisionId,proto3" json:"revision_id,omitempty"`
+	Correction     string                 `protobuf:"bytes,10,opt,name=correction,proto3" json:"correction,omitempty"`
+	Brief          string                 `protobuf:"bytes,11,opt,name=brief,proto3" json:"brief,omitempty"`
+	ParentReturnId string                 `protobuf:"bytes,12,opt,name=parent_return_id,json=parentReturnId,proto3" json:"parent_return_id,omitempty"`
+	AssetStatus    string                 `protobuf:"bytes,13,opt,name=asset_status,json=assetStatus,proto3" json:"asset_status,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *StudioReturn) Reset() {
+	*x = StudioReturn{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StudioReturn) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StudioReturn) ProtoMessage() {}
+
+func (x *StudioReturn) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StudioReturn.ProtoReflect.Descriptor instead.
+func (*StudioReturn) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *StudioReturn) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetBaseRevisionId() string {
+	if x != nil {
+		return x.BaseRevisionId
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetDisposition() string {
+	if x != nil {
+		return x.Disposition
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetCandidate() *DraftAttachment {
+	if x != nil {
+		return x.Candidate
+	}
+	return nil
+}
+
+func (x *StudioReturn) GetReturnedAt() string {
+	if x != nil {
+		return x.ReturnedAt
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetRevisionId() string {
+	if x != nil {
+		return x.RevisionId
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetCorrection() string {
+	if x != nil {
+		return x.Correction
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetBrief() string {
+	if x != nil {
+		return x.Brief
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetParentReturnId() string {
+	if x != nil {
+		return x.ParentReturnId
+	}
+	return ""
+}
+
+func (x *StudioReturn) GetAssetStatus() string {
+	if x != nil {
+		return x.AssetStatus
+	}
+	return ""
+}
+
+type RecordStudioReturnResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        *StudioReturn          `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordStudioReturnResponse) Reset() {
+	*x = RecordStudioReturnResponse{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordStudioReturnResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordStudioReturnResponse) ProtoMessage() {}
+
+func (x *RecordStudioReturnResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordStudioReturnResponse.ProtoReflect.Descriptor instead.
+func (*RecordStudioReturnResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *RecordStudioReturnResponse) GetResult() *StudioReturn {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+type DecideStudioReturnRequest struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	ReturnId               string                 `protobuf:"bytes,1,opt,name=return_id,json=returnId,proto3" json:"return_id,omitempty"`
+	Guard                  *DraftRevisionGuard    `protobuf:"bytes,2,opt,name=guard,proto3" json:"guard,omitempty"`
+	Disposition            string                 `protobuf:"bytes,3,opt,name=disposition,proto3" json:"disposition,omitempty"`
+	Correction             string                 `protobuf:"bytes,4,opt,name=correction,proto3" json:"correction,omitempty"`
+	ExpectedReleaseVersion string                 `protobuf:"bytes,5,opt,name=expected_release_version,json=expectedReleaseVersion,proto3" json:"expected_release_version,omitempty"`
+	// Released companion tracks from the same producer version. All selected
+	// slots are adopted atomically into a single new draft revision.
+	Companions    []*CompanionSelection `protobuf:"bytes,6,rep,name=companions,proto3" json:"companions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideStudioReturnRequest) Reset() {
+	*x = DecideStudioReturnRequest{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideStudioReturnRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideStudioReturnRequest) ProtoMessage() {}
+
+func (x *DecideStudioReturnRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideStudioReturnRequest.ProtoReflect.Descriptor instead.
+func (*DecideStudioReturnRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *DecideStudioReturnRequest) GetReturnId() string {
+	if x != nil {
+		return x.ReturnId
+	}
+	return ""
+}
+
+func (x *DecideStudioReturnRequest) GetGuard() *DraftRevisionGuard {
+	if x != nil {
+		return x.Guard
+	}
+	return nil
+}
+
+func (x *DecideStudioReturnRequest) GetDisposition() string {
+	if x != nil {
+		return x.Disposition
+	}
+	return ""
+}
+
+func (x *DecideStudioReturnRequest) GetCorrection() string {
+	if x != nil {
+		return x.Correction
+	}
+	return ""
+}
+
+func (x *DecideStudioReturnRequest) GetExpectedReleaseVersion() string {
+	if x != nil {
+		return x.ExpectedReleaseVersion
+	}
+	return ""
+}
+
+func (x *DecideStudioReturnRequest) GetCompanions() []*CompanionSelection {
+	if x != nil {
+		return x.Companions
+	}
+	return nil
+}
+
+type CompanionSelection struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	ReturnId               string                 `protobuf:"bytes,1,opt,name=return_id,json=returnId,proto3" json:"return_id,omitempty"`
+	ExpectedReleaseVersion string                 `protobuf:"bytes,2,opt,name=expected_release_version,json=expectedReleaseVersion,proto3" json:"expected_release_version,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CompanionSelection) Reset() {
+	*x = CompanionSelection{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompanionSelection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompanionSelection) ProtoMessage() {}
+
+func (x *CompanionSelection) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompanionSelection.ProtoReflect.Descriptor instead.
+func (*CompanionSelection) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *CompanionSelection) GetReturnId() string {
+	if x != nil {
+		return x.ReturnId
+	}
+	return ""
+}
+
+func (x *CompanionSelection) GetExpectedReleaseVersion() string {
+	if x != nil {
+		return x.ExpectedReleaseVersion
+	}
+	return ""
+}
+
+type DecideStudioReturnResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        *StudioReturn          `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideStudioReturnResponse) Reset() {
+	*x = DecideStudioReturnResponse{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideStudioReturnResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideStudioReturnResponse) ProtoMessage() {}
+
+func (x *DecideStudioReturnResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideStudioReturnResponse.ProtoReflect.Descriptor instead.
+func (*DecideStudioReturnResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *DecideStudioReturnResponse) GetResult() *StudioReturn {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+type ListStudioReturnsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DraftId       string                 `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStudioReturnsRequest) Reset() {
+	*x = ListStudioReturnsRequest{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStudioReturnsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStudioReturnsRequest) ProtoMessage() {}
+
+func (x *ListStudioReturnsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStudioReturnsRequest.ProtoReflect.Descriptor instead.
+func (*ListStudioReturnsRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *ListStudioReturnsRequest) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+type ListStudioReturnsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*StudioReturn        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStudioReturnsResponse) Reset() {
+	*x = ListStudioReturnsResponse{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStudioReturnsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStudioReturnsResponse) ProtoMessage() {}
+
+func (x *ListStudioReturnsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStudioReturnsResponse.ProtoReflect.Descriptor instead.
+func (*ListStudioReturnsResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ListStudioReturnsResponse) GetResults() []*StudioReturn {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+// Project and campaign come from the draft. These release-relevant details
+// share its immutable revision, including for a change to the title alone.
+type CreativeContext struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Title          string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	DestinationUrl string                 `protobuf:"bytes,2,opt,name=destination_url,json=destinationUrl,proto3" json:"destination_url,omitempty"`
+	SourceWorkId   string                 `protobuf:"bytes,3,opt,name=source_work_id,json=sourceWorkId,proto3" json:"source_work_id,omitempty"`
+	Disclosure     string                 `protobuf:"bytes,4,opt,name=disclosure,proto3" json:"disclosure,omitempty"`
+	BrandId        string                 `protobuf:"bytes,5,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	BrandVersion   string                 `protobuf:"bytes,6,opt,name=brand_version,json=brandVersion,proto3" json:"brand_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreativeContext) Reset() {
+	*x = CreativeContext{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreativeContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreativeContext) ProtoMessage() {}
+
+func (x *CreativeContext) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreativeContext.ProtoReflect.Descriptor instead.
+func (*CreativeContext) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CreativeContext) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreativeContext) GetDestinationUrl() string {
+	if x != nil {
+		return x.DestinationUrl
+	}
+	return ""
+}
+
+func (x *CreativeContext) GetSourceWorkId() string {
+	if x != nil {
+		return x.SourceWorkId
+	}
+	return ""
+}
+
+func (x *CreativeContext) GetDisclosure() string {
+	if x != nil {
+		return x.Disclosure
+	}
+	return ""
+}
+
+func (x *CreativeContext) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
+}
+
+func (x *CreativeContext) GetBrandVersion() string {
+	if x != nil {
+		return x.BrandVersion
+	}
+	return ""
+}
+
+type ListReleaseTargetsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DraftId       string                 `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleaseTargetsRequest) Reset() {
+	*x = ListReleaseTargetsRequest{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleaseTargetsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleaseTargetsRequest) ProtoMessage() {}
+
+func (x *ListReleaseTargetsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleaseTargetsRequest.ProtoReflect.Descriptor instead.
+func (*ListReleaseTargetsRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ListReleaseTargetsRequest) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+type ReleaseTargetChoice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IdentityId    string                 `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Destination   string                 `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
+	Lane          string                 `protobuf:"bytes,4,opt,name=lane,proto3" json:"lane,omitempty"`
+	Route         string                 `protobuf:"bytes,5,opt,name=route,proto3" json:"route,omitempty"`
+	Eligibility   string                 `protobuf:"bytes,6,opt,name=eligibility,proto3" json:"eligibility,omitempty"`
+	Reason        string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseTargetChoice) Reset() {
+	*x = ReleaseTargetChoice{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseTargetChoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseTargetChoice) ProtoMessage() {}
+
+func (x *ReleaseTargetChoice) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseTargetChoice.ProtoReflect.Descriptor instead.
+func (*ReleaseTargetChoice) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ReleaseTargetChoice) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *ReleaseTargetChoice) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ReleaseTargetChoice) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *ReleaseTargetChoice) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
+func (x *ReleaseTargetChoice) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *ReleaseTargetChoice) GetEligibility() string {
+	if x != nil {
+		return x.Eligibility
+	}
+	return ""
+}
+
+func (x *ReleaseTargetChoice) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ListReleaseTargetsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Targets       []*ReleaseTargetChoice `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleaseTargetsResponse) Reset() {
+	*x = ListReleaseTargetsResponse{}
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleaseTargetsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleaseTargetsResponse) ProtoMessage() {}
+
+func (x *ListReleaseTargetsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_artifacts_artifacts_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleaseTargetsResponse.ProtoReflect.Descriptor instead.
+func (*ListReleaseTargetsResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *ListReleaseTargetsResponse) GetTargets() []*ReleaseTargetChoice {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
 var File_content_desk_v1_artifacts_artifacts_proto protoreflect.FileDescriptor
 
 const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\n" +
-	")content-desk/v1/artifacts/artifacts.proto\x12 vrooli.content_desk.v1.artifacts\"\xbb\x02\n" +
+	")content-desk/v1/artifacts/artifacts.proto\x12 vrooli.content_desk.v1.artifacts\"\x8a\x03\n" +
 	"\x05Draft\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vcampaign_id\x18\x02 \x01(\tR\n" +
@@ -2179,10 +4167,11 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	" \x01(\tR\fscenarioName\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\v \x01(\tR\tprojectId\x12\x17\n" +
-	"\aone_off\x18\f \x01(\bR\x06oneOff\"\x13\n" +
+	"\aone_off\x18\f \x01(\bR\x06oneOff\x12M\n" +
+	"\bcreative\x18\r \x01(\v21.vrooli.content_desk.v1.artifacts.CreativeContextR\bcreative\"\x13\n" +
 	"\x11ListDraftsRequest\"U\n" +
 	"\x12ListDraftsResponse\x12?\n" +
-	"\x06drafts\x18\x01 \x03(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x06drafts\"\xc9\x02\n" +
+	"\x06drafts\x18\x01 \x03(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x06drafts\"\x98\x03\n" +
 	"\x12CreateDraftRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12 \n" +
@@ -2198,7 +4187,8 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"project_id\x18\t \x01(\tR\tprojectId\x12'\n" +
 	"\x0fidempotency_key\x18\n" +
 	" \x01(\tR\x0eidempotencyKey\x12\x17\n" +
-	"\aone_off\x18\v \x01(\bR\x06oneOff\"T\n" +
+	"\aone_off\x18\v \x01(\bR\x06oneOff\x12M\n" +
+	"\bcreative\x18\f \x01(\v21.vrooli.content_desk.v1.artifacts.CreativeContextR\bcreative\"T\n" +
 	"\x13CreateDraftResponse\x12=\n" +
 	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\x9a\x01\n" +
 	"\x12DraftRevisionGuard\x12\x19\n" +
@@ -2207,15 +4197,16 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"revisionId\x12\x1f\n" +
 	"\vbody_sha256\x18\x03 \x01(\tR\n" +
 	"bodySha256\x12'\n" +
-	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"\x88\x01\n" +
+	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"\xd7\x01\n" +
 	"\x16UpdateDraftBodyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12J\n" +
-	"\x05guard\x18\x03 \x01(\v24.vrooli.content_desk.v1.artifacts.DraftRevisionGuardR\x05guard\"y\n" +
+	"\x05guard\x18\x03 \x01(\v24.vrooli.content_desk.v1.artifacts.DraftRevisionGuardR\x05guard\x12M\n" +
+	"\bcreative\x18\x04 \x01(\v21.vrooli.content_desk.v1.artifacts.CreativeContextR\bcreative\"y\n" +
 	"\x17UpdateDraftBodyResponse\x12=\n" +
 	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\x12\x1f\n" +
 	"\vrevision_id\x18\x02 \x01(\tR\n" +
-	"revisionId\"\xc5\x01\n" +
+	"revisionId\"\xdb\x04\n" +
 	"\x0fDraftAttachment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bdraft_id\x18\x02 \x01(\tR\adraftId\x12\x19\n" +
@@ -2223,14 +4214,34 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x04role\x18\x04 \x01(\tR\x04role\x12!\n" +
 	"\faspect_ratio\x18\x05 \x01(\tR\vaspectRatio\x12\x19\n" +
 	"\balt_text\x18\x06 \x01(\tR\aaltText\x12\x1a\n" +
-	"\bposition\x18\a \x01(\x05R\bposition\"\xc0\x01\n" +
+	"\bposition\x18\a \x01(\x05R\bposition\x12%\n" +
+	"\x0econtent_sha256\x18\b \x01(\tR\rcontentSha256\x12\x1f\n" +
+	"\vbyte_length\x18\t \x01(\x03R\n" +
+	"byteLength\x12'\n" +
+	"\x0frelease_version\x18\n" +
+	" \x01(\tR\x0ereleaseVersion\x12\x1d\n" +
+	"\n" +
+	"rights_ref\x18\v \x01(\tR\trightsRef\x12\x1e\n" +
+	"\n" +
+	"disclosure\x18\f \x01(\tR\n" +
+	"disclosure\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\r \x01(\tR\tmediaType\x12-\n" +
+	"\x12producing_scenario\x18\x0e \x01(\tR\x11producingScenario\x12)\n" +
+	"\x10producer_version\x18\x0f \x01(\tR\x0fproducerVersion\x12\x14\n" +
+	"\x05width\x18\x10 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x11 \x01(\x05R\x06height\x12!\n" +
+	"\fai_generated\x18\x12 \x01(\bR\vaiGenerated\x12\x1a\n" +
+	"\blanguage\x18\x13 \x01(\tR\blanguage\"\xa8\x02\n" +
 	"\x1aAttachReleasedAssetRequest\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12\x19\n" +
 	"\basset_id\x18\x02 \x01(\tR\aassetId\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12!\n" +
 	"\faspect_ratio\x18\x04 \x01(\tR\vaspectRatio\x12\x19\n" +
 	"\balt_text\x18\x05 \x01(\tR\aaltText\x12\x1a\n" +
-	"\bposition\x18\x06 \x01(\x05R\bposition\"p\n" +
+	"\bposition\x18\x06 \x01(\x05R\bposition\x12\x1a\n" +
+	"\blanguage\x18\a \x01(\tR\blanguage\x12J\n" +
+	"\x05guard\x18\b \x01(\v24.vrooli.content_desk.v1.artifacts.DraftRevisionGuardR\x05guard\"p\n" +
 	"\x1bAttachReleasedAssetResponse\x12Q\n" +
 	"\n" +
 	"attachment\x18\x01 \x01(\v21.vrooli.content_desk.v1.artifacts.DraftAttachmentR\n" +
@@ -2257,20 +4268,24 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\"]\n" +
 	"\x1cAdoptAgentSuggestionResponse\x12=\n" +
-	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xb8\x01\n" +
+	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xac\x02\n" +
 	"\x19SubmitReleaseDraftRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\videntity_id\x18\x02 \x01(\tR\n" +
 	"identityId\x12\x12\n" +
 	"\x04lane\x18\x03 \x01(\tR\x04lane\x12'\n" +
 	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x12-\n" +
-	"\x12disclosure_visible\x18\x05 \x01(\bR\x11disclosureVisible\"\xbe\x01\n" +
+	"\x12disclosure_visible\x18\x05 \x01(\bR\x11disclosureVisible\x12*\n" +
+	"\x11draft_revision_id\x18\x06 \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0epackage_digest\x18\a \x01(\tR\rpackageDigest\x12\x1f\n" +
+	"\vdecision_id\x18\b \x01(\tR\n" +
+	"decisionId\"\xbe\x01\n" +
 	"\x1aSubmitReleaseDraftResponse\x12=\n" +
 	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\x12\x1d\n" +
 	"\n" +
 	"release_id\x18\x02 \x01(\tR\treleaseId\x12\x1b\n" +
 	"\taction_id\x18\x03 \x01(\tR\bactionId\x12%\n" +
-	"\x0erelease_status\x18\x04 \x01(\tR\rreleaseStatus\"\xe1\x01\n" +
+	"\x0erelease_status\x18\x04 \x01(\tR\rreleaseStatus\"\xf6\x03\n" +
 	"\x1bRecordReleaseOutcomeRequest\x12\x1d\n" +
 	"\n" +
 	"receipt_id\x18\x01 \x01(\tR\treceiptId\x12\x19\n" +
@@ -2278,24 +4293,43 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12(\n" +
 	"\x10platform_post_id\x18\x04 \x01(\tR\x0eplatformPostId\x12#\n" +
 	"\rpublished_url\x18\x05 \x01(\tR\fpublishedUrl\x12!\n" +
-	"\fpublished_at\x18\x06 \x01(\tR\vpublishedAt\"\x89\x01\n" +
+	"\fpublished_at\x18\x06 \x01(\tR\vpublishedAt\x12*\n" +
+	"\x11draft_revision_id\x18\a \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0eobservation_id\x18\b \x01(\tR\robservationId\x12'\n" +
+	"\x0fevidence_source\x18\t \x01(\tR\x0eevidenceSource\x12%\n" +
+	"\x0epackage_digest\x18\n" +
+	" \x01(\tR\rpackageDigest\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\v \x01(\tR\tattemptId\x12\x1f\n" +
+	"\vobserved_at\x18\f \x01(\tR\n" +
+	"observedAt\x120\n" +
+	"\x14first_comment_status\x18\r \x01(\tR\x12firstCommentStatus\"\xfb\x01\n" +
 	"\x1cRecordReleaseOutcomeResponse\x12=\n" +
 	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\x12*\n" +
-	"\x11publish_record_id\x18\x02 \x01(\tR\x0fpublishRecordId\">\n" +
+	"\x11publish_record_id\x18\x02 \x01(\tR\x0fpublishRecordId\x12\x1d\n" +
+	"\n" +
+	"receipt_id\x18\x03 \x01(\tR\treceiptId\x12*\n" +
+	"\x11draft_revision_id\x18\x04 \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0eobservation_id\x18\x05 \x01(\tR\robservationId\">\n" +
 	"\x16TransitionDraftRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05event\x18\x02 \x01(\tR\x05event\"X\n" +
 	"\x17TransitionDraftResponse\x12=\n" +
-	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xb1\x01\n" +
+	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xb2\x02\n" +
 	"\x13ApproveDraftRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\videntity_id\x18\x02 \x01(\tR\n" +
 	"identityId\x12\x12\n" +
 	"\x04lane\x18\x03 \x01(\tR\x04lane\x120\n" +
 	"\x14expected_revision_id\x18\x04 \x01(\tR\x12expectedRevisionId\x12#\n" +
-	"\rexpected_body\x18\x05 \x01(\tR\fexpectedBody\"U\n" +
+	"\rexpected_body\x18\x05 \x01(\tR\fexpectedBody\x12G\n" +
+	"\x06intent\x18\x06 \x01(\v2/.vrooli.content_desk.v1.artifacts.ReleaseIntentR\x06intent\x126\n" +
+	"\x17expected_package_digest\x18\a \x01(\tR\x15expectedPackageDigest\"\x9d\x01\n" +
 	"\x14ApproveDraftResponse\x12=\n" +
-	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xf6\x04\n" +
+	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\x12\x1f\n" +
+	"\vdecision_id\x18\x02 \x01(\tR\n" +
+	"decisionId\x12%\n" +
+	"\x0epackage_digest\x18\x03 \x01(\tR\rpackageDigest\"\xf6\x04\n" +
 	"\x14DraftCurrentRevision\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n" +
@@ -2321,7 +4355,7 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x1eGetDraftCurrentRevisionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x84\x01\n" +
 	"\x1fGetDraftCurrentRevisionResponse\x12a\n" +
-	"\x10current_revision\x18\x01 \x01(\v26.vrooli.content_desk.v1.artifacts.DraftCurrentRevisionR\x0fcurrentRevision\"\xc1\x01\n" +
+	"\x10current_revision\x18\x01 \x01(\v26.vrooli.content_desk.v1.artifacts.DraftCurrentRevisionR\x0fcurrentRevision\"\xe5\x02\n" +
 	"\x15DraftRevisionSnapshot\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12\x1f\n" +
 	"\vrevision_id\x18\x02 \x01(\tR\n" +
@@ -2331,13 +4365,206 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"actor_kind\x18\x04 \x01(\tR\tactorKind\x12\x1a\n" +
 	"\bcapacity\x18\x05 \x01(\tR\bcapacity\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\tR\tcreatedAt\"U\n" +
+	"created_at\x18\x06 \x01(\tR\tcreatedAt\x12S\n" +
+	"\vattachments\x18\a \x03(\v21.vrooli.content_desk.v1.artifacts.DraftAttachmentR\vattachments\x12M\n" +
+	"\bcreative\x18\b \x01(\v21.vrooli.content_desk.v1.artifacts.CreativeContextR\bcreative\"U\n" +
 	"\x17GetDraftRevisionRequest\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12\x1f\n" +
 	"\vrevision_id\x18\x02 \x01(\tR\n" +
 	"revisionId\"o\n" +
 	"\x18GetDraftRevisionResponse\x12S\n" +
-	"\brevision\x18\x01 \x01(\v27.vrooli.content_desk.v1.artifacts.DraftRevisionSnapshotR\brevision2\xdb\x0f\n" +
+	"\brevision\x18\x01 \x01(\v27.vrooli.content_desk.v1.artifacts.DraftRevisionSnapshotR\brevision\"\xd6\x03\n" +
+	"\rReleaseIntent\x12\x1f\n" +
+	"\videntity_id\x18\x01 \x01(\tR\n" +
+	"identityId\x12\x12\n" +
+	"\x04lane\x18\x02 \x01(\tR\x04lane\x12 \n" +
+	"\vdestination\x18\x03 \x01(\tR\vdestination\x12\x14\n" +
+	"\x05route\x18\x04 \x01(\tR\x05route\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\x05 \x01(\tR\n" +
+	"visibility\x12'\n" +
+	"\x0fdestination_url\x18\x06 \x01(\tR\x0edestinationUrl\x12!\n" +
+	"\fscheduled_at\x18\a \x01(\tR\vscheduledAt\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\tR\texpiresAt\x12\x1b\n" +
+	"\ttime_zone\x18\t \x01(\tR\btimeZone\x12\x1e\n" +
+	"\n" +
+	"disclosure\x18\n" +
+	" \x01(\tR\n" +
+	"disclosure\x12#\n" +
+	"\rfirst_comment\x18\v \x01(\tR\ffirstComment\x120\n" +
+	"\x14editorial_package_id\x18\f \x01(\tR\x12editorialPackageId\x12#\n" +
+	"\rbrand_version\x18\r \x01(\tR\fbrandVersion\x12\x14\n" +
+	"\x05title\x18\x0e \x01(\tR\x05title\"\x80\x01\n" +
+	"\x1aGetReleaseReadinessRequest\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12G\n" +
+	"\x06intent\x18\x02 \x01(\v2/.vrooli.content_desk.v1.artifacts.ReleaseIntentR\x06intent\"o\n" +
+	"\x0fReadinessReason\x12\x14\n" +
+	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12\x1a\n" +
+	"\bevidence\x18\x04 \x01(\tR\bevidence\"\xa0\a\n" +
+	"\x1bGetReleaseReadinessResponse\x12\x13\n" +
+	"\x05as_of\x18\x01 \x01(\tR\x04asOf\x12\x1d\n" +
+	"\n" +
+	"work_scope\x18\x02 \x01(\tR\tworkScope\x12\x1a\n" +
+	"\bdecision\x18\x03 \x01(\tR\bdecision\x12K\n" +
+	"\areasons\x18\x04 \x03(\v21.vrooli.content_desk.v1.artifacts.ReadinessReasonR\areasons\x12.\n" +
+	"\x13next_private_action\x18\x05 \x01(\tR\x11nextPrivateAction\x12\x1a\n" +
+	"\bapproval\x18\x06 \x01(\tR\bapproval\x12\x1c\n" +
+	"\texecution\x18\a \x01(\tR\texecution\x12)\n" +
+	"\x10customer_outcome\x18\b \x01(\tR\x0fcustomerOutcome\x126\n" +
+	"\x17external_action_allowed\x18\t \x01(\bR\x15externalActionAllowed\x12Z\n" +
+	"\apreview\x18\n" +
+	" \x01(\v2@.vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponseR\apreview\x12!\n" +
+	"\fdraft_status\x18\v \x01(\tR\vdraftStatus\x12\"\n" +
+	"\rreview_run_id\x18\f \x01(\tR\vreviewRunId\x124\n" +
+	"\x16eligibility_checked_at\x18\r \x01(\tR\x14eligibilityCheckedAt\x124\n" +
+	"\x16eligibility_expires_at\x18\x0e \x01(\tR\x14eligibilityExpiresAt\x12\x18\n" +
+	"\achannel\x18\x0f \x01(\tR\achannel\x12\x1f\n" +
+	"\vhandoff_key\x18\x10 \x01(\tR\n" +
+	"handoffKey\x12\x1d\n" +
+	"\n" +
+	"release_id\x18\x11 \x01(\tR\treleaseId\x12'\n" +
+	"\x0fevidence_source\x18\x12 \x01(\tR\x0eevidenceSource\x12\x1f\n" +
+	"\vobserved_at\x18\x13 \x01(\tR\n" +
+	"observedAt\x12.\n" +
+	"\x13receipt_revision_id\x18\x14 \x01(\tR\x11receiptRevisionId\x124\n" +
+	"\x16receipt_package_digest\x18\x15 \x01(\tR\x14receiptPackageDigest\"\xae\x01\n" +
+	"\x1dResolveApprovedReleaseRequest\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12*\n" +
+	"\x11draft_revision_id\x18\x02 \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0epackage_digest\x18\x03 \x01(\tR\rpackageDigest\x12\x1f\n" +
+	"\vdecision_id\x18\x04 \x01(\tR\n" +
+	"decisionId\"\xfc\b\n" +
+	"\x1eResolveApprovedReleaseResponse\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12*\n" +
+	"\x11draft_revision_id\x18\x02 \x01(\tR\x0fdraftRevisionId\x12%\n" +
+	"\x0epackage_digest\x18\x03 \x01(\tR\rpackageDigest\x12\x1f\n" +
+	"\vdecision_id\x18\x04 \x01(\tR\n" +
+	"decisionId\x12\x1f\n" +
+	"\videntity_id\x18\x05 \x01(\tR\n" +
+	"identityId\x12\x12\n" +
+	"\x04lane\x18\x06 \x01(\tR\x04lane\x12\x12\n" +
+	"\x04body\x18\a \x01(\tR\x04body\x12\x1f\n" +
+	"\vapproved_at\x18\b \x01(\tR\n" +
+	"approvedAt\x12!\n" +
+	"\fscheduled_at\x18\t \x01(\tR\vscheduledAt\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\n" +
+	" \x01(\tR\texpiresAt\x12#\n" +
+	"\rfirst_comment\x18\v \x01(\tR\ffirstComment\x12\x14\n" +
+	"\x05route\x18\f \x01(\tR\x05route\x12+\n" +
+	"\x11identity_revision\x18\r \x01(\tR\x10identityRevision\x12'\n" +
+	"\x0fdestination_url\x18\x0e \x01(\tR\x0edestinationUrl\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\x0f \x01(\tR\n" +
+	"visibility\x12\x1b\n" +
+	"\ttime_zone\x18\x10 \x01(\tR\btimeZone\x12\x1f\n" +
+	"\vcampaign_id\x18\x11 \x01(\tR\n" +
+	"campaignId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x12 \x01(\tR\tprojectId\x12-\n" +
+	"\x12disclosure_visible\x18\x13 \x01(\bR\x11disclosureVisible\x12S\n" +
+	"\vattachments\x18\x14 \x03(\v21.vrooli.content_desk.v1.artifacts.DraftAttachmentR\vattachments\x12 \n" +
+	"\vdestination\x18\x15 \x01(\tR\vdestination\x12\x1f\n" +
+	"\vformat_kind\x18\x16 \x01(\tR\n" +
+	"formatKind\x12\x1e\n" +
+	"\n" +
+	"disclosure\x18\x17 \x01(\tR\n" +
+	"disclosure\x120\n" +
+	"\x14editorial_package_id\x18\x18 \x01(\tR\x12editorialPackageId\x128\n" +
+	"\x18editorial_package_digest\x18\x19 \x01(\tR\x16editorialPackageDigest\x12#\n" +
+	"\rbrand_version\x18\x1a \x01(\tR\fbrandVersion\x12\x1f\n" +
+	"\vplatform_id\x18\x1b \x01(\tR\n" +
+	"platformId\x12\x14\n" +
+	"\x05title\x18\x1c \x01(\tR\x05title\x12$\n" +
+	"\x0esource_work_id\x18\x1d \x01(\tR\fsourceWorkId\x12\x19\n" +
+	"\bbrand_id\x18\x1e \x01(\tR\abrandId\x12!\n" +
+	"\fbrand_digest\x18\x1f \x01(\tR\vbrandDigest\"\x9e\x04\n" +
+	"\x19RecordStudioReturnRequest\x12J\n" +
+	"\x05guard\x18\x01 \x01(\v24.vrooli.content_desk.v1.artifacts.DraftRevisionGuardR\x05guard\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\vcampaign_id\x18\x03 \x01(\tR\n" +
+	"campaignId\x12\x19\n" +
+	"\basset_id\x18\x04 \x01(\tR\aassetId\x126\n" +
+	"\x17expected_content_sha256\x18\x05 \x01(\tR\x15expectedContentSha256\x12-\n" +
+	"\x12producing_scenario\x18\x06 \x01(\tR\x11producingScenario\x12)\n" +
+	"\x10producer_version\x18\a \x01(\tR\x0fproducerVersion\x12\x12\n" +
+	"\x04role\x18\b \x01(\tR\x04role\x12\x19\n" +
+	"\balt_text\x18\t \x01(\tR\aaltText\x12\x1a\n" +
+	"\bposition\x18\n" +
+	" \x01(\x05R\bposition\x12!\n" +
+	"\faspect_ratio\x18\v \x01(\tR\vaspectRatio\x12\x14\n" +
+	"\x05brief\x18\f \x01(\tR\x05brief\x12(\n" +
+	"\x10parent_return_id\x18\r \x01(\tR\x0eparentReturnId\x12\x1a\n" +
+	"\blanguage\x18\x0e \x01(\tR\blanguage\"\xdb\x03\n" +
+	"\fStudioReturn\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bdraft_id\x18\x02 \x01(\tR\adraftId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\vcampaign_id\x18\x04 \x01(\tR\n" +
+	"campaignId\x12(\n" +
+	"\x10base_revision_id\x18\x05 \x01(\tR\x0ebaseRevisionId\x12 \n" +
+	"\vdisposition\x18\x06 \x01(\tR\vdisposition\x12O\n" +
+	"\tcandidate\x18\a \x01(\v21.vrooli.content_desk.v1.artifacts.DraftAttachmentR\tcandidate\x12\x1f\n" +
+	"\vreturned_at\x18\b \x01(\tR\n" +
+	"returnedAt\x12\x1f\n" +
+	"\vrevision_id\x18\t \x01(\tR\n" +
+	"revisionId\x12\x1e\n" +
+	"\n" +
+	"correction\x18\n" +
+	" \x01(\tR\n" +
+	"correction\x12\x14\n" +
+	"\x05brief\x18\v \x01(\tR\x05brief\x12(\n" +
+	"\x10parent_return_id\x18\f \x01(\tR\x0eparentReturnId\x12!\n" +
+	"\fasset_status\x18\r \x01(\tR\vassetStatus\"d\n" +
+	"\x1aRecordStudioReturnResponse\x12F\n" +
+	"\x06result\x18\x01 \x01(\v2..vrooli.content_desk.v1.artifacts.StudioReturnR\x06result\"\xd6\x02\n" +
+	"\x19DecideStudioReturnRequest\x12\x1b\n" +
+	"\treturn_id\x18\x01 \x01(\tR\breturnId\x12J\n" +
+	"\x05guard\x18\x02 \x01(\v24.vrooli.content_desk.v1.artifacts.DraftRevisionGuardR\x05guard\x12 \n" +
+	"\vdisposition\x18\x03 \x01(\tR\vdisposition\x12\x1e\n" +
+	"\n" +
+	"correction\x18\x04 \x01(\tR\n" +
+	"correction\x128\n" +
+	"\x18expected_release_version\x18\x05 \x01(\tR\x16expectedReleaseVersion\x12T\n" +
+	"\n" +
+	"companions\x18\x06 \x03(\v24.vrooli.content_desk.v1.artifacts.CompanionSelectionR\n" +
+	"companions\"k\n" +
+	"\x12CompanionSelection\x12\x1b\n" +
+	"\treturn_id\x18\x01 \x01(\tR\breturnId\x128\n" +
+	"\x18expected_release_version\x18\x02 \x01(\tR\x16expectedReleaseVersion\"d\n" +
+	"\x1aDecideStudioReturnResponse\x12F\n" +
+	"\x06result\x18\x01 \x01(\v2..vrooli.content_desk.v1.artifacts.StudioReturnR\x06result\"5\n" +
+	"\x18ListStudioReturnsRequest\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\"e\n" +
+	"\x19ListStudioReturnsResponse\x12H\n" +
+	"\aresults\x18\x01 \x03(\v2..vrooli.content_desk.v1.artifacts.StudioReturnR\aresults\"\xd6\x01\n" +
+	"\x0fCreativeContext\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12'\n" +
+	"\x0fdestination_url\x18\x02 \x01(\tR\x0edestinationUrl\x12$\n" +
+	"\x0esource_work_id\x18\x03 \x01(\tR\fsourceWorkId\x12\x1e\n" +
+	"\n" +
+	"disclosure\x18\x04 \x01(\tR\n" +
+	"disclosure\x12\x19\n" +
+	"\bbrand_id\x18\x05 \x01(\tR\abrandId\x12#\n" +
+	"\rbrand_version\x18\x06 \x01(\tR\fbrandVersion\"6\n" +
+	"\x19ListReleaseTargetsRequest\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\"\xd2\x01\n" +
+	"\x13ReleaseTargetChoice\x12\x1f\n" +
+	"\videntity_id\x18\x01 \x01(\tR\n" +
+	"identityId\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
+	"\vdestination\x18\x03 \x01(\tR\vdestination\x12\x12\n" +
+	"\x04lane\x18\x04 \x01(\tR\x04lane\x12\x14\n" +
+	"\x05route\x18\x05 \x01(\tR\x05route\x12 \n" +
+	"\veligibility\x18\x06 \x01(\tR\veligibility\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\"m\n" +
+	"\x1aListReleaseTargetsResponse\x12O\n" +
+	"\atargets\x18\x01 \x03(\v25.vrooli.content_desk.v1.artifacts.ReleaseTargetChoiceR\atargets2\xed\x17\n" +
 	"\x10ArtifactsService\x12w\n" +
 	"\n" +
 	"ListDrafts\x123.vrooli.content_desk.v1.artifacts.ListDraftsRequest\x1a4.vrooli.content_desk.v1.artifacts.ListDraftsResponse\x12z\n" +
@@ -2348,8 +4575,15 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x13CommissionAgentWork\x12<.vrooli.content_desk.v1.artifacts.CommissionAgentWorkRequest\x1a=.vrooli.content_desk.v1.artifacts.CommissionAgentWorkResponse\x12\x8f\x01\n" +
 	"\x12GetAgentWorkResult\x12;.vrooli.content_desk.v1.artifacts.GetAgentWorkResultRequest\x1a<.vrooli.content_desk.v1.artifacts.GetAgentWorkResultResponse\x12\x95\x01\n" +
 	"\x14AdoptAgentSuggestion\x12=.vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionRequest\x1a>.vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionResponse\x12\x8f\x01\n" +
+	"\x12ListReleaseTargets\x12;.vrooli.content_desk.v1.artifacts.ListReleaseTargetsRequest\x1a<.vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse\x12\x92\x01\n" +
+	"\x13GetReleaseReadiness\x12<.vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest\x1a=.vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse\x12\x9b\x01\n" +
+	"\x16ResolveApprovedRelease\x12?.vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseRequest\x1a@.vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse\x12\x8f\x01\n" +
+	"\x12RecordStudioReturn\x12;.vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest\x1a<.vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse\x12\x8f\x01\n" +
+	"\x12DecideStudioReturn\x12;.vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest\x1a<.vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse\x12\x8c\x01\n" +
+	"\x11ListStudioReturns\x12:.vrooli.content_desk.v1.artifacts.ListStudioReturnsRequest\x1a;.vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse\x12\x8f\x01\n" +
 	"\x12SubmitReleaseDraft\x12;.vrooli.content_desk.v1.artifacts.SubmitReleaseDraftRequest\x1a<.vrooli.content_desk.v1.artifacts.SubmitReleaseDraftResponse\x12\x95\x01\n" +
-	"\x14RecordReleaseOutcome\x12=.vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeRequest\x1a>.vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse\x12\x86\x01\n" +
+	"\x14RecordReleaseOutcome\x12=.vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeRequest\x1a>.vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse\x12\x97\x01\n" +
+	"\x16RecordReleaseOutcomeV2\x12=.vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeRequest\x1a>.vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse\x12\x86\x01\n" +
 	"\x0fTransitionDraft\x128.vrooli.content_desk.v1.artifacts.TransitionDraftRequest\x1a9.vrooli.content_desk.v1.artifacts.TransitionDraftResponse\x12}\n" +
 	"\fApproveDraft\x125.vrooli.content_desk.v1.artifacts.ApproveDraftRequest\x1a6.vrooli.content_desk.v1.artifacts.ApproveDraftResponse\x12\x9e\x01\n" +
 	"\x17GetDraftCurrentRevision\x12@.vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionRequest\x1aA.vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionResponse\x12\x89\x01\n" +
@@ -2367,7 +4601,7 @@ func file_content_desk_v1_artifacts_artifacts_proto_rawDescGZIP() []byte {
 	return file_content_desk_v1_artifacts_artifacts_proto_rawDescData
 }
 
-var file_content_desk_v1_artifacts_artifacts_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_content_desk_v1_artifacts_artifacts_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_content_desk_v1_artifacts_artifacts_proto_goTypes = []any{
 	(*Draft)(nil),                           // 0: vrooli.content_desk.v1.artifacts.Draft
 	(*ListDraftsRequest)(nil),               // 1: vrooli.content_desk.v1.artifacts.ListDraftsRequest
@@ -2402,54 +4636,105 @@ var file_content_desk_v1_artifacts_artifacts_proto_goTypes = []any{
 	(*DraftRevisionSnapshot)(nil),           // 30: vrooli.content_desk.v1.artifacts.DraftRevisionSnapshot
 	(*GetDraftRevisionRequest)(nil),         // 31: vrooli.content_desk.v1.artifacts.GetDraftRevisionRequest
 	(*GetDraftRevisionResponse)(nil),        // 32: vrooli.content_desk.v1.artifacts.GetDraftRevisionResponse
+	(*ReleaseIntent)(nil),                   // 33: vrooli.content_desk.v1.artifacts.ReleaseIntent
+	(*GetReleaseReadinessRequest)(nil),      // 34: vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest
+	(*ReadinessReason)(nil),                 // 35: vrooli.content_desk.v1.artifacts.ReadinessReason
+	(*GetReleaseReadinessResponse)(nil),     // 36: vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse
+	(*ResolveApprovedReleaseRequest)(nil),   // 37: vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseRequest
+	(*ResolveApprovedReleaseResponse)(nil),  // 38: vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse
+	(*RecordStudioReturnRequest)(nil),       // 39: vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest
+	(*StudioReturn)(nil),                    // 40: vrooli.content_desk.v1.artifacts.StudioReturn
+	(*RecordStudioReturnResponse)(nil),      // 41: vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse
+	(*DecideStudioReturnRequest)(nil),       // 42: vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest
+	(*CompanionSelection)(nil),              // 43: vrooli.content_desk.v1.artifacts.CompanionSelection
+	(*DecideStudioReturnResponse)(nil),      // 44: vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse
+	(*ListStudioReturnsRequest)(nil),        // 45: vrooli.content_desk.v1.artifacts.ListStudioReturnsRequest
+	(*ListStudioReturnsResponse)(nil),       // 46: vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse
+	(*CreativeContext)(nil),                 // 47: vrooli.content_desk.v1.artifacts.CreativeContext
+	(*ListReleaseTargetsRequest)(nil),       // 48: vrooli.content_desk.v1.artifacts.ListReleaseTargetsRequest
+	(*ReleaseTargetChoice)(nil),             // 49: vrooli.content_desk.v1.artifacts.ReleaseTargetChoice
+	(*ListReleaseTargetsResponse)(nil),      // 50: vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse
 }
 var file_content_desk_v1_artifacts_artifacts_proto_depIdxs = []int32{
-	0,  // 0: vrooli.content_desk.v1.artifacts.ListDraftsResponse.drafts:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	0,  // 1: vrooli.content_desk.v1.artifacts.CreateDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	5,  // 2: vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest.guard:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionGuard
-	0,  // 3: vrooli.content_desk.v1.artifacts.UpdateDraftBodyResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	8,  // 4: vrooli.content_desk.v1.artifacts.AttachReleasedAssetResponse.attachment:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
-	8,  // 5: vrooli.content_desk.v1.artifacts.ListDraftAttachmentsResponse.attachments:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
-	0,  // 6: vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	0,  // 7: vrooli.content_desk.v1.artifacts.SubmitReleaseDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	0,  // 8: vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	0,  // 9: vrooli.content_desk.v1.artifacts.TransitionDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	0,  // 10: vrooli.content_desk.v1.artifacts.ApproveDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
-	27, // 11: vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionResponse.current_revision:type_name -> vrooli.content_desk.v1.artifacts.DraftCurrentRevision
-	30, // 12: vrooli.content_desk.v1.artifacts.GetDraftRevisionResponse.revision:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionSnapshot
-	1,  // 13: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDrafts:input_type -> vrooli.content_desk.v1.artifacts.ListDraftsRequest
-	3,  // 14: vrooli.content_desk.v1.artifacts.ArtifactsService.CreateDraft:input_type -> vrooli.content_desk.v1.artifacts.CreateDraftRequest
-	6,  // 15: vrooli.content_desk.v1.artifacts.ArtifactsService.UpdateDraftBody:input_type -> vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest
-	9,  // 16: vrooli.content_desk.v1.artifacts.ArtifactsService.AttachReleasedAsset:input_type -> vrooli.content_desk.v1.artifacts.AttachReleasedAssetRequest
-	11, // 17: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDraftAttachments:input_type -> vrooli.content_desk.v1.artifacts.ListDraftAttachmentsRequest
-	13, // 18: vrooli.content_desk.v1.artifacts.ArtifactsService.CommissionAgentWork:input_type -> vrooli.content_desk.v1.artifacts.CommissionAgentWorkRequest
-	15, // 19: vrooli.content_desk.v1.artifacts.ArtifactsService.GetAgentWorkResult:input_type -> vrooli.content_desk.v1.artifacts.GetAgentWorkResultRequest
-	17, // 20: vrooli.content_desk.v1.artifacts.ArtifactsService.AdoptAgentSuggestion:input_type -> vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionRequest
-	19, // 21: vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft:input_type -> vrooli.content_desk.v1.artifacts.SubmitReleaseDraftRequest
-	21, // 22: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome:input_type -> vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeRequest
-	23, // 23: vrooli.content_desk.v1.artifacts.ArtifactsService.TransitionDraft:input_type -> vrooli.content_desk.v1.artifacts.TransitionDraftRequest
-	25, // 24: vrooli.content_desk.v1.artifacts.ArtifactsService.ApproveDraft:input_type -> vrooli.content_desk.v1.artifacts.ApproveDraftRequest
-	28, // 25: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftCurrentRevision:input_type -> vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionRequest
-	31, // 26: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftRevision:input_type -> vrooli.content_desk.v1.artifacts.GetDraftRevisionRequest
-	2,  // 27: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDrafts:output_type -> vrooli.content_desk.v1.artifacts.ListDraftsResponse
-	4,  // 28: vrooli.content_desk.v1.artifacts.ArtifactsService.CreateDraft:output_type -> vrooli.content_desk.v1.artifacts.CreateDraftResponse
-	7,  // 29: vrooli.content_desk.v1.artifacts.ArtifactsService.UpdateDraftBody:output_type -> vrooli.content_desk.v1.artifacts.UpdateDraftBodyResponse
-	10, // 30: vrooli.content_desk.v1.artifacts.ArtifactsService.AttachReleasedAsset:output_type -> vrooli.content_desk.v1.artifacts.AttachReleasedAssetResponse
-	12, // 31: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDraftAttachments:output_type -> vrooli.content_desk.v1.artifacts.ListDraftAttachmentsResponse
-	14, // 32: vrooli.content_desk.v1.artifacts.ArtifactsService.CommissionAgentWork:output_type -> vrooli.content_desk.v1.artifacts.CommissionAgentWorkResponse
-	16, // 33: vrooli.content_desk.v1.artifacts.ArtifactsService.GetAgentWorkResult:output_type -> vrooli.content_desk.v1.artifacts.GetAgentWorkResultResponse
-	18, // 34: vrooli.content_desk.v1.artifacts.ArtifactsService.AdoptAgentSuggestion:output_type -> vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionResponse
-	20, // 35: vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft:output_type -> vrooli.content_desk.v1.artifacts.SubmitReleaseDraftResponse
-	22, // 36: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome:output_type -> vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse
-	24, // 37: vrooli.content_desk.v1.artifacts.ArtifactsService.TransitionDraft:output_type -> vrooli.content_desk.v1.artifacts.TransitionDraftResponse
-	26, // 38: vrooli.content_desk.v1.artifacts.ArtifactsService.ApproveDraft:output_type -> vrooli.content_desk.v1.artifacts.ApproveDraftResponse
-	29, // 39: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftCurrentRevision:output_type -> vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionResponse
-	32, // 40: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftRevision:output_type -> vrooli.content_desk.v1.artifacts.GetDraftRevisionResponse
-	27, // [27:41] is the sub-list for method output_type
-	13, // [13:27] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	47, // 0: vrooli.content_desk.v1.artifacts.Draft.creative:type_name -> vrooli.content_desk.v1.artifacts.CreativeContext
+	0,  // 1: vrooli.content_desk.v1.artifacts.ListDraftsResponse.drafts:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	47, // 2: vrooli.content_desk.v1.artifacts.CreateDraftRequest.creative:type_name -> vrooli.content_desk.v1.artifacts.CreativeContext
+	0,  // 3: vrooli.content_desk.v1.artifacts.CreateDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	5,  // 4: vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest.guard:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionGuard
+	47, // 5: vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest.creative:type_name -> vrooli.content_desk.v1.artifacts.CreativeContext
+	0,  // 6: vrooli.content_desk.v1.artifacts.UpdateDraftBodyResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	5,  // 7: vrooli.content_desk.v1.artifacts.AttachReleasedAssetRequest.guard:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionGuard
+	8,  // 8: vrooli.content_desk.v1.artifacts.AttachReleasedAssetResponse.attachment:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
+	8,  // 9: vrooli.content_desk.v1.artifacts.ListDraftAttachmentsResponse.attachments:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
+	0,  // 10: vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	0,  // 11: vrooli.content_desk.v1.artifacts.SubmitReleaseDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	0,  // 12: vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	0,  // 13: vrooli.content_desk.v1.artifacts.TransitionDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	33, // 14: vrooli.content_desk.v1.artifacts.ApproveDraftRequest.intent:type_name -> vrooli.content_desk.v1.artifacts.ReleaseIntent
+	0,  // 15: vrooli.content_desk.v1.artifacts.ApproveDraftResponse.draft:type_name -> vrooli.content_desk.v1.artifacts.Draft
+	27, // 16: vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionResponse.current_revision:type_name -> vrooli.content_desk.v1.artifacts.DraftCurrentRevision
+	8,  // 17: vrooli.content_desk.v1.artifacts.DraftRevisionSnapshot.attachments:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
+	47, // 18: vrooli.content_desk.v1.artifacts.DraftRevisionSnapshot.creative:type_name -> vrooli.content_desk.v1.artifacts.CreativeContext
+	30, // 19: vrooli.content_desk.v1.artifacts.GetDraftRevisionResponse.revision:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionSnapshot
+	33, // 20: vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest.intent:type_name -> vrooli.content_desk.v1.artifacts.ReleaseIntent
+	35, // 21: vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse.reasons:type_name -> vrooli.content_desk.v1.artifacts.ReadinessReason
+	38, // 22: vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse.preview:type_name -> vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse
+	8,  // 23: vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse.attachments:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
+	5,  // 24: vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest.guard:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionGuard
+	8,  // 25: vrooli.content_desk.v1.artifacts.StudioReturn.candidate:type_name -> vrooli.content_desk.v1.artifacts.DraftAttachment
+	40, // 26: vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse.result:type_name -> vrooli.content_desk.v1.artifacts.StudioReturn
+	5,  // 27: vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest.guard:type_name -> vrooli.content_desk.v1.artifacts.DraftRevisionGuard
+	43, // 28: vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest.companions:type_name -> vrooli.content_desk.v1.artifacts.CompanionSelection
+	40, // 29: vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse.result:type_name -> vrooli.content_desk.v1.artifacts.StudioReturn
+	40, // 30: vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse.results:type_name -> vrooli.content_desk.v1.artifacts.StudioReturn
+	49, // 31: vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse.targets:type_name -> vrooli.content_desk.v1.artifacts.ReleaseTargetChoice
+	1,  // 32: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDrafts:input_type -> vrooli.content_desk.v1.artifacts.ListDraftsRequest
+	3,  // 33: vrooli.content_desk.v1.artifacts.ArtifactsService.CreateDraft:input_type -> vrooli.content_desk.v1.artifacts.CreateDraftRequest
+	6,  // 34: vrooli.content_desk.v1.artifacts.ArtifactsService.UpdateDraftBody:input_type -> vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest
+	9,  // 35: vrooli.content_desk.v1.artifacts.ArtifactsService.AttachReleasedAsset:input_type -> vrooli.content_desk.v1.artifacts.AttachReleasedAssetRequest
+	11, // 36: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDraftAttachments:input_type -> vrooli.content_desk.v1.artifacts.ListDraftAttachmentsRequest
+	13, // 37: vrooli.content_desk.v1.artifacts.ArtifactsService.CommissionAgentWork:input_type -> vrooli.content_desk.v1.artifacts.CommissionAgentWorkRequest
+	15, // 38: vrooli.content_desk.v1.artifacts.ArtifactsService.GetAgentWorkResult:input_type -> vrooli.content_desk.v1.artifacts.GetAgentWorkResultRequest
+	17, // 39: vrooli.content_desk.v1.artifacts.ArtifactsService.AdoptAgentSuggestion:input_type -> vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionRequest
+	48, // 40: vrooli.content_desk.v1.artifacts.ArtifactsService.ListReleaseTargets:input_type -> vrooli.content_desk.v1.artifacts.ListReleaseTargetsRequest
+	34, // 41: vrooli.content_desk.v1.artifacts.ArtifactsService.GetReleaseReadiness:input_type -> vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest
+	37, // 42: vrooli.content_desk.v1.artifacts.ArtifactsService.ResolveApprovedRelease:input_type -> vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseRequest
+	39, // 43: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordStudioReturn:input_type -> vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest
+	42, // 44: vrooli.content_desk.v1.artifacts.ArtifactsService.DecideStudioReturn:input_type -> vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest
+	45, // 45: vrooli.content_desk.v1.artifacts.ArtifactsService.ListStudioReturns:input_type -> vrooli.content_desk.v1.artifacts.ListStudioReturnsRequest
+	19, // 46: vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft:input_type -> vrooli.content_desk.v1.artifacts.SubmitReleaseDraftRequest
+	21, // 47: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome:input_type -> vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeRequest
+	21, // 48: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcomeV2:input_type -> vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeRequest
+	23, // 49: vrooli.content_desk.v1.artifacts.ArtifactsService.TransitionDraft:input_type -> vrooli.content_desk.v1.artifacts.TransitionDraftRequest
+	25, // 50: vrooli.content_desk.v1.artifacts.ArtifactsService.ApproveDraft:input_type -> vrooli.content_desk.v1.artifacts.ApproveDraftRequest
+	28, // 51: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftCurrentRevision:input_type -> vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionRequest
+	31, // 52: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftRevision:input_type -> vrooli.content_desk.v1.artifacts.GetDraftRevisionRequest
+	2,  // 53: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDrafts:output_type -> vrooli.content_desk.v1.artifacts.ListDraftsResponse
+	4,  // 54: vrooli.content_desk.v1.artifacts.ArtifactsService.CreateDraft:output_type -> vrooli.content_desk.v1.artifacts.CreateDraftResponse
+	7,  // 55: vrooli.content_desk.v1.artifacts.ArtifactsService.UpdateDraftBody:output_type -> vrooli.content_desk.v1.artifacts.UpdateDraftBodyResponse
+	10, // 56: vrooli.content_desk.v1.artifacts.ArtifactsService.AttachReleasedAsset:output_type -> vrooli.content_desk.v1.artifacts.AttachReleasedAssetResponse
+	12, // 57: vrooli.content_desk.v1.artifacts.ArtifactsService.ListDraftAttachments:output_type -> vrooli.content_desk.v1.artifacts.ListDraftAttachmentsResponse
+	14, // 58: vrooli.content_desk.v1.artifacts.ArtifactsService.CommissionAgentWork:output_type -> vrooli.content_desk.v1.artifacts.CommissionAgentWorkResponse
+	16, // 59: vrooli.content_desk.v1.artifacts.ArtifactsService.GetAgentWorkResult:output_type -> vrooli.content_desk.v1.artifacts.GetAgentWorkResultResponse
+	18, // 60: vrooli.content_desk.v1.artifacts.ArtifactsService.AdoptAgentSuggestion:output_type -> vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionResponse
+	50, // 61: vrooli.content_desk.v1.artifacts.ArtifactsService.ListReleaseTargets:output_type -> vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse
+	36, // 62: vrooli.content_desk.v1.artifacts.ArtifactsService.GetReleaseReadiness:output_type -> vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse
+	38, // 63: vrooli.content_desk.v1.artifacts.ArtifactsService.ResolveApprovedRelease:output_type -> vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse
+	41, // 64: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordStudioReturn:output_type -> vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse
+	44, // 65: vrooli.content_desk.v1.artifacts.ArtifactsService.DecideStudioReturn:output_type -> vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse
+	46, // 66: vrooli.content_desk.v1.artifacts.ArtifactsService.ListStudioReturns:output_type -> vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse
+	20, // 67: vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft:output_type -> vrooli.content_desk.v1.artifacts.SubmitReleaseDraftResponse
+	22, // 68: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome:output_type -> vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse
+	22, // 69: vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcomeV2:output_type -> vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse
+	24, // 70: vrooli.content_desk.v1.artifacts.ArtifactsService.TransitionDraft:output_type -> vrooli.content_desk.v1.artifacts.TransitionDraftResponse
+	26, // 71: vrooli.content_desk.v1.artifacts.ArtifactsService.ApproveDraft:output_type -> vrooli.content_desk.v1.artifacts.ApproveDraftResponse
+	29, // 72: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftCurrentRevision:output_type -> vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionResponse
+	32, // 73: vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftRevision:output_type -> vrooli.content_desk.v1.artifacts.GetDraftRevisionResponse
+	53, // [53:74] is the sub-list for method output_type
+	32, // [32:53] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_content_desk_v1_artifacts_artifacts_proto_init() }
@@ -2463,7 +4748,7 @@ func file_content_desk_v1_artifacts_artifacts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_content_desk_v1_artifacts_artifacts_proto_rawDesc), len(file_content_desk_v1_artifacts_artifacts_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

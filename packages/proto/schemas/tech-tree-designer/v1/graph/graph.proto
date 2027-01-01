@@ -10,12 +10,13 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-de
 //
 // @stability beta
 //
-// Connect-RPC surface for the scenario-centric interface graph. Live nodes are
-// sourced from proto-health today through the API's GraphSource seam; planned
-// nodes are added by the planning domain in the next phase.
+// Connect-RPC surface for the scenario-centric interface graph. The live source
+// is Scenario Dependency Analyzer. Only the design graph adds planned
+// nodes. ListSystems keeps manifest declarations distinct from observed imports.
 // =============================================================================
 
 service GraphService {
+  rpc ListSystems(ListSystemsRequest) returns (ListSystemsResponse);
   rpc DescribeTechTree(DescribeTechTreeRequest) returns (DescribeTechTreeResponse);
   rpc GetNeighborhood(GetNeighborhoodRequest) returns (DescribeTechTreeResponse);
   rpc FindPath(FindPathRequest) returns (DescribeTechTreeResponse);
@@ -67,6 +68,8 @@ message TechTreeGraph {
   repeated TechNode nodes = 1;
   repeated TechEdge edges = 2;
   repeated GraphError errors = 3;
+  // Analyzer timestamp when available, independent of Atlas read time.
+  string computed_at = 4;
 }
 
 message TechNode {
@@ -126,4 +129,49 @@ enum ExportFormat {
   EXPORT_FORMAT_DOT = 1;
   EXPORT_FORMAT_JSON = 2;
   EXPORT_FORMAT_TEXT = 3;
+}
+
+message ListSystemsRequest {}
+
+message ListSystemsResponse {
+  repeated SystemItem systems = 1;
+  string source = 2;
+  // Atlas observation time and analyzer cache time respectively (RFC 3339).
+  string observed_at = 3;
+  string computed_at = 4;
+  repeated string warnings = 5;
+  // Deterministic fingerprint excludes the observation and cache timestamps.
+  string revision = 6;
+}
+
+message SystemItem {
+  // Scenario slug, or resource:<slug>. A referenced endpoint can lack a manifest.
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  string description = 4;
+  string source = 5;
+  string revision = 6;
+  // Union for navigation. Inspect edges for provenance and direction.
+  repeated string dependencies = 7;
+  string manifest = 8;
+  bool has_ui = 9;
+  bool scanned = 10;
+  bool missing = 11;
+  repeated string warnings = 12;
+  repeated string imports = 13;
+  repeated string declared = 14;
+  repeated SystemEdge edges = 15;
+  repeated string tags = 16;
+  // Portal route for this browser. Presence does not establish running status.
+  string url = 17;
+}
+
+message SystemEdge {
+  string to = 1;
+  // "declared" is an enabled or implicit dependency. "import" comes from SDA.
+  string kind = 2;
+  repeated string evidence = 3;
+  bool required = 4;
+  string description = 5;
 }

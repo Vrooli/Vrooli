@@ -12,10 +12,22 @@ service ChannelManagerService {
   rpc GetManualHandoffRecords(GetManualHandoffRecordsRequest) returns (GetManualHandoffRecordsResponse);
   rpc GetEligibility(GetEligibilityRequest) returns (GetEligibilityResponse);
   rpc SubmitRelease(SubmitReleaseRequest) returns (SubmitReleaseResponse);
+  // A distinct method prevents a v1 server treating a future release as immediate.
+  rpc SubmitReleaseV2(SubmitReleaseRequest) returns (SubmitReleaseResponse);
+  rpc ActivateIdentity(ActivateIdentityRequest) returns (GetEligibilityResponse);
+  rpc GetRelease(GetReleaseRequest) returns (ReleaseReceipt);
+  rpc PrepareWorkspaceRelease(WorkspaceReleaseRequest) returns (ReleaseReceipt);
+  rpc AdmitWorkspaceRelease(WorkspaceReleaseRequest) returns (ReleaseReceipt);
+  rpc BeginRelease(ReleaseControlRequest) returns (ReleaseReceipt);
+  rpc CancelRelease(ReleaseControlRequest) returns (ReleaseReceipt);
+  rpc ReconcileRelease(ReleaseControlRequest) returns (ReleaseReceipt);
+  rpc ReportPublication(ReportPublicationRequest) returns (ReleaseReceipt);
   rpc DeliverReleaseOutcome(DeliverReleaseOutcomeRequest) returns (DeliverReleaseOutcomeResponse);
   rpc DeliverMetricSample(DeliverMetricSampleRequest) returns (DeliverMetricSampleResponse);
   rpc AssignAutomation(AssignAutomationRequest) returns (AssignAutomationResponse);
   rpc DispatchBrowserAction(DispatchBrowserActionRequest) returns (DispatchBrowserActionResponse);
+  // Recover the stored execution identifier by key. Never submits a workflow.
+  rpc RecoverBrowserAction(DispatchBrowserActionRequest) returns (DispatchBrowserActionResponse);
   rpc GetBrowserExecutionReview(GetBrowserExecutionReviewRequest) returns (GetBrowserExecutionReviewResponse);
 }
 
@@ -82,9 +94,29 @@ message GetManualHandoffRecordsResponse {
 message GetEligibilityRequest {
   string identity_id = 1;
   string lane = 2;
+  string destination = 3;
+  string action = 4;
+  string format_kind = 5;
+  string route = 6;
 }
 message GetEligibilityResponse {
   string eligibility = 1;
+  string reason = 2;
+  string identity_revision = 3;
+  string destination = 4;
+  string route = 5;
+  string checked_at = 6;
+  string expires_at = 7;
+  string repair = 8;
+  string platform_id = 9;
+  string action = 10;
+  string format_kind = 11;
+  repeated string supported_formats = 12;
+  string descriptor_captured_at = 13;
+  repeated string source_references = 14;
+  int32 daily_ceiling = 15;
+  string attested_at = 16;
+  string lane = 17;
 }
 
 message SubmitReleaseRequest {
@@ -99,6 +131,8 @@ message SubmitReleaseRequest {
   bool disclosure_visible = 6;
   // Immutable approved Content Desk revision used for this exact release.
   string draft_revision_id = 7;
+  string package_digest = 8;
+  string decision_id = 9;
 }
 message ReleaseReceipt {
   string id = 1;
@@ -109,6 +143,28 @@ message ReleaseReceipt {
   string published_url = 6;
   string first_comment_status = 7;
   string draft_revision_id = 8;
+  string package_digest = 9;
+  string decision_id = 10;
+  string scheduled_at = 11;
+  string attempt_id = 12;
+  string next_action = 13;
+  string outcome_source = 14;
+  string delivery_status = 15;
+  string observation_id = 16;
+  ReleasePreview preview = 17;
+  string published_at = 18;
+  string attempt_status = 19;
+  string delivery_error = 20;
+  repeated ReleaseObservation observations = 21;
+  string approved_at = 22;
+}
+message ReleaseObservation {
+  string id = 1;
+  string source = 2;
+  string observed_at = 3;
+  string published_at = 4;
+  string delivery_status = 5;
+  string first_comment_status = 6;
 }
 message SubmitReleaseResponse {
   ReleaseReceipt receipt = 1;
@@ -160,4 +216,77 @@ message GetBrowserExecutionReviewResponse {
   string status = 2;
   string failure = 3;
   repeated string artifact_refs = 4;
+}
+
+// Owner-only. A manual destination is an attestation, never an API grant.
+message ActivateIdentityRequest {
+  string identity_id = 1;
+  string destination = 2;
+  repeated string lanes = 3;
+  string proof_ref = 4;
+  string expires_at = 5;
+  string expected_revision = 6;
+  bool disconnect = 7;
+  string workspace_profile_id = 8;
+}
+message GetReleaseRequest {
+  string release_id = 1;
+  string idempotency_key = 2;
+}
+message WorkspaceReleaseRequest {
+  int64 post_id = 1;
+  int64 workspace_revision = 2;
+  string identity_id = 3;
+  string lane = 4;
+  string expires_at = 5;
+  // Explicit UTC offset, including on a daylight saving fold.
+  string scheduled_at = 6;
+  // Required for admission, ignored for preview.
+  string package_digest = 7;
+  string idempotency_key = 8;
+}
+message ReleaseControlRequest {
+  string release_id = 1;
+  string package_digest = 2;
+}
+message ReportPublicationRequest {
+  string release_id = 1;
+  string attempt_id = 2;
+  string platform_post_id = 3;
+  string published_url = 4;
+  string published_at = 5;
+  string first_comment_status = 6;
+  string first_comment_evidence = 7;
+}
+message ReleasePreview {
+  string body = 1;
+  string title = 2;
+  string destination_url = 3;
+  string destination = 4;
+  string route = 5;
+  string identity_id = 6;
+  string identity_revision = 7;
+  string lane = 8;
+  string visibility = 9;
+  string time_zone = 10;
+  string expires_at = 11;
+  string disclosure = 12;
+  string first_comment = 13;
+  string format_kind = 14;
+  repeated ReleaseMedia media = 15;
+  string origin = 16;
+  string platform_id = 17;
+  int64 workspace_post_id = 18;
+}
+message ReleaseMedia {
+  string asset_id = 1;
+  string role = 2;
+  string media_type = 3;
+  string content_sha256 = 4;
+  string release_version = 5;
+  string alt_text = 6;
+  string language = 7;
+  int64 byte_length = 8;
+  int32 width = 9;
+  int32 height = 10;
 }

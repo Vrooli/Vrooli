@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file content-desk/v1/artifacts/artifacts.proto.
  */
 export const file_content_desk_v1_artifacts_artifacts: GenFile = /*@__PURE__*/
-  fileDesc("Ciljb250ZW50LWRlc2svdjEvYXJ0aWZhY3RzL2FydGlmYWN0cy5wcm90bxIgdnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMi1AEKBURyYWZ0EgoKAmlkGAEgASgJEhMKC2NhbXBhaWduX2lkGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIUCgxwb3N0X3R5cGVfaWQYBCABKAkSDAoEYm9keRgFIAEoCRIPCgdjaGFubmVsGAYgASgJEg4KBmZvcm1hdBgHIAEoCRIMCgRsYW5lGAggASgJEgsKA3NrdRgJIAEoCRIVCg1zY2VuYXJpb19uYW1lGAogASgJEhIKCnByb2plY3RfaWQYCyABKAkSDwoHb25lX29mZhgMIAEoCCITChFMaXN0RHJhZnRzUmVxdWVzdCJNChJMaXN0RHJhZnRzUmVzcG9uc2USNwoGZHJhZnRzGAEgAygLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQi3gEKEkNyZWF0ZURyYWZ0UmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIUCgxwb3N0X3R5cGVfaWQYAiABKAkSDAoEYm9keRgDIAEoCRIPCgdjaGFubmVsGAQgASgJEg4KBmZvcm1hdBgFIAEoCRIMCgRsYW5lGAYgASgJEgsKA3NrdRgHIAEoCRIVCg1zY2VuYXJpb19uYW1lGAggASgJEhIKCnByb2plY3RfaWQYCSABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAogASgJEg8KB29uZV9vZmYYCyABKAgiTQoTQ3JlYXRlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0ImkKEkRyYWZ0UmV2aXNpb25HdWFyZBIQCghkcmFmdF9pZBgBIAEoCRITCgtyZXZpc2lvbl9pZBgCIAEoCRITCgtib2R5X3NoYTI1NhgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkidwoWVXBkYXRlRHJhZnRCb2R5UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJEkMKBWd1YXJkGAMgASgLMjQudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRSZXZpc2lvbkd1YXJkImYKF1VwZGF0ZURyYWZ0Qm9keVJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQSEwoLcmV2aXNpb25faWQYAiABKAkiiQEKD0RyYWZ0QXR0YWNobWVudBIKCgJpZBgBIAEoCRIQCghkcmFmdF9pZBgCIAEoCRIQCghhc3NldF9pZBgDIAEoCRIMCgRyb2xlGAQgASgJEhQKDGFzcGVjdF9yYXRpbxgFIAEoCRIQCghhbHRfdGV4dBgGIAEoCRIQCghwb3NpdGlvbhgHIAEoBSKIAQoaQXR0YWNoUmVsZWFzZWRBc3NldFJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSEAoIYXNzZXRfaWQYAiABKAkSDAoEcm9sZRgDIAEoCRIUCgxhc3BlY3RfcmF0aW8YBCABKAkSEAoIYWx0X3RleHQYBSABKAkSEAoIcG9zaXRpb24YBiABKAUiZAobQXR0YWNoUmVsZWFzZWRBc3NldFJlc3BvbnNlEkUKCmF0dGFjaG1lbnQYASABKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEF0dGFjaG1lbnQiLwobTGlzdERyYWZ0QXR0YWNobWVudHNSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJImYKHExpc3REcmFmdEF0dGFjaG1lbnRzUmVzcG9uc2USRgoLYXR0YWNobWVudHMYASADKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEF0dGFjaG1lbnQiPgoaQ29tbWlzc2lvbkFnZW50V29ya1JlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJImUKG0NvbW1pc3Npb25BZ2VudFdvcmtSZXNwb25zZRIVCg1jb21taXNzaW9uX2lkGAEgASgJEg8KB3Rhc2tfaWQYAiABKAkSDgoGcnVuX2lkGAMgASgJEg4KBnN0YXR1cxgEIAEoCSIyChlHZXRBZ2VudFdvcmtSZXN1bHRSZXF1ZXN0EhUKDWNvbW1pc3Npb25faWQYASABKAkiSgoaR2V0QWdlbnRXb3JrUmVzdWx0UmVzcG9uc2USDgoGcnVuX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIMCgRib2R5GAMgASgJIkIKG0Fkb3B0QWdlbnRTdWdnZXN0aW9uUmVxdWVzdBIVCg1jb21taXNzaW9uX2lkGAEgASgJEgwKBGJvZHkYAiABKAkiVgocQWRvcHRBZ2VudFN1Z2dlc3Rpb25SZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0In8KGVN1Ym1pdFJlbGVhc2VEcmFmdFJlcXVlc3QSCgoCaWQYASABKAkSEwoLaWRlbnRpdHlfaWQYAiABKAkSDAoEbGFuZRgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkSGgoSZGlzY2xvc3VyZV92aXNpYmxlGAUgASgIIpMBChpTdWJtaXRSZWxlYXNlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0EhIKCnJlbGVhc2VfaWQYAiABKAkSEQoJYWN0aW9uX2lkGAMgASgJEhYKDnJlbGVhc2Vfc3RhdHVzGAQgASgJIpoBChtSZWNvcmRSZWxlYXNlT3V0Y29tZVJlcXVlc3QSEgoKcmVjZWlwdF9pZBgBIAEoCRIQCghkcmFmdF9pZBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSGAoQcGxhdGZvcm1fcG9zdF9pZBgEIAEoCRIVCg1wdWJsaXNoZWRfdXJsGAUgASgJEhQKDHB1Ymxpc2hlZF9hdBgGIAEoCSJxChxSZWNvcmRSZWxlYXNlT3V0Y29tZVJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQSGQoRcHVibGlzaF9yZWNvcmRfaWQYAiABKAkiMwoWVHJhbnNpdGlvbkRyYWZ0UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVldmVudBgCIAEoCSJRChdUcmFuc2l0aW9uRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0InkKE0FwcHJvdmVEcmFmdFJlcXVlc3QSCgoCaWQYASABKAkSEwoLaWRlbnRpdHlfaWQYAiABKAkSDAoEbGFuZRgDIAEoCRIcChRleHBlY3RlZF9yZXZpc2lvbl9pZBgEIAEoCRIVCg1leHBlY3RlZF9ib2R5GAUgASgJIk4KFEFwcHJvdmVEcmFmdFJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQikAMKFERyYWZ0Q3VycmVudFJldmlzaW9uEhAKCGRyYWZ0X2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIMCgRib2R5GAMgASgJEhMKC3JldmlzaW9uX2lkGAQgASgJEhsKE3JldmlzaW9uX2FjdG9yX2tpbmQYBSABKAkSGQoRcmV2aXNpb25fY2FwYWNpdHkYBiABKAkSEgoKY3JlYXRlZF9hdBgHIAEoCRIVCg1yZXZpZXdfcnVuX2lkGAggASgJEhEKCXJldmlld19hdBgJIAEoCRIbChNhcHByb3ZhbF9hY3Rvcl9raW5kGAogASgJEhkKEWFwcHJvdmFsX2NhcGFjaXR5GAsgASgJEhMKC2FwcHJvdmVkX2F0GAwgASgJEhsKE2hhc19zdG9yZWRfcmV2aXNpb24YDSABKAgSHQoVaGFzX2FwcGxpY2FibGVfcmV2aWV3GA4gASgIEh8KF2hhc19hcHBsaWNhYmxlX2FwcHJvdmFsGA8gASgIEhMKC2JvZHlfc2hhMjU2GBAgASgJIiwKHkdldERyYWZ0Q3VycmVudFJldmlzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJzCh9HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlc3BvbnNlElAKEGN1cnJlbnRfcmV2aXNpb24YASABKAsyNi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEN1cnJlbnRSZXZpc2lvbiKGAQoVRHJhZnRSZXZpc2lvblNuYXBzaG90EhAKCGRyYWZ0X2lkGAEgASgJEhMKC3JldmlzaW9uX2lkGAIgASgJEgwKBGJvZHkYAyABKAkSEgoKYWN0b3Jfa2luZBgEIAEoCRIQCghjYXBhY2l0eRgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgJIkAKF0dldERyYWZ0UmV2aXNpb25SZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEhMKC3JldmlzaW9uX2lkGAIgASgJImUKGEdldERyYWZ0UmV2aXNpb25SZXNwb25zZRJJCghyZXZpc2lvbhgBIAEoCzI3LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0UmV2aXNpb25TbmFwc2hvdDLbDwoQQXJ0aWZhY3RzU2VydmljZRJ3CgpMaXN0RHJhZnRzEjMudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdERyYWZ0c1JlcXVlc3QaNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRzUmVzcG9uc2USegoLQ3JlYXRlRHJhZnQSNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGVEcmFmdFJlcXVlc3QaNS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGVEcmFmdFJlc3BvbnNlEoYBCg9VcGRhdGVEcmFmdEJvZHkSOC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5VcGRhdGVEcmFmdEJvZHlSZXF1ZXN0GjkudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuVXBkYXRlRHJhZnRCb2R5UmVzcG9uc2USkgEKE0F0dGFjaFJlbGVhc2VkQXNzZXQSPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BdHRhY2hSZWxlYXNlZEFzc2V0UmVxdWVzdBo9LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkF0dGFjaFJlbGVhc2VkQXNzZXRSZXNwb25zZRKVAQoUTGlzdERyYWZ0QXR0YWNobWVudHMSPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRBdHRhY2htZW50c1JlcXVlc3QaPi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRBdHRhY2htZW50c1Jlc3BvbnNlEpIBChNDb21taXNzaW9uQWdlbnRXb3JrEjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQ29tbWlzc2lvbkFnZW50V29ya1JlcXVlc3QaPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5Db21taXNzaW9uQWdlbnRXb3JrUmVzcG9uc2USjwEKEkdldEFnZW50V29ya1Jlc3VsdBI7LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkdldEFnZW50V29ya1Jlc3VsdFJlcXVlc3QaPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXRBZ2VudFdvcmtSZXN1bHRSZXNwb25zZRKVAQoUQWRvcHRBZ2VudFN1Z2dlc3Rpb24SPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BZG9wdEFnZW50U3VnZ2VzdGlvblJlcXVlc3QaPi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BZG9wdEFnZW50U3VnZ2VzdGlvblJlc3BvbnNlEo8BChJTdWJtaXRSZWxlYXNlRHJhZnQSOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5TdWJtaXRSZWxlYXNlRHJhZnRSZXF1ZXN0GjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuU3VibWl0UmVsZWFzZURyYWZ0UmVzcG9uc2USlQEKFFJlY29yZFJlbGVhc2VPdXRjb21lEj0udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkUmVsZWFzZU91dGNvbWVSZXF1ZXN0Gj4udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkUmVsZWFzZU91dGNvbWVSZXNwb25zZRKGAQoPVHJhbnNpdGlvbkRyYWZ0EjgudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuVHJhbnNpdGlvbkRyYWZ0UmVxdWVzdBo5LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlRyYW5zaXRpb25EcmFmdFJlc3BvbnNlEn0KDEFwcHJvdmVEcmFmdBI1LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkFwcHJvdmVEcmFmdFJlcXVlc3QaNi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BcHByb3ZlRHJhZnRSZXNwb25zZRKeAQoXR2V0RHJhZnRDdXJyZW50UmV2aXNpb24SQC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlcXVlc3QaQS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlc3BvbnNlEokBChBHZXREcmFmdFJldmlzaW9uEjkudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRSZXZpc2lvblJlcXVlc3QaOi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXREcmFmdFJldmlzaW9uUmVzcG9uc2VCV1pVZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9jb250ZW50LWRlc2svdjEvYXJ0aWZhY3RzO2FydGlmYWN0c192MWIGcHJvdG8z");
+  fileDesc("Ciljb250ZW50LWRlc2svdjEvYXJ0aWZhY3RzL2FydGlmYWN0cy5wcm90bxIgdnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMimQIKBURyYWZ0EgoKAmlkGAEgASgJEhMKC2NhbXBhaWduX2lkGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIUCgxwb3N0X3R5cGVfaWQYBCABKAkSDAoEYm9keRgFIAEoCRIPCgdjaGFubmVsGAYgASgJEg4KBmZvcm1hdBgHIAEoCRIMCgRsYW5lGAggASgJEgsKA3NrdRgJIAEoCRIVCg1zY2VuYXJpb19uYW1lGAogASgJEhIKCnByb2plY3RfaWQYCyABKAkSDwoHb25lX29mZhgMIAEoCBJDCghjcmVhdGl2ZRgNIAEoCzIxLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkNyZWF0aXZlQ29udGV4dCITChFMaXN0RHJhZnRzUmVxdWVzdCJNChJMaXN0RHJhZnRzUmVzcG9uc2USNwoGZHJhZnRzGAEgAygLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQiowIKEkNyZWF0ZURyYWZ0UmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIUCgxwb3N0X3R5cGVfaWQYAiABKAkSDAoEYm9keRgDIAEoCRIPCgdjaGFubmVsGAQgASgJEg4KBmZvcm1hdBgFIAEoCRIMCgRsYW5lGAYgASgJEgsKA3NrdRgHIAEoCRIVCg1zY2VuYXJpb19uYW1lGAggASgJEhIKCnByb2plY3RfaWQYCSABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAogASgJEg8KB29uZV9vZmYYCyABKAgSQwoIY3JlYXRpdmUYDCABKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGl2ZUNvbnRleHQiTQoTQ3JlYXRlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0ImkKEkRyYWZ0UmV2aXNpb25HdWFyZBIQCghkcmFmdF9pZBgBIAEoCRITCgtyZXZpc2lvbl9pZBgCIAEoCRITCgtib2R5X3NoYTI1NhgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkivAEKFlVwZGF0ZURyYWZ0Qm9keVJlcXVlc3QSCgoCaWQYASABKAkSDAoEYm9keRgCIAEoCRJDCgVndWFyZBgDIAEoCzI0LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0UmV2aXNpb25HdWFyZBJDCghjcmVhdGl2ZRgEIAEoCzIxLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkNyZWF0aXZlQ29udGV4dCJmChdVcGRhdGVEcmFmdEJvZHlSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0EhMKC3JldmlzaW9uX2lkGAIgASgJIogDCg9EcmFmdEF0dGFjaG1lbnQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSEAoIYXNzZXRfaWQYAyABKAkSDAoEcm9sZRgEIAEoCRIUCgxhc3BlY3RfcmF0aW8YBSABKAkSEAoIYWx0X3RleHQYBiABKAkSEAoIcG9zaXRpb24YByABKAUSFgoOY29udGVudF9zaGEyNTYYCCABKAkSEwoLYnl0ZV9sZW5ndGgYCSABKAMSFwoPcmVsZWFzZV92ZXJzaW9uGAogASgJEhIKCnJpZ2h0c19yZWYYCyABKAkSEgoKZGlzY2xvc3VyZRgMIAEoCRISCgptZWRpYV90eXBlGA0gASgJEhoKEnByb2R1Y2luZ19zY2VuYXJpbxgOIAEoCRIYChBwcm9kdWNlcl92ZXJzaW9uGA8gASgJEg0KBXdpZHRoGBAgASgFEg4KBmhlaWdodBgRIAEoBRIUCgxhaV9nZW5lcmF0ZWQYEiABKAgSEAoIbGFuZ3VhZ2UYEyABKAki3wEKGkF0dGFjaFJlbGVhc2VkQXNzZXRSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEhAKCGFzc2V0X2lkGAIgASgJEgwKBHJvbGUYAyABKAkSFAoMYXNwZWN0X3JhdGlvGAQgASgJEhAKCGFsdF90ZXh0GAUgASgJEhAKCHBvc2l0aW9uGAYgASgFEhAKCGxhbmd1YWdlGAcgASgJEkMKBWd1YXJkGAggASgLMjQudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRSZXZpc2lvbkd1YXJkImQKG0F0dGFjaFJlbGVhc2VkQXNzZXRSZXNwb25zZRJFCgphdHRhY2htZW50GAEgASgLMjEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRBdHRhY2htZW50Ii8KG0xpc3REcmFmdEF0dGFjaG1lbnRzUmVxdWVzdBIQCghkcmFmdF9pZBgBIAEoCSJmChxMaXN0RHJhZnRBdHRhY2htZW50c1Jlc3BvbnNlEkYKC2F0dGFjaG1lbnRzGAEgAygLMjEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRBdHRhY2htZW50Ij4KGkNvbW1pc3Npb25BZ2VudFdvcmtSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEg4KBmFjdGlvbhgCIAEoCSJlChtDb21taXNzaW9uQWdlbnRXb3JrUmVzcG9uc2USFQoNY29tbWlzc2lvbl9pZBgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEg4KBnJ1bl9pZBgDIAEoCRIOCgZzdGF0dXMYBCABKAkiMgoZR2V0QWdlbnRXb3JrUmVzdWx0UmVxdWVzdBIVCg1jb21taXNzaW9uX2lkGAEgASgJIkoKGkdldEFnZW50V29ya1Jlc3VsdFJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDAoEYm9keRgDIAEoCSJCChtBZG9wdEFnZW50U3VnZ2VzdGlvblJlcXVlc3QSFQoNY29tbWlzc2lvbl9pZBgBIAEoCRIMCgRib2R5GAIgASgJIlYKHEFkb3B0QWdlbnRTdWdnZXN0aW9uUmVzcG9uc2USNgoFZHJhZnQYASABKAsyJy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdCLHAQoZU3VibWl0UmVsZWFzZURyYWZ0UmVxdWVzdBIKCgJpZBgBIAEoCRITCgtpZGVudGl0eV9pZBgCIAEoCRIMCgRsYW5lGAMgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgEIAEoCRIaChJkaXNjbG9zdXJlX3Zpc2libGUYBSABKAgSGQoRZHJhZnRfcmV2aXNpb25faWQYBiABKAkSFgoOcGFja2FnZV9kaWdlc3QYByABKAkSEwoLZGVjaXNpb25faWQYCCABKAkikwEKGlN1Ym1pdFJlbGVhc2VEcmFmdFJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQSEgoKcmVsZWFzZV9pZBgCIAEoCRIRCglhY3Rpb25faWQYAyABKAkSFgoOcmVsZWFzZV9zdGF0dXMYBCABKAkixQIKG1JlY29yZFJlbGVhc2VPdXRjb21lUmVxdWVzdBISCgpyZWNlaXB0X2lkGAEgASgJEhAKCGRyYWZ0X2lkGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIYChBwbGF0Zm9ybV9wb3N0X2lkGAQgASgJEhUKDXB1Ymxpc2hlZF91cmwYBSABKAkSFAoMcHVibGlzaGVkX2F0GAYgASgJEhkKEWRyYWZ0X3JldmlzaW9uX2lkGAcgASgJEhYKDm9ic2VydmF0aW9uX2lkGAggASgJEhcKD2V2aWRlbmNlX3NvdXJjZRgJIAEoCRIWCg5wYWNrYWdlX2RpZ2VzdBgKIAEoCRISCgphdHRlbXB0X2lkGAsgASgJEhMKC29ic2VydmVkX2F0GAwgASgJEhwKFGZpcnN0X2NvbW1lbnRfc3RhdHVzGA0gASgJIrgBChxSZWNvcmRSZWxlYXNlT3V0Y29tZVJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQSGQoRcHVibGlzaF9yZWNvcmRfaWQYAiABKAkSEgoKcmVjZWlwdF9pZBgDIAEoCRIZChFkcmFmdF9yZXZpc2lvbl9pZBgEIAEoCRIWCg5vYnNlcnZhdGlvbl9pZBgFIAEoCSIzChZUcmFuc2l0aW9uRHJhZnRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWV2ZW50GAIgASgJIlEKF1RyYW5zaXRpb25EcmFmdFJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQi2wEKE0FwcHJvdmVEcmFmdFJlcXVlc3QSCgoCaWQYASABKAkSEwoLaWRlbnRpdHlfaWQYAiABKAkSDAoEbGFuZRgDIAEoCRIcChRleHBlY3RlZF9yZXZpc2lvbl9pZBgEIAEoCRIVCg1leHBlY3RlZF9ib2R5GAUgASgJEj8KBmludGVudBgGIAEoCzIvLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlbGVhc2VJbnRlbnQSHwoXZXhwZWN0ZWRfcGFja2FnZV9kaWdlc3QYByABKAkiewoUQXBwcm92ZURyYWZ0UmVzcG9uc2USNgoFZHJhZnQYASABKAsyJy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdBITCgtkZWNpc2lvbl9pZBgCIAEoCRIWCg5wYWNrYWdlX2RpZ2VzdBgDIAEoCSKQAwoURHJhZnRDdXJyZW50UmV2aXNpb24SEAoIZHJhZnRfaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEgwKBGJvZHkYAyABKAkSEwoLcmV2aXNpb25faWQYBCABKAkSGwoTcmV2aXNpb25fYWN0b3Jfa2luZBgFIAEoCRIZChFyZXZpc2lvbl9jYXBhY2l0eRgGIAEoCRISCgpjcmVhdGVkX2F0GAcgASgJEhUKDXJldmlld19ydW5faWQYCCABKAkSEQoJcmV2aWV3X2F0GAkgASgJEhsKE2FwcHJvdmFsX2FjdG9yX2tpbmQYCiABKAkSGQoRYXBwcm92YWxfY2FwYWNpdHkYCyABKAkSEwoLYXBwcm92ZWRfYXQYDCABKAkSGwoTaGFzX3N0b3JlZF9yZXZpc2lvbhgNIAEoCBIdChVoYXNfYXBwbGljYWJsZV9yZXZpZXcYDiABKAgSHwoXaGFzX2FwcGxpY2FibGVfYXBwcm92YWwYDyABKAgSEwoLYm9keV9zaGEyNTYYECABKAkiLAoeR2V0RHJhZnRDdXJyZW50UmV2aXNpb25SZXF1ZXN0EgoKAmlkGAEgASgJInMKH0dldERyYWZ0Q3VycmVudFJldmlzaW9uUmVzcG9uc2USUAoQY3VycmVudF9yZXZpc2lvbhgBIAEoCzI2LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0Q3VycmVudFJldmlzaW9uIpMCChVEcmFmdFJldmlzaW9uU25hcHNob3QSEAoIZHJhZnRfaWQYASABKAkSEwoLcmV2aXNpb25faWQYAiABKAkSDAoEYm9keRgDIAEoCRISCgphY3Rvcl9raW5kGAQgASgJEhAKCGNhcGFjaXR5GAUgASgJEhIKCmNyZWF0ZWRfYXQYBiABKAkSRgoLYXR0YWNobWVudHMYByADKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEF0dGFjaG1lbnQSQwoIY3JlYXRpdmUYCCABKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGl2ZUNvbnRleHQiQAoXR2V0RHJhZnRSZXZpc2lvblJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSEwoLcmV2aXNpb25faWQYAiABKAkiZQoYR2V0RHJhZnRSZXZpc2lvblJlc3BvbnNlEkkKCHJldmlzaW9uGAEgASgLMjcudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRSZXZpc2lvblNuYXBzaG90Iq8CCg1SZWxlYXNlSW50ZW50EhMKC2lkZW50aXR5X2lkGAEgASgJEgwKBGxhbmUYAiABKAkSEwoLZGVzdGluYXRpb24YAyABKAkSDQoFcm91dGUYBCABKAkSEgoKdmlzaWJpbGl0eRgFIAEoCRIXCg9kZXN0aW5hdGlvbl91cmwYBiABKAkSFAoMc2NoZWR1bGVkX2F0GAcgASgJEhIKCmV4cGlyZXNfYXQYCCABKAkSEQoJdGltZV96b25lGAkgASgJEhIKCmRpc2Nsb3N1cmUYCiABKAkSFQoNZmlyc3RfY29tbWVudBgLIAEoCRIcChRlZGl0b3JpYWxfcGFja2FnZV9pZBgMIAEoCRIVCg1icmFuZF92ZXJzaW9uGA0gASgJEg0KBXRpdGxlGA4gASgJIm8KGkdldFJlbGVhc2VSZWFkaW5lc3NSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEj8KBmludGVudBgCIAEoCzIvLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlbGVhc2VJbnRlbnQiUAoPUmVhZGluZXNzUmVhc29uEg0KBW93bmVyGAEgASgJEgwKBGNvZGUYAiABKAkSDgoGYWN0aW9uGAMgASgJEhAKCGV2aWRlbmNlGAQgASgJIvgEChtHZXRSZWxlYXNlUmVhZGluZXNzUmVzcG9uc2USDQoFYXNfb2YYASABKAkSEgoKd29ya19zY29wZRgCIAEoCRIQCghkZWNpc2lvbhgDIAEoCRJCCgdyZWFzb25zGAQgAygLMjEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVhZGluZXNzUmVhc29uEhsKE25leHRfcHJpdmF0ZV9hY3Rpb24YBSABKAkSEAoIYXBwcm92YWwYBiABKAkSEQoJZXhlY3V0aW9uGAcgASgJEhgKEGN1c3RvbWVyX291dGNvbWUYCCABKAkSHwoXZXh0ZXJuYWxfYWN0aW9uX2FsbG93ZWQYCSABKAgSUQoHcHJldmlldxgKIAEoCzJALnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlc29sdmVBcHByb3ZlZFJlbGVhc2VSZXNwb25zZRIUCgxkcmFmdF9zdGF0dXMYCyABKAkSFQoNcmV2aWV3X3J1bl9pZBgMIAEoCRIeChZlbGlnaWJpbGl0eV9jaGVja2VkX2F0GA0gASgJEh4KFmVsaWdpYmlsaXR5X2V4cGlyZXNfYXQYDiABKAkSDwoHY2hhbm5lbBgPIAEoCRITCgtoYW5kb2ZmX2tleRgQIAEoCRISCgpyZWxlYXNlX2lkGBEgASgJEhcKD2V2aWRlbmNlX3NvdXJjZRgSIAEoCRITCgtvYnNlcnZlZF9hdBgTIAEoCRIbChNyZWNlaXB0X3JldmlzaW9uX2lkGBQgASgJEh4KFnJlY2VpcHRfcGFja2FnZV9kaWdlc3QYFSABKAkieQodUmVzb2x2ZUFwcHJvdmVkUmVsZWFzZVJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSGQoRZHJhZnRfcmV2aXNpb25faWQYAiABKAkSFgoOcGFja2FnZV9kaWdlc3QYAyABKAkSEwoLZGVjaXNpb25faWQYBCABKAki8QUKHlJlc29sdmVBcHByb3ZlZFJlbGVhc2VSZXNwb25zZRIQCghkcmFmdF9pZBgBIAEoCRIZChFkcmFmdF9yZXZpc2lvbl9pZBgCIAEoCRIWCg5wYWNrYWdlX2RpZ2VzdBgDIAEoCRITCgtkZWNpc2lvbl9pZBgEIAEoCRITCgtpZGVudGl0eV9pZBgFIAEoCRIMCgRsYW5lGAYgASgJEgwKBGJvZHkYByABKAkSEwoLYXBwcm92ZWRfYXQYCCABKAkSFAoMc2NoZWR1bGVkX2F0GAkgASgJEhIKCmV4cGlyZXNfYXQYCiABKAkSFQoNZmlyc3RfY29tbWVudBgLIAEoCRINCgVyb3V0ZRgMIAEoCRIZChFpZGVudGl0eV9yZXZpc2lvbhgNIAEoCRIXCg9kZXN0aW5hdGlvbl91cmwYDiABKAkSEgoKdmlzaWJpbGl0eRgPIAEoCRIRCgl0aW1lX3pvbmUYECABKAkSEwoLY2FtcGFpZ25faWQYESABKAkSEgoKcHJvamVjdF9pZBgSIAEoCRIaChJkaXNjbG9zdXJlX3Zpc2libGUYEyABKAgSRgoLYXR0YWNobWVudHMYFCADKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEF0dGFjaG1lbnQSEwoLZGVzdGluYXRpb24YFSABKAkSEwoLZm9ybWF0X2tpbmQYFiABKAkSEgoKZGlzY2xvc3VyZRgXIAEoCRIcChRlZGl0b3JpYWxfcGFja2FnZV9pZBgYIAEoCRIgChhlZGl0b3JpYWxfcGFja2FnZV9kaWdlc3QYGSABKAkSFQoNYnJhbmRfdmVyc2lvbhgaIAEoCRITCgtwbGF0Zm9ybV9pZBgbIAEoCRINCgV0aXRsZRgcIAEoCRIWCg5zb3VyY2Vfd29ya19pZBgdIAEoCRIQCghicmFuZF9pZBgeIAEoCRIUCgxicmFuZF9kaWdlc3QYHyABKAki9QIKGVJlY29yZFN0dWRpb1JldHVyblJlcXVlc3QSQwoFZ3VhcmQYASABKAsyNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdFJldmlzaW9uR3VhcmQSEgoKcHJvamVjdF9pZBgCIAEoCRITCgtjYW1wYWlnbl9pZBgDIAEoCRIQCghhc3NldF9pZBgEIAEoCRIfChdleHBlY3RlZF9jb250ZW50X3NoYTI1NhgFIAEoCRIaChJwcm9kdWNpbmdfc2NlbmFyaW8YBiABKAkSGAoQcHJvZHVjZXJfdmVyc2lvbhgHIAEoCRIMCgRyb2xlGAggASgJEhAKCGFsdF90ZXh0GAkgASgJEhAKCHBvc2l0aW9uGAogASgFEhQKDGFzcGVjdF9yYXRpbxgLIAEoCRINCgVicmllZhgMIAEoCRIYChBwYXJlbnRfcmV0dXJuX2lkGA0gASgJEhAKCGxhbmd1YWdlGA4gASgJIscCCgxTdHVkaW9SZXR1cm4SCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCRITCgtjYW1wYWlnbl9pZBgEIAEoCRIYChBiYXNlX3JldmlzaW9uX2lkGAUgASgJEhMKC2Rpc3Bvc2l0aW9uGAYgASgJEkQKCWNhbmRpZGF0ZRgHIAEoCzIxLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0QXR0YWNobWVudBITCgtyZXR1cm5lZF9hdBgIIAEoCRITCgtyZXZpc2lvbl9pZBgJIAEoCRISCgpjb3JyZWN0aW9uGAogASgJEg0KBWJyaWVmGAsgASgJEhgKEHBhcmVudF9yZXR1cm5faWQYDCABKAkSFAoMYXNzZXRfc3RhdHVzGA0gASgJIlwKGlJlY29yZFN0dWRpb1JldHVyblJlc3BvbnNlEj4KBnJlc3VsdBgBIAEoCzIuLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlN0dWRpb1JldHVybiKIAgoZRGVjaWRlU3R1ZGlvUmV0dXJuUmVxdWVzdBIRCglyZXR1cm5faWQYASABKAkSQwoFZ3VhcmQYAiABKAsyNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdFJldmlzaW9uR3VhcmQSEwoLZGlzcG9zaXRpb24YAyABKAkSEgoKY29ycmVjdGlvbhgEIAEoCRIgChhleHBlY3RlZF9yZWxlYXNlX3ZlcnNpb24YBSABKAkSSAoKY29tcGFuaW9ucxgGIAMoCzI0LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkNvbXBhbmlvblNlbGVjdGlvbiJJChJDb21wYW5pb25TZWxlY3Rpb24SEQoJcmV0dXJuX2lkGAEgASgJEiAKGGV4cGVjdGVkX3JlbGVhc2VfdmVyc2lvbhgCIAEoCSJcChpEZWNpZGVTdHVkaW9SZXR1cm5SZXNwb25zZRI+CgZyZXN1bHQYASABKAsyLi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5TdHVkaW9SZXR1cm4iLAoYTGlzdFN0dWRpb1JldHVybnNSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJIlwKGUxpc3RTdHVkaW9SZXR1cm5zUmVzcG9uc2USPwoHcmVzdWx0cxgBIAMoCzIuLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlN0dWRpb1JldHVybiKOAQoPQ3JlYXRpdmVDb250ZXh0Eg0KBXRpdGxlGAEgASgJEhcKD2Rlc3RpbmF0aW9uX3VybBgCIAEoCRIWCg5zb3VyY2Vfd29ya19pZBgDIAEoCRISCgpkaXNjbG9zdXJlGAQgASgJEhAKCGJyYW5kX2lkGAUgASgJEhUKDWJyYW5kX3ZlcnNpb24YBiABKAkiLQoZTGlzdFJlbGVhc2VUYXJnZXRzUmVxdWVzdBIQCghkcmFmdF9pZBgBIAEoCSKQAQoTUmVsZWFzZVRhcmdldENob2ljZRITCgtpZGVudGl0eV9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRITCgtkZXN0aW5hdGlvbhgDIAEoCRIMCgRsYW5lGAQgASgJEg0KBXJvdXRlGAUgASgJEhMKC2VsaWdpYmlsaXR5GAYgASgJEg4KBnJlYXNvbhgHIAEoCSJkChpMaXN0UmVsZWFzZVRhcmdldHNSZXNwb25zZRJGCgd0YXJnZXRzGAEgAygLMjUudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVsZWFzZVRhcmdldENob2ljZTLtFwoQQXJ0aWZhY3RzU2VydmljZRJ3CgpMaXN0RHJhZnRzEjMudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdERyYWZ0c1JlcXVlc3QaNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRzUmVzcG9uc2USegoLQ3JlYXRlRHJhZnQSNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGVEcmFmdFJlcXVlc3QaNS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGVEcmFmdFJlc3BvbnNlEoYBCg9VcGRhdGVEcmFmdEJvZHkSOC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5VcGRhdGVEcmFmdEJvZHlSZXF1ZXN0GjkudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuVXBkYXRlRHJhZnRCb2R5UmVzcG9uc2USkgEKE0F0dGFjaFJlbGVhc2VkQXNzZXQSPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BdHRhY2hSZWxlYXNlZEFzc2V0UmVxdWVzdBo9LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkF0dGFjaFJlbGVhc2VkQXNzZXRSZXNwb25zZRKVAQoUTGlzdERyYWZ0QXR0YWNobWVudHMSPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRBdHRhY2htZW50c1JlcXVlc3QaPi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRBdHRhY2htZW50c1Jlc3BvbnNlEpIBChNDb21taXNzaW9uQWdlbnRXb3JrEjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQ29tbWlzc2lvbkFnZW50V29ya1JlcXVlc3QaPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5Db21taXNzaW9uQWdlbnRXb3JrUmVzcG9uc2USjwEKEkdldEFnZW50V29ya1Jlc3VsdBI7LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkdldEFnZW50V29ya1Jlc3VsdFJlcXVlc3QaPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXRBZ2VudFdvcmtSZXN1bHRSZXNwb25zZRKVAQoUQWRvcHRBZ2VudFN1Z2dlc3Rpb24SPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BZG9wdEFnZW50U3VnZ2VzdGlvblJlcXVlc3QaPi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BZG9wdEFnZW50U3VnZ2VzdGlvblJlc3BvbnNlEo8BChJMaXN0UmVsZWFzZVRhcmdldHMSOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0UmVsZWFzZVRhcmdldHNSZXF1ZXN0GjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdFJlbGVhc2VUYXJnZXRzUmVzcG9uc2USkgEKE0dldFJlbGVhc2VSZWFkaW5lc3MSPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXRSZWxlYXNlUmVhZGluZXNzUmVxdWVzdBo9LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkdldFJlbGVhc2VSZWFkaW5lc3NSZXNwb25zZRKbAQoWUmVzb2x2ZUFwcHJvdmVkUmVsZWFzZRI/LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlc29sdmVBcHByb3ZlZFJlbGVhc2VSZXF1ZXN0GkAudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVzb2x2ZUFwcHJvdmVkUmVsZWFzZVJlc3BvbnNlEo8BChJSZWNvcmRTdHVkaW9SZXR1cm4SOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5SZWNvcmRTdHVkaW9SZXR1cm5SZXF1ZXN0GjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkU3R1ZGlvUmV0dXJuUmVzcG9uc2USjwEKEkRlY2lkZVN0dWRpb1JldHVybhI7LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRlY2lkZVN0dWRpb1JldHVyblJlcXVlc3QaPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EZWNpZGVTdHVkaW9SZXR1cm5SZXNwb25zZRKMAQoRTGlzdFN0dWRpb1JldHVybnMSOi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0U3R1ZGlvUmV0dXJuc1JlcXVlc3QaOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0U3R1ZGlvUmV0dXJuc1Jlc3BvbnNlEo8BChJTdWJtaXRSZWxlYXNlRHJhZnQSOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5TdWJtaXRSZWxlYXNlRHJhZnRSZXF1ZXN0GjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuU3VibWl0UmVsZWFzZURyYWZ0UmVzcG9uc2USlQEKFFJlY29yZFJlbGVhc2VPdXRjb21lEj0udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkUmVsZWFzZU91dGNvbWVSZXF1ZXN0Gj4udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkUmVsZWFzZU91dGNvbWVSZXNwb25zZRKXAQoWUmVjb3JkUmVsZWFzZU91dGNvbWVWMhI9LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlY29yZFJlbGVhc2VPdXRjb21lUmVxdWVzdBo+LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlY29yZFJlbGVhc2VPdXRjb21lUmVzcG9uc2UShgEKD1RyYW5zaXRpb25EcmFmdBI4LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlRyYW5zaXRpb25EcmFmdFJlcXVlc3QaOS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5UcmFuc2l0aW9uRHJhZnRSZXNwb25zZRJ9CgxBcHByb3ZlRHJhZnQSNS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BcHByb3ZlRHJhZnRSZXF1ZXN0GjYudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQXBwcm92ZURyYWZ0UmVzcG9uc2USngEKF0dldERyYWZ0Q3VycmVudFJldmlzaW9uEkAudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRDdXJyZW50UmV2aXNpb25SZXF1ZXN0GkEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRDdXJyZW50UmV2aXNpb25SZXNwb25zZRKJAQoQR2V0RHJhZnRSZXZpc2lvbhI5LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkdldERyYWZ0UmV2aXNpb25SZXF1ZXN0GjoudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRSZXZpc2lvblJlc3BvbnNlQldaVWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY29udGVudC1kZXNrL3YxL2FydGlmYWN0czthcnRpZmFjdHNfdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.Draft
@@ -75,6 +75,11 @@ export type Draft = Message<"vrooli.content_desk.v1.artifacts.Draft"> & {
    * @generated from field: bool one_off = 12;
    */
   oneOff: boolean;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.CreativeContext creative = 13;
+   */
+  creative?: CreativeContext | undefined;
 };
 
 /**
@@ -172,6 +177,11 @@ export type CreateDraftRequest = Message<"vrooli.content_desk.v1.artifacts.Creat
    * @generated from field: bool one_off = 11;
    */
   oneOff: boolean;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.CreativeContext creative = 12;
+   */
+  creative?: CreativeContext | undefined;
 };
 
 /**
@@ -251,6 +261,13 @@ export type UpdateDraftBodyRequest = Message<"vrooli.content_desk.v1.artifacts.U
    * @generated from field: vrooli.content_desk.v1.artifacts.DraftRevisionGuard guard = 3;
    */
   guard?: DraftRevisionGuard | undefined;
+
+  /**
+   * Omit to preserve the saved context. A change requires a revision guard.
+   *
+   * @generated from field: vrooli.content_desk.v1.artifacts.CreativeContext creative = 4;
+   */
+  creative?: CreativeContext | undefined;
 };
 
 /**
@@ -323,6 +340,66 @@ export type DraftAttachment = Message<"vrooli.content_desk.v1.artifacts.DraftAtt
    * @generated from field: int32 position = 7;
    */
   position: number;
+
+  /**
+   * @generated from field: string content_sha256 = 8;
+   */
+  contentSha256: string;
+
+  /**
+   * @generated from field: int64 byte_length = 9;
+   */
+  byteLength: bigint;
+
+  /**
+   * @generated from field: string release_version = 10;
+   */
+  releaseVersion: string;
+
+  /**
+   * @generated from field: string rights_ref = 11;
+   */
+  rightsRef: string;
+
+  /**
+   * @generated from field: string disclosure = 12;
+   */
+  disclosure: string;
+
+  /**
+   * @generated from field: string media_type = 13;
+   */
+  mediaType: string;
+
+  /**
+   * @generated from field: string producing_scenario = 14;
+   */
+  producingScenario: string;
+
+  /**
+   * @generated from field: string producer_version = 15;
+   */
+  producerVersion: string;
+
+  /**
+   * @generated from field: int32 width = 16;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 17;
+   */
+  height: number;
+
+  /**
+   * @generated from field: bool ai_generated = 18;
+   */
+  aiGenerated: boolean;
+
+  /**
+   * @generated from field: string language = 19;
+   */
+  language: string;
 };
 
 /**
@@ -365,6 +442,16 @@ export type AttachReleasedAssetRequest = Message<"vrooli.content_desk.v1.artifac
    * @generated from field: int32 position = 6;
    */
   position: number;
+
+  /**
+   * @generated from field: string language = 7;
+   */
+  language: string;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.DraftRevisionGuard guard = 8;
+   */
+  guard?: DraftRevisionGuard | undefined;
 };
 
 /**
@@ -600,6 +687,21 @@ export type SubmitReleaseDraftRequest = Message<"vrooli.content_desk.v1.artifact
    * @generated from field: bool disclosure_visible = 5;
    */
   disclosureVisible: boolean;
+
+  /**
+   * @generated from field: string draft_revision_id = 6;
+   */
+  draftRevisionId: string;
+
+  /**
+   * @generated from field: string package_digest = 7;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string decision_id = 8;
+   */
+  decisionId: string;
 };
 
 /**
@@ -677,6 +779,41 @@ export type RecordReleaseOutcomeRequest = Message<"vrooli.content_desk.v1.artifa
    * @generated from field: string published_at = 6;
    */
   publishedAt: string;
+
+  /**
+   * @generated from field: string draft_revision_id = 7;
+   */
+  draftRevisionId: string;
+
+  /**
+   * @generated from field: string observation_id = 8;
+   */
+  observationId: string;
+
+  /**
+   * @generated from field: string evidence_source = 9;
+   */
+  evidenceSource: string;
+
+  /**
+   * @generated from field: string package_digest = 10;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string attempt_id = 11;
+   */
+  attemptId: string;
+
+  /**
+   * @generated from field: string observed_at = 12;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: string first_comment_status = 13;
+   */
+  firstCommentStatus: string;
 };
 
 /**
@@ -699,6 +836,21 @@ export type RecordReleaseOutcomeResponse = Message<"vrooli.content_desk.v1.artif
    * @generated from field: string publish_record_id = 2;
    */
   publishRecordId: string;
+
+  /**
+   * @generated from field: string receipt_id = 3;
+   */
+  receiptId: string;
+
+  /**
+   * @generated from field: string draft_revision_id = 4;
+   */
+  draftRevisionId: string;
+
+  /**
+   * @generated from field: string observation_id = 5;
+   */
+  observationId: string;
 };
 
 /**
@@ -778,6 +930,18 @@ export type ApproveDraftRequest = Message<"vrooli.content_desk.v1.artifacts.Appr
    * @generated from field: string expected_body = 5;
    */
   expectedBody: string;
+
+  /**
+   * Destination-bound approval requires the exact package from GetReleaseReadiness.
+   *
+   * @generated from field: vrooli.content_desk.v1.artifacts.ReleaseIntent intent = 6;
+   */
+  intent?: ReleaseIntent | undefined;
+
+  /**
+   * @generated from field: string expected_package_digest = 7;
+   */
+  expectedPackageDigest: string;
 };
 
 /**
@@ -795,6 +959,16 @@ export type ApproveDraftResponse = Message<"vrooli.content_desk.v1.artifacts.App
    * @generated from field: vrooli.content_desk.v1.artifacts.Draft draft = 1;
    */
   draft?: Draft | undefined;
+
+  /**
+   * @generated from field: string decision_id = 2;
+   */
+  decisionId: string;
+
+  /**
+   * @generated from field: string package_digest = 3;
+   */
+  packageDigest: string;
 };
 
 /**
@@ -970,6 +1144,16 @@ export type DraftRevisionSnapshot = Message<"vrooli.content_desk.v1.artifacts.Dr
    * @generated from field: string created_at = 6;
    */
   createdAt: string;
+
+  /**
+   * @generated from field: repeated vrooli.content_desk.v1.artifacts.DraftAttachment attachments = 7;
+   */
+  attachments: DraftAttachment[];
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.CreativeContext creative = 8;
+   */
+  creative?: CreativeContext | undefined;
 };
 
 /**
@@ -1017,6 +1201,887 @@ export type GetDraftRevisionResponse = Message<"vrooli.content_desk.v1.artifacts
  */
 export const GetDraftRevisionResponseSchema: GenMessage<GetDraftRevisionResponse> = /*@__PURE__*/
   messageDesc(file_content_desk_v1_artifacts_artifacts, 32);
+
+/**
+ * A window is an RFC3339 pair with explicit offsets in time_zone (IANA).
+ * An intent is private and consumes no calendar capacity.
+ *
+ * @generated from message vrooli.content_desk.v1.artifacts.ReleaseIntent
+ */
+export type ReleaseIntent = Message<"vrooli.content_desk.v1.artifacts.ReleaseIntent"> & {
+  /**
+   * @generated from field: string identity_id = 1;
+   */
+  identityId: string;
+
+  /**
+   * @generated from field: string lane = 2;
+   */
+  lane: string;
+
+  /**
+   * @generated from field: string destination = 3;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string route = 4;
+   */
+  route: string;
+
+  /**
+   * @generated from field: string visibility = 5;
+   */
+  visibility: string;
+
+  /**
+   * @generated from field: string destination_url = 6;
+   */
+  destinationUrl: string;
+
+  /**
+   * @generated from field: string scheduled_at = 7;
+   */
+  scheduledAt: string;
+
+  /**
+   * @generated from field: string expires_at = 8;
+   */
+  expiresAt: string;
+
+  /**
+   * @generated from field: string time_zone = 9;
+   */
+  timeZone: string;
+
+  /**
+   * @generated from field: string disclosure = 10;
+   */
+  disclosure: string;
+
+  /**
+   * @generated from field: string first_comment = 11;
+   */
+  firstComment: string;
+
+  /**
+   * @generated from field: string editorial_package_id = 12;
+   */
+  editorialPackageId: string;
+
+  /**
+   * @generated from field: string brand_version = 13;
+   */
+  brandVersion: string;
+
+  /**
+   * @generated from field: string title = 14;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ReleaseIntent.
+ * Use `create(ReleaseIntentSchema)` to create a new message.
+ */
+export const ReleaseIntentSchema: GenMessage<ReleaseIntent> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 33);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest
+ */
+export type GetReleaseReadinessRequest = Message<"vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.ReleaseIntent intent = 2;
+   */
+  intent?: ReleaseIntent | undefined;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.GetReleaseReadinessRequest.
+ * Use `create(GetReleaseReadinessRequestSchema)` to create a new message.
+ */
+export const GetReleaseReadinessRequestSchema: GenMessage<GetReleaseReadinessRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 34);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ReadinessReason
+ */
+export type ReadinessReason = Message<"vrooli.content_desk.v1.artifacts.ReadinessReason"> & {
+  /**
+   * @generated from field: string owner = 1;
+   */
+  owner: string;
+
+  /**
+   * @generated from field: string code = 2;
+   */
+  code: string;
+
+  /**
+   * @generated from field: string action = 3;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string evidence = 4;
+   */
+  evidence: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ReadinessReason.
+ * Use `create(ReadinessReasonSchema)` to create a new message.
+ */
+export const ReadinessReasonSchema: GenMessage<ReadinessReason> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 35);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse
+ */
+export type GetReleaseReadinessResponse = Message<"vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse"> & {
+  /**
+   * @generated from field: string as_of = 1;
+   */
+  asOf: string;
+
+  /**
+   * @generated from field: string work_scope = 2;
+   */
+  workScope: string;
+
+  /**
+   * @generated from field: string decision = 3;
+   */
+  decision: string;
+
+  /**
+   * @generated from field: repeated vrooli.content_desk.v1.artifacts.ReadinessReason reasons = 4;
+   */
+  reasons: ReadinessReason[];
+
+  /**
+   * @generated from field: string next_private_action = 5;
+   */
+  nextPrivateAction: string;
+
+  /**
+   * @generated from field: string approval = 6;
+   */
+  approval: string;
+
+  /**
+   * @generated from field: string execution = 7;
+   */
+  execution: string;
+
+  /**
+   * @generated from field: string customer_outcome = 8;
+   */
+  customerOutcome: string;
+
+  /**
+   * @generated from field: bool external_action_allowed = 9;
+   */
+  externalActionAllowed: boolean;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse preview = 10;
+   */
+  preview?: ResolveApprovedReleaseResponse | undefined;
+
+  /**
+   * @generated from field: string draft_status = 11;
+   */
+  draftStatus: string;
+
+  /**
+   * @generated from field: string review_run_id = 12;
+   */
+  reviewRunId: string;
+
+  /**
+   * @generated from field: string eligibility_checked_at = 13;
+   */
+  eligibilityCheckedAt: string;
+
+  /**
+   * @generated from field: string eligibility_expires_at = 14;
+   */
+  eligibilityExpiresAt: string;
+
+  /**
+   * @generated from field: string channel = 15;
+   */
+  channel: string;
+
+  /**
+   * @generated from field: string handoff_key = 16;
+   */
+  handoffKey: string;
+
+  /**
+   * @generated from field: string release_id = 17;
+   */
+  releaseId: string;
+
+  /**
+   * @generated from field: string evidence_source = 18;
+   */
+  evidenceSource: string;
+
+  /**
+   * @generated from field: string observed_at = 19;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: string receipt_revision_id = 20;
+   */
+  receiptRevisionId: string;
+
+  /**
+   * @generated from field: string receipt_package_digest = 21;
+   */
+  receiptPackageDigest: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.GetReleaseReadinessResponse.
+ * Use `create(GetReleaseReadinessResponseSchema)` to create a new message.
+ */
+export const GetReleaseReadinessResponseSchema: GenMessage<GetReleaseReadinessResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 36);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseRequest
+ */
+export type ResolveApprovedReleaseRequest = Message<"vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseRequest"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string draft_revision_id = 2;
+   */
+  draftRevisionId: string;
+
+  /**
+   * @generated from field: string package_digest = 3;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string decision_id = 4;
+   */
+  decisionId: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseRequest.
+ * Use `create(ResolveApprovedReleaseRequestSchema)` to create a new message.
+ */
+export const ResolveApprovedReleaseRequestSchema: GenMessage<ResolveApprovedReleaseRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 37);
+
+/**
+ * A preview has no decision_id. Only ResolveApprovedRelease can confirm authority.
+ *
+ * @generated from message vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse
+ */
+export type ResolveApprovedReleaseResponse = Message<"vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string draft_revision_id = 2;
+   */
+  draftRevisionId: string;
+
+  /**
+   * @generated from field: string package_digest = 3;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string decision_id = 4;
+   */
+  decisionId: string;
+
+  /**
+   * @generated from field: string identity_id = 5;
+   */
+  identityId: string;
+
+  /**
+   * @generated from field: string lane = 6;
+   */
+  lane: string;
+
+  /**
+   * @generated from field: string body = 7;
+   */
+  body: string;
+
+  /**
+   * @generated from field: string approved_at = 8;
+   */
+  approvedAt: string;
+
+  /**
+   * @generated from field: string scheduled_at = 9;
+   */
+  scheduledAt: string;
+
+  /**
+   * @generated from field: string expires_at = 10;
+   */
+  expiresAt: string;
+
+  /**
+   * @generated from field: string first_comment = 11;
+   */
+  firstComment: string;
+
+  /**
+   * @generated from field: string route = 12;
+   */
+  route: string;
+
+  /**
+   * @generated from field: string identity_revision = 13;
+   */
+  identityRevision: string;
+
+  /**
+   * @generated from field: string destination_url = 14;
+   */
+  destinationUrl: string;
+
+  /**
+   * @generated from field: string visibility = 15;
+   */
+  visibility: string;
+
+  /**
+   * @generated from field: string time_zone = 16;
+   */
+  timeZone: string;
+
+  /**
+   * @generated from field: string campaign_id = 17;
+   */
+  campaignId: string;
+
+  /**
+   * @generated from field: string project_id = 18;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: bool disclosure_visible = 19;
+   */
+  disclosureVisible: boolean;
+
+  /**
+   * @generated from field: repeated vrooli.content_desk.v1.artifacts.DraftAttachment attachments = 20;
+   */
+  attachments: DraftAttachment[];
+
+  /**
+   * @generated from field: string destination = 21;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string format_kind = 22;
+   */
+  formatKind: string;
+
+  /**
+   * @generated from field: string disclosure = 23;
+   */
+  disclosure: string;
+
+  /**
+   * @generated from field: string editorial_package_id = 24;
+   */
+  editorialPackageId: string;
+
+  /**
+   * @generated from field: string editorial_package_digest = 25;
+   */
+  editorialPackageDigest: string;
+
+  /**
+   * @generated from field: string brand_version = 26;
+   */
+  brandVersion: string;
+
+  /**
+   * @generated from field: string platform_id = 27;
+   */
+  platformId: string;
+
+  /**
+   * @generated from field: string title = 28;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string source_work_id = 29;
+   */
+  sourceWorkId: string;
+
+  /**
+   * @generated from field: string brand_id = 30;
+   */
+  brandId: string;
+
+  /**
+   * @generated from field: string brand_digest = 31;
+   */
+  brandDigest: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ResolveApprovedReleaseResponse.
+ * Use `create(ResolveApprovedReleaseResponseSchema)` to create a new message.
+ */
+export const ResolveApprovedReleaseResponseSchema: GenMessage<ResolveApprovedReleaseResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 38);
+
+/**
+ * Studio jobs stay with their producer. A private, versioned asset may be
+ * retained for comparison before it is released. Selection requires a fresh
+ * released reference and a matching draft revision.
+ *
+ * @generated from message vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest
+ */
+export type RecordStudioReturnRequest = Message<"vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest"> & {
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.DraftRevisionGuard guard = 1;
+   */
+  guard?: DraftRevisionGuard | undefined;
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string campaign_id = 3;
+   */
+  campaignId: string;
+
+  /**
+   * @generated from field: string asset_id = 4;
+   */
+  assetId: string;
+
+  /**
+   * @generated from field: string expected_content_sha256 = 5;
+   */
+  expectedContentSha256: string;
+
+  /**
+   * @generated from field: string producing_scenario = 6;
+   */
+  producingScenario: string;
+
+  /**
+   * @generated from field: string producer_version = 7;
+   */
+  producerVersion: string;
+
+  /**
+   * @generated from field: string role = 8;
+   */
+  role: string;
+
+  /**
+   * @generated from field: string alt_text = 9;
+   */
+  altText: string;
+
+  /**
+   * @generated from field: int32 position = 10;
+   */
+  position: number;
+
+  /**
+   * @generated from field: string aspect_ratio = 11;
+   */
+  aspectRatio: string;
+
+  /**
+   * @generated from field: string brief = 12;
+   */
+  brief: string;
+
+  /**
+   * @generated from field: string parent_return_id = 13;
+   */
+  parentReturnId: string;
+
+  /**
+   * @generated from field: string language = 14;
+   */
+  language: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.RecordStudioReturnRequest.
+ * Use `create(RecordStudioReturnRequestSchema)` to create a new message.
+ */
+export const RecordStudioReturnRequestSchema: GenMessage<RecordStudioReturnRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 39);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.StudioReturn
+ */
+export type StudioReturn = Message<"vrooli.content_desk.v1.artifacts.StudioReturn"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string draft_id = 2;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string project_id = 3;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string campaign_id = 4;
+   */
+  campaignId: string;
+
+  /**
+   * @generated from field: string base_revision_id = 5;
+   */
+  baseRevisionId: string;
+
+  /**
+   * @generated from field: string disposition = 6;
+   */
+  disposition: string;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.DraftAttachment candidate = 7;
+   */
+  candidate?: DraftAttachment | undefined;
+
+  /**
+   * @generated from field: string returned_at = 8;
+   */
+  returnedAt: string;
+
+  /**
+   * @generated from field: string revision_id = 9;
+   */
+  revisionId: string;
+
+  /**
+   * @generated from field: string correction = 10;
+   */
+  correction: string;
+
+  /**
+   * @generated from field: string brief = 11;
+   */
+  brief: string;
+
+  /**
+   * @generated from field: string parent_return_id = 12;
+   */
+  parentReturnId: string;
+
+  /**
+   * @generated from field: string asset_status = 13;
+   */
+  assetStatus: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.StudioReturn.
+ * Use `create(StudioReturnSchema)` to create a new message.
+ */
+export const StudioReturnSchema: GenMessage<StudioReturn> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 40);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse
+ */
+export type RecordStudioReturnResponse = Message<"vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse"> & {
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.StudioReturn result = 1;
+   */
+  result?: StudioReturn | undefined;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.RecordStudioReturnResponse.
+ * Use `create(RecordStudioReturnResponseSchema)` to create a new message.
+ */
+export const RecordStudioReturnResponseSchema: GenMessage<RecordStudioReturnResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 41);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest
+ */
+export type DecideStudioReturnRequest = Message<"vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest"> & {
+  /**
+   * @generated from field: string return_id = 1;
+   */
+  returnId: string;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.DraftRevisionGuard guard = 2;
+   */
+  guard?: DraftRevisionGuard | undefined;
+
+  /**
+   * @generated from field: string disposition = 3;
+   */
+  disposition: string;
+
+  /**
+   * @generated from field: string correction = 4;
+   */
+  correction: string;
+
+  /**
+   * @generated from field: string expected_release_version = 5;
+   */
+  expectedReleaseVersion: string;
+
+  /**
+   * Released companion tracks from the same producer version. All selected
+   * slots are adopted atomically into a single new draft revision.
+   *
+   * @generated from field: repeated vrooli.content_desk.v1.artifacts.CompanionSelection companions = 6;
+   */
+  companions: CompanionSelection[];
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.DecideStudioReturnRequest.
+ * Use `create(DecideStudioReturnRequestSchema)` to create a new message.
+ */
+export const DecideStudioReturnRequestSchema: GenMessage<DecideStudioReturnRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 42);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.CompanionSelection
+ */
+export type CompanionSelection = Message<"vrooli.content_desk.v1.artifacts.CompanionSelection"> & {
+  /**
+   * @generated from field: string return_id = 1;
+   */
+  returnId: string;
+
+  /**
+   * @generated from field: string expected_release_version = 2;
+   */
+  expectedReleaseVersion: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.CompanionSelection.
+ * Use `create(CompanionSelectionSchema)` to create a new message.
+ */
+export const CompanionSelectionSchema: GenMessage<CompanionSelection> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 43);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse
+ */
+export type DecideStudioReturnResponse = Message<"vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse"> & {
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.StudioReturn result = 1;
+   */
+  result?: StudioReturn | undefined;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.DecideStudioReturnResponse.
+ * Use `create(DecideStudioReturnResponseSchema)` to create a new message.
+ */
+export const DecideStudioReturnResponseSchema: GenMessage<DecideStudioReturnResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 44);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ListStudioReturnsRequest
+ */
+export type ListStudioReturnsRequest = Message<"vrooli.content_desk.v1.artifacts.ListStudioReturnsRequest"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ListStudioReturnsRequest.
+ * Use `create(ListStudioReturnsRequestSchema)` to create a new message.
+ */
+export const ListStudioReturnsRequestSchema: GenMessage<ListStudioReturnsRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 45);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse
+ */
+export type ListStudioReturnsResponse = Message<"vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.content_desk.v1.artifacts.StudioReturn results = 1;
+   */
+  results: StudioReturn[];
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ListStudioReturnsResponse.
+ * Use `create(ListStudioReturnsResponseSchema)` to create a new message.
+ */
+export const ListStudioReturnsResponseSchema: GenMessage<ListStudioReturnsResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 46);
+
+/**
+ * Project and campaign come from the draft. These release-relevant details
+ * share its immutable revision, including for a change to the title alone.
+ *
+ * @generated from message vrooli.content_desk.v1.artifacts.CreativeContext
+ */
+export type CreativeContext = Message<"vrooli.content_desk.v1.artifacts.CreativeContext"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string destination_url = 2;
+   */
+  destinationUrl: string;
+
+  /**
+   * @generated from field: string source_work_id = 3;
+   */
+  sourceWorkId: string;
+
+  /**
+   * @generated from field: string disclosure = 4;
+   */
+  disclosure: string;
+
+  /**
+   * @generated from field: string brand_id = 5;
+   */
+  brandId: string;
+
+  /**
+   * @generated from field: string brand_version = 6;
+   */
+  brandVersion: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.CreativeContext.
+ * Use `create(CreativeContextSchema)` to create a new message.
+ */
+export const CreativeContextSchema: GenMessage<CreativeContext> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 47);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ListReleaseTargetsRequest
+ */
+export type ListReleaseTargetsRequest = Message<"vrooli.content_desk.v1.artifacts.ListReleaseTargetsRequest"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ListReleaseTargetsRequest.
+ * Use `create(ListReleaseTargetsRequestSchema)` to create a new message.
+ */
+export const ListReleaseTargetsRequestSchema: GenMessage<ListReleaseTargetsRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 48);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ReleaseTargetChoice
+ */
+export type ReleaseTargetChoice = Message<"vrooli.content_desk.v1.artifacts.ReleaseTargetChoice"> & {
+  /**
+   * @generated from field: string identity_id = 1;
+   */
+  identityId: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * @generated from field: string destination = 3;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string lane = 4;
+   */
+  lane: string;
+
+  /**
+   * @generated from field: string route = 5;
+   */
+  route: string;
+
+  /**
+   * @generated from field: string eligibility = 6;
+   */
+  eligibility: string;
+
+  /**
+   * @generated from field: string reason = 7;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ReleaseTargetChoice.
+ * Use `create(ReleaseTargetChoiceSchema)` to create a new message.
+ */
+export const ReleaseTargetChoiceSchema: GenMessage<ReleaseTargetChoice> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 49);
+
+/**
+ * @generated from message vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse
+ */
+export type ListReleaseTargetsResponse = Message<"vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.content_desk.v1.artifacts.ReleaseTargetChoice targets = 1;
+   */
+  targets: ReleaseTargetChoice[];
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.ListReleaseTargetsResponse.
+ * Use `create(ListReleaseTargetsResponseSchema)` to create a new message.
+ */
+export const ListReleaseTargetsResponseSchema: GenMessage<ListReleaseTargetsResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 50);
 
 /**
  * ArtifactsService owns drafts and their constrained lifecycle.
@@ -1089,6 +2154,54 @@ export const ArtifactsService: GenService<{
     output: typeof AdoptAgentSuggestionResponseSchema;
   },
   /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.ListReleaseTargets
+   */
+  listReleaseTargets: {
+    methodKind: "unary";
+    input: typeof ListReleaseTargetsRequestSchema;
+    output: typeof ListReleaseTargetsResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.GetReleaseReadiness
+   */
+  getReleaseReadiness: {
+    methodKind: "unary";
+    input: typeof GetReleaseReadinessRequestSchema;
+    output: typeof GetReleaseReadinessResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.ResolveApprovedRelease
+   */
+  resolveApprovedRelease: {
+    methodKind: "unary";
+    input: typeof ResolveApprovedReleaseRequestSchema;
+    output: typeof ResolveApprovedReleaseResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.RecordStudioReturn
+   */
+  recordStudioReturn: {
+    methodKind: "unary";
+    input: typeof RecordStudioReturnRequestSchema;
+    output: typeof RecordStudioReturnResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.DecideStudioReturn
+   */
+  decideStudioReturn: {
+    methodKind: "unary";
+    input: typeof DecideStudioReturnRequestSchema;
+    output: typeof DecideStudioReturnResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.ListStudioReturns
+   */
+  listStudioReturns: {
+    methodKind: "unary";
+    input: typeof ListStudioReturnsRequestSchema;
+    output: typeof ListStudioReturnsResponseSchema;
+  },
+  /**
    * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.SubmitReleaseDraft
    */
   submitReleaseDraft: {
@@ -1097,9 +2210,20 @@ export const ArtifactsService: GenService<{
     output: typeof SubmitReleaseDraftResponseSchema;
   },
   /**
+   * V1 refuses all callbacks. A distinct route prevents an older owner
+   * silently ignoring the source revision and applying a stale observation.
+   *
    * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcome
    */
   recordReleaseOutcome: {
+    methodKind: "unary";
+    input: typeof RecordReleaseOutcomeRequestSchema;
+    output: typeof RecordReleaseOutcomeResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.artifacts.ArtifactsService.RecordReleaseOutcomeV2
+   */
+  recordReleaseOutcomeV2: {
     methodKind: "unary";
     input: typeof RecordReleaseOutcomeRequestSchema;
     output: typeof RecordReleaseOutcomeResponseSchema;

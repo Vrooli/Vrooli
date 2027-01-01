@@ -1,1 +1,1 @@
-export function installHtmlPreviewPinch(previewWindow: Window): () => void;
+export function installHtmlPreviewPinch(previewWindow: Window, frameRelative?: boolean): () => void;

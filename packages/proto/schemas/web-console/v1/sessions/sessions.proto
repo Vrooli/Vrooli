@@ -606,12 +606,23 @@ message NativeUsageTotals {
   int64 cached_input_tokens = 2;
   int64 uncached_input_tokens = 3;
   int64 output_tokens = 4;
+  // A separate observation, never added to output. Unknown if reasoning_responses is zero.
+  int64 reasoning_output_tokens = 5;
+  int32 reasoning_responses = 6;
+}
+message NativeModelUsage {
+  string model = 1; // model on the response record itself, empty when absent
+  int32 responses = 2;
+  NativeUsageTotals usage = 3;
 }
 message NativeUsageReport {
   int32 responses = 1;
   int32 duplicates = 2;
   int32 incomplete = 3;
   NativeUsageTotals usage = 4; // absent means unknown, not zero
+  repeated NativeModelUsage by_model = 5; // partitions the measurable responses
+  string first_response_at = 6; // RFC3339, measured records only
+  string last_response_at = 7; // observation span includes gaps
 }
 message NativeModelContext {
   string model = 1;
@@ -635,4 +646,5 @@ message ReadNativeUsageResponse {
   string status = 3;
   repeated NativeThreadUsage threads = 4;
   NativeUsageReport total = 5;
+  ReadNativeUsageRequest request = 6; // binds a retained report to its queried window
 }

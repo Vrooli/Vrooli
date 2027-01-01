@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file channel-manager/v1/channelmanager/channel_manager.proto.
  */
 export const file_channel_manager_v1_channelmanager_channel_manager: GenFile = /*@__PURE__*/
-  fileDesc("CjdjaGFubmVsLW1hbmFnZXIvdjEvY2hhbm5lbG1hbmFnZXIvY2hhbm5lbF9tYW5hZ2VyLnByb3RvEih2cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyIhQKEkdldE92ZXJ2aWV3UmVxdWVzdCLlAQoISWRlbnRpdHkSCgoCaWQYASABKAkSEwoLcGxhdGZvcm1faWQYAiABKAkSDwoHcHVycG9zZRgDIAEoCRIXCg9lbnZpcm9ubWVudF9yZWYYBCABKAkSFgoOY3JlZGVudGlhbF9yZWYYBSABKAkSDgoGc3RhdHVzGAYgASgJEhMKC2xhbmVfZ3JhbnRzGAcgAygJEg4KBmhhbmRsZRgIIAEoCRIVCg1kaXNwbGF5X2xhYmVsGAkgASgJEhEKCWxpZmVjeWNsZRgKIAEoCRIXCg9hdXRvbWF0aW9uX21vZGUYCyABKAkibQoGQWN0aW9uEgoKAmlkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGd2luZG93GAQgASgJEg4KBnN0YXR1cxgFIAEoCRIUCgxyb2xsZWRfY291bnQYBiABKAUioAEKE0dldE92ZXJ2aWV3UmVzcG9uc2USRgoKaWRlbnRpdGllcxgBIAMoCzIyLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuSWRlbnRpdHkSQQoHYWN0aW9ucxgCIAMoCzIwLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuQWN0aW9uIjMKHkdldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVxdWVzdBIRCglkcmFmdF9pZHMYASADKAkiigEKE01hbnVhbFJlbGVhc2VSZWNvcmQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhgKEHBsYXRmb3JtX3Bvc3RfaWQYBCABKAkSFQoNcHVibGlzaGVkX3VybBgFIAEoCRIUCgxjb21wbGV0ZWRfYXQYBiABKAkikwEKEk1hbnVhbE1ldHJpY1NhbXBsZRIKCgJpZBgBIAEoCRISCgpyZWxlYXNlX2lkGAIgASgJEhAKCGRyYWZ0X2lkGAMgASgJEg4KBm1ldHJpYxgEIAEoCRINCgV2YWx1ZRgFIAEoARITCgtvYnNlcnZlZF9hdBgGIAEoCRIXCg9kZWxpdmVyeV9zdGF0dXMYByABKAki2wEKH0dldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVzcG9uc2USTwoIcmVsZWFzZXMYASADKAsyPS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLk1hbnVhbFJlbGVhc2VSZWNvcmQSVAoObWV0cmljX3NhbXBsZXMYAiADKAsyPC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLk1hbnVhbE1ldHJpY1NhbXBsZRIRCglkcmFmdF9pZHMYAyADKAkiOgoVR2V0RWxpZ2liaWxpdHlSZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEgwKBGxhbmUYAiABKAkiLQoWR2V0RWxpZ2liaWxpdHlSZXNwb25zZRITCgtlbGlnaWJpbGl0eRgBIAEoCSKuAQoUU3VibWl0UmVsZWFzZVJlcXVlc3QSEwoLaWRlbnRpdHlfaWQYASABKAkSDAoEbGFuZRgCIAEoCRIQCghkcmFmdF9pZBgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkSEQoJYXNzZXRfaWRzGAUgAygJEhoKEmRpc2Nsb3N1cmVfdmlzaWJsZRgGIAEoCBIZChFkcmFmdF9yZXZpc2lvbl9pZBgHIAEoCSK7AQoOUmVsZWFzZVJlY2VpcHQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSEQoJYWN0aW9uX2lkGAMgASgJEg4KBnN0YXR1cxgEIAEoCRIYChBwbGF0Zm9ybV9wb3N0X2lkGAUgASgJEhUKDXB1Ymxpc2hlZF91cmwYBiABKAkSHAoUZmlyc3RfY29tbWVudF9zdGF0dXMYByABKAkSGQoRZHJhZnRfcmV2aXNpb25faWQYCCABKAkiYgoVU3VibWl0UmVsZWFzZVJlc3BvbnNlEkkKB3JlY2VpcHQYASABKAsyOC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlJlbGVhc2VSZWNlaXB0IjIKHERlbGl2ZXJSZWxlYXNlT3V0Y29tZVJlcXVlc3QSEgoKcmVsZWFzZV9pZBgBIAEoCSI4Ch1EZWxpdmVyUmVsZWFzZU91dGNvbWVSZXNwb25zZRIXCg9kZWxpdmVyeV9zdGF0dXMYASABKAkiLwoaRGVsaXZlck1ldHJpY1NhbXBsZVJlcXVlc3QSEQoJc2FtcGxlX2lkGAEgASgJIjYKG0RlbGl2ZXJNZXRyaWNTYW1wbGVSZXNwb25zZRIXCg9kZWxpdmVyeV9zdGF0dXMYASABKAkitAEKF0Fzc2lnbkF1dG9tYXRpb25SZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEhsKE3Nlc3Npb25fcHJvZmlsZV9yZWYYAiABKAkSHAoUZW5hYmxlZF9hY3Rpb25fa2luZHMYAyADKAkSFQoNb3BlcmF0b3Jfbm90ZRgEIAEoCRIUCgx3b3JrZmxvd19yZWYYBSABKAkSHAoUY29uc3VtZXJfcHJvZmlsZV9rZXkYBiABKAkiLwoYQXNzaWduQXV0b21hdGlvblJlc3BvbnNlEhMKC2lkZW50aXR5X2lkGAEgASgJIjEKHERpc3BhdGNoQnJvd3NlckFjdGlvblJlcXVlc3QSEQoJYWN0aW9uX2lkGAEgASgJIjUKHURpc3BhdGNoQnJvd3NlckFjdGlvblJlc3BvbnNlEhQKDGV4ZWN1dGlvbl9pZBgBIAEoCSI1CiBHZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3UmVxdWVzdBIRCglhY3Rpb25faWQYASABKAkicQohR2V0QnJvd3NlckV4ZWN1dGlvblJldmlld1Jlc3BvbnNlEhQKDGV4ZWN1dGlvbl9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDwoHZmFpbHVyZRgDIAEoCRIVCg1hcnRpZmFjdF9yZWZzGAQgAygJMswLChVDaGFubmVsTWFuYWdlclNlcnZpY2USigEKC0dldE92ZXJ2aWV3EjwudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRPdmVydmlld1JlcXVlc3QaPS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldE92ZXJ2aWV3UmVzcG9uc2USrgEKF0dldE1hbnVhbEhhbmRvZmZSZWNvcmRzEkgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRNYW51YWxIYW5kb2ZmUmVjb3Jkc1JlcXVlc3QaSS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVzcG9uc2USkwEKDkdldEVsaWdpYmlsaXR5Ej8udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRFbGlnaWJpbGl0eVJlcXVlc3QaQC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEVsaWdpYmlsaXR5UmVzcG9uc2USkAEKDVN1Ym1pdFJlbGVhc2USPi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlN1Ym1pdFJlbGVhc2VSZXF1ZXN0Gj8udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5TdWJtaXRSZWxlYXNlUmVzcG9uc2USqAEKFURlbGl2ZXJSZWxlYXNlT3V0Y29tZRJGLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlclJlbGVhc2VPdXRjb21lUmVxdWVzdBpHLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlclJlbGVhc2VPdXRjb21lUmVzcG9uc2USogEKE0RlbGl2ZXJNZXRyaWNTYW1wbGUSRC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRlbGl2ZXJNZXRyaWNTYW1wbGVSZXF1ZXN0GkUudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5EZWxpdmVyTWV0cmljU2FtcGxlUmVzcG9uc2USmQEKEEFzc2lnbkF1dG9tYXRpb24SQS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkFzc2lnbkF1dG9tYXRpb25SZXF1ZXN0GkIudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5Bc3NpZ25BdXRvbWF0aW9uUmVzcG9uc2USqAEKFURpc3BhdGNoQnJvd3NlckFjdGlvbhJGLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVxdWVzdBpHLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVzcG9uc2UStAEKGUdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXcSSi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXdSZXF1ZXN0GksudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3UmVzcG9uc2VCZFpiZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9jaGFubmVsLW1hbmFnZXIvdjEvY2hhbm5lbG1hbmFnZXI7Y2hhbm5lbG1hbmFnZXJfdjFiBnByb3RvMw");
+  fileDesc("CjdjaGFubmVsLW1hbmFnZXIvdjEvY2hhbm5lbG1hbmFnZXIvY2hhbm5lbF9tYW5hZ2VyLnByb3RvEih2cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyIhQKEkdldE92ZXJ2aWV3UmVxdWVzdCLlAQoISWRlbnRpdHkSCgoCaWQYASABKAkSEwoLcGxhdGZvcm1faWQYAiABKAkSDwoHcHVycG9zZRgDIAEoCRIXCg9lbnZpcm9ubWVudF9yZWYYBCABKAkSFgoOY3JlZGVudGlhbF9yZWYYBSABKAkSDgoGc3RhdHVzGAYgASgJEhMKC2xhbmVfZ3JhbnRzGAcgAygJEg4KBmhhbmRsZRgIIAEoCRIVCg1kaXNwbGF5X2xhYmVsGAkgASgJEhEKCWxpZmVjeWNsZRgKIAEoCRIXCg9hdXRvbWF0aW9uX21vZGUYCyABKAkibQoGQWN0aW9uEgoKAmlkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGd2luZG93GAQgASgJEg4KBnN0YXR1cxgFIAEoCRIUCgxyb2xsZWRfY291bnQYBiABKAUioAEKE0dldE92ZXJ2aWV3UmVzcG9uc2USRgoKaWRlbnRpdGllcxgBIAMoCzIyLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuSWRlbnRpdHkSQQoHYWN0aW9ucxgCIAMoCzIwLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuQWN0aW9uIjMKHkdldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVxdWVzdBIRCglkcmFmdF9pZHMYASADKAkiigEKE01hbnVhbFJlbGVhc2VSZWNvcmQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhgKEHBsYXRmb3JtX3Bvc3RfaWQYBCABKAkSFQoNcHVibGlzaGVkX3VybBgFIAEoCRIUCgxjb21wbGV0ZWRfYXQYBiABKAkikwEKEk1hbnVhbE1ldHJpY1NhbXBsZRIKCgJpZBgBIAEoCRISCgpyZWxlYXNlX2lkGAIgASgJEhAKCGRyYWZ0X2lkGAMgASgJEg4KBm1ldHJpYxgEIAEoCRINCgV2YWx1ZRgFIAEoARITCgtvYnNlcnZlZF9hdBgGIAEoCRIXCg9kZWxpdmVyeV9zdGF0dXMYByABKAki2wEKH0dldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVzcG9uc2USTwoIcmVsZWFzZXMYASADKAsyPS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLk1hbnVhbFJlbGVhc2VSZWNvcmQSVAoObWV0cmljX3NhbXBsZXMYAiADKAsyPC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLk1hbnVhbE1ldHJpY1NhbXBsZRIRCglkcmFmdF9pZHMYAyADKAkigwEKFUdldEVsaWdpYmlsaXR5UmVxdWVzdBITCgtpZGVudGl0eV9pZBgBIAEoCRIMCgRsYW5lGAIgASgJEhMKC2Rlc3RpbmF0aW9uGAMgASgJEg4KBmFjdGlvbhgEIAEoCRITCgtmb3JtYXRfa2luZBgFIAEoCRINCgVyb3V0ZRgGIAEoCSL+AgoWR2V0RWxpZ2liaWxpdHlSZXNwb25zZRITCgtlbGlnaWJpbGl0eRgBIAEoCRIOCgZyZWFzb24YAiABKAkSGQoRaWRlbnRpdHlfcmV2aXNpb24YAyABKAkSEwoLZGVzdGluYXRpb24YBCABKAkSDQoFcm91dGUYBSABKAkSEgoKY2hlY2tlZF9hdBgGIAEoCRISCgpleHBpcmVzX2F0GAcgASgJEg4KBnJlcGFpchgIIAEoCRITCgtwbGF0Zm9ybV9pZBgJIAEoCRIOCgZhY3Rpb24YCiABKAkSEwoLZm9ybWF0X2tpbmQYCyABKAkSGQoRc3VwcG9ydGVkX2Zvcm1hdHMYDCADKAkSHgoWZGVzY3JpcHRvcl9jYXB0dXJlZF9hdBgNIAEoCRIZChFzb3VyY2VfcmVmZXJlbmNlcxgOIAMoCRIVCg1kYWlseV9jZWlsaW5nGA8gASgFEhMKC2F0dGVzdGVkX2F0GBAgASgJEgwKBGxhbmUYESABKAki2wEKFFN1Ym1pdFJlbGVhc2VSZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEgwKBGxhbmUYAiABKAkSEAoIZHJhZnRfaWQYAyABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAQgASgJEhEKCWFzc2V0X2lkcxgFIAMoCRIaChJkaXNjbG9zdXJlX3Zpc2libGUYBiABKAgSGQoRZHJhZnRfcmV2aXNpb25faWQYByABKAkSFgoOcGFja2FnZV9kaWdlc3QYCCABKAkSEwoLZGVjaXNpb25faWQYCSABKAki6gQKDlJlbGVhc2VSZWNlaXB0EgoKAmlkGAEgASgJEhAKCGRyYWZ0X2lkGAIgASgJEhEKCWFjdGlvbl9pZBgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcGxhdGZvcm1fcG9zdF9pZBgFIAEoCRIVCg1wdWJsaXNoZWRfdXJsGAYgASgJEhwKFGZpcnN0X2NvbW1lbnRfc3RhdHVzGAcgASgJEhkKEWRyYWZ0X3JldmlzaW9uX2lkGAggASgJEhYKDnBhY2thZ2VfZGlnZXN0GAkgASgJEhMKC2RlY2lzaW9uX2lkGAogASgJEhQKDHNjaGVkdWxlZF9hdBgLIAEoCRISCgphdHRlbXB0X2lkGAwgASgJEhMKC25leHRfYWN0aW9uGA0gASgJEhYKDm91dGNvbWVfc291cmNlGA4gASgJEhcKD2RlbGl2ZXJ5X3N0YXR1cxgPIAEoCRIWCg5vYnNlcnZhdGlvbl9pZBgQIAEoCRJJCgdwcmV2aWV3GBEgASgLMjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUHJldmlldxIUCgxwdWJsaXNoZWRfYXQYEiABKAkSFgoOYXR0ZW1wdF9zdGF0dXMYEyABKAkSFgoOZGVsaXZlcnlfZXJyb3IYFCABKAkSUgoMb2JzZXJ2YXRpb25zGBUgAygLMjwudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlT2JzZXJ2YXRpb24SEwoLYXBwcm92ZWRfYXQYFiABKAkikgEKElJlbGVhc2VPYnNlcnZhdGlvbhIKCgJpZBgBIAEoCRIOCgZzb3VyY2UYAiABKAkSEwoLb2JzZXJ2ZWRfYXQYAyABKAkSFAoMcHVibGlzaGVkX2F0GAQgASgJEhcKD2RlbGl2ZXJ5X3N0YXR1cxgFIAEoCRIcChRmaXJzdF9jb21tZW50X3N0YXR1cxgGIAEoCSJiChVTdWJtaXRSZWxlYXNlUmVzcG9uc2USSQoHcmVjZWlwdBgBIAEoCzI4LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZVJlY2VpcHQiMgocRGVsaXZlclJlbGVhc2VPdXRjb21lUmVxdWVzdBISCgpyZWxlYXNlX2lkGAEgASgJIjgKHURlbGl2ZXJSZWxlYXNlT3V0Y29tZVJlc3BvbnNlEhcKD2RlbGl2ZXJ5X3N0YXR1cxgBIAEoCSIvChpEZWxpdmVyTWV0cmljU2FtcGxlUmVxdWVzdBIRCglzYW1wbGVfaWQYASABKAkiNgobRGVsaXZlck1ldHJpY1NhbXBsZVJlc3BvbnNlEhcKD2RlbGl2ZXJ5X3N0YXR1cxgBIAEoCSK0AQoXQXNzaWduQXV0b21hdGlvblJlcXVlc3QSEwoLaWRlbnRpdHlfaWQYASABKAkSGwoTc2Vzc2lvbl9wcm9maWxlX3JlZhgCIAEoCRIcChRlbmFibGVkX2FjdGlvbl9raW5kcxgDIAMoCRIVCg1vcGVyYXRvcl9ub3RlGAQgASgJEhQKDHdvcmtmbG93X3JlZhgFIAEoCRIcChRjb25zdW1lcl9wcm9maWxlX2tleRgGIAEoCSIvChhBc3NpZ25BdXRvbWF0aW9uUmVzcG9uc2USEwoLaWRlbnRpdHlfaWQYASABKAkiMQocRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVxdWVzdBIRCglhY3Rpb25faWQYASABKAkiNQodRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVzcG9uc2USFAoMZXhlY3V0aW9uX2lkGAEgASgJIjUKIEdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXdSZXF1ZXN0EhEKCWFjdGlvbl9pZBgBIAEoCSJxCiFHZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3UmVzcG9uc2USFAoMZXhlY3V0aW9uX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIPCgdmYWlsdXJlGAMgASgJEhUKDWFydGlmYWN0X3JlZnMYBCADKAkixgEKF0FjdGl2YXRlSWRlbnRpdHlSZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEhMKC2Rlc3RpbmF0aW9uGAIgASgJEg0KBWxhbmVzGAMgAygJEhEKCXByb29mX3JlZhgEIAEoCRISCgpleHBpcmVzX2F0GAUgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAYgASgJEhIKCmRpc2Nvbm5lY3QYByABKAgSHAoUd29ya3NwYWNlX3Byb2ZpbGVfaWQYCCABKAkiQAoRR2V0UmVsZWFzZVJlcXVlc3QSEgoKcmVsZWFzZV9pZBgBIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkixAEKF1dvcmtzcGFjZVJlbGVhc2VSZXF1ZXN0Eg8KB3Bvc3RfaWQYASABKAMSGgoSd29ya3NwYWNlX3JldmlzaW9uGAIgASgDEhMKC2lkZW50aXR5X2lkGAMgASgJEgwKBGxhbmUYBCABKAkSEgoKZXhwaXJlc19hdBgFIAEoCRIUCgxzY2hlZHVsZWRfYXQYBiABKAkSFgoOcGFja2FnZV9kaWdlc3QYByABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAggASgJIkMKFVJlbGVhc2VDb250cm9sUmVxdWVzdBISCgpyZWxlYXNlX2lkGAEgASgJEhYKDnBhY2thZ2VfZGlnZXN0GAIgASgJIscBChhSZXBvcnRQdWJsaWNhdGlvblJlcXVlc3QSEgoKcmVsZWFzZV9pZBgBIAEoCRISCgphdHRlbXB0X2lkGAIgASgJEhgKEHBsYXRmb3JtX3Bvc3RfaWQYAyABKAkSFQoNcHVibGlzaGVkX3VybBgEIAEoCRIUCgxwdWJsaXNoZWRfYXQYBSABKAkSHAoUZmlyc3RfY29tbWVudF9zdGF0dXMYBiABKAkSHgoWZmlyc3RfY29tbWVudF9ldmlkZW5jZRgHIAEoCSKqAwoOUmVsZWFzZVByZXZpZXcSDAoEYm9keRgBIAEoCRINCgV0aXRsZRgCIAEoCRIXCg9kZXN0aW5hdGlvbl91cmwYAyABKAkSEwoLZGVzdGluYXRpb24YBCABKAkSDQoFcm91dGUYBSABKAkSEwoLaWRlbnRpdHlfaWQYBiABKAkSGQoRaWRlbnRpdHlfcmV2aXNpb24YByABKAkSDAoEbGFuZRgIIAEoCRISCgp2aXNpYmlsaXR5GAkgASgJEhEKCXRpbWVfem9uZRgKIAEoCRISCgpleHBpcmVzX2F0GAsgASgJEhIKCmRpc2Nsb3N1cmUYDCABKAkSFQoNZmlyc3RfY29tbWVudBgNIAEoCRITCgtmb3JtYXRfa2luZBgOIAEoCRJFCgVtZWRpYRgPIAMoCzI2LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZU1lZGlhEg4KBm9yaWdpbhgQIAEoCRITCgtwbGF0Zm9ybV9pZBgRIAEoCRIZChF3b3Jrc3BhY2VfcG9zdF9pZBgSIAEoAyLLAQoMUmVsZWFzZU1lZGlhEhAKCGFzc2V0X2lkGAEgASgJEgwKBHJvbGUYAiABKAkSEgoKbWVkaWFfdHlwZRgDIAEoCRIWCg5jb250ZW50X3NoYTI1NhgEIAEoCRIXCg9yZWxlYXNlX3ZlcnNpb24YBSABKAkSEAoIYWx0X3RleHQYBiABKAkSEAoIbGFuZ3VhZ2UYByABKAkSEwoLYnl0ZV9sZW5ndGgYCCABKAMSDQoFd2lkdGgYCSABKAUSDgoGaGVpZ2h0GAogASgFMpgXChVDaGFubmVsTWFuYWdlclNlcnZpY2USigEKC0dldE92ZXJ2aWV3EjwudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRPdmVydmlld1JlcXVlc3QaPS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldE92ZXJ2aWV3UmVzcG9uc2USrgEKF0dldE1hbnVhbEhhbmRvZmZSZWNvcmRzEkgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRNYW51YWxIYW5kb2ZmUmVjb3Jkc1JlcXVlc3QaSS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVzcG9uc2USkwEKDkdldEVsaWdpYmlsaXR5Ej8udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRFbGlnaWJpbGl0eVJlcXVlc3QaQC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEVsaWdpYmlsaXR5UmVzcG9uc2USkAEKDVN1Ym1pdFJlbGVhc2USPi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlN1Ym1pdFJlbGVhc2VSZXF1ZXN0Gj8udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5TdWJtaXRSZWxlYXNlUmVzcG9uc2USkgEKD1N1Ym1pdFJlbGVhc2VWMhI+LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuU3VibWl0UmVsZWFzZVJlcXVlc3QaPy52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlN1Ym1pdFJlbGVhc2VSZXNwb25zZRKXAQoQQWN0aXZhdGVJZGVudGl0eRJBLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuQWN0aXZhdGVJZGVudGl0eVJlcXVlc3QaQC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEVsaWdpYmlsaXR5UmVzcG9uc2USgwEKCkdldFJlbGVhc2USOy52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldFJlbGVhc2VSZXF1ZXN0GjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUmVjZWlwdBKWAQoXUHJlcGFyZVdvcmtzcGFjZVJlbGVhc2USQS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLldvcmtzcGFjZVJlbGVhc2VSZXF1ZXN0GjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUmVjZWlwdBKUAQoVQWRtaXRXb3Jrc3BhY2VSZWxlYXNlEkEudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5Xb3Jrc3BhY2VSZWxlYXNlUmVxdWVzdBo4LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZVJlY2VpcHQSiQEKDEJlZ2luUmVsZWFzZRI/LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZUNvbnRyb2xSZXF1ZXN0GjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUmVjZWlwdBKKAQoNQ2FuY2VsUmVsZWFzZRI/LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZUNvbnRyb2xSZXF1ZXN0GjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUmVjZWlwdBKNAQoQUmVjb25jaWxlUmVsZWFzZRI/LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZUNvbnRyb2xSZXF1ZXN0GjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUmVjZWlwdBKRAQoRUmVwb3J0UHVibGljYXRpb24SQi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlJlcG9ydFB1YmxpY2F0aW9uUmVxdWVzdBo4LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuUmVsZWFzZVJlY2VpcHQSqAEKFURlbGl2ZXJSZWxlYXNlT3V0Y29tZRJGLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlclJlbGVhc2VPdXRjb21lUmVxdWVzdBpHLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlclJlbGVhc2VPdXRjb21lUmVzcG9uc2USogEKE0RlbGl2ZXJNZXRyaWNTYW1wbGUSRC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRlbGl2ZXJNZXRyaWNTYW1wbGVSZXF1ZXN0GkUudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5EZWxpdmVyTWV0cmljU2FtcGxlUmVzcG9uc2USmQEKEEFzc2lnbkF1dG9tYXRpb24SQS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkFzc2lnbkF1dG9tYXRpb25SZXF1ZXN0GkIudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5Bc3NpZ25BdXRvbWF0aW9uUmVzcG9uc2USqAEKFURpc3BhdGNoQnJvd3NlckFjdGlvbhJGLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVxdWVzdBpHLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVzcG9uc2USpwEKFFJlY292ZXJCcm93c2VyQWN0aW9uEkYudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5EaXNwYXRjaEJyb3dzZXJBY3Rpb25SZXF1ZXN0GkcudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5EaXNwYXRjaEJyb3dzZXJBY3Rpb25SZXNwb25zZRK0AQoZR2V0QnJvd3NlckV4ZWN1dGlvblJldmlldxJKLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuR2V0QnJvd3NlckV4ZWN1dGlvblJldmlld1JlcXVlc3QaSy52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXdSZXNwb25zZUJkWmJnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2NoYW5uZWwtbWFuYWdlci92MS9jaGFubmVsbWFuYWdlcjtjaGFubmVsbWFuYWdlcl92MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.GetOverviewRequest
@@ -308,6 +308,26 @@ export type GetEligibilityRequest = Message<"vrooli.channel_manager.v1.channelma
    * @generated from field: string lane = 2;
    */
   lane: string;
+
+  /**
+   * @generated from field: string destination = 3;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string action = 4;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string format_kind = 5;
+   */
+  formatKind: string;
+
+  /**
+   * @generated from field: string route = 6;
+   */
+  route: string;
 };
 
 /**
@@ -325,6 +345,86 @@ export type GetEligibilityResponse = Message<"vrooli.channel_manager.v1.channelm
    * @generated from field: string eligibility = 1;
    */
   eligibility: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string identity_revision = 3;
+   */
+  identityRevision: string;
+
+  /**
+   * @generated from field: string destination = 4;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string route = 5;
+   */
+  route: string;
+
+  /**
+   * @generated from field: string checked_at = 6;
+   */
+  checkedAt: string;
+
+  /**
+   * @generated from field: string expires_at = 7;
+   */
+  expiresAt: string;
+
+  /**
+   * @generated from field: string repair = 8;
+   */
+  repair: string;
+
+  /**
+   * @generated from field: string platform_id = 9;
+   */
+  platformId: string;
+
+  /**
+   * @generated from field: string action = 10;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string format_kind = 11;
+   */
+  formatKind: string;
+
+  /**
+   * @generated from field: repeated string supported_formats = 12;
+   */
+  supportedFormats: string[];
+
+  /**
+   * @generated from field: string descriptor_captured_at = 13;
+   */
+  descriptorCapturedAt: string;
+
+  /**
+   * @generated from field: repeated string source_references = 14;
+   */
+  sourceReferences: string[];
+
+  /**
+   * @generated from field: int32 daily_ceiling = 15;
+   */
+  dailyCeiling: number;
+
+  /**
+   * @generated from field: string attested_at = 16;
+   */
+  attestedAt: string;
+
+  /**
+   * @generated from field: string lane = 17;
+   */
+  lane: string;
 };
 
 /**
@@ -379,6 +479,16 @@ export type SubmitReleaseRequest = Message<"vrooli.channel_manager.v1.channelman
    * @generated from field: string draft_revision_id = 7;
    */
   draftRevisionId: string;
+
+  /**
+   * @generated from field: string package_digest = 8;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string decision_id = 9;
+   */
+  decisionId: string;
 };
 
 /**
@@ -431,6 +541,76 @@ export type ReleaseReceipt = Message<"vrooli.channel_manager.v1.channelmanager.R
    * @generated from field: string draft_revision_id = 8;
    */
   draftRevisionId: string;
+
+  /**
+   * @generated from field: string package_digest = 9;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string decision_id = 10;
+   */
+  decisionId: string;
+
+  /**
+   * @generated from field: string scheduled_at = 11;
+   */
+  scheduledAt: string;
+
+  /**
+   * @generated from field: string attempt_id = 12;
+   */
+  attemptId: string;
+
+  /**
+   * @generated from field: string next_action = 13;
+   */
+  nextAction: string;
+
+  /**
+   * @generated from field: string outcome_source = 14;
+   */
+  outcomeSource: string;
+
+  /**
+   * @generated from field: string delivery_status = 15;
+   */
+  deliveryStatus: string;
+
+  /**
+   * @generated from field: string observation_id = 16;
+   */
+  observationId: string;
+
+  /**
+   * @generated from field: vrooli.channel_manager.v1.channelmanager.ReleasePreview preview = 17;
+   */
+  preview?: ReleasePreview | undefined;
+
+  /**
+   * @generated from field: string published_at = 18;
+   */
+  publishedAt: string;
+
+  /**
+   * @generated from field: string attempt_status = 19;
+   */
+  attemptStatus: string;
+
+  /**
+   * @generated from field: string delivery_error = 20;
+   */
+  deliveryError: string;
+
+  /**
+   * @generated from field: repeated vrooli.channel_manager.v1.channelmanager.ReleaseObservation observations = 21;
+   */
+  observations: ReleaseObservation[];
+
+  /**
+   * @generated from field: string approved_at = 22;
+   */
+  approvedAt: string;
 };
 
 /**
@@ -439,6 +619,48 @@ export type ReleaseReceipt = Message<"vrooli.channel_manager.v1.channelmanager.R
  */
 export const ReleaseReceiptSchema: GenMessage<ReleaseReceipt> = /*@__PURE__*/
   messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 11);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ReleaseObservation
+ */
+export type ReleaseObservation = Message<"vrooli.channel_manager.v1.channelmanager.ReleaseObservation"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string source = 2;
+   */
+  source: string;
+
+  /**
+   * @generated from field: string observed_at = 3;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: string published_at = 4;
+   */
+  publishedAt: string;
+
+  /**
+   * @generated from field: string delivery_status = 5;
+   */
+  deliveryStatus: string;
+
+  /**
+   * @generated from field: string first_comment_status = 6;
+   */
+  firstCommentStatus: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ReleaseObservation.
+ * Use `create(ReleaseObservationSchema)` to create a new message.
+ */
+export const ReleaseObservationSchema: GenMessage<ReleaseObservation> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 12);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
@@ -455,7 +677,7 @@ export type SubmitReleaseResponse = Message<"vrooli.channel_manager.v1.channelma
  * Use `create(SubmitReleaseResponseSchema)` to create a new message.
  */
 export const SubmitReleaseResponseSchema: GenMessage<SubmitReleaseResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 12);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 13);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest
@@ -472,7 +694,7 @@ export type DeliverReleaseOutcomeRequest = Message<"vrooli.channel_manager.v1.ch
  * Use `create(DeliverReleaseOutcomeRequestSchema)` to create a new message.
  */
 export const DeliverReleaseOutcomeRequestSchema: GenMessage<DeliverReleaseOutcomeRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 13);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 14);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse
@@ -489,7 +711,7 @@ export type DeliverReleaseOutcomeResponse = Message<"vrooli.channel_manager.v1.c
  * Use `create(DeliverReleaseOutcomeResponseSchema)` to create a new message.
  */
 export const DeliverReleaseOutcomeResponseSchema: GenMessage<DeliverReleaseOutcomeResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 14);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 15);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest
@@ -506,7 +728,7 @@ export type DeliverMetricSampleRequest = Message<"vrooli.channel_manager.v1.chan
  * Use `create(DeliverMetricSampleRequestSchema)` to create a new message.
  */
 export const DeliverMetricSampleRequestSchema: GenMessage<DeliverMetricSampleRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 15);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 16);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse
@@ -523,7 +745,7 @@ export type DeliverMetricSampleResponse = Message<"vrooli.channel_manager.v1.cha
  * Use `create(DeliverMetricSampleResponseSchema)` to create a new message.
  */
 export const DeliverMetricSampleResponseSchema: GenMessage<DeliverMetricSampleResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 16);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 17);
 
 /**
  * A profile reference is opaque to Channel Manager. It must never contain
@@ -573,7 +795,7 @@ export type AssignAutomationRequest = Message<"vrooli.channel_manager.v1.channel
  * Use `create(AssignAutomationRequestSchema)` to create a new message.
  */
 export const AssignAutomationRequestSchema: GenMessage<AssignAutomationRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 17);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 18);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse
@@ -590,7 +812,7 @@ export type AssignAutomationResponse = Message<"vrooli.channel_manager.v1.channe
  * Use `create(AssignAutomationResponseSchema)` to create a new message.
  */
 export const AssignAutomationResponseSchema: GenMessage<AssignAutomationResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 18);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 19);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
@@ -607,7 +829,7 @@ export type DispatchBrowserActionRequest = Message<"vrooli.channel_manager.v1.ch
  * Use `create(DispatchBrowserActionRequestSchema)` to create a new message.
  */
 export const DispatchBrowserActionRequestSchema: GenMessage<DispatchBrowserActionRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 19);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 20);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
@@ -624,7 +846,7 @@ export type DispatchBrowserActionResponse = Message<"vrooli.channel_manager.v1.c
  * Use `create(DispatchBrowserActionResponseSchema)` to create a new message.
  */
 export const DispatchBrowserActionResponseSchema: GenMessage<DispatchBrowserActionResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 20);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 21);
 
 /**
  * A bounded BAS review projection. Artifact IDs are stable references only;
@@ -644,7 +866,7 @@ export type GetBrowserExecutionReviewRequest = Message<"vrooli.channel_manager.v
  * Use `create(GetBrowserExecutionReviewRequestSchema)` to create a new message.
  */
 export const GetBrowserExecutionReviewRequestSchema: GenMessage<GetBrowserExecutionReviewRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 21);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 22);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponse
@@ -676,7 +898,372 @@ export type GetBrowserExecutionReviewResponse = Message<"vrooli.channel_manager.
  * Use `create(GetBrowserExecutionReviewResponseSchema)` to create a new message.
  */
 export const GetBrowserExecutionReviewResponseSchema: GenMessage<GetBrowserExecutionReviewResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 22);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 23);
+
+/**
+ * Owner-only. A manual destination is an attestation, never an API grant.
+ *
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ActivateIdentityRequest
+ */
+export type ActivateIdentityRequest = Message<"vrooli.channel_manager.v1.channelmanager.ActivateIdentityRequest"> & {
+  /**
+   * @generated from field: string identity_id = 1;
+   */
+  identityId: string;
+
+  /**
+   * @generated from field: string destination = 2;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: repeated string lanes = 3;
+   */
+  lanes: string[];
+
+  /**
+   * @generated from field: string proof_ref = 4;
+   */
+  proofRef: string;
+
+  /**
+   * @generated from field: string expires_at = 5;
+   */
+  expiresAt: string;
+
+  /**
+   * @generated from field: string expected_revision = 6;
+   */
+  expectedRevision: string;
+
+  /**
+   * @generated from field: bool disconnect = 7;
+   */
+  disconnect: boolean;
+
+  /**
+   * @generated from field: string workspace_profile_id = 8;
+   */
+  workspaceProfileId: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ActivateIdentityRequest.
+ * Use `create(ActivateIdentityRequestSchema)` to create a new message.
+ */
+export const ActivateIdentityRequestSchema: GenMessage<ActivateIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 24);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.GetReleaseRequest
+ */
+export type GetReleaseRequest = Message<"vrooli.channel_manager.v1.channelmanager.GetReleaseRequest"> & {
+  /**
+   * @generated from field: string release_id = 1;
+   */
+  releaseId: string;
+
+  /**
+   * @generated from field: string idempotency_key = 2;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.GetReleaseRequest.
+ * Use `create(GetReleaseRequestSchema)` to create a new message.
+ */
+export const GetReleaseRequestSchema: GenMessage<GetReleaseRequest> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 25);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest
+ */
+export type WorkspaceReleaseRequest = Message<"vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest"> & {
+  /**
+   * @generated from field: int64 post_id = 1;
+   */
+  postId: bigint;
+
+  /**
+   * @generated from field: int64 workspace_revision = 2;
+   */
+  workspaceRevision: bigint;
+
+  /**
+   * @generated from field: string identity_id = 3;
+   */
+  identityId: string;
+
+  /**
+   * @generated from field: string lane = 4;
+   */
+  lane: string;
+
+  /**
+   * @generated from field: string expires_at = 5;
+   */
+  expiresAt: string;
+
+  /**
+   * Explicit UTC offset, including on a daylight saving fold.
+   *
+   * @generated from field: string scheduled_at = 6;
+   */
+  scheduledAt: string;
+
+  /**
+   * Required for admission, ignored for preview.
+   *
+   * @generated from field: string package_digest = 7;
+   */
+  packageDigest: string;
+
+  /**
+   * @generated from field: string idempotency_key = 8;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.WorkspaceReleaseRequest.
+ * Use `create(WorkspaceReleaseRequestSchema)` to create a new message.
+ */
+export const WorkspaceReleaseRequestSchema: GenMessage<WorkspaceReleaseRequest> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 26);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest
+ */
+export type ReleaseControlRequest = Message<"vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest"> & {
+  /**
+   * @generated from field: string release_id = 1;
+   */
+  releaseId: string;
+
+  /**
+   * @generated from field: string package_digest = 2;
+   */
+  packageDigest: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ReleaseControlRequest.
+ * Use `create(ReleaseControlRequestSchema)` to create a new message.
+ */
+export const ReleaseControlRequestSchema: GenMessage<ReleaseControlRequest> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 27);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ReportPublicationRequest
+ */
+export type ReportPublicationRequest = Message<"vrooli.channel_manager.v1.channelmanager.ReportPublicationRequest"> & {
+  /**
+   * @generated from field: string release_id = 1;
+   */
+  releaseId: string;
+
+  /**
+   * @generated from field: string attempt_id = 2;
+   */
+  attemptId: string;
+
+  /**
+   * @generated from field: string platform_post_id = 3;
+   */
+  platformPostId: string;
+
+  /**
+   * @generated from field: string published_url = 4;
+   */
+  publishedUrl: string;
+
+  /**
+   * @generated from field: string published_at = 5;
+   */
+  publishedAt: string;
+
+  /**
+   * @generated from field: string first_comment_status = 6;
+   */
+  firstCommentStatus: string;
+
+  /**
+   * @generated from field: string first_comment_evidence = 7;
+   */
+  firstCommentEvidence: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ReportPublicationRequest.
+ * Use `create(ReportPublicationRequestSchema)` to create a new message.
+ */
+export const ReportPublicationRequestSchema: GenMessage<ReportPublicationRequest> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 28);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ReleasePreview
+ */
+export type ReleasePreview = Message<"vrooli.channel_manager.v1.channelmanager.ReleasePreview"> & {
+  /**
+   * @generated from field: string body = 1;
+   */
+  body: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string destination_url = 3;
+   */
+  destinationUrl: string;
+
+  /**
+   * @generated from field: string destination = 4;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string route = 5;
+   */
+  route: string;
+
+  /**
+   * @generated from field: string identity_id = 6;
+   */
+  identityId: string;
+
+  /**
+   * @generated from field: string identity_revision = 7;
+   */
+  identityRevision: string;
+
+  /**
+   * @generated from field: string lane = 8;
+   */
+  lane: string;
+
+  /**
+   * @generated from field: string visibility = 9;
+   */
+  visibility: string;
+
+  /**
+   * @generated from field: string time_zone = 10;
+   */
+  timeZone: string;
+
+  /**
+   * @generated from field: string expires_at = 11;
+   */
+  expiresAt: string;
+
+  /**
+   * @generated from field: string disclosure = 12;
+   */
+  disclosure: string;
+
+  /**
+   * @generated from field: string first_comment = 13;
+   */
+  firstComment: string;
+
+  /**
+   * @generated from field: string format_kind = 14;
+   */
+  formatKind: string;
+
+  /**
+   * @generated from field: repeated vrooli.channel_manager.v1.channelmanager.ReleaseMedia media = 15;
+   */
+  media: ReleaseMedia[];
+
+  /**
+   * @generated from field: string origin = 16;
+   */
+  origin: string;
+
+  /**
+   * @generated from field: string platform_id = 17;
+   */
+  platformId: string;
+
+  /**
+   * @generated from field: int64 workspace_post_id = 18;
+   */
+  workspacePostId: bigint;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ReleasePreview.
+ * Use `create(ReleasePreviewSchema)` to create a new message.
+ */
+export const ReleasePreviewSchema: GenMessage<ReleasePreview> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 29);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ReleaseMedia
+ */
+export type ReleaseMedia = Message<"vrooli.channel_manager.v1.channelmanager.ReleaseMedia"> & {
+  /**
+   * @generated from field: string asset_id = 1;
+   */
+  assetId: string;
+
+  /**
+   * @generated from field: string role = 2;
+   */
+  role: string;
+
+  /**
+   * @generated from field: string media_type = 3;
+   */
+  mediaType: string;
+
+  /**
+   * @generated from field: string content_sha256 = 4;
+   */
+  contentSha256: string;
+
+  /**
+   * @generated from field: string release_version = 5;
+   */
+  releaseVersion: string;
+
+  /**
+   * @generated from field: string alt_text = 6;
+   */
+  altText: string;
+
+  /**
+   * @generated from field: string language = 7;
+   */
+  language: string;
+
+  /**
+   * @generated from field: int64 byte_length = 8;
+   */
+  byteLength: bigint;
+
+  /**
+   * @generated from field: int32 width = 9;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 10;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ReleaseMedia.
+ * Use `create(ReleaseMediaSchema)` to create a new message.
+ */
+export const ReleaseMediaSchema: GenMessage<ReleaseMedia> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 30);
 
 /**
  * ChannelManagerService is the safe operator-facing account-operations
@@ -719,6 +1306,80 @@ export const ChannelManagerService: GenService<{
     output: typeof SubmitReleaseResponseSchema;
   },
   /**
+   * A distinct method prevents a v1 server treating a future release as immediate.
+   *
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.SubmitReleaseV2
+   */
+  submitReleaseV2: {
+    methodKind: "unary";
+    input: typeof SubmitReleaseRequestSchema;
+    output: typeof SubmitReleaseResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ActivateIdentity
+   */
+  activateIdentity: {
+    methodKind: "unary";
+    input: typeof ActivateIdentityRequestSchema;
+    output: typeof GetEligibilityResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetRelease
+   */
+  getRelease: {
+    methodKind: "unary";
+    input: typeof GetReleaseRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.PrepareWorkspaceRelease
+   */
+  prepareWorkspaceRelease: {
+    methodKind: "unary";
+    input: typeof WorkspaceReleaseRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.AdmitWorkspaceRelease
+   */
+  admitWorkspaceRelease: {
+    methodKind: "unary";
+    input: typeof WorkspaceReleaseRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.BeginRelease
+   */
+  beginRelease: {
+    methodKind: "unary";
+    input: typeof ReleaseControlRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.CancelRelease
+   */
+  cancelRelease: {
+    methodKind: "unary";
+    input: typeof ReleaseControlRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReconcileRelease
+   */
+  reconcileRelease: {
+    methodKind: "unary";
+    input: typeof ReleaseControlRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.ReportPublication
+   */
+  reportPublication: {
+    methodKind: "unary";
+    input: typeof ReportPublicationRequestSchema;
+    output: typeof ReleaseReceiptSchema;
+  },
+  /**
    * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DeliverReleaseOutcome
    */
   deliverReleaseOutcome: {
@@ -746,6 +1407,16 @@ export const ChannelManagerService: GenService<{
    * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.DispatchBrowserAction
    */
   dispatchBrowserAction: {
+    methodKind: "unary";
+    input: typeof DispatchBrowserActionRequestSchema;
+    output: typeof DispatchBrowserActionResponseSchema;
+  },
+  /**
+   * Recover the stored execution identifier by key. Never submits a workflow.
+   *
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.RecoverBrowserAction
+   */
+  recoverBrowserAction: {
     methodKind: "unary";
     input: typeof DispatchBrowserActionRequestSchema;
     output: typeof DispatchBrowserActionResponseSchema;

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"time"
 )
 
@@ -19,6 +20,18 @@ type NativeUsage struct {
 	CachedInputTokens   int64 `json:"cached_input_tokens"`
 	UncachedInputTokens int64 `json:"uncached_input_tokens"`
 	OutputTokens        int64 `json:"output_tokens"`
+	// Reasoning is reported separately, never added to output. The count
+	// distinguishes observed zero from absent and partial observations.
+	ReasoningOutputTokens int64 `json:"reasoning_output_tokens"`
+	ReasoningResponses    int   `json:"reasoning_responses"`
+}
+
+// NativeModelUsage partitions measured responses by their own model field.
+// Empty means unknown, even when a nearby context or the thread names a model.
+type NativeModelUsage struct {
+	Model     string      `json:"model"`
+	Responses int         `json:"responses"`
+	Usage     NativeUsage `json:"usage"`
 }
 
 type NativeUsageReport struct {
@@ -27,6 +40,72 @@ type NativeUsageReport struct {
 	Duplicates    int                  `json:"duplicates"`
 	Incomplete    int                  `json:"incomplete"`
 	ModelContexts []NativeModelContext `json:"model_contexts,omitempty"`
+	ByModel       []NativeModelUsage   `json:"by_model,omitempty"`
+	// Endpoints of observed response records. Neither elapsed labor nor runtime.
+	FirstResponseAt time.Time `json:"first_response_at,omitzero"`
+	LastResponseAt  time.Time `json:"last_response_at,omitzero"`
+}
+
+func (r *NativeUsageReport) include(at time.Time) {
+	if at.IsZero() {
+		return
+	}
+	if r.FirstResponseAt.IsZero() || at.Before(r.FirstResponseAt) {
+		r.FirstResponseAt = at
+	}
+	if r.LastResponseAt.IsZero() || at.After(r.LastResponseAt) {
+		r.LastResponseAt = at
+	}
+}
+
+func (u *NativeUsage) add(v NativeUsage) {
+	u.InputTokens += v.InputTokens
+	u.CachedInputTokens += v.CachedInputTokens
+	u.UncachedInputTokens += v.UncachedInputTokens
+	u.OutputTokens += v.OutputTokens
+	u.ReasoningOutputTokens += v.ReasoningOutputTokens
+	u.ReasoningResponses += v.ReasoningResponses
+}
+
+func (r *NativeUsageReport) add(part NativeModelUsage) error {
+	if r.Usage == nil {
+		r.Usage = &NativeUsage{}
+	}
+	u, v := r.Usage, part.Usage
+	if u.InputTokens > math.MaxInt64-v.InputTokens || u.OutputTokens > math.MaxInt64-v.OutputTokens ||
+		u.ReasoningOutputTokens > math.MaxInt64-v.ReasoningOutputTokens {
+		return fmt.Errorf("native usage exceeds token counter range")
+	}
+	u.add(v)
+	r.Responses += part.Responses
+	for i := range r.ByModel {
+		group := &r.ByModel[i]
+		if group.Model == part.Model {
+			group.Usage.add(v)
+			group.Responses += part.Responses
+			return nil
+		}
+	}
+	r.ByModel = append(r.ByModel, part)
+	return nil
+}
+
+// SumThreads combines disjoint thread reports. Repeated segments of a single
+// thread must use one accumulator instead. Contexts stay with their thread.
+func SumThreads(threads []NativeUsageReport) (NativeUsageReport, error) {
+	var total NativeUsageReport
+	for _, thread := range threads {
+		total.Incomplete += thread.Incomplete
+		total.Duplicates += thread.Duplicates
+		total.include(thread.FirstResponseAt)
+		total.include(thread.LastResponseAt)
+		for _, part := range thread.ByModel {
+			if err := total.add(part); err != nil {
+				return NativeUsageReport{}, err
+			}
+		}
+	}
+	return total, nil
 }
 
 // NativeModelContext counts model-bearing native context records in the selected
@@ -47,9 +126,10 @@ type nativeUsageRecord struct {
 		Effort          json.RawMessage `json:"effort"`
 		ReasoningEffort json.RawMessage `json:"reasoning_effort"`
 		Usage           *struct {
-			Input  *int64 `json:"input_tokens"`
-			Cached *int64 `json:"cached_input_tokens"`
-			Output *int64 `json:"output_tokens"`
+			Input     *int64 `json:"input_tokens"`
+			Cached    *int64 `json:"cached_input_tokens"`
+			Output    *int64 `json:"output_tokens"`
+			Reasoning *int64 `json:"reasoning_output_tokens"`
 		} `json:"usage"`
 	} `json:"payload"`
 }
@@ -60,7 +140,7 @@ type nativeUsageRecord struct {
 // limit. The time interval is [start,end). Incomplete records remain unknown.
 type CodexNativeUsageAccumulator struct {
 	report NativeUsageReport
-	seen   map[string]NativeUsage
+	seen   map[string]NativeModelUsage
 }
 
 func (a *CodexNativeUsageAccumulator) Report() NativeUsageReport {
@@ -70,6 +150,7 @@ func (a *CodexNativeUsageAccumulator) Report() NativeUsageReport {
 		report.Usage = &usage
 	}
 	report.ModelContexts = append([]NativeModelContext(nil), report.ModelContexts...)
+	report.ByModel = append([]NativeModelUsage(nil), report.ByModel...)
 	return report
 }
 
@@ -79,7 +160,7 @@ func (a *CodexNativeUsageAccumulator) Read(ctx context.Context, r io.Reader, thr
 	}
 	// Stage changes so a truncated, cancelled, or conflicting read cannot
 	// publish partial totals as a successful observation.
-	pending := make(map[string]NativeUsage)
+	pending := make(map[string]NativeModelUsage)
 	report := a.Report()
 	limited := &io.LimitedReader{R: r, N: maxBytes + 1}
 	scanner := bufio.NewScanner(limited)
@@ -137,7 +218,12 @@ func (a *CodexNativeUsageAccumulator) Read(ctx context.Context, r io.Reader, thr
 			report.Incomplete++
 			continue
 		}
-		value := NativeUsage{InputTokens: *u.Input, CachedInputTokens: *u.Cached, UncachedInputTokens: *u.Input - *u.Cached, OutputTokens: *u.Output}
+		value := NativeModelUsage{Responses: 1, Usage: NativeUsage{InputTokens: *u.Input, CachedInputTokens: *u.Cached, UncachedInputTokens: *u.Input - *u.Cached, OutputTokens: *u.Output}}
+		_ = json.Unmarshal(p.Model, &value.Model)
+		if u.Reasoning != nil && *u.Reasoning >= 0 {
+			value.Usage.ReasoningOutputTokens = *u.Reasoning
+			value.Usage.ReasoningResponses = 1
+		}
 		key := thread + "\x00" + p.ResponseID
 		previous, exists := a.seen[key]
 		if !exists {
@@ -151,14 +237,10 @@ func (a *CodexNativeUsageAccumulator) Read(ctx context.Context, r io.Reader, thr
 			continue
 		}
 		pending[key] = value
-		if report.Usage == nil {
-			report.Usage = &NativeUsage{}
+		report.include(at)
+		if err := report.add(value); err != nil {
+			return err
 		}
-		report.Usage.InputTokens += value.InputTokens
-		report.Usage.CachedInputTokens += value.CachedInputTokens
-		report.Usage.UncachedInputTokens += value.UncachedInputTokens
-		report.Usage.OutputTokens += value.OutputTokens
-		report.Responses++
 	}
 	if err := scanner.Err(); err != nil {
 		return err
@@ -167,7 +249,7 @@ func (a *CodexNativeUsageAccumulator) Read(ctx context.Context, r io.Reader, thr
 		return fmt.Errorf("rollout exceeds byte limit")
 	}
 	if a.seen == nil {
-		a.seen = make(map[string]NativeUsage)
+		a.seen = make(map[string]NativeModelUsage)
 	}
 	for key, value := range pending {
 		a.seen[key] = value

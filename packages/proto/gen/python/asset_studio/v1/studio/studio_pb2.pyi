@@ -46,7 +46,7 @@ class Identity(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[str] = ..., version: _Optional[int] = ..., traits: _Optional[_Mapping[str, str]] = ..., reference_images: _Optional[_Iterable[str]] = ..., conditioning_references: _Optional[_Iterable[_Union[ConditioningReference, _Mapping]]] = ..., credential_claims: _Optional[str] = ..., referenced: _Optional[bool] = ...) -> None: ...
 
 class AssetReference(_message.Message):
-    __slots__ = ("id", "status", "alt_text", "disclosure", "ai_generated", "width", "height", "media_type", "parent_asset_id", "derivation_operation")
+    __slots__ = ("id", "status", "alt_text", "disclosure", "ai_generated", "width", "height", "media_type", "parent_asset_id", "derivation_operation", "content_sha256", "byte_length", "release_version", "rights_ref", "producing_scenario", "producer_version")
     ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     ALT_TEXT_FIELD_NUMBER: _ClassVar[int]
@@ -57,6 +57,12 @@ class AssetReference(_message.Message):
     MEDIA_TYPE_FIELD_NUMBER: _ClassVar[int]
     PARENT_ASSET_ID_FIELD_NUMBER: _ClassVar[int]
     DERIVATION_OPERATION_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    BYTE_LENGTH_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    RIGHTS_REF_FIELD_NUMBER: _ClassVar[int]
+    PRODUCING_SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_VERSION_FIELD_NUMBER: _ClassVar[int]
     id: str
     status: str
     alt_text: str
@@ -67,7 +73,13 @@ class AssetReference(_message.Message):
     media_type: str
     parent_asset_id: str
     derivation_operation: str
-    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ..., alt_text: _Optional[str] = ..., disclosure: _Optional[str] = ..., ai_generated: _Optional[bool] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., media_type: _Optional[str] = ..., parent_asset_id: _Optional[str] = ..., derivation_operation: _Optional[str] = ...) -> None: ...
+    content_sha256: str
+    byte_length: int
+    release_version: str
+    rights_ref: str
+    producing_scenario: str
+    producer_version: str
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ..., alt_text: _Optional[str] = ..., disclosure: _Optional[str] = ..., ai_generated: _Optional[bool] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., media_type: _Optional[str] = ..., parent_asset_id: _Optional[str] = ..., derivation_operation: _Optional[str] = ..., content_sha256: _Optional[str] = ..., byte_length: _Optional[int] = ..., release_version: _Optional[str] = ..., rights_ref: _Optional[str] = ..., producing_scenario: _Optional[str] = ..., producer_version: _Optional[str] = ...) -> None: ...
 
 class ListIdentitiesRequest(_message.Message):
     __slots__ = ("kind",)
@@ -374,11 +386,43 @@ class JudgeConformanceResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
-class ReleaseAssetRequest(_message.Message):
+class GetAssetCandidateRequest(_message.Message):
     __slots__ = ("asset_id",)
     ASSET_ID_FIELD_NUMBER: _ClassVar[int]
     asset_id: str
     def __init__(self, asset_id: _Optional[str] = ...) -> None: ...
+
+class GetAssetCandidateResponse(_message.Message):
+    __slots__ = ("asset",)
+    ASSET_FIELD_NUMBER: _ClassVar[int]
+    asset: AssetReference
+    def __init__(self, asset: _Optional[_Union[AssetReference, _Mapping]] = ...) -> None: ...
+
+class WithdrawReleaseRequest(_message.Message):
+    __slots__ = ("asset_id", "release_version", "reason")
+    ASSET_ID_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    asset_id: str
+    release_version: str
+    reason: str
+    def __init__(self, asset_id: _Optional[str] = ..., release_version: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class WithdrawReleaseResponse(_message.Message):
+    __slots__ = ("asset",)
+    ASSET_FIELD_NUMBER: _ClassVar[int]
+    asset: AssetReference
+    def __init__(self, asset: _Optional[_Union[AssetReference, _Mapping]] = ...) -> None: ...
+
+class ReleaseAssetRequest(_message.Message):
+    __slots__ = ("asset_id", "rights_ref", "expected_content_sha256")
+    ASSET_ID_FIELD_NUMBER: _ClassVar[int]
+    RIGHTS_REF_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_CONTENT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    asset_id: str
+    rights_ref: str
+    expected_content_sha256: str
+    def __init__(self, asset_id: _Optional[str] = ..., rights_ref: _Optional[str] = ..., expected_content_sha256: _Optional[str] = ...) -> None: ...
 
 class ReleaseAssetResponse(_message.Message):
     __slots__ = ("asset",)
@@ -399,7 +443,7 @@ class GetReleasedAssetReferenceResponse(_message.Message):
     def __init__(self, asset: _Optional[_Union[AssetReference, _Mapping]] = ...) -> None: ...
 
 class ExternalProvenance(_message.Message):
-    __slots__ = ("producing_scenario", "strategy", "model_backed", "model", "prompt", "negative_prompt", "seed", "conditioning", "parameters")
+    __slots__ = ("producing_scenario", "strategy", "model_backed", "model", "prompt", "negative_prompt", "seed", "conditioning", "parameters", "producer_version")
     PRODUCING_SCENARIO_FIELD_NUMBER: _ClassVar[int]
     STRATEGY_FIELD_NUMBER: _ClassVar[int]
     MODEL_BACKED_FIELD_NUMBER: _ClassVar[int]
@@ -409,6 +453,7 @@ class ExternalProvenance(_message.Message):
     SEED_FIELD_NUMBER: _ClassVar[int]
     CONDITIONING_FIELD_NUMBER: _ClassVar[int]
     PARAMETERS_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_VERSION_FIELD_NUMBER: _ClassVar[int]
     producing_scenario: str
     strategy: str
     model_backed: bool
@@ -418,10 +463,11 @@ class ExternalProvenance(_message.Message):
     seed: str
     conditioning: ConditioningReference
     parameters: str
-    def __init__(self, producing_scenario: _Optional[str] = ..., strategy: _Optional[str] = ..., model_backed: _Optional[bool] = ..., model: _Optional[str] = ..., prompt: _Optional[str] = ..., negative_prompt: _Optional[str] = ..., seed: _Optional[str] = ..., conditioning: _Optional[_Union[ConditioningReference, _Mapping]] = ..., parameters: _Optional[str] = ...) -> None: ...
+    producer_version: str
+    def __init__(self, producing_scenario: _Optional[str] = ..., strategy: _Optional[str] = ..., model_backed: _Optional[bool] = ..., model: _Optional[str] = ..., prompt: _Optional[str] = ..., negative_prompt: _Optional[str] = ..., seed: _Optional[str] = ..., conditioning: _Optional[_Union[ConditioningReference, _Mapping]] = ..., parameters: _Optional[str] = ..., producer_version: _Optional[str] = ...) -> None: ...
 
 class IngestExternalAssetRequest(_message.Message):
-    __slots__ = ("image", "media_type", "alt_text", "decorative", "width", "height", "provenance", "actor_id", "actor_kind")
+    __slots__ = ("image", "media_type", "alt_text", "decorative", "width", "height", "provenance", "actor_id", "actor_kind", "idempotency_key")
     IMAGE_FIELD_NUMBER: _ClassVar[int]
     MEDIA_TYPE_FIELD_NUMBER: _ClassVar[int]
     ALT_TEXT_FIELD_NUMBER: _ClassVar[int]
@@ -431,6 +477,7 @@ class IngestExternalAssetRequest(_message.Message):
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     ACTOR_ID_FIELD_NUMBER: _ClassVar[int]
     ACTOR_KIND_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     image: bytes
     media_type: str
     alt_text: str
@@ -440,7 +487,8 @@ class IngestExternalAssetRequest(_message.Message):
     provenance: ExternalProvenance
     actor_id: str
     actor_kind: str
-    def __init__(self, image: _Optional[bytes] = ..., media_type: _Optional[str] = ..., alt_text: _Optional[str] = ..., decorative: _Optional[bool] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., provenance: _Optional[_Union[ExternalProvenance, _Mapping]] = ..., actor_id: _Optional[str] = ..., actor_kind: _Optional[str] = ...) -> None: ...
+    idempotency_key: str
+    def __init__(self, image: _Optional[bytes] = ..., media_type: _Optional[str] = ..., alt_text: _Optional[str] = ..., decorative: _Optional[bool] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., provenance: _Optional[_Union[ExternalProvenance, _Mapping]] = ..., actor_id: _Optional[str] = ..., actor_kind: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class IngestExternalAssetResponse(_message.Message):
     __slots__ = ("asset",)

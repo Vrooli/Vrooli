@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tech-tree-designer/v1/graph/graph.proto.
  */
 export const file_tech_tree_designer_v1_graph_graph: GenFile = /*@__PURE__*/
-  fileDesc("Cid0ZWNoLXRyZWUtZGVzaWduZXIvdjEvZ3JhcGgvZ3JhcGgucHJvdG8SInZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGgibQoXRGVzY3JpYmVUZWNoVHJlZVJlcXVlc3QSFwoPc2NlbmFyaW9fZmlsdGVyGAEgAygJEg0KBWxpbWl0GAIgASgFEhgKEHN0YWJpbGl0eV9maWx0ZXIYAyABKAkSEAoIZ3JvdXBfYnkYBCABKAkiXAoYRGVzY3JpYmVUZWNoVHJlZVJlc3BvbnNlEkAKBWdyYXBoGAEgASgLMjEudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5UZWNoVHJlZUdyYXBoIlIKFkdldE5laWdoYm9yaG9vZFJlcXVlc3QSEAoIc2NlbmFyaW8YASABKAkSDQoFZGVwdGgYAiABKAUSFwoPc2NlbmFyaW9fZmlsdGVyGAMgAygJIlYKD0ZpbmRQYXRoUmVxdWVzdBIVCg1mcm9tX3NjZW5hcmlvGAEgASgJEhMKC3RvX3NjZW5hcmlvGAIgASgJEhcKD3NjZW5hcmlvX2ZpbHRlchgDIAMoCSJBChRMaXN0QW5jZXN0b3JzUmVxdWVzdBIQCghzY2VuYXJpbxgBIAEoCRIXCg9zY2VuYXJpb19maWx0ZXIYAiADKAkijAEKFUV4cG9ydFRlY2hUcmVlUmVxdWVzdBJACgZmb3JtYXQYASABKA4yMC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkV4cG9ydEZvcm1hdBIXCg9zY2VuYXJpb19maWx0ZXIYAiADKAkSGAoQc3RhYmlsaXR5X2ZpbHRlchgDIAEoCSJ/ChZFeHBvcnRUZWNoVHJlZVJlc3BvbnNlEkAKBmZvcm1hdBgBIAEoDjIwLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRXhwb3J0Rm9ybWF0Eg8KB2NvbnRlbnQYAiABKAkSEgoKbWVkaWFfdHlwZRgDIAEoCSLJAQoNVGVjaFRyZWVHcmFwaBI7CgVub2RlcxgBIAMoCzIsLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguVGVjaE5vZGUSOwoFZWRnZXMYAiADKAsyLC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLlRlY2hFZGdlEj4KBmVycm9ycxgDIAMoCzIuLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguR3JhcGhFcnJvciLIAQoIVGVjaE5vZGUSEAoIc2NlbmFyaW8YASABKAkSOgoEa2luZBgCIAEoDjIsLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguTm9kZUtpbmQSFAoMZGlzcGxheV9uYW1lGAMgASgJEhcKD3RyYW5zcG9ydF93b3JsZBgEIAEoCRIRCglzdGFiaWxpdHkYBSADKAkSDgoGc2VjdG9yGAYgASgJEgwKBHRpZXIYByABKAkSDgoGcGFyZW50GAggASgJIqcBCghUZWNoRWRnZRIVCg1mcm9tX3NjZW5hcmlvGAEgASgJEhMKC3RvX3NjZW5hcmlvGAIgASgJEkMKCGV2aWRlbmNlGAMgAygLMjEudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5HcmFwaEV2aWRlbmNlEhcKD3RyYW5zcG9ydF93b3JsZBgEIAEoCRIRCglzdGFiaWxpdHkYBSADKAkirAEKDUdyYXBoRXZpZGVuY2USQgoGc291cmNlGAEgASgOMjIudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5FdmlkZW5jZVNvdXJjZRITCgtpbXBvcnRfcGF0aBgCIAEoCRIRCglmcm9tX2ZpbGUYAyABKAkSDwoHdG9fZmlsZRgEIAEoCRIMCgRwYXRoGAUgASgJEhAKCGFuYWx5emVyGAYgASgJIj8KCkdyYXBoRXJyb3ISDgoGc291cmNlGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg8KB21lc3NhZ2UYAyABKAkqagoITm9kZUtpbmQSGQoVTk9ERV9LSU5EX1VOU1BFQ0lGSUVEEAASEgoOTk9ERV9LSU5EX0xJVkUQARIVChFOT0RFX0tJTkRfUExBTk5FRBACEhgKFE5PREVfS0lORF9DQVBBQklMSVRZEAMq2gEKDkV2aWRlbmNlU291cmNlEh8KG0VWSURFTkNFX1NPVVJDRV9VTlNQRUNJRklFRBAAEiAKHEVWSURFTkNFX1NPVVJDRV9QUk9UT19JTVBPUlQQARIdChlFVklERU5DRV9TT1VSQ0VfR09fSU1QT1JUEAISKAokRVZJREVOQ0VfU09VUkNFX1BMQU5ORURfUFJPVE9fSU1QT1JUEAMSHgoaRVZJREVOQ0VfU09VUkNFX0RFQ09NUE9TRVMQBBIcChhFVklERU5DRV9TT1VSQ0VfRlVMRklMTFMQBSp0CgxFeHBvcnRGb3JtYXQSHQoZRVhQT1JUX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhUKEUVYUE9SVF9GT1JNQVRfRE9UEAESFgoSRVhQT1JUX0ZPUk1BVF9KU09OEAISFgoSRVhQT1JUX0ZPUk1BVF9URVhUEAMyvwUKDEdyYXBoU2VydmljZRKNAQoQRGVzY3JpYmVUZWNoVHJlZRI7LnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRGVzY3JpYmVUZWNoVHJlZVJlcXVlc3QaPC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkRlc2NyaWJlVGVjaFRyZWVSZXNwb25zZRKLAQoPR2V0TmVpZ2hib3Job29kEjoudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5HZXROZWlnaGJvcmhvb2RSZXF1ZXN0GjwudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5EZXNjcmliZVRlY2hUcmVlUmVzcG9uc2USfQoIRmluZFBhdGgSMy52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkZpbmRQYXRoUmVxdWVzdBo8LnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRGVzY3JpYmVUZWNoVHJlZVJlc3BvbnNlEocBCg1MaXN0QW5jZXN0b3JzEjgudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5MaXN0QW5jZXN0b3JzUmVxdWVzdBo8LnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRGVzY3JpYmVUZWNoVHJlZVJlc3BvbnNlEocBCg5FeHBvcnRUZWNoVHJlZRI5LnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRXhwb3J0VGVjaFRyZWVSZXF1ZXN0GjoudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5FeHBvcnRUZWNoVHJlZVJlc3BvbnNlQlVaU2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdGVjaC10cmVlLWRlc2lnbmVyL3YxL2dyYXBoO2dyYXBoX3YxYgZwcm90bzM");
+  fileDesc("Cid0ZWNoLXRyZWUtZGVzaWduZXIvdjEvZ3JhcGgvZ3JhcGgucHJvdG8SInZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGgibQoXRGVzY3JpYmVUZWNoVHJlZVJlcXVlc3QSFwoPc2NlbmFyaW9fZmlsdGVyGAEgAygJEg0KBWxpbWl0GAIgASgFEhgKEHN0YWJpbGl0eV9maWx0ZXIYAyABKAkSEAoIZ3JvdXBfYnkYBCABKAkiXAoYRGVzY3JpYmVUZWNoVHJlZVJlc3BvbnNlEkAKBWdyYXBoGAEgASgLMjEudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5UZWNoVHJlZUdyYXBoIlIKFkdldE5laWdoYm9yaG9vZFJlcXVlc3QSEAoIc2NlbmFyaW8YASABKAkSDQoFZGVwdGgYAiABKAUSFwoPc2NlbmFyaW9fZmlsdGVyGAMgAygJIlYKD0ZpbmRQYXRoUmVxdWVzdBIVCg1mcm9tX3NjZW5hcmlvGAEgASgJEhMKC3RvX3NjZW5hcmlvGAIgASgJEhcKD3NjZW5hcmlvX2ZpbHRlchgDIAMoCSJBChRMaXN0QW5jZXN0b3JzUmVxdWVzdBIQCghzY2VuYXJpbxgBIAEoCRIXCg9zY2VuYXJpb19maWx0ZXIYAiADKAkijAEKFUV4cG9ydFRlY2hUcmVlUmVxdWVzdBJACgZmb3JtYXQYASABKA4yMC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkV4cG9ydEZvcm1hdBIXCg9zY2VuYXJpb19maWx0ZXIYAiADKAkSGAoQc3RhYmlsaXR5X2ZpbHRlchgDIAEoCSJ/ChZFeHBvcnRUZWNoVHJlZVJlc3BvbnNlEkAKBmZvcm1hdBgBIAEoDjIwLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRXhwb3J0Rm9ybWF0Eg8KB2NvbnRlbnQYAiABKAkSEgoKbWVkaWFfdHlwZRgDIAEoCSLeAQoNVGVjaFRyZWVHcmFwaBI7CgVub2RlcxgBIAMoCzIsLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguVGVjaE5vZGUSOwoFZWRnZXMYAiADKAsyLC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLlRlY2hFZGdlEj4KBmVycm9ycxgDIAMoCzIuLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguR3JhcGhFcnJvchITCgtjb21wdXRlZF9hdBgEIAEoCSLIAQoIVGVjaE5vZGUSEAoIc2NlbmFyaW8YASABKAkSOgoEa2luZBgCIAEoDjIsLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguTm9kZUtpbmQSFAoMZGlzcGxheV9uYW1lGAMgASgJEhcKD3RyYW5zcG9ydF93b3JsZBgEIAEoCRIRCglzdGFiaWxpdHkYBSADKAkSDgoGc2VjdG9yGAYgASgJEgwKBHRpZXIYByABKAkSDgoGcGFyZW50GAggASgJIqcBCghUZWNoRWRnZRIVCg1mcm9tX3NjZW5hcmlvGAEgASgJEhMKC3RvX3NjZW5hcmlvGAIgASgJEkMKCGV2aWRlbmNlGAMgAygLMjEudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5HcmFwaEV2aWRlbmNlEhcKD3RyYW5zcG9ydF93b3JsZBgEIAEoCRIRCglzdGFiaWxpdHkYBSADKAkirAEKDUdyYXBoRXZpZGVuY2USQgoGc291cmNlGAEgASgOMjIudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5FdmlkZW5jZVNvdXJjZRITCgtpbXBvcnRfcGF0aBgCIAEoCRIRCglmcm9tX2ZpbGUYAyABKAkSDwoHdG9fZmlsZRgEIAEoCRIMCgRwYXRoGAUgASgJEhAKCGFuYWx5emVyGAYgASgJIj8KCkdyYXBoRXJyb3ISDgoGc291cmNlGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg8KB21lc3NhZ2UYAyABKAkiFAoSTGlzdFN5c3RlbXNSZXF1ZXN0IrQBChNMaXN0U3lzdGVtc1Jlc3BvbnNlEj8KB3N5c3RlbXMYASADKAsyLi52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLlN5c3RlbUl0ZW0SDgoGc291cmNlGAIgASgJEhMKC29ic2VydmVkX2F0GAMgASgJEhMKC2NvbXB1dGVkX2F0GAQgASgJEhAKCHdhcm5pbmdzGAUgAygJEhAKCHJldmlzaW9uGAYgASgJItQCCgpTeXN0ZW1JdGVtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIOCgZzb3VyY2UYBSABKAkSEAoIcmV2aXNpb24YBiABKAkSFAoMZGVwZW5kZW5jaWVzGAcgAygJEhAKCG1hbmlmZXN0GAggASgJEg4KBmhhc191aRgJIAEoCBIPCgdzY2FubmVkGAogASgIEg8KB21pc3NpbmcYCyABKAgSEAoId2FybmluZ3MYDCADKAkSDwoHaW1wb3J0cxgNIAMoCRIQCghkZWNsYXJlZBgOIAMoCRI9CgVlZGdlcxgPIAMoCzIuLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguU3lzdGVtRWRnZRIMCgR0YWdzGBAgAygJEgsKA3VybBgRIAEoCSJfCgpTeXN0ZW1FZGdlEgoKAnRvGAEgASgJEgwKBGtpbmQYAiABKAkSEAoIZXZpZGVuY2UYAyADKAkSEAoIcmVxdWlyZWQYBCABKAgSEwoLZGVzY3JpcHRpb24YBSABKAkqagoITm9kZUtpbmQSGQoVTk9ERV9LSU5EX1VOU1BFQ0lGSUVEEAASEgoOTk9ERV9LSU5EX0xJVkUQARIVChFOT0RFX0tJTkRfUExBTk5FRBACEhgKFE5PREVfS0lORF9DQVBBQklMSVRZEAMq2gEKDkV2aWRlbmNlU291cmNlEh8KG0VWSURFTkNFX1NPVVJDRV9VTlNQRUNJRklFRBAAEiAKHEVWSURFTkNFX1NPVVJDRV9QUk9UT19JTVBPUlQQARIdChlFVklERU5DRV9TT1VSQ0VfR09fSU1QT1JUEAISKAokRVZJREVOQ0VfU09VUkNFX1BMQU5ORURfUFJPVE9fSU1QT1JUEAMSHgoaRVZJREVOQ0VfU09VUkNFX0RFQ09NUE9TRVMQBBIcChhFVklERU5DRV9TT1VSQ0VfRlVMRklMTFMQBSp0CgxFeHBvcnRGb3JtYXQSHQoZRVhQT1JUX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhUKEUVYUE9SVF9GT1JNQVRfRE9UEAESFgoSRVhQT1JUX0ZPUk1BVF9KU09OEAISFgoSRVhQT1JUX0ZPUk1BVF9URVhUEAMyvwYKDEdyYXBoU2VydmljZRJ+CgtMaXN0U3lzdGVtcxI2LnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguTGlzdFN5c3RlbXNSZXF1ZXN0GjcudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5MaXN0U3lzdGVtc1Jlc3BvbnNlEo0BChBEZXNjcmliZVRlY2hUcmVlEjsudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5EZXNjcmliZVRlY2hUcmVlUmVxdWVzdBo8LnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRGVzY3JpYmVUZWNoVHJlZVJlc3BvbnNlEosBCg9HZXROZWlnaGJvcmhvb2QSOi52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkdldE5laWdoYm9yaG9vZFJlcXVlc3QaPC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkRlc2NyaWJlVGVjaFRyZWVSZXNwb25zZRJ9CghGaW5kUGF0aBIzLnZyb29saS50ZWNoX3RyZWVfZGVzaWduZXIudjEuZ3JhcGguRmluZFBhdGhSZXF1ZXN0GjwudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5EZXNjcmliZVRlY2hUcmVlUmVzcG9uc2UShwEKDUxpc3RBbmNlc3RvcnMSOC52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkxpc3RBbmNlc3RvcnNSZXF1ZXN0GjwudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5EZXNjcmliZVRlY2hUcmVlUmVzcG9uc2UShwEKDkV4cG9ydFRlY2hUcmVlEjkudnJvb2xpLnRlY2hfdHJlZV9kZXNpZ25lci52MS5ncmFwaC5FeHBvcnRUZWNoVHJlZVJlcXVlc3QaOi52cm9vbGkudGVjaF90cmVlX2Rlc2lnbmVyLnYxLmdyYXBoLkV4cG9ydFRlY2hUcmVlUmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby90ZWNoLXRyZWUtZGVzaWduZXIvdjEvZ3JhcGg7Z3JhcGhfdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.tech_tree_designer.v1.graph.DescribeTechTreeRequest
@@ -209,6 +209,13 @@ export type TechTreeGraph = Message<"vrooli.tech_tree_designer.v1.graph.TechTree
    * @generated from field: repeated vrooli.tech_tree_designer.v1.graph.GraphError errors = 3;
    */
   errors: GraphError[];
+
+  /**
+   * Analyzer timestamp when available, independent of Atlas read time.
+   *
+   * @generated from field: string computed_at = 4;
+   */
+  computedAt: string;
 };
 
 /**
@@ -380,6 +387,207 @@ export const GraphErrorSchema: GenMessage<GraphError> = /*@__PURE__*/
   messageDesc(file_tech_tree_designer_v1_graph_graph, 11);
 
 /**
+ * @generated from message vrooli.tech_tree_designer.v1.graph.ListSystemsRequest
+ */
+export type ListSystemsRequest = Message<"vrooli.tech_tree_designer.v1.graph.ListSystemsRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.tech_tree_designer.v1.graph.ListSystemsRequest.
+ * Use `create(ListSystemsRequestSchema)` to create a new message.
+ */
+export const ListSystemsRequestSchema: GenMessage<ListSystemsRequest> = /*@__PURE__*/
+  messageDesc(file_tech_tree_designer_v1_graph_graph, 12);
+
+/**
+ * @generated from message vrooli.tech_tree_designer.v1.graph.ListSystemsResponse
+ */
+export type ListSystemsResponse = Message<"vrooli.tech_tree_designer.v1.graph.ListSystemsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.tech_tree_designer.v1.graph.SystemItem systems = 1;
+   */
+  systems: SystemItem[];
+
+  /**
+   * @generated from field: string source = 2;
+   */
+  source: string;
+
+  /**
+   * Atlas observation time and analyzer cache time respectively (RFC 3339).
+   *
+   * @generated from field: string observed_at = 3;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: string computed_at = 4;
+   */
+  computedAt: string;
+
+  /**
+   * @generated from field: repeated string warnings = 5;
+   */
+  warnings: string[];
+
+  /**
+   * Deterministic fingerprint excludes the observation and cache timestamps.
+   *
+   * @generated from field: string revision = 6;
+   */
+  revision: string;
+};
+
+/**
+ * Describes the message vrooli.tech_tree_designer.v1.graph.ListSystemsResponse.
+ * Use `create(ListSystemsResponseSchema)` to create a new message.
+ */
+export const ListSystemsResponseSchema: GenMessage<ListSystemsResponse> = /*@__PURE__*/
+  messageDesc(file_tech_tree_designer_v1_graph_graph, 13);
+
+/**
+ * @generated from message vrooli.tech_tree_designer.v1.graph.SystemItem
+ */
+export type SystemItem = Message<"vrooli.tech_tree_designer.v1.graph.SystemItem"> & {
+  /**
+   * Scenario slug, or resource:<slug>. A referenced endpoint can lack a manifest.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string description = 4;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string source = 5;
+   */
+  source: string;
+
+  /**
+   * @generated from field: string revision = 6;
+   */
+  revision: string;
+
+  /**
+   * Union for navigation. Inspect edges for provenance and direction.
+   *
+   * @generated from field: repeated string dependencies = 7;
+   */
+  dependencies: string[];
+
+  /**
+   * @generated from field: string manifest = 8;
+   */
+  manifest: string;
+
+  /**
+   * @generated from field: bool has_ui = 9;
+   */
+  hasUi: boolean;
+
+  /**
+   * @generated from field: bool scanned = 10;
+   */
+  scanned: boolean;
+
+  /**
+   * @generated from field: bool missing = 11;
+   */
+  missing: boolean;
+
+  /**
+   * @generated from field: repeated string warnings = 12;
+   */
+  warnings: string[];
+
+  /**
+   * @generated from field: repeated string imports = 13;
+   */
+  imports: string[];
+
+  /**
+   * @generated from field: repeated string declared = 14;
+   */
+  declared: string[];
+
+  /**
+   * @generated from field: repeated vrooli.tech_tree_designer.v1.graph.SystemEdge edges = 15;
+   */
+  edges: SystemEdge[];
+
+  /**
+   * @generated from field: repeated string tags = 16;
+   */
+  tags: string[];
+
+  /**
+   * Portal route for this browser. Presence does not establish running status.
+   *
+   * @generated from field: string url = 17;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message vrooli.tech_tree_designer.v1.graph.SystemItem.
+ * Use `create(SystemItemSchema)` to create a new message.
+ */
+export const SystemItemSchema: GenMessage<SystemItem> = /*@__PURE__*/
+  messageDesc(file_tech_tree_designer_v1_graph_graph, 14);
+
+/**
+ * @generated from message vrooli.tech_tree_designer.v1.graph.SystemEdge
+ */
+export type SystemEdge = Message<"vrooli.tech_tree_designer.v1.graph.SystemEdge"> & {
+  /**
+   * @generated from field: string to = 1;
+   */
+  to: string;
+
+  /**
+   * "declared" is an enabled or implicit dependency. "import" comes from SDA.
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: repeated string evidence = 3;
+   */
+  evidence: string[];
+
+  /**
+   * @generated from field: bool required = 4;
+   */
+  required: boolean;
+
+  /**
+   * @generated from field: string description = 5;
+   */
+  description: string;
+};
+
+/**
+ * Describes the message vrooli.tech_tree_designer.v1.graph.SystemEdge.
+ * Use `create(SystemEdgeSchema)` to create a new message.
+ */
+export const SystemEdgeSchema: GenMessage<SystemEdge> = /*@__PURE__*/
+  messageDesc(file_tech_tree_designer_v1_graph_graph, 15);
+
+/**
  * @generated from enum vrooli.tech_tree_designer.v1.graph.NodeKind
  */
 export enum NodeKind {
@@ -486,6 +694,14 @@ export const ExportFormatSchema: GenEnum<ExportFormat> = /*@__PURE__*/
  * @generated from service vrooli.tech_tree_designer.v1.graph.GraphService
  */
 export const GraphService: GenService<{
+  /**
+   * @generated from rpc vrooli.tech_tree_designer.v1.graph.GraphService.ListSystems
+   */
+  listSystems: {
+    methodKind: "unary";
+    input: typeof ListSystemsRequestSchema;
+    output: typeof ListSystemsResponseSchema;
+  },
   /**
    * @generated from rpc vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree
    */

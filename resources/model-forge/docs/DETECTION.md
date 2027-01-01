@@ -122,6 +122,23 @@ The fitter:
 - reports AUROC, recall, FPR, precision and F1 on the held-out `test` split;
 - writes a `reliability: "fitted"` calibration and a receipt.
 
+A small corpus makes the calibration-split threshold unstable: a split can miss a
+genre that scores high (cover letters, for example), so the blocking cutoff swings
+run to run. For a gate that blocks an action, prefer the **reference-corpus rule**:
+
+```sh
+python3 resources/model-forge/tools/fit_detector.py \
+  --rows corpus.jsonl --prosedetect ./packages/prosedetect/prosedetect \
+  --out calibration.json --threshold-from-full-corpus --threshold-margin 0.05
+```
+
+`--threshold-from-full-corpus` sets `flag`/`ai_min` above the highest-scoring
+human document in the **whole** corpus plus `--threshold-margin`, and sets
+`human_max` at `--human-band-fpr` over the whole human class. The blocking band
+is then a reference-corpus claim with a measured zero false-positive rate on the
+human reference set, traded for lower recall. `--note "..."` (repeatable) records
+corpus and interpretation notes in the calibration itself.
+
 Rerunning on the same rows produces byte-identical output.
 
 ## Evaluating on a public benchmark

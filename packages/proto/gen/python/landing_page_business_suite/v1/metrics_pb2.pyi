@@ -34,7 +34,7 @@ VARIANT: TrafficDimension
 UTM_MEDIUM: TrafficDimension
 
 class TrackEventRequest(_message.Message):
-    __slots__ = ("event_type", "variant_id", "event_data", "session_id", "visitor_id", "event_id", "variant_slug", "utm_source", "utm_medium", "utm_campaign", "landing_path", "referrer", "traffic_class")
+    __slots__ = ("event_type", "variant_id", "event_data", "session_id", "visitor_id", "event_id", "variant_slug", "utm_source", "utm_medium", "utm_campaign", "landing_path", "referrer", "traffic_class", "utm_content")
     EVENT_TYPE_FIELD_NUMBER: _ClassVar[int]
     VARIANT_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_DATA_FIELD_NUMBER: _ClassVar[int]
@@ -48,6 +48,7 @@ class TrackEventRequest(_message.Message):
     LANDING_PATH_FIELD_NUMBER: _ClassVar[int]
     REFERRER_FIELD_NUMBER: _ClassVar[int]
     TRAFFIC_CLASS_FIELD_NUMBER: _ClassVar[int]
+    UTM_CONTENT_FIELD_NUMBER: _ClassVar[int]
     event_type: str
     variant_id: int
     event_data: _struct_pb2.Struct
@@ -61,7 +62,8 @@ class TrackEventRequest(_message.Message):
     landing_path: str
     referrer: str
     traffic_class: str
-    def __init__(self, event_type: _Optional[str] = ..., variant_id: _Optional[int] = ..., event_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., session_id: _Optional[str] = ..., visitor_id: _Optional[str] = ..., event_id: _Optional[str] = ..., variant_slug: _Optional[str] = ..., utm_source: _Optional[str] = ..., utm_medium: _Optional[str] = ..., utm_campaign: _Optional[str] = ..., landing_path: _Optional[str] = ..., referrer: _Optional[str] = ..., traffic_class: _Optional[str] = ...) -> None: ...
+    utm_content: str
+    def __init__(self, event_type: _Optional[str] = ..., variant_id: _Optional[int] = ..., event_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., session_id: _Optional[str] = ..., visitor_id: _Optional[str] = ..., event_id: _Optional[str] = ..., variant_slug: _Optional[str] = ..., utm_source: _Optional[str] = ..., utm_medium: _Optional[str] = ..., utm_campaign: _Optional[str] = ..., landing_path: _Optional[str] = ..., referrer: _Optional[str] = ..., traffic_class: _Optional[str] = ..., utm_content: _Optional[str] = ...) -> None: ...
 
 class TrafficBreakdownRow(_message.Message):
     __slots__ = ("key", "label", "visitors", "conversions", "revenue_minor", "share", "first_paid_suite_accounts")

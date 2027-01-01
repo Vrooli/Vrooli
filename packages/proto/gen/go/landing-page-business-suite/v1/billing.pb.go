@@ -481,7 +481,9 @@ type CreateCheckoutSessionRequest struct {
 	// Customer-chosen amount in the plan currency's minor units. Required for a
 	// variable-amount plan (within its AmountRange and on a step); must be 0 for
 	// fixed-price plans.
-	AmountCents   int64 `protobuf:"varint,19,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
+	AmountCents int64 `protobuf:"varint,19,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
+	// Opaque placement supplied at first touch. An attribution claim, never purchase evidence.
+	UtmContent    string `protobuf:"bytes,20,opt,name=utm_content,json=utmContent,proto3" json:"utm_content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -640,6 +642,13 @@ func (x *CreateCheckoutSessionRequest) GetAmountCents() int64 {
 		return x.AmountCents
 	}
 	return 0
+}
+
+func (x *CreateCheckoutSessionRequest) GetUtmContent() string {
+	if x != nil {
+		return x.UtmContent
+	}
+	return ""
 }
 
 // CreateCheckoutSessionResponse returns the created checkout session.
@@ -1159,7 +1168,7 @@ const file_landing_page_business_suite_v1_billing_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01B\x14\n" +
 	"\x12_stripe_product_idB\x12\n" +
 	"\x10_subscription_idB\x0e\n" +
-	"\f_schedule_idJ\x04\b\x10\x10\x11R\x10metadata_untyped\"\xe6\x06\n" +
+	"\f_schedule_idJ\x04\b\x10\x10\x11R\x10metadata_untyped\"\x87\a\n" +
 	"\x1cCreateCheckoutSessionRequest\x12\x19\n" +
 	"\bprice_id\x18\x01 \x01(\tR\apriceId\x12%\n" +
 	"\x0ecustomer_email\x18\x02 \x01(\tR\rcustomerEmail\x12\x1f\n" +
@@ -1185,7 +1194,9 @@ const file_landing_page_business_suite_v1_billing_proto_rawDesc = "" +
 	"\fvariant_slug\x18\x10 \x01(\tR\vvariantSlug\x12!\n" +
 	"\flanding_path\x18\x11 \x01(\tR\vlandingPath\x12!\n" +
 	"\fdevice_class\x18\x12 \x01(\tR\vdeviceClass\x12!\n" +
-	"\famount_cents\x18\x13 \x01(\x03R\vamountCents\x1aQ\n" +
+	"\famount_cents\x18\x13 \x01(\x03R\vamountCents\x12\x1f\n" +
+	"\vutm_content\x18\x14 \x01(\tR\n" +
+	"utmContent\x1aQ\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
 	"\x05value\x18\x02 \x01(\v2\x14.common.v1.JsonValueR\x05value:\x028\x01J\x04\b\x06\x10\aR\x10metadata_untyped\"j\n" +

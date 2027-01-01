@@ -61,12 +61,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--target-fpr", type=float, default=0.01)
     parser.add_argument("--human-band-fpr", type=float, default=0.05,
                         help="share of human docs allowed above the human_max cutoff")
+    parser.add_argument("--threshold-from-full-corpus", action="store_true",
+                        help="set thresholds from every human row in the corpus (reference-corpus rule) "
+                             "instead of only the calibration split")
+    parser.add_argument("--threshold-margin", type=float, default=0.05,
+                        help="margin above the highest human score when --threshold-from-full-corpus is set")
     parser.add_argument("--min-words", type=int, default=0, help="drop training rows shorter than this")
     parser.add_argument("--inference-min-words", type=int, default=40, help="min_words stored in the calibration")
     parser.add_argument("--l2", type=float, default=1.0)
     parser.add_argument("--lr", type=float, default=0.2)
     parser.add_argument("--iters", type=int, default=3000)
     parser.add_argument("--observed-at", default="")
+    parser.add_argument("--note", action="append", default=[],
+                        help="extra note recorded in the calibration (repeatable)")
     parser.add_argument("--json", action="store_true")
     return parser.parse_args(argv)
 
@@ -323,9 +330,14 @@ def build_calibration(order, means, scales, weights, intercept, thresholds, args
         },
         "notes": [
             "Fitted by resources/model-forge/tools/fit_detector.py on a group-disjoint labeled corpus.",
-            "thresholds.flag is the detection operating point at the target false-positive rate on the calibration split.",
+            "thresholds.flag is the detection operating point at the target false-positive rate on the calibration split."
+            if not args.threshold_from_full_corpus else
+            "thresholds.flag is the reference-corpus operating point: above every human document in the corpus by "
+            f"the --threshold-margin ({args.threshold_margin}); thresholds.human_max is the human-band false-positive rate "
+            "on the whole human class.",
         ],
     }
+    body["notes"].extend(args.note)
     revision = hashlib.sha256(json.dumps(
         {"feature_version": FEATURE_VERSION, "intercept": body["intercept"], "features": features,
          "thresholds": body["thresholds"]},
@@ -367,23 +379,40 @@ def main(argv: list[str]) -> int:
     train_labels = [row["label"] for row in buckets["train"]]
     weights, intercept = fit_logistic(train_design, train_labels, args.l2, args.lr, args.iters)
 
-    def scores_of(partition: str) -> tuple[list[float], list[int]]:
+    def score_rows(selected: list[dict]) -> tuple[list[float], list[int]]:
         scores, labels = [], []
-        for row in buckets[partition]:
+        for row in selected:
             z = intercept + sum(weights[j] * (vectors[row["id"]][name] - means[j]) / scales[j] for j, name in enumerate(order))
             scores.append(sigmoid(z))
             labels.append(row["label"])
         return scores, labels
 
-    calibration_scores, calibration_labels = scores_of("calibration")
-    calibration_negatives = [s for s, label in zip(calibration_scores, calibration_labels) if label == 0]
-    flag = threshold_at_fpr(calibration_negatives, args.target_fpr)
-    human_max = threshold_at_fpr(calibration_negatives, args.human_band_fpr)
-    human_max = min(human_max, flag - 1e-6)
+    def scores_of(partition: str) -> tuple[list[float], list[int]]:
+        return score_rows(buckets[partition])
+
+    if args.threshold_from_full_corpus:
+        # Reference-corpus rule: place the blocking band above every human
+        # document in the whole corpus, not just the calibration split. A small
+        # calibration split can miss a genre that scores high (for example
+        # cover letters), which would make the operating point swing run to run
+        # and flag human documents the corpus already contains.
+        all_scores, all_labels = score_rows(rows)
+        negatives = [s for s, label in zip(all_scores, all_labels) if label == 0]
+        if not negatives:
+            raise FitError("--threshold-from-full-corpus needs at least one human row")
+        flag = min(0.999999, max(negatives) + args.threshold_margin)
+        human_max = threshold_at_fpr(negatives, args.human_band_fpr)
+        human_max = min(human_max, flag - 1e-6)
+    else:
+        calibration_scores, calibration_labels = scores_of("calibration")
+        calibration_negatives = [s for s, label in zip(calibration_scores, calibration_labels) if label == 0]
+        flag = threshold_at_fpr(calibration_negatives, args.target_fpr)
+        human_max = threshold_at_fpr(calibration_negatives, args.human_band_fpr)
+        human_max = min(human_max, flag - 1e-6)
     if human_max < 0:
         human_max = 0.0
     if not human_max < flag <= 1.0:
-        raise FitError("could not derive ordered thresholds; the calibration split is too small")
+        raise FitError("could not derive ordered thresholds; the corpus or calibration split is too small")
     thresholds = {"human_max": max(0.0, human_max), "ai_min": flag, "flag": flag}
 
     evaluation_partition = "test" if buckets["test"] else "calibration"
@@ -409,6 +438,7 @@ def main(argv: list[str]) -> int:
         "counts": counts,
         "thresholds": calibration["thresholds"],
         "target_fpr": args.target_fpr,
+        "threshold_rule": "full-corpus-reference" if args.threshold_from_full_corpus else "calibration-split",
         "metrics": report,
         "next": f"prosedetect score --calibration {out} --file draft.txt",
     }
@@ -422,7 +452,10 @@ def main(argv: list[str]) -> int:
         metrics = report
         print(f"calibration {out} (revision {calibration['revision'][:12]})")
         print(f"  splits: train {counts['train']} · calibration {counts['calibration']} · test {counts['test']}")
-        print(f"  flag @ {args.target_fpr:.0%} FPR = {thresholds['flag']:.4f}; human_max = {thresholds['human_max']:.4f}")
+        if args.threshold_from_full_corpus:
+            print(f"  flag @ human-max + {args.threshold_margin} = {thresholds['flag']:.4f}; human_max = {thresholds['human_max']:.4f}")
+        else:
+            print(f"  flag @ {args.target_fpr:.0%} FPR = {thresholds['flag']:.4f}; human_max = {thresholds['human_max']:.4f}")
         print(f"  on {report['evaluated_on']}: auroc={metrics['auroc']} recall={metrics['recall']} "
               f"fpr={metrics['fpr']} precision={metrics['precision']} f1={metrics['f1']}")
     return 0

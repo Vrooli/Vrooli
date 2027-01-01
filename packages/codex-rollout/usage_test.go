@@ -128,3 +128,48 @@ func TestCodexNativeUsageRetainedAudit(t *testing.T) {
 	}
 	t.Logf("six native threads: %+v usage=%+v", all.Report(), all.Report().Usage)
 }
+
+func TestNativeUsagePartitionsOnlyUniqueResponseModels(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	context := `{"timestamp":"2026-01-01T00:00:00Z","type":"turn_context","payload":{"model":"configured"}}` + "\n"
+	first := `{"timestamp":"2026-01-01T00:00:00Z","type":"token_usage_record","payload":{"thread_id":"one","response_id":"r1","model":"actual-a","usage":{"input_tokens":10,"cached_input_tokens":8,"output_tokens":4,"reasoning_output_tokens":3}}}` + "\n"
+	second := strings.NewReplacer("actual-a", "actual-b", "r1", "r2", `"reasoning_output_tokens":3`, `"reasoning_output_tokens":0`).Replace(first)
+	unknown := `{"timestamp":"2026-01-01T00:04:00Z","type":"token_usage_record","payload":{"thread_id":"one","response_id":"r3","usage":{"input_tokens":2,"cached_input_tokens":1,"output_tokens":1}}}` + "\n"
+	outside := strings.Replace(first, "00:00:00Z", "01:00:00Z", 1)
+	var a, b CodexNativeUsageAccumulator
+	read := func(a *CodexNativeUsageAccumulator, thread string, data string) error {
+		return a.Read(t.Context(), strings.NewReader(data), thread, start, end, 10000)
+	}
+	if err := read(&a, "one", context+first+second+unknown+outside); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(&a, "one", first); err != nil {
+		t.Fatal(err)
+	}
+	got := a.Report()
+	if got.Responses != 3 || got.Duplicates != 1 || len(got.ByModel) != 3 ||
+		got.ByModel[0].Model != "actual-a" || got.ByModel[1].Model != "actual-b" || got.ByModel[2].Model != "" ||
+		got.ByModel[0].Usage.ReasoningOutputTokens != 3 || got.ByModel[1].Usage.ReasoningResponses != 1 ||
+		got.ByModel[2].Usage.ReasoningResponses != 0 || got.Usage.OutputTokens != 9 {
+		t.Fatalf("wrong model partitions: %+v", got)
+	}
+	got.ByModel[0].Model = "changed"
+	if err := read(&a, "one", strings.Replace(first, "actual-a", "conflict", 1)); err == nil {
+		t.Fatal("accepted a conflicting model for one response")
+	}
+	if err := read(&b, "two", strings.Replace(first, `"one"`, `"two"`, 1)); err != nil {
+		t.Fatal(err)
+	}
+	total, err := SumThreads([]NativeUsageReport{a.Report(), b.Report(), {Incomplete: 1}})
+	if err != nil || total.Responses != 4 || total.Incomplete != 1 || total.Duplicates != 1 ||
+		!total.FirstResponseAt.Equal(start) || !total.LastResponseAt.Equal(start.Add(4*time.Minute)) ||
+		len(total.ByModel) != 3 || total.ByModel[0].Model != "actual-a" || total.ByModel[0].Responses != 2 ||
+		total.ByModel[0].Usage.UncachedInputTokens != 4 || total.Usage.InputTokens != 32 ||
+		total.Usage.OutputTokens != 13 || total.Usage.ReasoningOutputTokens != 6 || total.Usage.ReasoningResponses != 3 {
+		t.Fatalf("bad combined report: %+v err=%v", total, err)
+	}
+	if err := read(&a, "one", strings.NewReplacer("r1", "r4", `"input_tokens":10`, `"input_tokens":9223372036854775807`).Replace(first)); err == nil || a.Report().Responses != 3 {
+		t.Fatal("overflow must not publish a partial read")
+	}
+}

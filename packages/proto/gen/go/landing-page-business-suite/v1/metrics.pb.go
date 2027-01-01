@@ -117,7 +117,9 @@ type TrackEventRequest struct {
 	LandingPath string `protobuf:"bytes,11,opt,name=landing_path,json=landingPath,proto3" json:"landing_path,omitempty"`
 	Referrer    string `protobuf:"bytes,12,opt,name=referrer,proto3" json:"referrer,omitempty"`
 	// Classification applied at ingest: human, bot, or internal.
-	TrafficClass  string `protobuf:"bytes,13,opt,name=traffic_class,json=trafficClass,proto3" json:"traffic_class,omitempty"`
+	TrafficClass string `protobuf:"bytes,13,opt,name=traffic_class,json=trafficClass,proto3" json:"traffic_class,omitempty"`
+	// Opaque placement supplied at first touch. An attribution claim, never purchase evidence.
+	UtmContent    string `protobuf:"bytes,14,opt,name=utm_content,json=utmContent,proto3" json:"utm_content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -239,6 +241,13 @@ func (x *TrackEventRequest) GetReferrer() string {
 func (x *TrackEventRequest) GetTrafficClass() string {
 	if x != nil {
 		return x.TrafficClass
+	}
+	return ""
+}
+
+func (x *TrackEventRequest) GetUtmContent() string {
+	if x != nil {
+		return x.UtmContent
 	}
 	return ""
 }
@@ -1661,7 +1670,7 @@ var File_landing_page_business_suite_v1_metrics_proto protoreflect.FileDescripto
 
 const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	"\n" +
-	",landing-page-business-suite/v1/metrics.proto\x12\x1elanding_page_business_suite.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+landing-page-business-suite/v1/shared.proto\"\xca\x03\n" +
+	",landing-page-business-suite/v1/metrics.proto\x12\x1elanding_page_business_suite.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+landing-page-business-suite/v1/shared.proto\"\xeb\x03\n" +
 	"\x11TrackEventRequest\x12\x1d\n" +
 	"\n" +
 	"event_type\x18\x01 \x01(\tR\teventType\x12\x1d\n" +
@@ -1683,7 +1692,9 @@ const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	" \x01(\tR\vutmCampaign\x12!\n" +
 	"\flanding_path\x18\v \x01(\tR\vlandingPath\x12\x1a\n" +
 	"\breferrer\x18\f \x01(\tR\breferrer\x12#\n" +
-	"\rtraffic_class\x18\r \x01(\tR\ftrafficClass\"\x94\x02\n" +
+	"\rtraffic_class\x18\r \x01(\tR\ftrafficClass\x12\x1f\n" +
+	"\vutm_content\x18\x0e \x01(\tR\n" +
+	"utmContent\"\x94\x02\n" +
 	"\x13TrafficBreakdownRow\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +

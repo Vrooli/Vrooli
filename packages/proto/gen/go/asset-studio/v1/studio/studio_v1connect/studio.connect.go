@@ -71,6 +71,12 @@ const (
 	// StudioServiceReleaseAssetProcedure is the fully-qualified name of the StudioService's
 	// ReleaseAsset RPC.
 	StudioServiceReleaseAssetProcedure = "/vrooli.asset_studio.v1.studio.StudioService/ReleaseAsset"
+	// StudioServiceGetAssetCandidateProcedure is the fully-qualified name of the StudioService's
+	// GetAssetCandidate RPC.
+	StudioServiceGetAssetCandidateProcedure = "/vrooli.asset_studio.v1.studio.StudioService/GetAssetCandidate"
+	// StudioServiceWithdrawReleaseProcedure is the fully-qualified name of the StudioService's
+	// WithdrawRelease RPC.
+	StudioServiceWithdrawReleaseProcedure = "/vrooli.asset_studio.v1.studio.StudioService/WithdrawRelease"
 	// StudioServiceGetReleasedAssetReferenceProcedure is the fully-qualified name of the
 	// StudioService's GetReleasedAssetReference RPC.
 	StudioServiceGetReleasedAssetReferenceProcedure = "/vrooli.asset_studio.v1.studio.StudioService/GetReleasedAssetReference"
@@ -101,6 +107,9 @@ type StudioServiceClient interface {
 	SelectCandidate(context.Context, *connect.Request[studio.SelectCandidateRequest]) (*connect.Response[studio.SelectCandidateResponse], error)
 	JudgeConformance(context.Context, *connect.Request[studio.JudgeConformanceRequest]) (*connect.Response[studio.JudgeConformanceResponse], error)
 	ReleaseAsset(context.Context, *connect.Request[studio.ReleaseAssetRequest]) (*connect.Response[studio.ReleaseAssetResponse], error)
+	// Read an exact private take for comparison. Never confers release authority.
+	GetAssetCandidate(context.Context, *connect.Request[studio.GetAssetCandidateRequest]) (*connect.Response[studio.GetAssetCandidateResponse], error)
+	WithdrawRelease(context.Context, *connect.Request[studio.WithdrawReleaseRequest]) (*connect.Response[studio.WithdrawReleaseResponse], error)
 	GetReleasedAssetReference(context.Context, *connect.Request[studio.GetReleasedAssetReferenceRequest]) (*connect.Response[studio.GetReleasedAssetReferenceResponse], error)
 	ImportCanon(context.Context, *connect.Request[studio.ImportCanonRequest]) (*connect.Response[studio.ImportCanonResponse], error)
 	// IngestExternalAsset admits bytes another scenario produced.
@@ -207,6 +216,18 @@ func NewStudioServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(studioServiceMethods.ByName("ReleaseAsset")),
 			connect.WithClientOptions(opts...),
 		),
+		getAssetCandidate: connect.NewClient[studio.GetAssetCandidateRequest, studio.GetAssetCandidateResponse](
+			httpClient,
+			baseURL+StudioServiceGetAssetCandidateProcedure,
+			connect.WithSchema(studioServiceMethods.ByName("GetAssetCandidate")),
+			connect.WithClientOptions(opts...),
+		),
+		withdrawRelease: connect.NewClient[studio.WithdrawReleaseRequest, studio.WithdrawReleaseResponse](
+			httpClient,
+			baseURL+StudioServiceWithdrawReleaseProcedure,
+			connect.WithSchema(studioServiceMethods.ByName("WithdrawRelease")),
+			connect.WithClientOptions(opts...),
+		),
 		getReleasedAssetReference: connect.NewClient[studio.GetReleasedAssetReferenceRequest, studio.GetReleasedAssetReferenceResponse](
 			httpClient,
 			baseURL+StudioServiceGetReleasedAssetReferenceProcedure,
@@ -243,6 +264,8 @@ type studioServiceClient struct {
 	selectCandidate           *connect.Client[studio.SelectCandidateRequest, studio.SelectCandidateResponse]
 	judgeConformance          *connect.Client[studio.JudgeConformanceRequest, studio.JudgeConformanceResponse]
 	releaseAsset              *connect.Client[studio.ReleaseAssetRequest, studio.ReleaseAssetResponse]
+	getAssetCandidate         *connect.Client[studio.GetAssetCandidateRequest, studio.GetAssetCandidateResponse]
+	withdrawRelease           *connect.Client[studio.WithdrawReleaseRequest, studio.WithdrawReleaseResponse]
 	getReleasedAssetReference *connect.Client[studio.GetReleasedAssetReferenceRequest, studio.GetReleasedAssetReferenceResponse]
 	importCanon               *connect.Client[studio.ImportCanonRequest, studio.ImportCanonResponse]
 	ingestExternalAsset       *connect.Client[studio.IngestExternalAssetRequest, studio.IngestExternalAssetResponse]
@@ -313,6 +336,16 @@ func (c *studioServiceClient) ReleaseAsset(ctx context.Context, req *connect.Req
 	return c.releaseAsset.CallUnary(ctx, req)
 }
 
+// GetAssetCandidate calls vrooli.asset_studio.v1.studio.StudioService.GetAssetCandidate.
+func (c *studioServiceClient) GetAssetCandidate(ctx context.Context, req *connect.Request[studio.GetAssetCandidateRequest]) (*connect.Response[studio.GetAssetCandidateResponse], error) {
+	return c.getAssetCandidate.CallUnary(ctx, req)
+}
+
+// WithdrawRelease calls vrooli.asset_studio.v1.studio.StudioService.WithdrawRelease.
+func (c *studioServiceClient) WithdrawRelease(ctx context.Context, req *connect.Request[studio.WithdrawReleaseRequest]) (*connect.Response[studio.WithdrawReleaseResponse], error) {
+	return c.withdrawRelease.CallUnary(ctx, req)
+}
+
 // GetReleasedAssetReference calls
 // vrooli.asset_studio.v1.studio.StudioService.GetReleasedAssetReference.
 func (c *studioServiceClient) GetReleasedAssetReference(ctx context.Context, req *connect.Request[studio.GetReleasedAssetReferenceRequest]) (*connect.Response[studio.GetReleasedAssetReferenceResponse], error) {
@@ -349,6 +382,9 @@ type StudioServiceHandler interface {
 	SelectCandidate(context.Context, *connect.Request[studio.SelectCandidateRequest]) (*connect.Response[studio.SelectCandidateResponse], error)
 	JudgeConformance(context.Context, *connect.Request[studio.JudgeConformanceRequest]) (*connect.Response[studio.JudgeConformanceResponse], error)
 	ReleaseAsset(context.Context, *connect.Request[studio.ReleaseAssetRequest]) (*connect.Response[studio.ReleaseAssetResponse], error)
+	// Read an exact private take for comparison. Never confers release authority.
+	GetAssetCandidate(context.Context, *connect.Request[studio.GetAssetCandidateRequest]) (*connect.Response[studio.GetAssetCandidateResponse], error)
+	WithdrawRelease(context.Context, *connect.Request[studio.WithdrawReleaseRequest]) (*connect.Response[studio.WithdrawReleaseResponse], error)
 	GetReleasedAssetReference(context.Context, *connect.Request[studio.GetReleasedAssetReferenceRequest]) (*connect.Response[studio.GetReleasedAssetReferenceResponse], error)
 	ImportCanon(context.Context, *connect.Request[studio.ImportCanonRequest]) (*connect.Response[studio.ImportCanonResponse], error)
 	// IngestExternalAsset admits bytes another scenario produced.
@@ -451,6 +487,18 @@ func NewStudioServiceHandler(svc StudioServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(studioServiceMethods.ByName("ReleaseAsset")),
 		connect.WithHandlerOptions(opts...),
 	)
+	studioServiceGetAssetCandidateHandler := connect.NewUnaryHandler(
+		StudioServiceGetAssetCandidateProcedure,
+		svc.GetAssetCandidate,
+		connect.WithSchema(studioServiceMethods.ByName("GetAssetCandidate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	studioServiceWithdrawReleaseHandler := connect.NewUnaryHandler(
+		StudioServiceWithdrawReleaseProcedure,
+		svc.WithdrawRelease,
+		connect.WithSchema(studioServiceMethods.ByName("WithdrawRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
 	studioServiceGetReleasedAssetReferenceHandler := connect.NewUnaryHandler(
 		StudioServiceGetReleasedAssetReferenceProcedure,
 		svc.GetReleasedAssetReference,
@@ -497,6 +545,10 @@ func NewStudioServiceHandler(svc StudioServiceHandler, opts ...connect.HandlerOp
 			studioServiceJudgeConformanceHandler.ServeHTTP(w, r)
 		case StudioServiceReleaseAssetProcedure:
 			studioServiceReleaseAssetHandler.ServeHTTP(w, r)
+		case StudioServiceGetAssetCandidateProcedure:
+			studioServiceGetAssetCandidateHandler.ServeHTTP(w, r)
+		case StudioServiceWithdrawReleaseProcedure:
+			studioServiceWithdrawReleaseHandler.ServeHTTP(w, r)
 		case StudioServiceGetReleasedAssetReferenceProcedure:
 			studioServiceGetReleasedAssetReferenceHandler.ServeHTTP(w, r)
 		case StudioServiceImportCanonProcedure:
@@ -562,6 +614,14 @@ func (UnimplementedStudioServiceHandler) JudgeConformance(context.Context, *conn
 
 func (UnimplementedStudioServiceHandler) ReleaseAsset(context.Context, *connect.Request[studio.ReleaseAssetRequest]) (*connect.Response[studio.ReleaseAssetResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.asset_studio.v1.studio.StudioService.ReleaseAsset is not implemented"))
+}
+
+func (UnimplementedStudioServiceHandler) GetAssetCandidate(context.Context, *connect.Request[studio.GetAssetCandidateRequest]) (*connect.Response[studio.GetAssetCandidateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.asset_studio.v1.studio.StudioService.GetAssetCandidate is not implemented"))
+}
+
+func (UnimplementedStudioServiceHandler) WithdrawRelease(context.Context, *connect.Request[studio.WithdrawReleaseRequest]) (*connect.Response[studio.WithdrawReleaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.asset_studio.v1.studio.StudioService.WithdrawRelease is not implemented"))
 }
 
 func (UnimplementedStudioServiceHandler) GetReleasedAssetReference(context.Context, *connect.Request[studio.GetReleasedAssetReferenceRequest]) (*connect.Response[studio.GetReleasedAssetReferenceResponse], error) {

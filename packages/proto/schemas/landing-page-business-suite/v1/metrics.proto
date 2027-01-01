@@ -47,6 +47,8 @@ message TrackEventRequest {
   string referrer = 12;
   // Classification applied at ingest: human, bot, or internal.
   string traffic_class = 13;
+  // Opaque placement supplied at first touch. An attribution claim, never purchase evidence.
+  string utm_content = 14;
 }
 
 enum TrafficDimension {

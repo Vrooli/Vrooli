@@ -91,6 +91,27 @@ describe("HTML inspection compositor", () => {
 });
 
 describe("isolated HTML gesture transport", () => {
+  it("uses the same frame coordinates when a sandbox masks or translates screen positions", () => {
+    const frame = document.createElement("iframe"); document.body.append(frame);
+    const preview = frame.contentWindow;
+    if (!preview) throw new Error("Expected iframe window");
+    const messages = vi.spyOn(preview.parent, "postMessage").mockImplementation(() => {});
+    const dispose = installHtmlPreviewPinch(preview, true);
+    const touch = (type: string, points: number[]) => {
+      const event = new Event(type, { cancelable: true, bubbles: true });
+      Object.defineProperty(event, "touches", { value: points.map(clientX => ({ screenX: clientX === 40 ? 0 : 8, screenY: clientX === 40 ? 0 : -54, clientX, clientY: 80 })) });
+      preview.document.body.dispatchEvent(event);
+    };
+    preview.dispatchEvent(new MessageEvent("message", { source: preview.parent, data: { type: "fv-html-inspection", pan: true } }));
+    touch("touchstart", [90]);
+    touch("touchmove", [40]);
+    expect(messages).toHaveBeenLastCalledWith({ type: "fv-html-gesture", kind: "pan-move", x: 40, y: 80, client: true }, "*");
+    touch("touchstart", [40, 80]);
+    touch("touchmove", [20, 100]);
+    expect(messages).toHaveBeenLastCalledWith({ type: "fv-html-gesture", kind: "pinch-move", distance: 80, x: 60, y: 80, client: true }, "*");
+    dispose(); messages.mockRestore(); frame.remove();
+  });
+
   it("forwards stable screen coordinates without changing authored body styles", () => {
     const frame = document.createElement("iframe"); document.body.append(frame);
     const preview = frame.contentWindow;

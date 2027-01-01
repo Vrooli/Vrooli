@@ -4067,8 +4067,11 @@ type NativeUsageTotals struct {
 	CachedInputTokens   int64                  `protobuf:"varint,2,opt,name=cached_input_tokens,json=cachedInputTokens,proto3" json:"cached_input_tokens,omitempty"`
 	UncachedInputTokens int64                  `protobuf:"varint,3,opt,name=uncached_input_tokens,json=uncachedInputTokens,proto3" json:"uncached_input_tokens,omitempty"`
 	OutputTokens        int64                  `protobuf:"varint,4,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// A separate observation, never added to output. Unknown if reasoning_responses is zero.
+	ReasoningOutputTokens int64 `protobuf:"varint,5,opt,name=reasoning_output_tokens,json=reasoningOutputTokens,proto3" json:"reasoning_output_tokens,omitempty"`
+	ReasoningResponses    int32 `protobuf:"varint,6,opt,name=reasoning_responses,json=reasoningResponses,proto3" json:"reasoning_responses,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *NativeUsageTotals) Reset() {
@@ -4129,19 +4132,96 @@ func (x *NativeUsageTotals) GetOutputTokens() int64 {
 	return 0
 }
 
-type NativeUsageReport struct {
+func (x *NativeUsageTotals) GetReasoningOutputTokens() int64 {
+	if x != nil {
+		return x.ReasoningOutputTokens
+	}
+	return 0
+}
+
+func (x *NativeUsageTotals) GetReasoningResponses() int32 {
+	if x != nil {
+		return x.ReasoningResponses
+	}
+	return 0
+}
+
+type NativeModelUsage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Responses     int32                  `protobuf:"varint,1,opt,name=responses,proto3" json:"responses,omitempty"`
-	Duplicates    int32                  `protobuf:"varint,2,opt,name=duplicates,proto3" json:"duplicates,omitempty"`
-	Incomplete    int32                  `protobuf:"varint,3,opt,name=incomplete,proto3" json:"incomplete,omitempty"`
-	Usage         *NativeUsageTotals     `protobuf:"bytes,4,opt,name=usage,proto3" json:"usage,omitempty"` // absent means unknown, not zero
+	Model         string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"` // model on the response record itself, empty when absent
+	Responses     int32                  `protobuf:"varint,2,opt,name=responses,proto3" json:"responses,omitempty"`
+	Usage         *NativeUsageTotals     `protobuf:"bytes,3,opt,name=usage,proto3" json:"usage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *NativeModelUsage) Reset() {
+	*x = NativeModelUsage{}
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NativeModelUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NativeModelUsage) ProtoMessage() {}
+
+func (x *NativeModelUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NativeModelUsage.ProtoReflect.Descriptor instead.
+func (*NativeModelUsage) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *NativeModelUsage) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *NativeModelUsage) GetResponses() int32 {
+	if x != nil {
+		return x.Responses
+	}
+	return 0
+}
+
+func (x *NativeModelUsage) GetUsage() *NativeUsageTotals {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+type NativeUsageReport struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Responses       int32                  `protobuf:"varint,1,opt,name=responses,proto3" json:"responses,omitempty"`
+	Duplicates      int32                  `protobuf:"varint,2,opt,name=duplicates,proto3" json:"duplicates,omitempty"`
+	Incomplete      int32                  `protobuf:"varint,3,opt,name=incomplete,proto3" json:"incomplete,omitempty"`
+	Usage           *NativeUsageTotals     `protobuf:"bytes,4,opt,name=usage,proto3" json:"usage,omitempty"`                                              // absent means unknown, not zero
+	ByModel         []*NativeModelUsage    `protobuf:"bytes,5,rep,name=by_model,json=byModel,proto3" json:"by_model,omitempty"`                           // partitions the measurable responses
+	FirstResponseAt string                 `protobuf:"bytes,6,opt,name=first_response_at,json=firstResponseAt,proto3" json:"first_response_at,omitempty"` // RFC3339, measured records only
+	LastResponseAt  string                 `protobuf:"bytes,7,opt,name=last_response_at,json=lastResponseAt,proto3" json:"last_response_at,omitempty"`    // observation span includes gaps
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
 func (x *NativeUsageReport) Reset() {
 	*x = NativeUsageReport{}
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[52]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4153,7 +4233,7 @@ func (x *NativeUsageReport) String() string {
 func (*NativeUsageReport) ProtoMessage() {}
 
 func (x *NativeUsageReport) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[52]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4166,7 +4246,7 @@ func (x *NativeUsageReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NativeUsageReport.ProtoReflect.Descriptor instead.
 func (*NativeUsageReport) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{52}
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *NativeUsageReport) GetResponses() int32 {
@@ -4197,6 +4277,27 @@ func (x *NativeUsageReport) GetUsage() *NativeUsageTotals {
 	return nil
 }
 
+func (x *NativeUsageReport) GetByModel() []*NativeModelUsage {
+	if x != nil {
+		return x.ByModel
+	}
+	return nil
+}
+
+func (x *NativeUsageReport) GetFirstResponseAt() string {
+	if x != nil {
+		return x.FirstResponseAt
+	}
+	return ""
+}
+
+func (x *NativeUsageReport) GetLastResponseAt() string {
+	if x != nil {
+		return x.LastResponseAt
+	}
+	return ""
+}
+
 type NativeModelContext struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Model         string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
@@ -4208,7 +4309,7 @@ type NativeModelContext struct {
 
 func (x *NativeModelContext) Reset() {
 	*x = NativeModelContext{}
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[53]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4220,7 +4321,7 @@ func (x *NativeModelContext) String() string {
 func (*NativeModelContext) ProtoMessage() {}
 
 func (x *NativeModelContext) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[53]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4233,7 +4334,7 @@ func (x *NativeModelContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NativeModelContext.ProtoReflect.Descriptor instead.
 func (*NativeModelContext) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{53}
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *NativeModelContext) GetModel() string {
@@ -4274,7 +4375,7 @@ type NativeThreadUsage struct {
 
 func (x *NativeThreadUsage) Reset() {
 	*x = NativeThreadUsage{}
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[54]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4286,7 +4387,7 @@ func (x *NativeThreadUsage) String() string {
 func (*NativeThreadUsage) ProtoMessage() {}
 
 func (x *NativeThreadUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[54]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4299,7 +4400,7 @@ func (x *NativeThreadUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NativeThreadUsage.ProtoReflect.Descriptor instead.
 func (*NativeThreadUsage) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{54}
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *NativeThreadUsage) GetThreadId() string {
@@ -4352,19 +4453,20 @@ func (x *NativeThreadUsage) GetModelContexts() []*NativeModelContext {
 }
 
 type ReadNativeUsageResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Origin        string                 `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
-	Pricing       string                 `protobuf:"bytes,2,opt,name=pricing,proto3" json:"pricing,omitempty"`
-	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	Threads       []*NativeThreadUsage   `protobuf:"bytes,4,rep,name=threads,proto3" json:"threads,omitempty"`
-	Total         *NativeUsageReport     `protobuf:"bytes,5,opt,name=total,proto3" json:"total,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Origin        string                  `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
+	Pricing       string                  `protobuf:"bytes,2,opt,name=pricing,proto3" json:"pricing,omitempty"`
+	Status        string                  `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	Threads       []*NativeThreadUsage    `protobuf:"bytes,4,rep,name=threads,proto3" json:"threads,omitempty"`
+	Total         *NativeUsageReport      `protobuf:"bytes,5,opt,name=total,proto3" json:"total,omitempty"`
+	Request       *ReadNativeUsageRequest `protobuf:"bytes,6,opt,name=request,proto3" json:"request,omitempty"` // binds a retained report to its queried window
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadNativeUsageResponse) Reset() {
 	*x = ReadNativeUsageResponse{}
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[55]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4376,7 +4478,7 @@ func (x *ReadNativeUsageResponse) String() string {
 func (*ReadNativeUsageResponse) ProtoMessage() {}
 
 func (x *ReadNativeUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[55]
+	mi := &file_web_console_v1_sessions_sessions_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4389,7 +4491,7 @@ func (x *ReadNativeUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadNativeUsageResponse.ProtoReflect.Descriptor instead.
 func (*ReadNativeUsageResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{55}
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ReadNativeUsageResponse) GetOrigin() string {
@@ -4423,6 +4525,13 @@ func (x *ReadNativeUsageResponse) GetThreads() []*NativeThreadUsage {
 func (x *ReadNativeUsageResponse) GetTotal() *NativeUsageReport {
 	if x != nil {
 		return x.Total
+	}
+	return nil
+}
+
+func (x *ReadNativeUsageResponse) GetRequest() *ReadNativeUsageRequest {
+	if x != nil {
+		return x.Request
 	}
 	return nil
 }
@@ -4758,12 +4867,18 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\n" +
 	"thread_ids\x18\x02 \x03(\tR\tthreadIds\x12\x14\n" +
 	"\x05start\x18\x03 \x01(\tR\x05start\x12\x10\n" +
-	"\x03end\x18\x04 \x01(\tR\x03end\"\xbf\x01\n" +
+	"\x03end\x18\x04 \x01(\tR\x03end\"\xa8\x02\n" +
 	"\x11NativeUsageTotals\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12.\n" +
 	"\x13cached_input_tokens\x18\x02 \x01(\x03R\x11cachedInputTokens\x122\n" +
 	"\x15uncached_input_tokens\x18\x03 \x01(\x03R\x13uncachedInputTokens\x12#\n" +
-	"\routput_tokens\x18\x04 \x01(\x03R\foutputTokens\"\xba\x01\n" +
+	"\routput_tokens\x18\x04 \x01(\x03R\foutputTokens\x126\n" +
+	"\x17reasoning_output_tokens\x18\x05 \x01(\x03R\x15reasoningOutputTokens\x12/\n" +
+	"\x13reasoning_responses\x18\x06 \x01(\x05R\x12reasoningResponses\"\x8f\x01\n" +
+	"\x10NativeModelUsage\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x1c\n" +
+	"\tresponses\x18\x02 \x01(\x05R\tresponses\x12G\n" +
+	"\x05usage\x18\x03 \x01(\v21.vrooli.web_console.v1.sessions.NativeUsageTotalsR\x05usage\"\xdd\x02\n" +
 	"\x11NativeUsageReport\x12\x1c\n" +
 	"\tresponses\x18\x01 \x01(\x05R\tresponses\x12\x1e\n" +
 	"\n" +
@@ -4772,7 +4887,10 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\n" +
 	"incomplete\x18\x03 \x01(\x05R\n" +
 	"incomplete\x12G\n" +
-	"\x05usage\x18\x04 \x01(\v21.vrooli.web_console.v1.sessions.NativeUsageTotalsR\x05usage\"X\n" +
+	"\x05usage\x18\x04 \x01(\v21.vrooli.web_console.v1.sessions.NativeUsageTotalsR\x05usage\x12K\n" +
+	"\bby_model\x18\x05 \x03(\v20.vrooli.web_console.v1.sessions.NativeModelUsageR\abyModel\x12*\n" +
+	"\x11first_response_at\x18\x06 \x01(\tR\x0ffirstResponseAt\x12(\n" +
+	"\x10last_response_at\x18\a \x01(\tR\x0elastResponseAt\"X\n" +
 	"\x12NativeModelContext\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x02 \x01(\tR\x06effort\x12\x14\n" +
@@ -4784,13 +4902,14 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x0eobserved_model\x18\x04 \x01(\tR\robservedModel\x12+\n" +
 	"\x11observed_provider\x18\x05 \x01(\tR\x10observedProvider\x12'\n" +
 	"\x0fobserved_effort\x18\x06 \x01(\tR\x0eobservedEffort\x12Y\n" +
-	"\x0emodel_contexts\x18\a \x03(\v22.vrooli.web_console.v1.sessions.NativeModelContextR\rmodelContexts\"\xf9\x01\n" +
+	"\x0emodel_contexts\x18\a \x03(\v22.vrooli.web_console.v1.sessions.NativeModelContextR\rmodelContexts\"\xcb\x02\n" +
 	"\x17ReadNativeUsageResponse\x12\x16\n" +
 	"\x06origin\x18\x01 \x01(\tR\x06origin\x12\x18\n" +
 	"\apricing\x18\x02 \x01(\tR\apricing\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12K\n" +
 	"\athreads\x18\x04 \x03(\v21.vrooli.web_console.v1.sessions.NativeThreadUsageR\athreads\x12G\n" +
-	"\x05total\x18\x05 \x01(\v21.vrooli.web_console.v1.sessions.NativeUsageReportR\x05total*\xa1\x01\n" +
+	"\x05total\x18\x05 \x01(\v21.vrooli.web_console.v1.sessions.NativeUsageReportR\x05total\x12P\n" +
+	"\arequest\x18\x06 \x01(\v26.vrooli.web_console.v1.sessions.ReadNativeUsageRequestR\arequest*\xa1\x01\n" +
 	"\x18NativeGoalMutationOrigin\x12+\n" +
 	"'NATIVE_GOAL_MUTATION_ORIGIN_UNSPECIFIED\x10\x00\x12-\n" +
 	")NATIVE_GOAL_MUTATION_ORIGIN_USER_DIRECTED\x10\x01\x12)\n" +
@@ -4854,7 +4973,7 @@ func file_web_console_v1_sessions_sessions_proto_rawDescGZIP() []byte {
 }
 
 var file_web_console_v1_sessions_sessions_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_web_console_v1_sessions_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_web_console_v1_sessions_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_web_console_v1_sessions_sessions_proto_goTypes = []any{
 	(NativeGoalMutationOrigin)(0),         // 0: vrooli.web_console.v1.sessions.NativeGoalMutationOrigin
 	(SessionOrigin)(0),                    // 1: vrooli.web_console.v1.sessions.SessionOrigin
@@ -4914,18 +5033,19 @@ var file_web_console_v1_sessions_sessions_proto_goTypes = []any{
 	(*UpdatePolicyResponse)(nil),          // 55: vrooli.web_console.v1.sessions.UpdatePolicyResponse
 	(*ReadNativeUsageRequest)(nil),        // 56: vrooli.web_console.v1.sessions.ReadNativeUsageRequest
 	(*NativeUsageTotals)(nil),             // 57: vrooli.web_console.v1.sessions.NativeUsageTotals
-	(*NativeUsageReport)(nil),             // 58: vrooli.web_console.v1.sessions.NativeUsageReport
-	(*NativeModelContext)(nil),            // 59: vrooli.web_console.v1.sessions.NativeModelContext
-	(*NativeThreadUsage)(nil),             // 60: vrooli.web_console.v1.sessions.NativeThreadUsage
-	(*ReadNativeUsageResponse)(nil),       // 61: vrooli.web_console.v1.sessions.ReadNativeUsageResponse
-	(*shared.Target)(nil),                 // 62: vrooli.web_console.v1.shared.Target
+	(*NativeModelUsage)(nil),              // 58: vrooli.web_console.v1.sessions.NativeModelUsage
+	(*NativeUsageReport)(nil),             // 59: vrooli.web_console.v1.sessions.NativeUsageReport
+	(*NativeModelContext)(nil),            // 60: vrooli.web_console.v1.sessions.NativeModelContext
+	(*NativeThreadUsage)(nil),             // 61: vrooli.web_console.v1.sessions.NativeThreadUsage
+	(*ReadNativeUsageResponse)(nil),       // 62: vrooli.web_console.v1.sessions.ReadNativeUsageResponse
+	(*shared.Target)(nil),                 // 63: vrooli.web_console.v1.shared.Target
 }
 var file_web_console_v1_sessions_sessions_proto_depIdxs = []int32{
 	7,  // 0: vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadState
 	0,  // 1: vrooli.web_console.v1.sessions.SetNativeGoalRequest.origin:type_name -> vrooli.web_console.v1.sessions.NativeGoalMutationOrigin
 	13, // 2: vrooli.web_console.v1.sessions.Session.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
 	1,  // 3: vrooli.web_console.v1.sessions.Session.origin:type_name -> vrooli.web_console.v1.sessions.SessionOrigin
-	62, // 4: vrooli.web_console.v1.sessions.Session.target:type_name -> vrooli.web_console.v1.shared.Target
+	63, // 4: vrooli.web_console.v1.sessions.Session.target:type_name -> vrooli.web_console.v1.shared.Target
 	17, // 5: vrooli.web_console.v1.sessions.Session.activity:type_name -> vrooli.web_console.v1.sessions.SessionActivity
 	15, // 6: vrooli.web_console.v1.sessions.PendingPrompt.options:type_name -> vrooli.web_console.v1.sessions.PromptOption
 	2,  // 7: vrooli.web_console.v1.sessions.SessionActivity.state:type_name -> vrooli.web_console.v1.sessions.SessionActivityState
@@ -4951,54 +5071,57 @@ var file_web_console_v1_sessions_sessions_proto_depIdxs = []int32{
 	52, // 27: vrooli.web_console.v1.sessions.GetPolicyResponse.policy:type_name -> vrooli.web_console.v1.sessions.PolicyView
 	13, // 28: vrooli.web_console.v1.sessions.UpdatePolicyRequest.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
 	52, // 29: vrooli.web_console.v1.sessions.UpdatePolicyResponse.policy:type_name -> vrooli.web_console.v1.sessions.PolicyView
-	57, // 30: vrooli.web_console.v1.sessions.NativeUsageReport.usage:type_name -> vrooli.web_console.v1.sessions.NativeUsageTotals
-	58, // 31: vrooli.web_console.v1.sessions.NativeThreadUsage.report:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
-	59, // 32: vrooli.web_console.v1.sessions.NativeThreadUsage.model_contexts:type_name -> vrooli.web_console.v1.sessions.NativeModelContext
-	60, // 33: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadUsage
-	58, // 34: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.total:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
-	19, // 35: vrooli.web_console.v1.sessions.SessionsService.Create:input_type -> vrooli.web_console.v1.sessions.CreateRequest
-	22, // 36: vrooli.web_console.v1.sessions.SessionsService.List:input_type -> vrooli.web_console.v1.sessions.ListRequest
-	25, // 37: vrooli.web_console.v1.sessions.SessionsService.ListArchived:input_type -> vrooli.web_console.v1.sessions.ListArchivedRequest
-	28, // 38: vrooli.web_console.v1.sessions.SessionsService.Get:input_type -> vrooli.web_console.v1.sessions.GetRequest
-	56, // 39: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:input_type -> vrooli.web_console.v1.sessions.ReadNativeUsageRequest
-	6,  // 40: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:input_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateRequest
-	9,  // 41: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:input_type -> vrooli.web_console.v1.sessions.DeliverNativePromptRequest
-	11, // 42: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:input_type -> vrooli.web_console.v1.sessions.SetNativeGoalRequest
-	30, // 43: vrooli.web_console.v1.sessions.SessionsService.Archive:input_type -> vrooli.web_console.v1.sessions.ArchiveRequest
-	32, // 44: vrooli.web_console.v1.sessions.SessionsService.Unarchive:input_type -> vrooli.web_console.v1.sessions.UnarchiveRequest
-	34, // 45: vrooli.web_console.v1.sessions.SessionsService.Delete:input_type -> vrooli.web_console.v1.sessions.DeleteRequest
-	36, // 46: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:input_type -> vrooli.web_console.v1.sessions.ListRecoverableRequest
-	38, // 47: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:input_type -> vrooli.web_console.v1.sessions.DismissRecoverableRequest
-	40, // 48: vrooli.web_console.v1.sessions.SessionsService.Recover:input_type -> vrooli.web_console.v1.sessions.RecoverRequest
-	42, // 49: vrooli.web_console.v1.sessions.SessionsService.Reopen:input_type -> vrooli.web_console.v1.sessions.ReopenRequest
-	46, // 50: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:input_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionRequest
-	48, // 51: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:input_type -> vrooli.web_console.v1.sessions.PruneArchiveRequest
-	51, // 52: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:input_type -> vrooli.web_console.v1.sessions.GetPolicyRequest
-	54, // 53: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:input_type -> vrooli.web_console.v1.sessions.UpdatePolicyRequest
-	21, // 54: vrooli.web_console.v1.sessions.SessionsService.Create:output_type -> vrooli.web_console.v1.sessions.CreateResponse
-	23, // 55: vrooli.web_console.v1.sessions.SessionsService.List:output_type -> vrooli.web_console.v1.sessions.ListResponse
-	26, // 56: vrooli.web_console.v1.sessions.SessionsService.ListArchived:output_type -> vrooli.web_console.v1.sessions.ListArchivedResponse
-	29, // 57: vrooli.web_console.v1.sessions.SessionsService.Get:output_type -> vrooli.web_console.v1.sessions.GetResponse
-	61, // 58: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:output_type -> vrooli.web_console.v1.sessions.ReadNativeUsageResponse
-	8,  // 59: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:output_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse
-	10, // 60: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:output_type -> vrooli.web_console.v1.sessions.DeliverNativePromptResponse
-	12, // 61: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:output_type -> vrooli.web_console.v1.sessions.SetNativeGoalResponse
-	31, // 62: vrooli.web_console.v1.sessions.SessionsService.Archive:output_type -> vrooli.web_console.v1.sessions.ArchiveResponse
-	33, // 63: vrooli.web_console.v1.sessions.SessionsService.Unarchive:output_type -> vrooli.web_console.v1.sessions.UnarchiveResponse
-	35, // 64: vrooli.web_console.v1.sessions.SessionsService.Delete:output_type -> vrooli.web_console.v1.sessions.DeleteResponse
-	37, // 65: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:output_type -> vrooli.web_console.v1.sessions.ListRecoverableResponse
-	39, // 66: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:output_type -> vrooli.web_console.v1.sessions.DismissRecoverableResponse
-	41, // 67: vrooli.web_console.v1.sessions.SessionsService.Recover:output_type -> vrooli.web_console.v1.sessions.RecoverResponse
-	43, // 68: vrooli.web_console.v1.sessions.SessionsService.Reopen:output_type -> vrooli.web_console.v1.sessions.ReopenResponse
-	47, // 69: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:output_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionResponse
-	50, // 70: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:output_type -> vrooli.web_console.v1.sessions.PruneArchiveResponse
-	53, // 71: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:output_type -> vrooli.web_console.v1.sessions.GetPolicyResponse
-	55, // 72: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:output_type -> vrooli.web_console.v1.sessions.UpdatePolicyResponse
-	54, // [54:73] is the sub-list for method output_type
-	35, // [35:54] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	57, // 30: vrooli.web_console.v1.sessions.NativeModelUsage.usage:type_name -> vrooli.web_console.v1.sessions.NativeUsageTotals
+	57, // 31: vrooli.web_console.v1.sessions.NativeUsageReport.usage:type_name -> vrooli.web_console.v1.sessions.NativeUsageTotals
+	58, // 32: vrooli.web_console.v1.sessions.NativeUsageReport.by_model:type_name -> vrooli.web_console.v1.sessions.NativeModelUsage
+	59, // 33: vrooli.web_console.v1.sessions.NativeThreadUsage.report:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
+	60, // 34: vrooli.web_console.v1.sessions.NativeThreadUsage.model_contexts:type_name -> vrooli.web_console.v1.sessions.NativeModelContext
+	61, // 35: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadUsage
+	59, // 36: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.total:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
+	56, // 37: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.request:type_name -> vrooli.web_console.v1.sessions.ReadNativeUsageRequest
+	19, // 38: vrooli.web_console.v1.sessions.SessionsService.Create:input_type -> vrooli.web_console.v1.sessions.CreateRequest
+	22, // 39: vrooli.web_console.v1.sessions.SessionsService.List:input_type -> vrooli.web_console.v1.sessions.ListRequest
+	25, // 40: vrooli.web_console.v1.sessions.SessionsService.ListArchived:input_type -> vrooli.web_console.v1.sessions.ListArchivedRequest
+	28, // 41: vrooli.web_console.v1.sessions.SessionsService.Get:input_type -> vrooli.web_console.v1.sessions.GetRequest
+	56, // 42: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:input_type -> vrooli.web_console.v1.sessions.ReadNativeUsageRequest
+	6,  // 43: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:input_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateRequest
+	9,  // 44: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:input_type -> vrooli.web_console.v1.sessions.DeliverNativePromptRequest
+	11, // 45: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:input_type -> vrooli.web_console.v1.sessions.SetNativeGoalRequest
+	30, // 46: vrooli.web_console.v1.sessions.SessionsService.Archive:input_type -> vrooli.web_console.v1.sessions.ArchiveRequest
+	32, // 47: vrooli.web_console.v1.sessions.SessionsService.Unarchive:input_type -> vrooli.web_console.v1.sessions.UnarchiveRequest
+	34, // 48: vrooli.web_console.v1.sessions.SessionsService.Delete:input_type -> vrooli.web_console.v1.sessions.DeleteRequest
+	36, // 49: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:input_type -> vrooli.web_console.v1.sessions.ListRecoverableRequest
+	38, // 50: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:input_type -> vrooli.web_console.v1.sessions.DismissRecoverableRequest
+	40, // 51: vrooli.web_console.v1.sessions.SessionsService.Recover:input_type -> vrooli.web_console.v1.sessions.RecoverRequest
+	42, // 52: vrooli.web_console.v1.sessions.SessionsService.Reopen:input_type -> vrooli.web_console.v1.sessions.ReopenRequest
+	46, // 53: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:input_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionRequest
+	48, // 54: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:input_type -> vrooli.web_console.v1.sessions.PruneArchiveRequest
+	51, // 55: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:input_type -> vrooli.web_console.v1.sessions.GetPolicyRequest
+	54, // 56: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:input_type -> vrooli.web_console.v1.sessions.UpdatePolicyRequest
+	21, // 57: vrooli.web_console.v1.sessions.SessionsService.Create:output_type -> vrooli.web_console.v1.sessions.CreateResponse
+	23, // 58: vrooli.web_console.v1.sessions.SessionsService.List:output_type -> vrooli.web_console.v1.sessions.ListResponse
+	26, // 59: vrooli.web_console.v1.sessions.SessionsService.ListArchived:output_type -> vrooli.web_console.v1.sessions.ListArchivedResponse
+	29, // 60: vrooli.web_console.v1.sessions.SessionsService.Get:output_type -> vrooli.web_console.v1.sessions.GetResponse
+	62, // 61: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:output_type -> vrooli.web_console.v1.sessions.ReadNativeUsageResponse
+	8,  // 62: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:output_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse
+	10, // 63: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:output_type -> vrooli.web_console.v1.sessions.DeliverNativePromptResponse
+	12, // 64: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:output_type -> vrooli.web_console.v1.sessions.SetNativeGoalResponse
+	31, // 65: vrooli.web_console.v1.sessions.SessionsService.Archive:output_type -> vrooli.web_console.v1.sessions.ArchiveResponse
+	33, // 66: vrooli.web_console.v1.sessions.SessionsService.Unarchive:output_type -> vrooli.web_console.v1.sessions.UnarchiveResponse
+	35, // 67: vrooli.web_console.v1.sessions.SessionsService.Delete:output_type -> vrooli.web_console.v1.sessions.DeleteResponse
+	37, // 68: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:output_type -> vrooli.web_console.v1.sessions.ListRecoverableResponse
+	39, // 69: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:output_type -> vrooli.web_console.v1.sessions.DismissRecoverableResponse
+	41, // 70: vrooli.web_console.v1.sessions.SessionsService.Recover:output_type -> vrooli.web_console.v1.sessions.RecoverResponse
+	43, // 71: vrooli.web_console.v1.sessions.SessionsService.Reopen:output_type -> vrooli.web_console.v1.sessions.ReopenResponse
+	47, // 72: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:output_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionResponse
+	50, // 73: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:output_type -> vrooli.web_console.v1.sessions.PruneArchiveResponse
+	53, // 74: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:output_type -> vrooli.web_console.v1.sessions.GetPolicyResponse
+	55, // 75: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:output_type -> vrooli.web_console.v1.sessions.UpdatePolicyResponse
+	57, // [57:76] is the sub-list for method output_type
+	38, // [38:57] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_sessions_sessions_proto_init() }
@@ -5014,7 +5137,7 @@ func file_web_console_v1_sessions_sessions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_sessions_sessions_proto_rawDesc), len(file_web_console_v1_sessions_sessions_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   56,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -588,10 +588,12 @@ func (x *ExportTechTreeResponse) GetMediaType() string {
 }
 
 type TechTreeGraph struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Nodes         []*TechNode            `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
-	Edges         []*TechEdge            `protobuf:"bytes,2,rep,name=edges,proto3" json:"edges,omitempty"`
-	Errors        []*GraphError          `protobuf:"bytes,3,rep,name=errors,proto3" json:"errors,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Nodes  []*TechNode            `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Edges  []*TechEdge            `protobuf:"bytes,2,rep,name=edges,proto3" json:"edges,omitempty"`
+	Errors []*GraphError          `protobuf:"bytes,3,rep,name=errors,proto3" json:"errors,omitempty"`
+	// Analyzer timestamp when available, independent of Atlas read time.
+	ComputedAt    string `protobuf:"bytes,4,opt,name=computed_at,json=computedAt,proto3" json:"computed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -645,6 +647,13 @@ func (x *TechTreeGraph) GetErrors() []*GraphError {
 		return x.Errors
 	}
 	return nil
+}
+
+func (x *TechTreeGraph) GetComputedAt() string {
+	if x != nil {
+		return x.ComputedAt
+	}
+	return ""
 }
 
 type TechNode struct {
@@ -969,6 +978,380 @@ func (x *GraphError) GetMessage() string {
 	return ""
 }
 
+type ListSystemsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSystemsRequest) Reset() {
+	*x = ListSystemsRequest{}
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSystemsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSystemsRequest) ProtoMessage() {}
+
+func (x *ListSystemsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSystemsRequest.ProtoReflect.Descriptor instead.
+func (*ListSystemsRequest) Descriptor() ([]byte, []int) {
+	return file_tech_tree_designer_v1_graph_graph_proto_rawDescGZIP(), []int{12}
+}
+
+type ListSystemsResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Systems []*SystemItem          `protobuf:"bytes,1,rep,name=systems,proto3" json:"systems,omitempty"`
+	Source  string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// Atlas observation time and analyzer cache time respectively (RFC 3339).
+	ObservedAt string   `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ComputedAt string   `protobuf:"bytes,4,opt,name=computed_at,json=computedAt,proto3" json:"computed_at,omitempty"`
+	Warnings   []string `protobuf:"bytes,5,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	// Deterministic fingerprint excludes the observation and cache timestamps.
+	Revision      string `protobuf:"bytes,6,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSystemsResponse) Reset() {
+	*x = ListSystemsResponse{}
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSystemsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSystemsResponse) ProtoMessage() {}
+
+func (x *ListSystemsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSystemsResponse.ProtoReflect.Descriptor instead.
+func (*ListSystemsResponse) Descriptor() ([]byte, []int) {
+	return file_tech_tree_designer_v1_graph_graph_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListSystemsResponse) GetSystems() []*SystemItem {
+	if x != nil {
+		return x.Systems
+	}
+	return nil
+}
+
+func (x *ListSystemsResponse) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ListSystemsResponse) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *ListSystemsResponse) GetComputedAt() string {
+	if x != nil {
+		return x.ComputedAt
+	}
+	return ""
+}
+
+func (x *ListSystemsResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+func (x *ListSystemsResponse) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type SystemItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Scenario slug, or resource:<slug>. A referenced endpoint can lack a manifest.
+	Id          string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name        string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Kind        string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Source      string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
+	Revision    string `protobuf:"bytes,6,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Union for navigation. Inspect edges for provenance and direction.
+	Dependencies []string      `protobuf:"bytes,7,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
+	Manifest     string        `protobuf:"bytes,8,opt,name=manifest,proto3" json:"manifest,omitempty"`
+	HasUi        bool          `protobuf:"varint,9,opt,name=has_ui,json=hasUi,proto3" json:"has_ui,omitempty"`
+	Scanned      bool          `protobuf:"varint,10,opt,name=scanned,proto3" json:"scanned,omitempty"`
+	Missing      bool          `protobuf:"varint,11,opt,name=missing,proto3" json:"missing,omitempty"`
+	Warnings     []string      `protobuf:"bytes,12,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Imports      []string      `protobuf:"bytes,13,rep,name=imports,proto3" json:"imports,omitempty"`
+	Declared     []string      `protobuf:"bytes,14,rep,name=declared,proto3" json:"declared,omitempty"`
+	Edges        []*SystemEdge `protobuf:"bytes,15,rep,name=edges,proto3" json:"edges,omitempty"`
+	Tags         []string      `protobuf:"bytes,16,rep,name=tags,proto3" json:"tags,omitempty"`
+	// Portal route for this browser. Presence does not establish running status.
+	Url           string `protobuf:"bytes,17,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SystemItem) Reset() {
+	*x = SystemItem{}
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SystemItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SystemItem) ProtoMessage() {}
+
+func (x *SystemItem) ProtoReflect() protoreflect.Message {
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SystemItem.ProtoReflect.Descriptor instead.
+func (*SystemItem) Descriptor() ([]byte, []int) {
+	return file_tech_tree_designer_v1_graph_graph_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SystemItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SystemItem) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SystemItem) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *SystemItem) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *SystemItem) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *SystemItem) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *SystemItem) GetDependencies() []string {
+	if x != nil {
+		return x.Dependencies
+	}
+	return nil
+}
+
+func (x *SystemItem) GetManifest() string {
+	if x != nil {
+		return x.Manifest
+	}
+	return ""
+}
+
+func (x *SystemItem) GetHasUi() bool {
+	if x != nil {
+		return x.HasUi
+	}
+	return false
+}
+
+func (x *SystemItem) GetScanned() bool {
+	if x != nil {
+		return x.Scanned
+	}
+	return false
+}
+
+func (x *SystemItem) GetMissing() bool {
+	if x != nil {
+		return x.Missing
+	}
+	return false
+}
+
+func (x *SystemItem) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+func (x *SystemItem) GetImports() []string {
+	if x != nil {
+		return x.Imports
+	}
+	return nil
+}
+
+func (x *SystemItem) GetDeclared() []string {
+	if x != nil {
+		return x.Declared
+	}
+	return nil
+}
+
+func (x *SystemItem) GetEdges() []*SystemEdge {
+	if x != nil {
+		return x.Edges
+	}
+	return nil
+}
+
+func (x *SystemItem) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *SystemItem) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type SystemEdge struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	To    string                 `protobuf:"bytes,1,opt,name=to,proto3" json:"to,omitempty"`
+	// "declared" is an enabled or implicit dependency. "import" comes from SDA.
+	Kind          string   `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Evidence      []string `protobuf:"bytes,3,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Required      bool     `protobuf:"varint,4,opt,name=required,proto3" json:"required,omitempty"`
+	Description   string   `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SystemEdge) Reset() {
+	*x = SystemEdge{}
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SystemEdge) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SystemEdge) ProtoMessage() {}
+
+func (x *SystemEdge) ProtoReflect() protoreflect.Message {
+	mi := &file_tech_tree_designer_v1_graph_graph_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SystemEdge.ProtoReflect.Descriptor instead.
+func (*SystemEdge) Descriptor() ([]byte, []int) {
+	return file_tech_tree_designer_v1_graph_graph_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SystemEdge) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *SystemEdge) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *SystemEdge) GetEvidence() []string {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+func (x *SystemEdge) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
+func (x *SystemEdge) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 var File_tech_tree_designer_v1_graph_graph_proto protoreflect.FileDescriptor
 
 const file_tech_tree_designer_v1_graph_graph_proto_rawDesc = "" +
@@ -1001,11 +1384,13 @@ const file_tech_tree_designer_v1_graph_graph_proto_rawDesc = "" +
 	"\x06format\x18\x01 \x01(\x0e20.vrooli.tech_tree_designer.v1.graph.ExportFormatR\x06format\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x03 \x01(\tR\tmediaType\"\xdf\x01\n" +
+	"media_type\x18\x03 \x01(\tR\tmediaType\"\x80\x02\n" +
 	"\rTechTreeGraph\x12B\n" +
 	"\x05nodes\x18\x01 \x03(\v2,.vrooli.tech_tree_designer.v1.graph.TechNodeR\x05nodes\x12B\n" +
 	"\x05edges\x18\x02 \x03(\v2,.vrooli.tech_tree_designer.v1.graph.TechEdgeR\x05edges\x12F\n" +
-	"\x06errors\x18\x03 \x03(\v2..vrooli.tech_tree_designer.v1.graph.GraphErrorR\x06errors\"\x96\x02\n" +
+	"\x06errors\x18\x03 \x03(\v2..vrooli.tech_tree_designer.v1.graph.GraphErrorR\x06errors\x12\x1f\n" +
+	"\vcomputed_at\x18\x04 \x01(\tR\n" +
+	"computedAt\"\x96\x02\n" +
 	"\bTechNode\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12@\n" +
 	"\x04kind\x18\x02 \x01(\x0e2,.vrooli.tech_tree_designer.v1.graph.NodeKindR\x04kind\x12!\n" +
@@ -1034,7 +1419,44 @@ const file_tech_tree_designer_v1_graph_graph_proto_rawDesc = "" +
 	"GraphError\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage*j\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\x14\n" +
+	"\x12ListSystemsRequest\"\xf1\x01\n" +
+	"\x13ListSystemsResponse\x12H\n" +
+	"\asystems\x18\x01 \x03(\v2..vrooli.tech_tree_designer.v1.graph.SystemItemR\asystems\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1f\n" +
+	"\vobserved_at\x18\x03 \x01(\tR\n" +
+	"observedAt\x12\x1f\n" +
+	"\vcomputed_at\x18\x04 \x01(\tR\n" +
+	"computedAt\x12\x1a\n" +
+	"\bwarnings\x18\x05 \x03(\tR\bwarnings\x12\x1a\n" +
+	"\brevision\x18\x06 \x01(\tR\brevision\"\xe3\x03\n" +
+	"\n" +
+	"SystemItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\x12\x1a\n" +
+	"\brevision\x18\x06 \x01(\tR\brevision\x12\"\n" +
+	"\fdependencies\x18\a \x03(\tR\fdependencies\x12\x1a\n" +
+	"\bmanifest\x18\b \x01(\tR\bmanifest\x12\x15\n" +
+	"\x06has_ui\x18\t \x01(\bR\x05hasUi\x12\x18\n" +
+	"\ascanned\x18\n" +
+	" \x01(\bR\ascanned\x12\x18\n" +
+	"\amissing\x18\v \x01(\bR\amissing\x12\x1a\n" +
+	"\bwarnings\x18\f \x03(\tR\bwarnings\x12\x18\n" +
+	"\aimports\x18\r \x03(\tR\aimports\x12\x1a\n" +
+	"\bdeclared\x18\x0e \x03(\tR\bdeclared\x12D\n" +
+	"\x05edges\x18\x0f \x03(\v2..vrooli.tech_tree_designer.v1.graph.SystemEdgeR\x05edges\x12\x12\n" +
+	"\x04tags\x18\x10 \x03(\tR\x04tags\x12\x10\n" +
+	"\x03url\x18\x11 \x01(\tR\x03url\"\x8a\x01\n" +
+	"\n" +
+	"SystemEdge\x12\x0e\n" +
+	"\x02to\x18\x01 \x01(\tR\x02to\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1a\n" +
+	"\bevidence\x18\x03 \x03(\tR\bevidence\x12\x1a\n" +
+	"\brequired\x18\x04 \x01(\bR\brequired\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription*j\n" +
 	"\bNodeKind\x12\x19\n" +
 	"\x15NODE_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eNODE_KIND_LIVE\x10\x01\x12\x15\n" +
@@ -1051,8 +1473,9 @@ const file_tech_tree_designer_v1_graph_graph_proto_rawDesc = "" +
 	"\x19EXPORT_FORMAT_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11EXPORT_FORMAT_DOT\x10\x01\x12\x16\n" +
 	"\x12EXPORT_FORMAT_JSON\x10\x02\x12\x16\n" +
-	"\x12EXPORT_FORMAT_TEXT\x10\x032\xbf\x05\n" +
-	"\fGraphService\x12\x8d\x01\n" +
+	"\x12EXPORT_FORMAT_TEXT\x10\x032\xbf\x06\n" +
+	"\fGraphService\x12~\n" +
+	"\vListSystems\x126.vrooli.tech_tree_designer.v1.graph.ListSystemsRequest\x1a7.vrooli.tech_tree_designer.v1.graph.ListSystemsResponse\x12\x8d\x01\n" +
 	"\x10DescribeTechTree\x12;.vrooli.tech_tree_designer.v1.graph.DescribeTechTreeRequest\x1a<.vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse\x12\x8b\x01\n" +
 	"\x0fGetNeighborhood\x12:.vrooli.tech_tree_designer.v1.graph.GetNeighborhoodRequest\x1a<.vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse\x12}\n" +
 	"\bFindPath\x123.vrooli.tech_tree_designer.v1.graph.FindPathRequest\x1a<.vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse\x12\x87\x01\n" +
@@ -1072,7 +1495,7 @@ func file_tech_tree_designer_v1_graph_graph_proto_rawDescGZIP() []byte {
 }
 
 var file_tech_tree_designer_v1_graph_graph_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_tech_tree_designer_v1_graph_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_tech_tree_designer_v1_graph_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_tech_tree_designer_v1_graph_graph_proto_goTypes = []any{
 	(NodeKind)(0),                    // 0: vrooli.tech_tree_designer.v1.graph.NodeKind
 	(EvidenceSource)(0),              // 1: vrooli.tech_tree_designer.v1.graph.EvidenceSource
@@ -1089,6 +1512,10 @@ var file_tech_tree_designer_v1_graph_graph_proto_goTypes = []any{
 	(*TechEdge)(nil),                 // 12: vrooli.tech_tree_designer.v1.graph.TechEdge
 	(*GraphEvidence)(nil),            // 13: vrooli.tech_tree_designer.v1.graph.GraphEvidence
 	(*GraphError)(nil),               // 14: vrooli.tech_tree_designer.v1.graph.GraphError
+	(*ListSystemsRequest)(nil),       // 15: vrooli.tech_tree_designer.v1.graph.ListSystemsRequest
+	(*ListSystemsResponse)(nil),      // 16: vrooli.tech_tree_designer.v1.graph.ListSystemsResponse
+	(*SystemItem)(nil),               // 17: vrooli.tech_tree_designer.v1.graph.SystemItem
+	(*SystemEdge)(nil),               // 18: vrooli.tech_tree_designer.v1.graph.SystemEdge
 }
 var file_tech_tree_designer_v1_graph_graph_proto_depIdxs = []int32{
 	10, // 0: vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse.graph:type_name -> vrooli.tech_tree_designer.v1.graph.TechTreeGraph
@@ -1100,21 +1527,25 @@ var file_tech_tree_designer_v1_graph_graph_proto_depIdxs = []int32{
 	0,  // 6: vrooli.tech_tree_designer.v1.graph.TechNode.kind:type_name -> vrooli.tech_tree_designer.v1.graph.NodeKind
 	13, // 7: vrooli.tech_tree_designer.v1.graph.TechEdge.evidence:type_name -> vrooli.tech_tree_designer.v1.graph.GraphEvidence
 	1,  // 8: vrooli.tech_tree_designer.v1.graph.GraphEvidence.source:type_name -> vrooli.tech_tree_designer.v1.graph.EvidenceSource
-	3,  // 9: vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree:input_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeRequest
-	5,  // 10: vrooli.tech_tree_designer.v1.graph.GraphService.GetNeighborhood:input_type -> vrooli.tech_tree_designer.v1.graph.GetNeighborhoodRequest
-	6,  // 11: vrooli.tech_tree_designer.v1.graph.GraphService.FindPath:input_type -> vrooli.tech_tree_designer.v1.graph.FindPathRequest
-	7,  // 12: vrooli.tech_tree_designer.v1.graph.GraphService.ListAncestors:input_type -> vrooli.tech_tree_designer.v1.graph.ListAncestorsRequest
-	8,  // 13: vrooli.tech_tree_designer.v1.graph.GraphService.ExportTechTree:input_type -> vrooli.tech_tree_designer.v1.graph.ExportTechTreeRequest
-	4,  // 14: vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
-	4,  // 15: vrooli.tech_tree_designer.v1.graph.GraphService.GetNeighborhood:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
-	4,  // 16: vrooli.tech_tree_designer.v1.graph.GraphService.FindPath:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
-	4,  // 17: vrooli.tech_tree_designer.v1.graph.GraphService.ListAncestors:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
-	9,  // 18: vrooli.tech_tree_designer.v1.graph.GraphService.ExportTechTree:output_type -> vrooli.tech_tree_designer.v1.graph.ExportTechTreeResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	17, // 9: vrooli.tech_tree_designer.v1.graph.ListSystemsResponse.systems:type_name -> vrooli.tech_tree_designer.v1.graph.SystemItem
+	18, // 10: vrooli.tech_tree_designer.v1.graph.SystemItem.edges:type_name -> vrooli.tech_tree_designer.v1.graph.SystemEdge
+	15, // 11: vrooli.tech_tree_designer.v1.graph.GraphService.ListSystems:input_type -> vrooli.tech_tree_designer.v1.graph.ListSystemsRequest
+	3,  // 12: vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree:input_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeRequest
+	5,  // 13: vrooli.tech_tree_designer.v1.graph.GraphService.GetNeighborhood:input_type -> vrooli.tech_tree_designer.v1.graph.GetNeighborhoodRequest
+	6,  // 14: vrooli.tech_tree_designer.v1.graph.GraphService.FindPath:input_type -> vrooli.tech_tree_designer.v1.graph.FindPathRequest
+	7,  // 15: vrooli.tech_tree_designer.v1.graph.GraphService.ListAncestors:input_type -> vrooli.tech_tree_designer.v1.graph.ListAncestorsRequest
+	8,  // 16: vrooli.tech_tree_designer.v1.graph.GraphService.ExportTechTree:input_type -> vrooli.tech_tree_designer.v1.graph.ExportTechTreeRequest
+	16, // 17: vrooli.tech_tree_designer.v1.graph.GraphService.ListSystems:output_type -> vrooli.tech_tree_designer.v1.graph.ListSystemsResponse
+	4,  // 18: vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
+	4,  // 19: vrooli.tech_tree_designer.v1.graph.GraphService.GetNeighborhood:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
+	4,  // 20: vrooli.tech_tree_designer.v1.graph.GraphService.FindPath:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
+	4,  // 21: vrooli.tech_tree_designer.v1.graph.GraphService.ListAncestors:output_type -> vrooli.tech_tree_designer.v1.graph.DescribeTechTreeResponse
+	9,  // 22: vrooli.tech_tree_designer.v1.graph.GraphService.ExportTechTree:output_type -> vrooli.tech_tree_designer.v1.graph.ExportTechTreeResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_tech_tree_designer_v1_graph_graph_proto_init() }
@@ -1128,7 +1559,7 @@ func file_tech_tree_designer_v1_graph_graph_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tech_tree_designer_v1_graph_graph_proto_rawDesc), len(file_tech_tree_designer_v1_graph_graph_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   12,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

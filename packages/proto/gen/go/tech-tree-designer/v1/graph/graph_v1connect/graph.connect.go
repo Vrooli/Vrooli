@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// GraphServiceListSystemsProcedure is the fully-qualified name of the GraphService's ListSystems
+	// RPC.
+	GraphServiceListSystemsProcedure = "/vrooli.tech_tree_designer.v1.graph.GraphService/ListSystems"
 	// GraphServiceDescribeTechTreeProcedure is the fully-qualified name of the GraphService's
 	// DescribeTechTree RPC.
 	GraphServiceDescribeTechTreeProcedure = "/vrooli.tech_tree_designer.v1.graph.GraphService/DescribeTechTree"
@@ -51,6 +54,7 @@ const (
 
 // GraphServiceClient is a client for the vrooli.tech_tree_designer.v1.graph.GraphService service.
 type GraphServiceClient interface {
+	ListSystems(context.Context, *connect.Request[graph.ListSystemsRequest]) (*connect.Response[graph.ListSystemsResponse], error)
 	DescribeTechTree(context.Context, *connect.Request[graph.DescribeTechTreeRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error)
 	GetNeighborhood(context.Context, *connect.Request[graph.GetNeighborhoodRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error)
 	FindPath(context.Context, *connect.Request[graph.FindPathRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error)
@@ -69,6 +73,12 @@ func NewGraphServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	graphServiceMethods := graph.File_tech_tree_designer_v1_graph_graph_proto.Services().ByName("GraphService").Methods()
 	return &graphServiceClient{
+		listSystems: connect.NewClient[graph.ListSystemsRequest, graph.ListSystemsResponse](
+			httpClient,
+			baseURL+GraphServiceListSystemsProcedure,
+			connect.WithSchema(graphServiceMethods.ByName("ListSystems")),
+			connect.WithClientOptions(opts...),
+		),
 		describeTechTree: connect.NewClient[graph.DescribeTechTreeRequest, graph.DescribeTechTreeResponse](
 			httpClient,
 			baseURL+GraphServiceDescribeTechTreeProcedure,
@@ -104,11 +114,17 @@ func NewGraphServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // graphServiceClient implements GraphServiceClient.
 type graphServiceClient struct {
+	listSystems      *connect.Client[graph.ListSystemsRequest, graph.ListSystemsResponse]
 	describeTechTree *connect.Client[graph.DescribeTechTreeRequest, graph.DescribeTechTreeResponse]
 	getNeighborhood  *connect.Client[graph.GetNeighborhoodRequest, graph.DescribeTechTreeResponse]
 	findPath         *connect.Client[graph.FindPathRequest, graph.DescribeTechTreeResponse]
 	listAncestors    *connect.Client[graph.ListAncestorsRequest, graph.DescribeTechTreeResponse]
 	exportTechTree   *connect.Client[graph.ExportTechTreeRequest, graph.ExportTechTreeResponse]
+}
+
+// ListSystems calls vrooli.tech_tree_designer.v1.graph.GraphService.ListSystems.
+func (c *graphServiceClient) ListSystems(ctx context.Context, req *connect.Request[graph.ListSystemsRequest]) (*connect.Response[graph.ListSystemsResponse], error) {
+	return c.listSystems.CallUnary(ctx, req)
 }
 
 // DescribeTechTree calls vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree.
@@ -139,6 +155,7 @@ func (c *graphServiceClient) ExportTechTree(ctx context.Context, req *connect.Re
 // GraphServiceHandler is an implementation of the vrooli.tech_tree_designer.v1.graph.GraphService
 // service.
 type GraphServiceHandler interface {
+	ListSystems(context.Context, *connect.Request[graph.ListSystemsRequest]) (*connect.Response[graph.ListSystemsResponse], error)
 	DescribeTechTree(context.Context, *connect.Request[graph.DescribeTechTreeRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error)
 	GetNeighborhood(context.Context, *connect.Request[graph.GetNeighborhoodRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error)
 	FindPath(context.Context, *connect.Request[graph.FindPathRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error)
@@ -153,6 +170,12 @@ type GraphServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	graphServiceMethods := graph.File_tech_tree_designer_v1_graph_graph_proto.Services().ByName("GraphService").Methods()
+	graphServiceListSystemsHandler := connect.NewUnaryHandler(
+		GraphServiceListSystemsProcedure,
+		svc.ListSystems,
+		connect.WithSchema(graphServiceMethods.ByName("ListSystems")),
+		connect.WithHandlerOptions(opts...),
+	)
 	graphServiceDescribeTechTreeHandler := connect.NewUnaryHandler(
 		GraphServiceDescribeTechTreeProcedure,
 		svc.DescribeTechTree,
@@ -185,6 +208,8 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/vrooli.tech_tree_designer.v1.graph.GraphService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case GraphServiceListSystemsProcedure:
+			graphServiceListSystemsHandler.ServeHTTP(w, r)
 		case GraphServiceDescribeTechTreeProcedure:
 			graphServiceDescribeTechTreeHandler.ServeHTTP(w, r)
 		case GraphServiceGetNeighborhoodProcedure:
@@ -203,6 +228,10 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedGraphServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedGraphServiceHandler struct{}
+
+func (UnimplementedGraphServiceHandler) ListSystems(context.Context, *connect.Request[graph.ListSystemsRequest]) (*connect.Response[graph.ListSystemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.tech_tree_designer.v1.graph.GraphService.ListSystems is not implemented"))
+}
 
 func (UnimplementedGraphServiceHandler) DescribeTechTree(context.Context, *connect.Request[graph.DescribeTechTreeRequest]) (*connect.Response[graph.DescribeTechTreeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.tech_tree_designer.v1.graph.GraphService.DescribeTechTree is not implemented"))

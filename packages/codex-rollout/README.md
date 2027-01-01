@@ -4,6 +4,12 @@ Reads Codex native rollout records and reports the operational token usage they 
 (input, cached input, output). The figures are observed usage, neither an invoice nor a
 statement of subscription quota. Record lines are bounded by `MaxLineBytes`.
 
+Use one `CodexNativeUsageAccumulator` across repeated segments. Its `ByModel`
+partitions unique responses by the reported model, leaving missing models
+unattributed. `ModelContexts` describes settings only. `SumThreads` combines
+disjoint thread reports. Reasoning counters include only reporting responses
+and are never added to output.
+
 It also says how a turn ended and what to do when it ended on an error:
 
 - `ReadLastTurn(path, maxBytes)` reads a rollout backwards to its newest turn boundary
