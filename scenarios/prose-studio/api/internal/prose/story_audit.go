@@ -34,7 +34,18 @@ type ManuscriptAuditFinding struct {
 }
 
 type ManuscriptAuditSkip struct {
-	Reason string `json:"reason"`
+	Reason   string                       `json:"reason"`
+	Evidence *ManuscriptAuditSkipEvidence `json:"evidence,omitempty"`
+}
+
+// ManuscriptAuditSkipEvidence carries only the host-verified anchors of a
+// finding whose countercheck abstained for possible compatibility.
+type ManuscriptAuditSkipEvidence struct {
+	ActualQuote string `json:"actualQuote"`
+	PlanQuote   string `json:"planQuote"`
+	Line        int    `json:"line"`
+	PlanField   string `json:"planField"`
+	PlanLine    int    `json:"planLine,omitempty"`
 }
 
 type ManuscriptAuditChapter struct {
@@ -109,15 +120,13 @@ type auditPlanField struct {
 
 type auditGatewayReplyFinding struct {
 	Kind, Severity, Summary, Explanation, ActualQuote, PlanQuote string
+	ActualPassageID                                              string `json:"actualPassageId"`
+	PlanPassageID                                                string `json:"planPassageId"`
 }
 
 type auditGatewayReply struct {
 	Findings []auditGatewayReplyFinding `json:"findings"`
 }
-
-const auditSchema = `{"type":"object","additionalProperties":false,"properties":{"findings":{"type":"array","maxItems":12,"items":{"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"severity":{"type":"string","enum":["blocking","major","minor"]},"summary":{"type":"string"},"explanation":{"type":"string"},"actualQuote":{"type":"string"},"planQuote":{"type":"string"}},"required":["kind","severity","summary","explanation","actualQuote","planQuote"]}}},"required":["findings"]}`
-
-const auditInstruction = `Compare only the supplied chapter text with the supplied plan ledger and planned chapter details. Report direct semantic contradictions only: a character acting after death, wrong age or date, impossible chronology, wrong role, identity, name or gender, wrong object, setting or place, wrong count or measurement, or a character knowing something that contradicts the plan. Report a finding only when the quoted statements cannot both be true; do not flag a more precise figure that is consistent with the plan's approximation. Equal counts or matching numbers, and matching gender, identity, date, role or place, are compatible and must not be reported. Skip prose style, grammar, pacing, repetition, word count, missing anchors, missing scenes, and anything not contradicted by both texts. Do not propose rewrites or approve the work. For each finding, actualQuote must be copied verbatim as one contiguous substring from CHAPTER TEXT; planQuote must be copied verbatim as one contiguous substring from PLAN CONTINUITY or PLANNED CHAPTER fields. Keep each quote between 20 and 240 characters. If exact quotes cannot be copied from both, omit the finding. Use severity blocking for a direct identity, death or chronology contradiction, major for another clear contradiction, minor for a small factual mismatch. Return only the JSON object requested by the schema.`
 
 func newManuscriptAuditResponse() ManuscriptAuditResponse {
 	return ManuscriptAuditResponse{
@@ -298,18 +307,6 @@ func (s *Studio) auditChapter(ctx context.Context, plan manuscriptAuditPlan, win
 	return reply, candidates[0].Provider, candidates[0].Model, nil
 }
 
-func auditQuery(plan manuscriptAuditPlan, window auditChapterWindow) string {
-	c := plan.Chapters[window.Index-1]
-	var b strings.Builder
-	fmt.Fprintf(&b, "PLAN TITLE:\n%s\n\nPLAN CONTINUITY AND LEDGER:\n%s\n\n", plan.Title, plan.Continuity)
-	fmt.Fprintf(&b, "PLANNED CHAPTER %d: %s\nBRIEF:\n%s\nCARRY:\n%s\n", window.Index, c.Title, c.Brief, c.Carry)
-	if strings.TrimSpace(c.Ending) != "" {
-		fmt.Fprintf(&b, "PLANNED ENDING:\n%s\n", c.Ending)
-	}
-	fmt.Fprintf(&b, "\nCHAPTER TEXT:\n%s\n", window.Body)
-	return b.String()
-}
-
 func validateAuditFindings(reply auditGatewayReply, fields []auditPlanField, rawPlan, fullText string, window auditChapterWindow) ([]ManuscriptAuditFinding, []ManuscriptAuditSkip) {
 	findings := []ManuscriptAuditFinding{}
 	skipped := []ManuscriptAuditSkip{}
@@ -333,6 +330,9 @@ func buildAuditFinding(f auditGatewayReplyFinding, fields []auditPlanField, rawP
 	if summary == "" || explanation == "" {
 		return ManuscriptAuditFinding{}, "missing summary or explanation"
 	}
+	if f.ActualPassageID != "" || f.PlanPassageID != "" {
+		return buildAuditPassageFinding(f, fields, rawPlan, fullText, window, summary, explanation)
+	}
 	actualStart, actualEnd, ok := locateAuditQuote(window.Body, f.ActualQuote)
 	if !ok {
 		return ManuscriptAuditFinding{}, "actualQuote is not present in this chapter"
@@ -341,7 +341,12 @@ func buildAuditFinding(f auditGatewayReplyFinding, fields []auditPlanField, rawP
 	if !ok {
 		return ManuscriptAuditFinding{}, "planQuote is not present in the plan"
 	}
-	actualQuote := strings.TrimSpace(window.Body[actualStart:actualEnd])
+	return auditFindingFromEvidence(f, window, fullText, summary, explanation,
+		window.Body[actualStart:actualEnd], actualStart, actualEnd, planField, planQuote, planLine), ""
+}
+
+func auditFindingFromEvidence(f auditGatewayReplyFinding, window auditChapterWindow, fullText, summary, explanation, actualQuote string, actualStart, actualEnd int, planField, planQuote string, planLine int) ManuscriptAuditFinding {
+	actualQuote = strings.TrimSpace(actualQuote)
 	line := auditLineAt(fullText, window.BodyStartByte+actualStart)
 	endLine := auditLineAt(fullText, window.BodyStartByte+actualEnd)
 	return ManuscriptAuditFinding{
@@ -350,7 +355,7 @@ func buildAuditFinding(f auditGatewayReplyFinding, fields []auditPlanField, rawP
 		ActualQuote: actualQuote, PlanQuote: planQuote, Chapter: window.Index,
 		ChapterTitle: window.Title, Line: line, EndLine: endLine,
 		ChapterLine: line - window.HeadingLine + 1, PlanField: planField, PlanLine: planLine,
-	}, ""
+	}
 }
 
 func normalizeAuditKind(kind string) string {

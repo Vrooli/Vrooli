@@ -4,14 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
-	"strings"
-	"time"
 
 	"channel-manager/handlers/settings"
 	core "channel-manager/internal/channelmanager"
 	"channel-manager/internal/module"
+
 	"github.com/vrooli/api-core/endpoints"
 )
 
@@ -37,6 +37,24 @@ func (h *api) workspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	input, err := decodeWorkspace(w, r)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(413, "Workspace exceeds 8 MiB. Reduce embedded media.")
+		} else {
+			fail(400, err.Error())
+		}
+		return
+	}
+	if input.Revision != current.Revision {
+		fail(409, core.ErrWorkspaceConflict.Error())
+		return
+	}
+	h.updateWorkspace(w, r, current, input)
+}
+
+func decodeWorkspace(w http.ResponseWriter, r *http.Request) (core.Workspace, error) {
 	var input struct {
 		Revision *int64          `json:"revision"`
 		State    json.RawMessage `json:"state"`
@@ -46,21 +64,18 @@ func (h *api) workspace(w http.ResponseWriter, r *http.Request) {
 	if err := decoder.Decode(&input); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			fail(413, "Workspace exceeds 8 MiB. Reduce embedded media.")
-			return
+			return core.Workspace{}, tooLarge
 		}
-		fail(400, "Expected a JSON workspace with revision and state.")
-		return
+		return core.Workspace{}, errors.New("Expected a JSON workspace with revision and state.")
 	}
 	if input.Revision == nil || *input.Revision < 0 || decoder.Decode(new(any)) != io.EOF {
-		fail(400, "A single workspace with a nonnegative revision is required.")
-		return
+		return core.Workspace{}, errors.New("A single workspace with a nonnegative revision is required.")
 	}
-	if *input.Revision != current.Revision {
-		fail(409, core.ErrWorkspaceConflict.Error())
-		return
-	}
+	return core.Workspace{Revision: *input.Revision, State: input.State}, nil
+}
 
+func (h *api) updateWorkspace(w http.ResponseWriter, r *http.Request, current, input core.Workspace) {
+	fail := func(status int, message string) { writeJSON(w, status, map[string]string{"error": message}) }
 	var before, after workspaceDocument
 	if current.State != nil && json.Unmarshal(current.State, &before) != nil {
 		fail(500, "Stored workspace could not be read.")
@@ -74,35 +89,15 @@ func (h *api) workspace(w http.ResponseWriter, r *http.Request) {
 		fail(422, err.Error())
 		return
 	}
-	assets, err := after.validate(before, h.clock.Now())
-	if err != nil {
+	if err := after.validate(before, h.clock.Now()); err != nil {
 		fail(422, err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	for asset := range assets {
-		if h.assets == nil {
-			fail(503, "Asset Studio is unavailable.")
-			return
-		}
-		ref, err := h.assets.ResolveReleasedAsset(ctx, asset)
-		if err != nil || ref.ID != asset {
-			fail(422, "Verify the released media in Asset Studio before scheduling.")
-			return
-		}
-		disclosure := ref.Disclosure
-		if disclosure == "" && ref.AI {
-			disclosure = "AI-generated"
-		}
-		for _, caption := range assets[asset] {
-			if !strings.Contains(caption, disclosure) {
-				fail(422, "Include the media disclosure in the caption before scheduling.")
-				return
-			}
-		}
+	next, err := h.saveCampaign(r.Context(), before, after, input)
+	if errors.Is(err, errReplyAccess) {
+		fail(403, err.Error())
+		return
 	}
-	next, err := h.store.SaveWorkspace(r.Context(), core.Workspace{Revision: current.Revision, State: input.State})
 	if errors.Is(err, core.ErrWorkspaceConflict) {
 		fail(409, err.Error())
 		return
@@ -113,4 +108,24 @@ func (h *api) workspace(w http.ResponseWriter, r *http.Request) {
 	}
 	notifyWorkspace(r.Context(), before, after, next.Revision)
 	writeJSON(w, 200, next)
+}
+
+var errReplyAccess = errors.New("Check the original conversation")
+
+func (h *api) saveCampaign(ctx context.Context, before, after workspaceDocument, next core.Workspace) (core.Workspace, error) {
+	guard, err := h.replyGuard(ctx, before, after)
+	if err != nil {
+		return core.Workspace{}, fmt.Errorf("%w. %s", errReplyAccess, err)
+	}
+	if guard == nil {
+		return h.store.SaveWorkspace(ctx, next)
+	}
+	if err := h.store.Commit(ctx, guard, &next); err != nil {
+		if errors.Is(err, core.ErrLedgerConflict) {
+			return core.Workspace{}, core.ErrWorkspaceConflict
+		}
+		return core.Workspace{}, err
+	}
+	next.Revision++
+	return next, nil
 }

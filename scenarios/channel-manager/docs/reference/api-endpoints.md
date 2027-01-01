@@ -38,7 +38,9 @@ See the [receipt import contract](results.md) for accepted event types, timestam
 
 ## Account operations
 
-Use [ChannelManagerService](../../../../packages/proto/schemas/channel-manager/v1/channelmanager/channel_manager.proto) for cross-scenario reads, eligibility, revision-bound release admission, outcome and metric delivery, automation assignment and browser review. Reuse the original release key on retry. For a filtered view of provider facts see [GET /api/v1/channel-manager/provider-releases](../operations/RUNBOOK.md#pp9-release-lifecycle-projection).
+Use [ChannelManagerService](../../../../packages/proto/schemas/channel-manager/v1/channelmanager/channel_manager.proto) for cross-scenario reads, eligibility, revision-bound release admission, outcome and metric delivery, automation assignment and browser review. Use `GetEligibility` for a single action and route. The owner binds a managed publisher through `ActivateIdentity`. A workspace uses `PrepareWorkspaceRelease` and `AdmitWorkspaceRelease`. Content Desk calls `SubmitReleaseV2` with its decision, revision and digest. The obsolete submission operation refuses all work. A workspace save cannot manufacture a release.
+
+For an uncertain admission use `GetRelease` with the original key. If replaying an admission, keep every field identical. `BeginRelease` persists the attempt before any handoff. `CancelRelease` applies only to an unstarted reservation. `ReportPublication` records owner evidence. `ReconcileRelease` only reads provider evidence and requires a qualified adapter. `DeliverReleaseOutcome` forwards one pending observation to Content Desk. `RecoverBrowserAction` recovers a Device Control execution without dispatch. For a filtered view of provider facts see [GET /api/v1/channel-manager/provider-releases](../operations/RUNBOOK.md#pp9-release-lifecycle-projection).
 
 ## Adding a new endpoint
 

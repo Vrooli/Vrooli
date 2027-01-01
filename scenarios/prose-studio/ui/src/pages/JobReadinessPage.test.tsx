@@ -70,6 +70,7 @@ describe("JobReadinessPage", () => {
       "Staff Designer",
     );
     await user.type(screen.getByLabelText(en.jobsDesk.company), "Northstar");
+    await user.type(screen.getByLabelText(en.jobsDesk.postedOn), "2026-12-01");
     await user.type(
       screen.getByLabelText(en.jobsDesk.sourceLink),
       "https://jobs.example/role",
@@ -82,7 +83,10 @@ describe("JobReadinessPage", () => {
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("/api/v1/jobs/openings"),
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({
+          method: "POST",
+          body: expect.stringContaining('"posted_on":"2026-12-01"'),
+        }),
       ),
     );
   });
@@ -406,7 +410,13 @@ describe("JobReadinessPage", () => {
       screen.getByLabelText(en.jobsDesk.evidenceAndExactDetails),
       "Shipped an onboarding redesign that increased activation.",
     );
+    const source = "2025 performance review";
+    const sourceField = screen.getByLabelText(en.jobsDesk.factSource);
+    await user.type(sourceField, "  " + source + "  ");
     await user.click(screen.getByRole("button", { name: /save fact/i }));
+    expect(await screen.findByText(source)).toBeVisible();
+    expect(sourceField).toHaveValue("");
+    expect(facts[0]).toMatchObject({ source });
     expect(
       await screen.findByText(/^Improved activation$/),
     ).toBeInTheDocument();

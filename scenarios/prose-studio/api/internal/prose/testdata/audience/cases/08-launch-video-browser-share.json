@@ -101,11 +101,11 @@
   "forbidden": [
     {
       "name": "invented UI button label",
-      "pattern": "(?i)\\bbutton\\b[^.\\n]{0,40}\\b(?:says|reads|labeled|labelled)\\b|['\"][^'\"\\n]{2,30}['\"]\\s+button\\b"
+      "pattern": "(?i)\\bbutton\\b[^.\\n]{0,40}\\b(?:says|reads|labeled|labelled)\\b|['\"][^'\"\\n]{2,30}['\"]\\s+button\\b|\\b(?:try it now|get started|sign up|start free|try free|buy now|learn more|book a demo|start now)\\b[^.\\n]{0,15}\\bbutton\\b|\\bbutton\\b[^.\\n]{0,15}\\b(?:try it now|get started|sign up|start free|try free|buy now|learn more|book a demo|start now)\\b"
     },
     {
       "name": "unsupported personal-data guarantee",
-      "pattern": "(?i)(?:\\b(?:no|without|zero|never|safe|private|protect(?:s|ed|ing)?|separate|inaccessible|isolated|keep(?:s|ing)?|stay(?:s|ing)?)\\b[^.\\n]{0,60}\\bpersonal (?:data|information|details)\\b|\\bpersonal (?:data|information|details)\\b[^.\\n]{0,60}\\b(?:inaccessible|separate|safe|private|protected|not (?:shared|visible|exposed|accessible|collected)|stays? (?:private|safe|separate|yours))\\b)"
+      "pattern": "(?i)(?:\\b(?:no|without|zero|never|safe|private|protect(?:s|ed|ing)?|separate|inaccessible|isolated|keep(?:s|ing)?|stay(?:s|ing)?)\\b[^.\\n]{0,60}\\bpersonal (?:data|information|details)\\b|\\bpersonal (?:data|information|details)\\b[^.\\n]{0,60}\\b(?:inaccessible|separate|safe|private|protected|not (?:shared|visible|exposed|accessible|collected)|stays? (?:private|safe|separate|yours))\\b|\\b(?:no|without|zero|never)\\b[^.\\n]{0,40}\\b(?:shar(?:e|es|ed|ing)|leak(?:s|ed|ing)?|expos(?:e|es|ed|ing)|collect(?:s|ed|ing)?|track(?:s|ed|ing)?)\\b[^.\\n]{0,30}\\b(?:your\\s+|user\\s+|personal\\s+)?(?:data|information|details|history|session)\\b|\\b(?:doesn't|does not|don't|do not|won't|will not|isn't|is not|aren't|are not)\\b[^.\\n]{0,25}\\b(?:shar(?:e|es|ed|ing)|leak(?:s|ed|ing)?|expos(?:e|es|ed|ing)|collect(?:s|ed|ing)?|track(?:s|ed|ing)?)\\w*\\b[^.\\n]{0,30}\\b(?:your\\s+|user\\s+|personal\\s+)?(?:data|information|details|history|session)\\b|\\b(?:no|zero)\\s+(?:personal\\s+|your\\s+|user\\s+)?(?:data|information|details)\\b|\\b(?:data|information|details)\\b[^.\\n]{0,40}\\b(?:not (?:shared|visible|exposed|accessible|collected|leaked|tracked)|private|safe|separate|yours|protected|inaccessible|never\\s+(?:shared|leaves?|visible|collected|exposed))\\b|\\b(?:keep(?:s|ing)?|stay(?:s|ing)?|remain(?:s|ing)?|leave(?:s|ing)?)\\b[^.\\n]{0,40}\\b(?:your\\s+|user\\s+|personal\\s+)?(?:data|information|details|history|session)\\b[^.\\n]{0,30}\\b(?:private|safe|separate|yours|protected|out of|untouched|local)\\b)"
     }
   ]
 }

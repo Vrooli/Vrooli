@@ -10,12 +10,6 @@ import (
 	"github.com/vrooli/api-core/browserdeclaration"
 )
 
-type fakeBrowser struct {
-	profile, workflow, action string
-	id                        string
-	err                       error
-}
-
 func TestRevisionBoundProviderScheduleAndVerifiedReceiptLifecycle(t *testing.T) {
 	s := fixture(t)
 	if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active"}); err != nil {
@@ -108,11 +102,6 @@ type fakeEnvironmentProbe struct {
 func (f *fakeEnvironmentProbe) Probe(_ context.Context, ref string) (string, error) {
 	f.ref = ref
 	return f.region, f.err
-}
-
-func (f *fakeBrowser) Dispatch(_ context.Context, profile, workflow, action string) (string, []string, error) {
-	f.profile, f.workflow, f.action = profile, workflow, action
-	return f.id, nil, f.err
 }
 
 func fixture(t *testing.T) *Service {
@@ -370,14 +359,14 @@ func TestReleaseReceiptCompletesExactlyOnceWithPartialFirstComment(t *testing.T)
 		t.Fatalf("unexpected receipt: %+v", completed)
 	}
 	again, err := s.CompleteRelease(receipt.ActionID, "different", "https://other.example", "succeeded", "", now.Add(2*time.Minute))
-	if err != nil || again != completed || again.PlatformPostID != "post-7" {
-		t.Fatalf("completion must be idempotent: %+v %v", again, err)
+	if err == nil || again != nil || completed.PlatformPostID != "post-7" {
+		t.Fatal("conflicting completion was accepted")
 	}
 }
 
 // [REQ:CHANMGR-P1-001] Device Control dispatch accepts only a durable action and profile
-// reference; failures preserve manual fallback and never complete the action.
-func TestBrowserDispatchUsesAssignedProfileAndPreservesManualFallback(t *testing.T) {
+// reference. Lost acknowledgements remain unknown until a separate lookup.
+func TestBrowserDispatchUsesAssignedProfileAndHoldsUnknownOutcome(t *testing.T) {
 	s := fixture(t)
 	if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 		t.Fatal(err)
@@ -386,24 +375,27 @@ func TestBrowserDispatchUsesAssignedProfileAndPreservesManualFallback(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.AssignAutomation("i", "profile-a", "browser-profile-i", "workflow-i", []string{"engage"}, "operator accepted synthetic test"); err != nil {
+	if err = s.AssignAutomation("i", "profile-a", "browser-profile-i", "workflow-i@1", []string{"engage"}, "operator accepted synthetic test"); err != nil {
 		t.Fatal(err)
 	}
-	browser := &fakeBrowser{id: "browser-exec-1"}
-	id, err := s.DispatchBrowser(context.Background(), a.ID, browser)
-	if err != nil || id != "browser-exec-1" || browser.profile != "browser-profile-i" || browser.workflow != "workflow-i" || browser.action != a.ID {
-		t.Fatalf("dispatch=%q err=%v fake=%+v", id, err, browser)
+	assignment, err := s.BeginBrowser(a.ID)
+	if err != nil || assignment.ProfileRef != "browser-profile-i" || assignment.WorkflowRef != "workflow-i@1" || a.Status != Executing {
+		t.Fatalf("invalid browser intent %+v %+v", assignment, a)
 	}
-	if a.Status != Scheduled {
-		t.Fatal("dispatch must not complete action")
+	if _, err := s.BeginBrowser(a.ID); !errors.Is(err, ErrReconcile) {
+		t.Fatal("ambiguous attempt was rearmed")
 	}
-	failing := &fakeBrowser{err: errors.New("Device Control unavailable")}
-	b, err := s.Enqueue("i", "engage", time.Now().UTC(), 2, "browser-2")
-	if err != nil {
+	if err := s.Complete(a.ID, "retry by hand", time.Now()); !errors.Is(err, ErrReconcile) {
+		t.Fatal("offered a manual retry after disconnect")
+	}
+	if err := s.RecordExecutionFailure(a.ID, "timeout", time.Now()); err == nil {
+		t.Fatal("reclassified a lost acknowledgment as retryable")
+	}
+	if err := s.RecordBrowserExecution(a.ID, "browser-exec-1", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.DispatchBrowser(context.Background(), b.ID, failing); err == nil || b.ExecutionError == "" || b.Status != Scheduled {
-		t.Fatal("dispatch failure must retain manual fallback")
+	if a.Status != Executing {
+		t.Fatal("acknowledgement cannot prove the action completed")
 	}
 }
 
@@ -418,10 +410,13 @@ func TestActivityLedgerPreservesProvenanceAndRedactsSensitiveReferences(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.AssignAutomation("i", "profile-a", "browser-profile-i", "workflow-i", []string{"engage"}, "accepted"); err != nil {
+	if err = s.AssignAutomation("i", "profile-a", "browser-profile-i", "workflow-i@1", []string{"engage"}, "accepted"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.DispatchBrowser(context.Background(), a.ID, &fakeBrowser{id: "browser-exec-ledger"}); err != nil {
+	if _, err = s.BeginBrowser(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.RecordBrowserExecution(a.ID, "browser-exec-ledger", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Complete(a.ID, "https://evidence.test/post", time.Now().UTC()); err != nil {
@@ -453,14 +448,14 @@ func TestAssignAutomationRequiresUniqueProfileAndOperatorPolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.AssignAutomation("a", "profile-a", "runtime-profile-a", "workflow-a", []string{"engage"}, "accepted"); err != nil {
+	if err := s.AssignAutomation("a", "profile-a", "runtime-profile-a", "workflow-a@1", []string{"engage"}, "accepted"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AssignAutomation("b", "profile-a", "runtime-profile-b", "workflow-b", []string{"engage"}, "accepted"); err == nil {
+	if err := s.AssignAutomation("b", "profile-a", "runtime-profile-b", "workflow-b@1", []string{"engage"}, "accepted"); err == nil {
 		t.Fatal("expected duplicate declared browser profile key rejection")
 	}
 	s.Identities["b"].D009AcceptanceRef = ""
-	if err := s.AssignAutomation("b", "profile-b", "runtime-profile-b", "workflow-b", []string{"engage"}, "accepted"); err == nil {
+	if err := s.AssignAutomation("b", "profile-b", "runtime-profile-b", "workflow-b@1", []string{"engage"}, "accepted"); err == nil {
 		t.Fatal("expected D-009 rejection")
 	}
 }
@@ -616,7 +611,7 @@ func TestBrowserDispatchRechecksLivePolicyBeforeUsingOwner(t *testing.T) {
 			if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.AssignAutomation("i", "profile-a", "profile-one", "workflow-one", []string{"engage"}, "approved"); err != nil {
+			if err := s.AssignAutomation("i", "profile-a", "profile-one", "workflow-one@1", []string{"engage"}, "approved"); err != nil {
 				t.Fatal(err)
 			}
 			a, err := s.Enqueue("i", "engage", s.clock.Now(), 1, "ready")
@@ -624,8 +619,7 @@ func TestBrowserDispatchRechecksLivePolicyBeforeUsingOwner(t *testing.T) {
 				t.Fatal(err)
 			}
 			revoke(s, a)
-			dispatcher := &fakeBrowser{id: "unexpected"}
-			if _, err := s.DispatchBrowser(t.Context(), a.ID, dispatcher); err == nil || dispatcher.action != "" || a.ExecutionID != "" {
+			if _, err := s.BeginBrowser(a.ID); err == nil || a.Status != Scheduled || a.ExecutionID != "" {
 				t.Fatalf("revoked operation reached browser, err=%v", err)
 			}
 		})

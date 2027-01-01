@@ -10,6 +10,7 @@ import (
 // gate deliberately does not reimplement claim, post-type, or review policy.
 type ApprovalInput struct {
 	DraftStatus        DraftStatus
+	Placement          bool
 	UnverifiedClaimIDs []string
 	PostTypeActive     bool
 	ReviewPassed       bool
@@ -25,7 +26,7 @@ type ApprovalVerdict struct {
 // requests resolve to API Core's operator provenance and can be approved.
 func EvaluateApproval(ctx context.Context, input ApprovalInput) ApprovalVerdict {
 	blockers := make([]string, 0, len(input.UnverifiedClaimIDs)+4)
-	if input.DraftStatus != DraftReviewed {
+	if input.DraftStatus != DraftReviewed && !(input.Placement && input.DraftStatus == DraftApproved) {
 		blockers = append(blockers, "draft is not ready for approval")
 	}
 	for _, id := range input.UnverifiedClaimIDs {

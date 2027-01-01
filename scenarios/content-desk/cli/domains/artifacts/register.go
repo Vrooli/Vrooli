@@ -1,4 +1,4 @@
-// Package artifacts exposes read-only draft visibility for operators and agents.
+// Package artifacts exposes revision-aware draft operations for operators and agents.
 package artifacts
 
 import (
@@ -42,7 +42,11 @@ func (h *handlers) listReport(_ cliapp.OperationContext, message *artifactsv1.Li
 }
 
 func (h *handlers) createCall(ctx cliapp.OperationContext) (*artifactsv1.CreateDraftResponse, error) {
-	response, err := h.client.CreateDraft(context.Background(), connect.NewRequest(&artifactsv1.CreateDraftRequest{CampaignId: ctx.Flag("campaign"), PostTypeId: ctx.Flag("post-type"), Body: ctx.Flag("body"), Channel: ctx.Flag("channel"), Format: ctx.Flag("format"), Lane: ctx.Flag("lane"), Sku: ctx.Flag("sku"), IdempotencyKey: ctx.Flag("idempotency-key"), OneOff: ctx.Flag("one-off") == "true"}))
+	creative, err := readCreative(ctx)
+	if err != nil {
+		return nil, err
+	}
+	response, err := h.client.CreateDraft(context.Background(), connect.NewRequest(&artifactsv1.CreateDraftRequest{Creative: creative, CampaignId: ctx.Flag("campaign"), ProjectId: ctx.Flag("project-id"), ScenarioName: ctx.Flag("scenario-name"), PostTypeId: ctx.Flag("post-type"), Body: ctx.Flag("body"), Channel: ctx.Flag("channel"), Format: ctx.Flag("format"), Lane: ctx.Flag("lane"), Sku: ctx.Flag("sku"), IdempotencyKey: ctx.Flag("idempotency-key"), OneOff: ctx.Flag("one-off") == "true"}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("create draft", err, nil)
 	}
@@ -57,7 +61,22 @@ func (h *handlers) createReport(_ cliapp.OperationContext, message *artifactsv1.
 }
 
 func (h *handlers) updateBodyCall(ctx cliapp.OperationContext) (*artifactsv1.UpdateDraftBodyResponse, error) {
-	response, err := h.client.UpdateDraftBody(context.Background(), connect.NewRequest(&artifactsv1.UpdateDraftBodyRequest{Id: ctx.Positional("id"), Body: ctx.Flag("body")}))
+	creative, err := readCreative(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := &artifactsv1.UpdateDraftBodyRequest{Id: ctx.Positional("id"), Body: ctx.Flag("body"), Creative: creative}
+	if ctx.Flag("guard-json") != "" {
+		g, e := returnGuard(ctx)
+		if e != nil {
+			return nil, e
+		}
+		if g.DraftId != m.Id {
+			return nil, fmt.Errorf("guard and draft must match")
+		}
+		m.Id, m.Guard = "", g
+	}
+	response, err := h.client.UpdateDraftBody(context.Background(), connect.NewRequest(m))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("save draft revision", err, nil)
 	}
@@ -72,7 +91,7 @@ func (h *handlers) updateBodyReport(_ cliapp.OperationContext, message *artifact
 }
 
 func (h *handlers) submitReleaseCall(ctx cliapp.OperationContext) (*artifactsv1.SubmitReleaseDraftResponse, error) {
-	response, err := h.client.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: ctx.Positional("id"), IdentityId: ctx.Flag("identity"), Lane: ctx.Flag("lane"), IdempotencyKey: ctx.Flag("idempotency-key")}))
+	response, err := h.client.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: ctx.Positional("id"), IdentityId: ctx.Flag("identity"), DraftRevisionId: ctx.Flag("draft-revision-id"), PackageDigest: ctx.Flag("package-digest"), DecisionId: ctx.Flag("decision-id"), Lane: ctx.Flag("lane"), IdempotencyKey: ctx.Flag("idempotency-key")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("submit release", err, nil)
 	}
@@ -126,6 +145,16 @@ func (h *handlers) currentRevisionReport(_ cliapp.OperationContext, message *art
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, GroupName, map[string]cliapp.PrimitiveHandler{
+		"ArtifactsService.GetReleaseReadiness": cliapp.ProtoList(h.readinessCall, readinessReport),
+		"ArtifactsService.ListStudioReturns":   cliapp.ProtoList(h.returnsCall, returnsReport),
+		"ArtifactsService.ListReleaseTargets":  cliapp.ProtoList(h.targetsCall, targetsReport),
+		"ArtifactsService.GetDraftRevision":    cliapp.ProtoList(h.revisionCall, revisionReport),
+		"ArtifactsService.RecordStudioReturn": cliapp.ProtoMutation(h.recordReturnCall, func(_ cliapp.OperationContext, msg *artifactsv1.RecordStudioReturnResponse) cliapp.MutationReport {
+			return takeReport(msg.GetResult())
+		}),
+		"ArtifactsService.DecideStudioReturn": cliapp.ProtoMutation(h.decideReturnCall, func(_ cliapp.OperationContext, msg *artifactsv1.DecideStudioReturnResponse) cliapp.MutationReport {
+			return takeReport(msg.GetResult())
+		}),
 		"ArtifactsService.CreateDraft":             cliapp.ProtoMutation(h.createCall, h.createReport),
 		"ArtifactsService.ListDrafts":              cliapp.ProtoList(h.listCall, h.listReport),
 		"ArtifactsService.TransitionDraft":         cliapp.ProtoMutation(h.transitionCall, h.transitionReport),

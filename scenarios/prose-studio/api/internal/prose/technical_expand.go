@@ -45,23 +45,15 @@ func (s *Studio) expandTechnicalArticle(ctx context.Context, r *Run, prompt writ
 	if !ok {
 		return body, false, nil
 	}
-	source := r.technicalSource()
-	fields := map[string]string{"task": r.Request.Message, "source": source, "before": body[:point], "after": body[point:]}
-	data, _ := json.Marshal(fields)
-	rules := technicalExpansionRules(aim)
 	problem := ""
 	for attempt := 0; attempt < 2; attempt++ {
-		instruction := rules
-		if problem != "" {
-			instruction += "\nThe previous attempt was rejected because " + problem + ". Return only a new plain-prose passage using supplied facts, with no filler, invented specifics, headings, lists or fenced blocks."
-		}
-		out, err := s.inferCapped(ctx, r, "explain example", prompt.role, instruction, string(data), 1, technicalExpansionMaxTokens(aim))
+		addition, reason, err := s.technicalAddition(ctx, r, prompt, body, point, aim, "", problem)
 		if err != nil {
 			return body, true, err
 		}
-		addition := strings.TrimSpace(out[0])
-		if problem = technicalExpansionProblem(body, addition, source, aim); problem != "" {
-			r.recordLengthRepair(LengthRepairEvent{Kind: "expand", Outcome: "rejected", Reason: problem, Words: len(strings.Fields(addition))})
+		if reason != "" {
+			problem = reason
+			r.recordLengthRepair(LengthRepairEvent{Kind: "expand", Outcome: "rejected", Reason: reason, Words: len(strings.Fields(addition))})
 			continue
 		}
 		candidate := insertTechnicalPassage(body, point, addition)
@@ -69,6 +61,36 @@ func (s *Studio) expandTechnicalArticle(ctx context.Context, r *Run, prompt writ
 		return candidate, true, nil
 	}
 	return body, true, nil
+}
+
+// technicalAddition asks for one insertable passage at a specific point and
+// validates it against the supplied source. It returns the rejection reason
+// separately so callers can retry with the same corrective instruction.
+func (s *Studio) technicalAddition(ctx context.Context, r *Run, prompt writingPrompt, body string, point, aim int, focus, problem string) (string, string, error) {
+	source := r.technicalSource()
+	fields := map[string]string{"task": r.Request.Message, "source": source, "before": body[:point], "after": body[point:]}
+	if focus != "" {
+		fields["section"] = focus
+	}
+	data, _ := json.Marshal(fields)
+	instruction := technicalExpansionRules(aim)
+	if focus != "" {
+		instruction += "\nDevelop the existing section named in section. Connect the new passage to the relevant passage in before and extend its reasoning rather than starting a new topic."
+	}
+	if problem != "" {
+		instruction += "\nThe previous attempt was rejected because " + problem + ". Return only a new plain-prose passage using supplied facts, with no filler, invented specifics, headings, lists or fenced blocks."
+	}
+	out, err := s.inferCapped(ctx, r, "explain example", prompt.role, instruction, string(data), 1, technicalExpansionMaxTokens(aim))
+	if err != nil {
+		return "", "", err
+	}
+	addition := strings.TrimSpace(out[0])
+	reason := technicalExpansionProblem(body, addition, source, aim)
+	if reason == "" {
+		candidate := insertTechnicalPassage(body, point, addition)
+		reason = r.rewriteRegression(body, candidate)
+	}
+	return addition, reason, nil
 }
 
 func technicalExpansionRules(aim int) string {

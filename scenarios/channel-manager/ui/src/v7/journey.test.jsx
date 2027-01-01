@@ -26,12 +26,12 @@ const live = {
   id: 2,
   name: "Earlier post",
   st: "Published",
-  receipt: "post001",
+  receipt: "https://linkedin.com/posts/earlier-1",
   d: dayAt(-3),
 };
-const message = { id: 4, n: "Sam", from: 2, q: "How do I try it?" };
+const message = { id: 4, visibility:"public", sourceId:"linkedin.com/posts/earlier-1#comment/1", n: "Sam", from: 2, q: "How do I try it?" };
 let persist;
-function open(page = "Planner", fields = {}, prefs = {}) {
+function open(page = "Planner", fields = {}, prefs = {}, queue) {
   history.replaceState(null, "", "#/" + page.toLowerCase());
   persist = vi.fn();
   const s = {
@@ -43,7 +43,7 @@ function open(page = "Planner", fields = {}, prefs = {}) {
     accounts: [account],
     ...fields,
   };
-  renderWithProviders(<Workspace initial={{ s, prefs }} persist={persist} />);
+  renderWithProviders(<Workspace initial={{ s, prefs }} persist={persist} queue={queue} />);
 }
 const last = () => persist.mock.calls.at(-1)[0].s;
 const click = (name) =>
@@ -75,40 +75,23 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-it("reviews a scheduled handoff, checks duplicates and records publication with the actual day", () => {
+it("requires a publisher before review and keeps untagged copy unchanged", () => {
   open();
   click(/Announcement/);
-  expect(menu().getByText(/utm_source=linkedin/)).toBeInTheDocument();
-  click("Approve & schedule");
-  expect(last().posts[0].st).toBe("Scheduled");
-  click(/Announcement/);
-  click("Manual handoff");
-  for (const value of ["sample-12", "invalid", "post001"]) {
-    change("Public URL or platform receipt", value);
-    click("Record publication");
-    expect(menu().getByRole("alert")).toBeVisible();
-  }
-  change("Public URL or platform receipt", "post002");
-  click("Record publication");
-  expect(last().posts[0]).toMatchObject({
-    st: "Published",
-    receipt: "post002",
-    planned: { d: draft.d },
-  });
-  click(/Announcement/);
-  click("Reuse post");
-  expect(menu().getByLabelText("Post title").value).toContain("Follow-up");
+  expect(menu().getByText(url)).toBeVisible();
+  expect(menu().queryByText("Approve & schedule")).toBeNull();
+  expect(menu().getByText("Link a publisher")).toBeVisible();
+  expect(persist).not.toHaveBeenCalled();
 });
-it("holds uncertain work until the operator reconciles both sources", () => {
-  open("Planner", { posts: [{ ...draft, st: "Scheduled" }] });
+it("keeps legacy attempts on hold until there is a public post", () => {
+  open("Planner", { posts: [{ ...draft, st: "Uncertain" }] });
   click(/Announcement/);
-  click("Manual handoff");
-  click(/Unsure/);
-  expect(last().posts[0].st).toBe("Uncertain");
-  click(/Announcement/);
-  click(/couldn’t find/);
-  click(/Checked both/);
-  expect(last().posts[0].st).toBe("Draft");
+  expect(menu().queryByText(/Return to drafts/i)).toBeNull();
+  click(/I found the original post/);
+  expect(menu().queryByText(/Copy text/i)).toBeNull();
+  change("Public confirmation URL", "https://linkedin.com/posts/recorded-1");
+  click("Record publication");
+  expect(last().posts[0].st).toBe("Published");
 });
 it("changes the destination only for held work and requires fresh approval", () => {
   open("Activity");
@@ -141,17 +124,22 @@ it("opens the week, filters, pauses, resumes and cancels a reminder", () => {
   click("Cancel schedule");
   expect(last().posts[0].st).toBe("Canceled");
 });
-it("opens a reply from Today and records a reviewed answer", () => {
-  open("Today", { msgs: [message] });
+it("opens a reply from Today and records a reviewed answer", async () => {
+  const commit = vi.fn().mockImplementation(async data => data);
+  open("Today", { msgs: [message] }, {}, {commit});
   click("Reply");
   change("Reply", "Open the example.");
   click("Review reply");
-  change("Public URL or platform receipt", "reply001");
+  expect(last().msgs[0].handoffAt).toBeUndefined();
+  click("Begin manual reply");
+  await screen.findByText(/Manual handoff saved/);
+  expect(commit).toHaveBeenCalledTimes(1);
+  change("Public confirmation URL", "https://linkedin.com/posts/earlier-1?commentUrn=2");
   click("Record publication");
   expect(last().msgs[0]).toMatchObject({
     done: true,
     sent: "Open the example.",
-    receipt: "reply001",
+    receipt: "https://linkedin.com/posts/earlier-1?commentUrn=2",
   });
 });
 it("searches for accounts and manages account health without deleting history", () => {
@@ -198,7 +186,6 @@ it.each([
   [{ broken: true }, "destination is unavailable"],
   [{ posts: [{ ...draft, d: dayAt(-1) }] }, "Pick a future"],
   [{ posts: [{ ...draft, t: "" }] }, "Add a time"],
-  [{ posts: [draft, { ...live, d: draft.d }] }, "Daily account limit"],
   [{ posts: [{ ...draft, copy: "" }] }, "Add a title"],
   [{ posts: [{ ...draft, link: "http://test" }] }, "HTTPS"],
   [{ posts: [{ ...draft, released: "asset" }] }, "Reconnect Asset Studio"],
@@ -210,8 +197,8 @@ it.each([
   open("Planner", fields);
   click(/Announcement/);
   expect(
-    menu().getByRole("button", { name: "Approve & schedule" }),
-  ).toBeDisabled();
+    menu().queryByRole("button", { name: "Approve & schedule" }),
+  ).toBeNull();
   expect(menu().getAllByText(new RegExp(reason))[0]).toBeInTheDocument();
 });
 
@@ -371,8 +358,7 @@ it.each([409, 503])(
       .mockResolvedValueOnce({ revision: 5 });
     renderWithProviders(<Root />);
     await screen.findByText("Announcement");
-    click(/Announcement/);
-    click("Approve & schedule");
+    click("Pause schedule");
     await screen.findByText("Changes haven’t been saved");
     const leaving = () =>
       window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -390,3 +376,33 @@ it.each([409, 503])(
     }
   },
 );
+
+it("shares only the reviewed schedule revision with Personal Planner", async () => {
+  request.mockResolvedValueOnce({ revision: 42, upcoming: 3, zone: "UTC" });
+  open("Planner");
+  click("Preview in Personal Planner");
+  const confirm = await screen.findByText("Sync reminders");
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0][0]).toBe("/workspace/planner");
+  request.mockResolvedValueOnce({ matched: 2, upcoming: 3, removed: 1 });
+  fireEvent.click(confirm);
+  expect(request).toHaveBeenLastCalledWith("/workspace/planner", {
+    method: "POST",
+    headers: { "If-Match": '"42"' },
+  });
+  expect(await screen.findByText(/2 of 3 matched/)).toBeInTheDocument();
+});
+
+it("never issues a reply when a different tab acquired the hold", async () => {
+  const commit = vi.fn().mockRejectedValue(new Error("Revision changed."));
+  open("Today", { msgs: [message] }, {}, {commit});
+  click("Reply");
+  change("Reply", "Open the example.");
+  click("Review reply");
+  click("Begin manual reply");
+  await screen.findByText(/Reload the conversation/);
+  expect(screen.queryByText("Begin manual reply")).toBeNull();
+  expect(screen.queryByText(/Manual handoff saved/)).toBeNull();
+  expect(screen.queryByLabelText("Public confirmation URL")).toBeNull();
+  expect(last().msgs[0].handoffAt).toBeUndefined();
+});

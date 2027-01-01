@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "prose-studio",
   "generator": "v1.0.0",
-  "manifest_hash": "9233b0846e16975260e180a914dbc44f39ca09105b2a72543b10c3ec56152fc1",
+  "manifest_hash": "edb5273ee3c71d8f3a8beeea8f4ecc2c4202fc087ac3d72cf696c5f459cd8041",
   "commands": [
     {
       "path": "prose conformance",

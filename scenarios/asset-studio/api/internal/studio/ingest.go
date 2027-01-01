@@ -69,7 +69,11 @@ func (s *Studio) Ingest(id string, r IngestRequest) (*Asset, error) {
 	if strings.TrimSpace(r.MediaType) == "" {
 		return nil, errors.New("ingest requires a media type")
 	}
-	if r.Width <= 0 || r.Height <= 0 {
+	if r.MediaType == "text/vtt" {
+		if r.Width != 0 || r.Height != 0 {
+			return nil, errors.New("WebVTT tracks have no pixel dimensions")
+		}
+	} else if r.Width <= 0 || r.Height <= 0 {
 		return nil, errors.New("ingest requires positive pixel dimensions")
 	}
 	if strings.TrimSpace(r.Provenance.ProducingScenario) == "" {
@@ -90,6 +94,7 @@ func (s *Studio) Ingest(id string, r IngestRequest) (*Asset, error) {
 		return nil, fmt.Errorf("asset %q already exists", id)
 	}
 	asset := &Asset{
+		External:            &r.Provenance,
 		ID:                  id,
 		BlobKey:             r.BlobKey,
 		AltText:             r.AltText,

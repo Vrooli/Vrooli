@@ -1,10 +1,17 @@
 import { buildApiUrl } from "@vrooli/api-base";
 import { API_BASE } from "../../api/client";
 
-export type PublicationFormat = "txt" | "md" | "pdf" | "docx" | "epub";
+export type PublicationFormat =
+  | "txt"
+  | "plain"
+  | "md"
+  | "pdf"
+  | "docx"
+  | "epub";
 
 const types = {
   txt: "text/plain",
+  plain: "text/plain",
   md: "text/markdown",
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -20,6 +27,7 @@ export async function publication(
   whole: boolean,
   language: string,
   failure: string,
+  signal?: AbortSignal,
 ) {
   const response = await fetch(
     buildApiUrl("/api/v1/formats/export", { baseUrl: API_BASE }),
@@ -27,6 +35,7 @@ export async function publication(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
+      ...(signal ? { signal } : {}),
       body: JSON.stringify({
         format,
         title,

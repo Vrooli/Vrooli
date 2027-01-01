@@ -209,9 +209,10 @@ func novelCraftContinuity(text string) string {
 }
 
 type novelContinuitySourceFilter struct {
-	skipPrev  bool
-	skipBrief bool
-	lines     []string
+	skipPrev     bool
+	skipOpenings bool
+	skipBrief    bool
+	lines        []string
 }
 
 func novelContinuitySource(text string, contract novelContract, plan novelStagePlan) string {
@@ -250,6 +251,17 @@ func (f *novelContinuitySourceFilter) process(raw string) {
 
 func (f *novelContinuitySourceFilter) consumeSkipped(line string) bool {
 	lower := strings.ToLower(line)
+	if f.skipOpenings {
+		if isNovelPromptSectionBoundary(lower) {
+			f.skipOpenings = false
+		} else {
+			return true
+		}
+	}
+	if strings.HasPrefix(lower, "earlier chapter openings") {
+		f.skipOpenings = true
+		return true
+	}
 	if f.skipPrev {
 		if isNovelPromptSectionBoundary(lower) {
 			f.skipPrev = false

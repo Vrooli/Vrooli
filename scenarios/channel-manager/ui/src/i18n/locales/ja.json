@@ -105,7 +105,6 @@
     "deviceControl": "Device Control ·",
     "manual": "手動",
     "thisPlatformAllowsManualHandoffsOnly": "このプラットフォームでは手動でのみ操作できます。",
-    "addTheOperatorApprovalReferenceInEdi": "先にプロフィール編集で承認の参照 ID を追加してください。",
     "assignBrowser": "ブラウザーを割り当てる",
     "assignmentSavedEachRunRequiresApprov": "割り当てを保存しました。実行ごとに承認が必要です。",
     "thisReplacesTheAssignmentForThisProf": "このプロフィールの割り当てを変更します。キューの操作を承認するまで実行しません。",
@@ -134,6 +133,14 @@
     "Releases": "公開依頼",
     "Profile": "プロフィール",
     "History": "履歴",
-    "pending": "保留中 {{total}} 件"
+    "pending": "保留中 {{total}} 件",
+    "publicationRequiresRelease": "元の公開記録を確認してください。通常の完了操作では公開を確認できません。",
+    "checkOriginalAttempt": "元の試行を確認してください。結果が不明な間は、同じ操作を繰り返さないでください。",
+    "checkExecution": "実行を確認",
+    "recoverReceipt": "実行記録を復元",
+    "runUnconfirmed": "実行はまだ確認できません。保留にしてください。",
+    "runRecovered": "実行 {{id}} を復元しました。操作ツールを更新して確認してください。",
+    "noVerifiedBrowser": "このアカウントのブラウザー利用権限は未確認です。プロフィールの編集では権限を付与できません。",
+    "pinnedWorkflow": "ワークフロー ID@バージョン"
   }
 }

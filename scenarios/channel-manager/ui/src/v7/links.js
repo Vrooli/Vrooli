@@ -77,3 +77,24 @@ export function receiptKey(value) {
   if (host === "instagram.com" && /^\/(p|reel|tv)\/[\w-]+$/.test(path)) path = "/" + path.split("/").at(-1);
   return host + path;
 }
+
+// A public comment shares a parent path on several platforms. Keep the
+// provider's comment ID and remove unrelated tracking from the dedupe key.
+export function commentKey(raw, account, parent, outgoing = false) {
+  const u = address(raw);
+  if (!u || u.hash || !isPermalink(parent, account)) return "";
+  for (const k of u.searchParams.keys()) {
+    if (u.searchParams.getAll(k).length !== 1) return "";
+    if (!["v", "lc", "commentUrn", "comment_id", "s", "t", "si", "feature", "trk"].includes(k) && !k.startsWith("utm_")) return "";
+  }
+  const original = receiptKey(parent);
+  if (account.p === "X") {
+    if (!isPermalink(raw, outgoing ? account : {...account, h: u.pathname.split("/")[1]})) return "";
+    const key = receiptKey(raw);
+    return key === original ? "" : key;
+  }
+  const field = {YouTube:"lc", LinkedIn:"commentUrn", Instagram:"comment_id", Website:"comment_id"}[account.p];
+  const id = field && u.searchParams.get(field);
+  if (!id || !/^[A-Za-z0-9._:@(),-]{1,256}$/.test(id) || receiptKey(raw) !== original) return "";
+  return original.replace("youtube.com/watch?v=", "youtube.com/") + "#comment/" + id;
+}

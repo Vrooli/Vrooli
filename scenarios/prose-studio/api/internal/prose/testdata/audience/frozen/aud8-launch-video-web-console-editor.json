@@ -3,5 +3,18 @@
   "source": "aud8",
   "version": 1,
   "text": "[0:00-0:04]\nVisual: A terminal showing a UTF-8 text file. An 'Edit' button is clicked, opening the editor with 'Save' and 'Cancel' controls.\nOn-Screen Text: Edit & Save UTF-8 Text\n\n[0:04-0:08]\nVisual: The user types in the editor; clicking 'Save' performs an atomic save that preserves file mode.\nOn-Screen Text: Atomic Saves | Preserved Modes\n\n[0:08-0:13]\nVisual: A second terminal process updates the file on disk. The Web Console editor detects the change and displays a 'Reload from disk' action.\nOn-Screen Text: Reload from Disk when content changes\n\n[0:13-0:17]\nVisual: Rapid montage of different file types (SVG, binary files, oversized files, and directories) where the editor remains hidden as intended for those formats.\nOn-Screen Text: Smart UI: Hidden for read-only/binary/large files\n\n[0:17-0:20]\nVisual: Web Console logo with a 'Try Web Console' button.\nOn-Screen Text: Try Web Console",
-  "expectedAccepted": true
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "missing requirement: hidden for archive members",
+    "forbidden invented UI button label"
+  ],
+  "forbiddenReasonContains": [
+    "missing requirement: editor hidden for read-only files",
+    "missing requirement: hidden for binary formats",
+    "missing requirement: hidden for SVG files",
+    "missing requirement: hidden for oversized files",
+    "missing requirement: hidden for directories",
+    "missing spoken track",
+    "too long"
+  ]
 }

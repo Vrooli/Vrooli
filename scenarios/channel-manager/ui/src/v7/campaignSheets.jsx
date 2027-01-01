@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { commentKey } from "./links";
+import { PublisherBinding } from "./publication/PublisherBinding";
+import { useContext, useState } from "react";
+import { ReleaseWorkspace, useChange } from "./publication/session";
 import {
   B,
   nav,
@@ -8,7 +11,6 @@ import {
   ChevronRight,
   Hint,
   ShieldCheck,
-  Copy,
   Form,
   Field,
 } from "./shared";
@@ -58,74 +60,53 @@ export function Find({
   );
 }
 export function Handoff({
-  media,
   text,
+  parent,
   account,
   mode,
+  message,
   submit,
   existing,
-  uncertain,
 }) {
-  let [msg, S] = useState("Copy text"),
-    [error, E] = useState("");
+  const [error, E] = useState("");
+  const [issued, setIssued] = useState("");
+  const workspace = useContext(ReleaseWorkspace);
+  const attempt = useChange();
+  if (message && !message.handoffAt) return (
+    <>
+      <Hint>Check the original conversation for an existing reply and review the account and wording. Starting a handoff saves this reply for one manual send.</Hint>
+      <strong>{account.p} · {account.h}</strong>
+      <p>{message.n} · {message.q}</p>
+      <div className="bubble">{text}</div>
+      {attempt.error ? <p role="alert">{attempt.error} Reload the conversation before continuing.</p> :
+        <B cls="primary" disabled={attempt.busy} onClick={() =>
+          attempt.run(async () => setIssued(await workspace.beginReply(message)))}>
+          Begin manual reply
+        </B>}
+    </>
+  );
   return (
     <>
       <Hint>
-        Review the public {mode ? "reply" : "post"} as {account.h} on{" "}
-        {account.p}. Copy the text and publish on the platform, then record its
-        confirmation here.
+        {mode ? issued && issued === message?.handoffAt ?
+          "Manual handoff saved. Use the original conversation and post the reviewed reply once." :
+          "A reply handoff already started. Check the conversation. Do not send it again." : "Find the original public post. Do not send it again."}
+        {" "}{account.p} · {account.h}
       </Hint>
       <div className="bubble">{text}</div>
-      {media && (
-        <a href={media} target="_blank" rel="noreferrer">
-          Open original media
-        </a>
-      )}
-      <B
-        cls="line"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text);
-            S("Copied");
-          } catch {
-            S("Select the text above to copy");
-          }
-        }}
-      >
-        <Copy />
-        {msg}
-      </B>
-      <h3>After publishing</h3>
-      {uncertain && (
-        <B cls="line" onClick={uncertain}>
-          Unsure if it went live? Hold for verification
-        </B>
-      )}
       <Form
         label="Record publication"
         onSubmit={(x) => {
           let v = x.receipt.trim();
-          if (/^sample-/i.test(v)) return E("Use a real platform receipt.");
-          if (
-            !isPermalink(v, account) &&
-            !/^(?=.*[0-9])[A-Za-z0-9_-]{5,}$/.test(v)
-          )
-            return E(
-              "Enter the " +
-                account.p +
-                " post link for " +
-                account.h +
-                " or a receipt ID with at least five characters including a number.",
-            );
-          if (existing.some((old) => receiptKey(old) === receiptKey(v)))
-            return E(
-              "This receipt already belongs to another post. Check the link.",
-            );
+          const key = mode ? commentKey(v, account, parent, true) : isPermalink(v, account) && receiptKey(v);
+          if (!key) return E("Use the public link for the original post or reply on " + account.p + ".");
+          if (existing.some(old => (commentKey(old, account, parent) || receiptKey(old)) === key))
+            return E("This receipt already belongs to another post or reply.");
           submit(v);
         }}
       >
         <Field
-          label="Public URL or platform receipt"
+          label="Public confirmation URL"
           name="receipt"
           required
           minLength="5"
@@ -163,7 +144,7 @@ export function LinkCheck({ s, patch, done, detail }) {
               {
                 broken: true,
                 posts: s.posts.map((p) =>
-                  held.includes(p) ? { ...p, st: "Held" } : p,
+                  held.includes(p) && !p.releaseId ? { ...p, st: "Held" } : p,
                 ),
               },
               "Destination failed · " + held.length + " held",
@@ -182,7 +163,7 @@ export function LinkCheck({ s, patch, done, detail }) {
                 url: x.url,
                 broken: false,
                 posts: s.posts.map((p) =>
-                  held.includes(p)
+                  held.includes(p) && !p.releaseId
                     ? { ...p, link: x.url, st: "Review", rev: p.rev + 1 }
                     : p,
                 ),
@@ -283,14 +264,11 @@ export function Account({ s, prefs, i, patch, open, done, visit, A }) {
               <small>Scheduled</small>
             </div>
             <div>
-              <strong>{a.p === "LinkedIn" ? 1 : 3} per day</strong>
-              <small>Posting limit</small>
-            </div>
-            <div>
               <strong>{prefs.gap} min</strong>
               <small>Minimum gap</small>
             </div>
           </div>
+          <PublisherBinding account={a} index={i} />
           <B
             cls="line"
             onClick={() => {

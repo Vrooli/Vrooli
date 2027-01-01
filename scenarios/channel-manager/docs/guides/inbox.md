@@ -4,7 +4,7 @@ Choose the campaign that contains the published post. If someone published it el
 
 1. Open **Inbox → Check replies** and choose the public post. Use **Manual** to record the reader's public name, comment and HTTPS comment permalink. Use a link that identifies this particular comment. Saving the same link again leaves existing drafts and resolved conversations intact.
 2. Select the conversation. **Suggest reply** proposes a local starting point from the question and post. You can edit it, replace your draft or resolve the conversation without replying.
-3. Check the public identity and copy in **Review reply**. Publish on the platform yourself. Record a distinct confirmation ID or supported permalink after checking that the reply is visible. If a comment shares its parent post's address, use the platform's distinct confirmation ID. A recorded reply stays attached to its receipt.
+3. In **Review reply**, check the public identity, original comment and exact text. The operator can choose **Begin manual reply** to save a hold. Wait for confirmation before acting. Channel Manager never sends a reply. After an interruption, inspect the original conversation and use **Record existing reply** only for an actual response. A new public reply permalink must identify a distinct response. A repeated parent URL or a confirmation number alone cannot prove it.
 4. **Turn answer into a post** opens an empty draft on the same channel. Write the public version without identifying the reader. No conversation text is copied.
 
 ## Ask Agent Manager

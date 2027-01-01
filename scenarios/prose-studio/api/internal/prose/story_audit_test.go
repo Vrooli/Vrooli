@@ -262,7 +262,13 @@ func TestManuscriptAuditCountercheckDefaultsToAbstainAndAccountsDrops(t *testing
 	require.Equal(t, "First", resp.Chapters[0].Findings[0].Summary)
 	require.Equal(t, "The clock was cold.", resp.Chapters[0].Findings[0].ActualQuote)
 	require.Equal(t, []ManuscriptAuditSkip{
-		{Reason: "independent countercheck abstained because compatibility is possible"},
+		{
+			Reason: "independent countercheck abstained because compatibility is possible",
+			Evidence: &ManuscriptAuditSkipEvidence{
+				ActualQuote: "The clock was cold.", PlanQuote: "The clock struck noon.",
+				Line: 9, PlanField: "continuity", PlanLine: 6,
+			},
+		},
 		{Reason: "independent countercheck found the statements compatible"},
 		{Reason: "independent countercheck returned no verdict for this finding; treated as abstain"},
 	}, resp.Chapters[0].Skipped)
@@ -380,7 +386,13 @@ func TestManuscriptAuditCountercheckFiltersCompatibleCountAndGenderClaims(t *tes
 	require.Len(t, gateway.requests, 2)
 	require.Empty(t, resp.Chapters[0].Findings)
 	require.Equal(t, []ManuscriptAuditSkip{
-		{Reason: "independent countercheck abstained because compatibility is possible"},
+		{
+			Reason: "independent countercheck abstained because compatibility is possible",
+			Evidence: &ManuscriptAuditSkipEvidence{
+				ActualQuote: "Three lamps lit the bridge.", PlanQuote: "The bridge has three lamps.",
+				Line: 5, PlanField: "continuity", PlanLine: 6,
+			},
+		},
 		{Reason: "independent countercheck found the statements compatible"},
 	}, resp.Chapters[0].Skipped)
 	require.Equal(t, 0, resp.Summary.Assertions)

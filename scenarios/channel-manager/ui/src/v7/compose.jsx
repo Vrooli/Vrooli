@@ -75,7 +75,7 @@ export function Editor({
       : tweet
         ? "Keep your caption and link within 280 characters."
         : platform === "LinkedIn"
-          ? "Write a post with or without media. You can plan one post per day here."
+          ? "Write your caption. You can review timing and availability after saving."
           : "Write an update and include a link to your campaign.";
   function save(st) {
     if (!draft.name || !p.d || !p.t || (st !== "Draft" && why)) return;
@@ -90,6 +90,10 @@ export function Editor({
     if (!old)
       for (const key of [
         "external",
+        "releaseId",
+        "scheduledAt",
+        "publishedAt",
+        "outcomeSource",
         "permalink",
         "receipt",
         "likes",
@@ -103,13 +107,11 @@ export function Editor({
           ? s.posts.map((x) => (x.id === p.id ? copy : x))
           : [...s.posts, copy],
       },
-      st === "Scheduled" ? "Reminder scheduled" : "Saved to " + st,
+      "Saved to " + st,
       copy.name + " · " + platform + " · v" + p.rev,
     );
     done(
-      st === "Scheduled"
-        ? "Scheduled · Manual posting required"
-        : st === "Review"
+      st === "Review"
           ? "Ready for review on Today"
           : "Saved to Planner",
       copy.id,
@@ -265,14 +267,12 @@ export function Editor({
               </div>
             ) : (
               <Hint>
-                Approve v{p.rev} for {platform} on {fmt(p.d)} only. This sets a
-                reminder to post manually.
+                Save v{p.rev} for review on {platform}. Check your publisher and handoff time before approval.
               </Hint>
             )}
             {s.paused && (
               <Hint warn>
-                Handoffs are paused. Resume the schedule in Planner to use this
-                reminder.
+                Handoffs are paused. Resume the schedule in Planner before approval.
               </Hint>
             )}
           </div>
@@ -360,22 +360,9 @@ export function Editor({
                   Preview <ArrowRight />
                 </B>
               ) : (
-                <>
-                  <B
-                    cls="line end"
-                    disabled={!!why}
-                    onClick={() => save("Review")}
-                  >
-                    Send to review
-                  </B>
-                  <B
-                    cls="primary"
-                    disabled={!!why}
-                    onClick={() => save("Scheduled")}
-                  >
-                    Approve &amp; schedule
-                  </B>
-                </>
+                <B cls="primary" disabled={!!why} onClick={() => save("Review")}>
+                  Send to review
+                </B>
               )}
             </>
           )}

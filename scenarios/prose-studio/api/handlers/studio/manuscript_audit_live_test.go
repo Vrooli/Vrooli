@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,10 +20,11 @@ import (
 // TestManuscriptAuditLive exercises the built CLI and production HTTP handler
 // against a real loopback AI Gateway. It writes only private local receipts;
 // the temporary server has no database or library. Enable with
-// PROSE_STORY_AUDIT_LIVE=1 and provide PROSE_MANUSCRIPT_CLI,
-// AI_GATEWAY_URL, PROSE_STORY_AUDIT_PLAN, PROSE_STORY_AUDIT_ORIGINAL and
-// PROSE_STORY_AUDIT_REVISED. Receipts land in PROSE_STORY_AUDIT_OUT (default
-// /tmp/prose5/live/storyaudit).
+// PROSE_STORY_AUDIT_LIVE=1 and provide PROSE_MANUSCRIPT_CLI, AI_GATEWAY_URL,
+// PROSE_STORY_AUDIT_PLAN, and at least one of PROSE_STORY_AUDIT_ORIGINAL or
+// PROSE_STORY_AUDIT_REVISED. Set PROSE_STORY_AUDIT_CHAPTER to choose a
+// 1-based chapter (default 3 when available, otherwise 1). Receipts land in
+// PROSE_STORY_AUDIT_OUT when set, otherwise in a private temporary directory.
 func TestManuscriptAuditLive(t *testing.T) {
 	if os.Getenv("PROSE_STORY_AUDIT_LIVE") != "1" {
 		t.Skip("set PROSE_STORY_AUDIT_LIVE=1 to run the opt-in local Gateway audit")
@@ -37,15 +39,39 @@ func TestManuscriptAuditLive(t *testing.T) {
 	require.NotEmpty(t, binary)
 	require.True(t, filepath.IsAbs(binary))
 	planPath := strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_PLAN"))
-	require.NotEmpty(t, planPath)
+	require.NotEmpty(t, planPath, "PROSE_STORY_AUDIT_PLAN must point at an explicit plan JSON file")
 	planRaw, err := os.ReadFile(planPath)
 	require.NoError(t, err)
+	var plan struct {
+		Title    string `json:"title"`
+		Chapters []struct {
+			Title string `json:"title"`
+		} `json:"chapters"`
+	}
+	require.NoError(t, json.Unmarshal(planRaw, &plan))
+	require.GreaterOrEqual(t, len(plan.Chapters), 2, "audit acceptance needs a multi-chapter plan")
+	require.LessOrEqual(t, len(plan.Chapters), 500, "audit acceptance plan has an implausible chapter count")
+	titles := make([]string, len(plan.Chapters))
+	for i := range plan.Chapters {
+		titles[i] = strings.TrimSpace(plan.Chapters[i].Title)
+		require.NotEmpty(t, titles[i])
+	}
 	planStrings := auditStringsFromJSON(t, planRaw)
 	outDir := strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_OUT"))
 	if outDir == "" {
-		outDir = "/tmp/prose5/live/storyaudit"
+		outDir = t.TempDir()
 	}
 	require.NoError(t, os.MkdirAll(outDir, 0700))
+	targetChapter := 3
+	if len(titles) < targetChapter {
+		targetChapter = 1
+	}
+	if raw := strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_CHAPTER")); raw != "" {
+		targetChapter, err = strconv.Atoi(raw)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, targetChapter, 1)
+		require.LessOrEqual(t, targetChapter, len(titles))
+	}
 
 	studio := prose.NewStudio(prose.NewWithGateway(nil, prose.HTTPGateway{BaseURL: gatewayURL}))
 	router := mux.NewRouter()
@@ -56,20 +82,33 @@ func TestManuscriptAuditLive(t *testing.T) {
 	cases := []struct {
 		name, env, file string
 		requireOwen     bool
-	}{
-		{name: "original", env: "PROSE_STORY_AUDIT_ORIGINAL", file: "original-chapter3.json", requireOwen: true},
-		{name: "revised", env: "PROSE_STORY_AUDIT_REVISED", file: "revised-chapter3.json"},
+	}{}
+	if strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_ORIGINAL")) != "" {
+		cases = append(cases, struct {
+			name, env, file string
+			requireOwen     bool
+		}{name: "original", env: "PROSE_STORY_AUDIT_ORIGINAL", file: fmt.Sprintf("original-chapter%d.json", targetChapter), requireOwen: targetChapter == 3})
 	}
+	if strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_REVISED")) != "" {
+		cases = append(cases, struct {
+			name, env, file string
+			requireOwen     bool
+		}{name: "revised", env: "PROSE_STORY_AUDIT_REVISED", file: fmt.Sprintf("revised-chapter%d.json", targetChapter)})
+	}
+	require.NotEmpty(t, cases, "provide PROSE_STORY_AUDIT_ORIGINAL and/or PROSE_STORY_AUDIT_REVISED")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			copyPath := strings.TrimSpace(os.Getenv(tc.env))
 			require.NotEmpty(t, copyPath)
 			copyRaw, err := os.ReadFile(copyPath)
 			require.NoError(t, err)
+			copyText := string(copyRaw)
+			window, err := auditLiveChapterWindow(copyText, titles[targetChapter-1], targetChapter)
+			require.NoError(t, err)
 			receipt := filepath.Join(outDir, tc.file)
 			_ = os.Remove(receipt)
 			args := []string{"--api-base", server.URL, "write", "manuscript", "audit",
-				"--plan", planPath, "--copy", copyPath, "--chapter", "3", "--out", receipt}
+				"--plan", planPath, "--copy", copyPath, "--chapter", strconv.Itoa(targetChapter), "--out", receipt}
 			cmd := exec.CommandContext(t.Context(), binary, args...)
 			var stderr strings.Builder
 			cmd.Stderr = &stderr
@@ -100,11 +139,19 @@ func TestManuscriptAuditLive(t *testing.T) {
 			chapter := result.Chapters[0]
 			require.Equal(t, 3, chapter.Chapter)
 			require.Equal(t, "complete", chapter.Status)
+			require.Equal(t, targetChapter, chapter.Chapter)
+			require.Equal(t, titles[targetChapter-1], chapter.Title)
+			require.Equal(t, window.headingLine, chapter.HeadingLine)
 			require.NotNil(t, chapter.Findings)
 			require.Equal(t, len(chapter.Findings), result.Summary.Assertions)
 			owen := false
 			for _, finding := range chapter.Findings {
-				require.Contains(t, string(copyRaw), finding.ActualQuote)
+				require.Equal(t, targetChapter, finding.Chapter)
+				require.Equal(t, chapter.Title, finding.ChapterTitle)
+				require.NotEmpty(t, finding.ActualQuote)
+				require.True(t, auditLiveFindingInChapter(copyText, window, finding),
+					"actualQuote and lines must locate in chapter body: %q", finding.ActualQuote)
+				require.NotEmpty(t, finding.PlanQuote)
 				planHit := false
 				for _, field := range planStrings {
 					if strings.Contains(field, finding.PlanQuote) {
@@ -116,6 +163,7 @@ func TestManuscriptAuditLive(t *testing.T) {
 				require.Greater(t, finding.Line, 0)
 				require.GreaterOrEqual(t, finding.EndLine, finding.Line)
 				require.Greater(t, finding.ChapterLine, 0)
+				require.Equal(t, finding.Line-chapter.HeadingLine+1, finding.ChapterLine)
 				joined := strings.ToLower(strings.Join([]string{finding.Summary, finding.Explanation, finding.ActualQuote, finding.PlanQuote}, " "))
 				if strings.Contains(joined, "owen") && (strings.Contains(joined, "2019") || strings.Contains(joined, "died") || strings.Contains(joined, "dead") || strings.Contains(joined, "three years")) {
 					owen = true
@@ -129,6 +177,124 @@ func TestManuscriptAuditLive(t *testing.T) {
 				tc.name, len(chapter.Findings), len(chapter.Skipped), result.Provider, result.Model, receipt)
 		})
 	}
+}
+
+type auditLiveWindow struct {
+	headingLine int
+	bodyStart   int
+	bodyEnd     int
+}
+
+func auditLiveChapterWindow(text, title string, chapter int) (auditLiveWindow, error) {
+	type heading struct {
+		title            string
+		start, bodyStart int
+		line             int
+	}
+	headings := []heading{}
+	pos, line := 0, 1
+	fenceChar, fenceLen := byte(0), 0
+	strip := func(raw string) string {
+		n := 0
+		for n < len(raw) && n < 3 && raw[n] == ' ' {
+			n++
+		}
+		return raw[n:]
+	}
+	for pos <= len(text) {
+		offset := strings.IndexByte(text[pos:], '\n')
+		end, next := len(text), len(text)
+		if offset >= 0 {
+			end, next = pos+offset, pos+offset+1
+		}
+		raw := strings.TrimSuffix(text[pos:end], "\r")
+		if fenceChar != 0 {
+			rest := strip(raw)
+			n := 0
+			for n < len(rest) && rest[n] == fenceChar {
+				n++
+			}
+			if n >= fenceLen && strings.Trim(rest[n:], " \t") == "" {
+				fenceChar, fenceLen = 0, 0
+			}
+		} else if rest := strip(raw); len(rest) >= 3 && (rest[0] == '`' || rest[0] == '~') {
+			char, n := rest[0], 0
+			for n < len(rest) && rest[n] == char {
+				n++
+			}
+			if n >= 3 && (char != '`' || strings.IndexByte(rest[n:], '`') < 0) {
+				fenceChar, fenceLen = char, n
+			}
+		} else if strings.HasPrefix(raw, "## ") {
+			headings = append(headings, heading{title: strings.TrimSpace(raw[3:]), start: pos, bodyStart: next, line: line})
+		}
+		if offset < 0 {
+			break
+		}
+		pos, line = next, line+1
+	}
+	matches := func(h string) bool {
+		plain := strings.TrimSpace(h)
+		target := strings.TrimSpace(title)
+		if plain == target {
+			return true
+		}
+		stripNum := func(s string) (string, bool) {
+			dot := strings.Index(s, ". ")
+			if dot <= 0 || s[0] == '0' || s[:dot] != strconv.Itoa(chapter) {
+				return "", false
+			}
+			b := strings.TrimSpace(s[dot+2:])
+			return b, b != ""
+		}
+		if b, ok := stripNum(plain); ok && b == target {
+			return true
+		}
+		if b, ok := stripNum(target); ok && b == plain {
+			return true
+		}
+		return false
+	}
+	found := -1
+	count := 0
+	for i := range headings {
+		if matches(headings[i].title) {
+			found = i
+			count++
+		}
+	}
+	if count == 0 {
+		return auditLiveWindow{}, fmt.Errorf("chapter %d heading not found: %q", chapter, title)
+	}
+	if count > 1 {
+		return auditLiveWindow{}, fmt.Errorf("chapter %d heading %q is ambiguous", chapter, title)
+	}
+	bodyEnd := len(text)
+	if found+1 < len(headings) {
+		bodyEnd = headings[found+1].start
+	}
+	return auditLiveWindow{headingLine: headings[found].line, bodyStart: headings[found].bodyStart, bodyEnd: bodyEnd}, nil
+}
+
+func auditLiveFindingInChapter(text string, window auditLiveWindow, finding prose.ManuscriptAuditFinding) bool {
+	body := text[window.bodyStart:window.bodyEnd]
+	for offset := 0; offset < len(body); {
+		index := strings.Index(body[offset:], finding.ActualQuote)
+		if index < 0 {
+			return false
+		}
+		start := offset + index
+		absStart := window.bodyStart + start
+		absEnd := absStart + len(finding.ActualQuote)
+		line := 1 + strings.Count(text[:absStart], "\n")
+		endLine := 1 + strings.Count(text[:absEnd], "\n")
+		chapterLine := line - window.headingLine + 1
+		if line == finding.Line && endLine == finding.EndLine && chapterLine == finding.ChapterLine {
+			return true
+		}
+		offset = start + 1
+	}
+	return false
 }
 
 func auditStringsFromJSON(t *testing.T, raw []byte) []string {

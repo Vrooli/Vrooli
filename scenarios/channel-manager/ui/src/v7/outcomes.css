@@ -207,3 +207,11 @@
 .oc-site-summary .row{color:var(--blue);font-weight:600;font-size:.88rem}
 button.oc-receipt{text-align:left}
 button.oc-receipt:hover{color:var(--blue)}
+.oc-placement{overflow-wrap:anywhere}
+.oc-placement small{display:block;line-height:1.45}
+.oc-placement summary{cursor:pointer;font-weight:600}
+.oc-placement details[open] summary{margin-bottom:6px}
+.oc-next-check{display:grid;gap:5px;border-top:1px solid var(--line);padding-block:12px 5px}
+.oc-next-check span{line-height:1.4}
+.oc-next-check summary{font-size:.91em;color:var(--sub)}
+.oc-next-check small+small{margin-top:6px}

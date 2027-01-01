@@ -9,7 +9,11 @@
   "evidence": [
     {
       "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
-      "excerpt": "**Check against a plan** is an optional local-only semantic comparison. Load a plan JSON from the device, then choose Check plan to send the current chapter and project copy only to your local server. The plan chapter title must match the current piece title. Findings show the manuscript and plan excerpts with their chapter, field and line locations, severity and limitations. Nothing is stored or uploaded, and results clear when the plan or chapter changes. The check is advisory and does not score prose or accept the work."
+      "excerpt": "**Semantic chapter check** is an explicit local-model action. Choose **Check plan** to send only the current chapter in the editor and the plan to your local server; other chapters stay on this device and are not sent. The plan chapter must match the current piece title uniquely by the rule above. Nothing is sent or stored before you choose the button, and the check stores nothing and uploads nothing. Results clear when the plan or current chapter changes. Findings show the manuscript and plan excerpts with chapter, field and line locations within the current chapter, severity, and a count of suggested findings omitted when their quotes cannot be verified or an independent local countercheck declines to confirm them."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "Neither check grades prose, proves completeness or accepts the work. A person decides."
     }
   ],
   "requirements": [

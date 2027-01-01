@@ -28,7 +28,7 @@ export function DeclarationsPage() {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ root: "." }),
+        body: JSON.stringify({ root: "" }),
       },
     )
       .then(async (response) => {

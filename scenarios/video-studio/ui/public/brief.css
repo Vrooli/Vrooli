@@ -90,3 +90,17 @@
   background: var(--bg);
   padding: 16px;
 }
+.vbideas {
+  align-items: end;
+}
+.vbideas input {
+  width: 8em;
+  min-height: 44px;
+}
+.vbideas [hidden] {
+  display: none;
+}
+#vbIdeas {
+  display: grid;
+  gap: 8px;
+}

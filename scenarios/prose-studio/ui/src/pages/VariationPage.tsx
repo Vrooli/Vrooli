@@ -45,6 +45,13 @@ export function VariationPage() {
   const [actingOn, setActingOn] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
+  const generateReason = loading
+    ? t(strings.studioTools.generatingAMeasuredCandidateSet)
+    : !profile.trim()
+      ? t(strings.studioTools.enterProfileBeforeGenerating)
+      : !query.trim()
+        ? t(strings.studioTools.enterSubjectBeforeGenerating)
+        : undefined;
   const generate = async () => {
     setLoading(true);
     setError(undefined);
@@ -58,12 +65,20 @@ export function VariationPage() {
     }
   };
   const reroll = async () => {
-    if (!result?.session.id) return;
+    const session = result?.session;
+    if (!session?.id) return;
     setLoading(true);
     setError(undefined);
     setNotice(undefined);
     try {
-      setResult(await proseApi.reroll(result.session.id));
+      const rejected = new Set(session.rejected ?? []);
+      const pinned = new Set(session.pinned ?? []);
+      for (const candidate of result?.candidates ?? []) {
+        const id = typeof candidate === "string" ? candidate : candidate.id;
+        if (rejected.has(id) || pinned.has(id)) continue;
+        await proseApi.sessionAction("reject", session.id, id);
+      }
+      setResult(await proseApi.reroll(session.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Reroll failed");
     } finally {
@@ -130,15 +145,16 @@ export function VariationPage() {
           />
         </label>
         <Button
-          disabled={loading || !profile || !query.trim()}
+          disabled={loading || !profile.trim() || !query.trim()}
           onClick={() => void generate()}
-          title={
-            !query.trim() ? "Enter a subject before generating" : undefined
-          }
+          title={generateReason}
         >
           {t(strings.studioTools.generate)}
         </Button>
       </div>
+      {generateReason && (
+        <p className="text-sm text-app-muted-foreground">{generateReason}</p>
+      )}
       <VariationBoard
         candidates={result?.candidates}
         session={result?.session}
@@ -164,6 +180,17 @@ export function VariationPage() {
   );
 }
 
+/**
+ * Measured prose variation board: an embeddable set of candidates with set-level
+ * diversity and explicit keep, reject, and commit actions.
+ *
+ * @vrooliWidget prose-studio-variation-board
+ * @vrooliWidgetSlot full
+ * @vrooliWidgetScope scenario
+ * @vrooliWidgetExport VariationBoard
+ * @vrooliWidgetDescription Measured prose variation board with set-level diversity and keep, reject, and commit actions.
+ * @vrooliWidgetProps {"type":"object","additionalProperties":true}
+ */
 export function VariationBoard({
   candidates = [],
   diversity,
@@ -210,6 +237,11 @@ export function VariationBoard({
       ? t(label.lexicalComparison)
       : basis;
   const reroll = () => onReroll?.();
+  const rerollReason = loading
+    ? t(strings.studioTools.generatingAMeasuredCandidateSet)
+    : !hasCandidates
+      ? t(strings.studioTools.generateRoundBeforeRerolling)
+      : undefined;
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -277,12 +309,17 @@ export function VariationBoard({
           title={t(strings.studioTools.noCandidateSetYet)}
           description="Choose a profile and query to create the first measured round. Candidates remain visible when they fail a hard constraint."
           action={
-            <Button
-              disabled
-              title={t(strings.studioTools.generationHasNotStarted)}
-            >
-              {t(strings.studioTools.generateCandidates)}
-            </Button>
+            <>
+              <Button
+                disabled
+                title={t(strings.studioTools.generationHasNotStarted)}
+              >
+                {t(strings.studioTools.generateCandidates)}
+              </Button>
+              <p className="text-sm text-app-muted-foreground">
+                {t(strings.studioTools.generationHasNotStarted)}
+              </p>
+            </>
           }
         />
       )}
@@ -294,6 +331,13 @@ export function VariationBoard({
         const pinned = session?.pinned?.includes(item.id) ?? false;
         const rejected = session?.rejected?.includes(item.id) ?? false;
         const busy = loading;
+        const actionReason = busy
+          ? t(strings.studioTools.actionInProgress)
+          : session?.status === "committed"
+            ? t(strings.studioTools.choiceSavedToThisSession)
+            : rejected
+              ? t(strings.studioTools.rejectedForThisSession)
+              : undefined;
         return (
           <Card
             key={`${item.id}-${index}`}
@@ -315,6 +359,7 @@ export function VariationBoard({
                     disabled={
                       busy || rejected || session.status === "committed"
                     }
+                    title={actionReason}
                     onClick={() =>
                       onAction?.(pinned ? "unpin" : "pin", item.id)
                     }
@@ -327,6 +372,7 @@ export function VariationBoard({
                     disabled={
                       busy || rejected || session.status === "committed"
                     }
+                    title={actionReason}
                     onClick={() => onAction?.("reject", item.id)}
                   >
                     {rejected ? "Rejected" : "Reject"}
@@ -337,15 +383,22 @@ export function VariationBoard({
                     disabled={
                       busy || rejected || session.status === "committed"
                     }
+                    title={actionReason}
                     onClick={() => onAction?.("commit", item.id)}
                   >
                     {session.status === "committed"
                       ? "Choice saved"
                       : "Save this choice"}
                   </Button>
-                  {(pinned || rejected) && (
+                  {(pinned ||
+                    rejected ||
+                    actionReason ||
+                    session.status === "committed") && (
                     <span className="self-center text-sm" role="status">
-                      {rejected ? "Rejected" : "Kept for rerolls"}
+                      {actionReason ??
+                        (rejected
+                          ? t(strings.studioTools.rejectedForThisSession)
+                          : t(strings.studioTools.keptForRerolls))}
                     </span>
                   )}
                 </div>
@@ -360,15 +413,15 @@ export function VariationBoard({
           className="min-h-11"
           disabled={!hasCandidates || loading}
           onClick={reroll}
-          title={
-            !hasCandidates ? "Generate a round before rerolling" : undefined
-          }
+          title={rerollReason}
         >
           {t(strings.studioTools.noneOfTheseReroll)}
         </Button>
-        {!hasCandidates && (
+        {rerollReason && (
           <span className="self-center text-sm text-app-muted-foreground">
-            {t(strings.studioTools.disabledUntilACandidateSetExists)}
+            {!hasCandidates && !loading
+              ? t(strings.studioTools.disabledUntilACandidateSetExists)
+              : rerollReason}
           </span>
         )}
       </div>

@@ -392,3 +392,139 @@ it("records the tagged visit ID then references it on an order without reposting
   });
   expect(request.mock.calls[3][1].body).not.toContain("taggedUrl");
 });
+
+it("uses the original publication and checks retained sales apart from operator receipts", async () => {
+  const key = "pl_G8MumkG3LARfD_rvhou7yA";
+  const paid = {
+    currency: "usd",
+    gross: 5000,
+    orders: 1,
+    fees: 175,
+    settlement: {
+      through: report.through,
+      initial: { refunded: 1000 },
+      renewals: {},
+      netSales: 4000,
+      initialNet: 3675,
+      renewalGross: 3000,
+      processorNet: 6555,
+    },
+  };
+  const cohort = {
+    sessions: 10,
+    buyers: 1,
+    starters: 3,
+    samples: 4,
+    orders: 1,
+    amounts: [paid],
+    elapsed: true,
+  };
+  const comparison = {
+    bindings: [
+      {
+        title: "Original cut",
+        releaseId: "release-1",
+        destinationDigest: "hash",
+      },
+    ],
+    query: {
+      links: [
+        { campaign: "original", source: "youtube", published: report.through },
+      ],
+    },
+    report: {
+      from: report.through,
+      through: report.through,
+      observed: report.through,
+      releases: [
+        {
+          key,
+          cohort,
+          week: cohort,
+          month: { ...cohort, sessions: 12 },
+          revisions: ["v1"],
+          lateBuyers: 0,
+        },
+      ],
+      bundle: [{ ...paid, orders: 2, gross: 7000, settlement: { ...paid.settlement, processorNet: 8465 } }],
+      unlinked: [{ currency: "usd", orders: 1, gross: 2000 }],
+      coverage: [{ stage: "product", state: "unknown" }],
+      touchConflicts: 0,
+      paymentConflicts: 0,
+    },
+    prior: {
+      observed: report.through,
+      through: report.through,
+      bundle: [{
+        ...paid, orders: 2, gross: 7000,
+        settlement: { ...paid.settlement, processorNet: 8965, initial: { refunded: 500 } },
+      }],
+    },
+    previous: "abc",
+  };
+  const nextChecks = {
+    [key]: {
+      cohort: {
+        code: "reversal",
+        because: "One charge was reversed.",
+        check: "Check the published terms and the refund receipt.",
+        alternative: "If they agree, replay delivery.",
+      },
+      month: {
+        code: "verify_payments",
+        because: "Payment coverage is incomplete.",
+        check: "Trace the missing month.",
+        alternative: "Check the processor receipt.",
+      },
+    },
+  };
+  request
+    .mockResolvedValueOnce(report)
+    .mockResolvedValueOnce({ campaign: "Renamed", comparison, nextChecks })
+    .mockResolvedValueOnce({ historical: true, comparison, nextChecks })
+    .mockRejectedValueOnce(new Error("Reader unavailable"));
+  dashboard({
+    posts:[],
+    s: { name: "Current", accounts },
+    prefs: { apps: { "Site analytics": true } },
+  });
+  fireEvent.click(await screen.findByText("Check sales"));
+  const panel = within(screen.getByRole("dialog"));
+  expect(await panel.findByText("Original cut")).toBeInTheDocument();
+  expect(
+    panel.getByText("Start rate 30% · Purchase rate 10%"),
+  ).toBeInTheDocument();
+  expect(panel.getByText(/Offer match unknown/)).toBeInTheDocument();
+  expect(panel.getByText(/After fees per eligible visit/)).toHaveTextContent(
+    "USD 3.68",
+  );
+  expect(panel.getByText(/1 of 2 orders linked/)).toHaveTextContent(
+    "71.4% of gross",
+  );
+  expect(panel.getByText("Initial refunds up USD 5.00")).toBeInTheDocument();
+  expect(panel.getByText("Processor net down USD 5.00")).toBeInTheDocument();
+  expect(panel.queryByText(/Initial gross up/)).toBeNull();
+  expect(panel.getByText(/Check the published terms/)).toBeInTheDocument();
+  expect(panel.getByText("1 of 10 visits led to a sale")).toBeInTheDocument();
+  expect(panel.getByText(/If they agree, replay delivery/)).toBeInTheDocument();
+  expect(panel.getByText(/Placement pl_/)).toHaveTextContent(key);
+  fireEvent.click(panel.getByText("30 days"));
+  expect(panel.getByText("1 of 12 visits led to a sale")).toBeInTheDocument();
+  expect(panel.getByText(/Trace the missing month/)).toBeInTheDocument();
+  expect(panel.queryByText(/Check the published terms/)).not.toBeInTheDocument();
+  fireEvent.click(panel.getByText("Previous comparison"));
+  expect(await panel.findByText(/Historical evidence/)).toBeInTheDocument();
+  expect(panel.getByText(/At the time of this snapshot/)).toBeInTheDocument();
+  expect(request).toHaveBeenLastCalledWith(
+    "/results?source=site&snapshot=abc",
+    {},
+  );
+  fireEvent.click(panel.getByText("Check current sales"));
+  expect(await panel.findByRole("alert")).toHaveTextContent(
+    "Reader unavailable",
+  );
+  expect(panel.queryByText("Original cut")).toBeNull();
+  expect(request).toHaveBeenLastCalledWith("/results?source=site", {
+    method: "POST",
+  });
+});

@@ -12,6 +12,7 @@ it.each([
   ["Slides", "folder"],
   ["Launch-video", "script"],
   ["Poem", "poem"],
+  ["Decision memo", "file"],
   ["Transcript", "file"],
   ["Chapter", "book"],
 ])("represents %s with a decorative, labelled %s jacket", (format, kind) => {

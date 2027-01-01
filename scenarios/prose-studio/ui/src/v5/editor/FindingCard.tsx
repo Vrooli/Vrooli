@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { decision } from "./comparison";
 import { PairedPassages } from "./PairedPassages";
 import { keepFinding } from "./keepFinding";
+import { findingContext } from "./findingContext";
 import type { Workspace } from "./useDraft";
 import type { Finding } from "./findings";
 export function FindingCard({
@@ -34,6 +35,9 @@ export function FindingCard({
   const canEdit =
     f.offset >= 0 &&
     p.text.slice(f.offset, f.offset + f.quote.length) === f.quote;
+  const context = canEdit
+    ? findingContext(p.text, f.offset, f.quote)
+    : { before: "", after: "" };
   function apply() {
     if (action === "keep") {
       w.run(async (current) => {
@@ -81,14 +85,10 @@ export function FindingCard({
       {f.comparison ? (
         <PairedPassages piece={p} id={f.id} pair={f.comparison} />
       ) : (
-        <div className="pfQuote">
-          {canEdit && p.text.slice(Math.max(0, f.offset - 55), f.offset)}
+        <div className="pfQuote" style={{ overflowWrap: "anywhere" }}>
+          {context.before}
           <mark>{f.quote}</mark>
-          {canEdit &&
-            p.text.slice(
-              f.offset + f.quote.length,
-              f.offset + f.quote.length + 55,
-            )}
+          {context.after}
         </div>
       )}
       <p>{f.detail}</p>

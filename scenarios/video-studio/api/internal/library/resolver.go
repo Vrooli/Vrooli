@@ -260,9 +260,14 @@ func (r *Resolver) StoreCopy(sourcePath, subdir string) (StoredFile, error) {
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	if _, err := io.Copy(tmp, src); err != nil {
+	copied := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(tmp, copied), src); err != nil {
 		tmp.Close()
 		return StoredFile{}, err
+	}
+	if hex.EncodeToString(copied.Sum(nil)) != sha {
+		tmp.Close()
+		return StoredFile{}, errors.New("source changed while copying media")
 	}
 	if err := tmp.Sync(); err != nil {
 		tmp.Close()

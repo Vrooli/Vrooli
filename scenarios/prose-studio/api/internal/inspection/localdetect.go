@@ -49,22 +49,57 @@ func proseDetectBinary() string {
 	return ""
 }
 
-// detectorArgs builds the fixed score command. An operator calibration override
-// is accepted only when it names an existing regular file.
+// detectorArgs builds the fixed score command. The calibration is resolved by
+// calibrationPath: an explicit operator override wins, otherwise a fitted
+// calibration shipped beside the detector binary is used, otherwise the binary's
+// embedded prior. A named override that cannot be read is an error, never a
+// silent fallback.
 func detectorArgs() ([]string, error) {
 	args := []string{"score"}
-	calibration := strings.TrimSpace(os.Getenv("PROSEDETECT_CALIBRATION"))
+	calibration, err := calibrationPath()
+	if err != nil {
+		return nil, err
+	}
 	if calibration == "" {
 		return args, nil
 	}
-	if strings.ContainsRune(calibration, '\x00') {
-		return nil, fmt.Errorf("calibration path is invalid")
-	}
-	info, err := os.Stat(calibration)
-	if err != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("calibration file is unavailable")
-	}
 	return append(args, "--calibration", calibration), nil
+}
+
+// ShippedCalibrationFile is the fitted calibration shipped in the detector's
+// own calibrations directory. When it is present the scenario scores with a
+// measured calibration instead of the embedded prior, so the AI-text criterion
+// is a decision rather than an advisory reading.
+const ShippedCalibrationFile = "fitted-repocorpus.json"
+
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// calibrationPath resolves the calibration the on-host detector should use.
+// Priority: an explicit PROSEDETECT_CALIBRATION (validated, error if unreadable),
+// then the fitted calibration shipped beside the resolved binary, then none (the
+// binary uses its embedded prior).
+func calibrationPath() (string, error) {
+	if explicit := strings.TrimSpace(os.Getenv("PROSEDETECT_CALIBRATION")); explicit != "" {
+		if strings.ContainsRune(explicit, '\x00') {
+			return "", fmt.Errorf("calibration path is invalid")
+		}
+		if !isRegularFile(explicit) {
+			return "", fmt.Errorf("calibration file is unavailable")
+		}
+		return explicit, nil
+	}
+	binary := proseDetectBinary()
+	if binary == "" {
+		return "", nil
+	}
+	shipped := filepath.Join(filepath.Dir(binary), "calibrations", ShippedCalibrationFile)
+	if isRegularFile(shipped) {
+		return shipped, nil
+	}
+	return "", nil
 }
 
 // LocalReading is the raw reading the on-host detector returns, before any

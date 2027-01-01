@@ -45,32 +45,8 @@ func (s *Service) PreviewRelease(input PreviewInput) (PostPreview, error) {
 	caption, truncated := truncateCaption(input.Caption, platform.CaptionLimit)
 	title, titleTruncated := truncateCaption(input.Title, platform.TitleLimit)
 	preview := PostPreview{Caption: caption, Title: title, CaptionTruncated: truncated, TitleTruncated: titleTruncated, DisclosureRequired: platform.DisclosureRequired, ReleaseAllowed: true, FirstComment: input.FirstComment, MediaPresentation: "native"}
-	if input.PostType != "" && !slices.ContainsFunc(platform.PostTypes, func(postType PostType) bool {
-		return postType.ID == input.PostType && postType.FormatKind == input.FormatKind
-	}) {
-		preview.BlockingErrors = append(preview.BlockingErrors, "post type is not supported by this platform format")
-	}
-	if input.FormatKind == "" {
-		preview.BlockingErrors = append(preview.BlockingErrors, "media format is required")
-	}
-	var format *Format
-	for i := range platform.Formats {
-		if platform.Formats[i].Kind == input.FormatKind {
-			format = &platform.Formats[i]
-			break
-		}
-	}
-	if format == nil {
-		preview.BlockingErrors = append(preview.BlockingErrors, "media format is not supported by this platform")
-	} else if !format.TextOnly && (input.MediaWidth < format.MinWidth || input.MediaHeight < format.MinHeight || input.MediaWidth > format.MaxWidth || input.MediaHeight > format.MaxHeight) {
-		preview.BlockingErrors = append(preview.BlockingErrors, "media dimensions are outside platform descriptor limits")
-	} else if target, ok := parseAspectRatio(format.PreferredAspectRatio); ok && input.MediaWidth > 0 && input.MediaHeight > 0 {
-		actual := float64(input.MediaWidth) / float64(input.MediaHeight)
-		if actual != target && format.PreviewFit != "" {
-			preview.MediaPresentation = format.PreviewFit
-		}
-	}
-	if platform.DisclosureRequired && (!input.DisclosureVisible || !input.DisclosureInVisibleRegion && input.DisclosureVisible) {
+	preview.checkFormat(platform, input)
+	if platform.DisclosureRequired && !(input.DisclosureVisible && input.DisclosureInVisibleRegion) {
 		preview.BlockingErrors = append(preview.BlockingErrors, "required disclosure is not visible in the rendered post")
 	}
 	if input.FirstComment != "" && !platform.FirstCommentSupported {
@@ -102,4 +78,40 @@ func truncateCaption(caption string, limit int) (string, bool) {
 		return string(runes), false
 	}
 	return string(runes[:limit]), true
+}
+
+func (p *PostPreview) checkFormat(d Platform, input PreviewInput) {
+	if input.PostType != "" {
+		i := slices.IndexFunc(d.PostTypes, func(t PostType) bool { return t.ID == input.PostType && t.FormatKind == input.FormatKind })
+		if i < 0 {
+			p.BlockingErrors = append(p.BlockingErrors, "post type is not supported by this platform format")
+		} else if d.PostTypes[i].TitleRequired && strings.TrimSpace(input.Title) == "" {
+			p.BlockingErrors = append(p.BlockingErrors, "a title is required")
+		}
+	}
+	if input.FormatKind == "" {
+		p.BlockingErrors = append(p.BlockingErrors, "media format is required")
+	}
+	for _, format := range d.Formats {
+		if format.Kind == input.FormatKind {
+			p.checkDimensions(format, input.MediaWidth, input.MediaHeight)
+			return
+		}
+	}
+	p.BlockingErrors = append(p.BlockingErrors, "media format is not supported by this platform")
+}
+
+func (p *PostPreview) checkDimensions(f Format, width, height int) {
+	if !f.acceptsDimensions(width, height) {
+		p.BlockingErrors = append(p.BlockingErrors, "media dimensions are outside platform descriptor limits")
+		return
+	}
+	target, ok := parseAspectRatio(f.PreferredAspectRatio)
+	if ok && width > 0 && height > 0 && f.PreviewFit != "" && float64(width)/float64(height) != target {
+		p.MediaPresentation = f.PreviewFit
+	}
+}
+
+func (f Format) acceptsDimensions(w, h int) bool {
+	return f.TextOnly || w >= f.MinWidth && h >= f.MinHeight && w <= f.MaxWidth && h <= f.MaxHeight
 }

@@ -1050,6 +1050,26 @@
           "validation": {}
         },
         {
+          "path": "guides/decision-memos.md",
+          "docType": "prose-guides-decision-memos",
+          "title": "Decision memos",
+          "aliases": [],
+          "description": "Write, ground and verify a decision memo with a recommendation, reversal condition and next check for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-decision-memos"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
           "path": "guides/deliverables.md",
           "docType": "prose-guides-deliverables",
           "title": "Deliverables: prose is text and presentation",

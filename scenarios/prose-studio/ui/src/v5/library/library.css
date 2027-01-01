@@ -104,6 +104,50 @@
 .v5 .library .scopes {
   flex-wrap: wrap;
 }
+@media (min-width: 741px) {
+  .v5 .outline-space {
+    column-gap: 10%;
+    row-gap: 32px;
+  }
+  .v5 .outline-space > .project-file {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.v5 .outline-space > .project-file {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0 16px;
+  border-top: 1px solid #8885;
+  border-bottom: 1px solid #8885;
+}
+.v5 .outline-space > .project-file > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+  color: var(--red);
+  font: 400 16px/1.4 Lit, serif;
+}
+.v5 .outline-space > .project-file > summary:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.v5 .outline-space .project-file p {
+  max-width: 65ch;
+  margin: 8px 0 12px;
+}
+.v5 .outline-space .project-file button {
+  min-height: 44px;
+}
+@media (max-width: 740px) {
+  .v5 .outline-space > .project-file {
+    grid-column: auto;
+    grid-row: auto;
+    padding: 0 0 8px;
+    border-top: 0;
+  }
+}
 @media (max-width: 1160px) {
   .v5 .library .lib-tools {
     display: block;

@@ -8,10 +8,10 @@ import (
 )
 
 type manuscriptRequest struct {
-	ID, PieceID, Status, RunID, ResultID, BaseID, Token string
-	Generation                                          int
-	EditedCandidate                                     *string
-	Candidates                                          []string
+	ID, PieceID, Status, RunID, ResultID, BaseID, Token, Error string
+	Generation                                                 int
+	EditedCandidate                                            *string
+	Candidates                                                 []string
 }
 
 func (s *manuscriptSession) chapter(index int, base chapterState) (chapterRef, bool, error) {
@@ -51,28 +51,51 @@ func (s *manuscriptSession) proposal(index int, base chapterState) (manuscriptRe
 		if q.Status == "applied" {
 			return q, nil
 		}
-		if q.Status == "discarded" || s.retry == q.ID {
-			if err = s.discard(base, q); err != nil {
+		if s.shouldDiscardProposal(q) {
+			if err = s.discardProposal(base, q); err != nil {
 				return q, err
-			}
-			if q.ID == s.retry {
-				s.retry = ""
 			}
 			continue
 		}
-		if q.Status != "available" {
-			return q, s.paused(q, q.Status)
-		}
-		if s.retry != "" {
-			return q, errors.New("retry ID does not match the pending chapter")
-		}
-		return q, nil
+		return s.pendingProposal(q)
 	}
+}
+
+func (s *manuscriptSession) shouldDiscardProposal(q manuscriptRequest) bool {
+	return q.Status == "discarded" || s.retry == q.ID
+}
+
+func (s *manuscriptSession) discardProposal(base chapterState, q manuscriptRequest) error {
+	if err := s.discard(base, q); err != nil {
+		return err
+	}
+	if q.ID == s.retry {
+		s.retry = ""
+	}
+	return nil
+}
+
+func (s *manuscriptSession) pendingProposal(q manuscriptRequest) (manuscriptRequest, error) {
+	if q.Status != "available" {
+		return q, s.paused(q, requestPauseReason(q))
+	}
+	if s.retry != "" {
+		return q, errors.New("retry ID does not match the pending chapter")
+	}
+	return q, nil
+}
+
+func requestPauseReason(q manuscriptRequest) string {
+	why := q.Status
+	if message := strings.TrimSpace(q.Error); message != "" {
+		why += ": " + message
+	}
+	return why
 }
 
 func (s *manuscriptSession) request(index int, base chapterState, attempt int) (manuscriptRequest, error) {
 	var q manuscriptRequest
-	data := map[string]any{"newBrief": true, "count": 1, "message": s.book.instruction(index, s.previous, attempt > 1)}
+	data := map[string]any{"newBrief": true, "count": 1, "message": s.book.instructionWithOpenings(index, s.previous, s.openings, attempt > 1)}
 	key := fmt.Sprintf("chapter:%d:%d", index+1, attempt)
 	err := s.call("pieces/"+base.ID+"/requests", data, key, base.Generation, &q)
 	if err != nil {
@@ -108,10 +131,27 @@ func (s *manuscriptSession) await(q manuscriptRequest) (manuscriptRequest, error
 }
 
 func (s *manuscriptSession) paused(q manuscriptRequest, why string) error {
-	if err := s.events.Encode(map[string]any{"event": "paused", "requestId": q.ID, "reason": why}); err != nil {
+	event := map[string]any{"event": "paused", "requestId": q.ID, "reason": why}
+	runID := strings.TrimSpace(q.RunID)
+	recovery := ""
+	if validDeskID(runID) {
+		event["runId"] = runID
+		if q.Status == "failed" {
+			recovery = manuscriptRecoveryCommand(runID)
+			event["recoveryCommand"] = recovery
+		}
+	}
+	if err := s.events.Encode(event); err != nil {
 		return err
 	}
-	return fmt.Errorf("%s; review request %s before retrying", why, q.ID)
+	message := fmt.Sprintf("%s; review request %s before retrying", why, q.ID)
+	if runID != "" && validDeskID(runID) {
+		message += "; run " + runID
+		if recovery != "" {
+			message += "; recover accepted partial prose with " + recovery
+		}
+	}
+	return errors.New(message)
 }
 
 // A discard by another writer cannot silently authorize a new generation.
@@ -166,6 +206,7 @@ func (s *manuscriptSession) checkpoint(index int, base chapterState, q manuscrip
 		return chapterRef{}, manuscriptConflict
 	}
 	s.previous = previousEnding(body)
+	s.rememberOpening(body)
 	err := s.events.Encode(map[string]any{"event": "accepted", "part": index + 1, "pieceId": current.ID, "revisionId": current.HeadID, "generation": current.Generation})
 	return current.chapterRef, err
 }

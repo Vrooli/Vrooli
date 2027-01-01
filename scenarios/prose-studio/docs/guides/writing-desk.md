@@ -2,6 +2,31 @@
 
 For the current browser flow, begin with [Library and revision](studio-v5.md). Open [Settings and recovery](settings.md) to change defaults. The advanced writing form at `/classic` retains evidence, research, timing and file checks for earlier work. The procedures below use that form unless they name a Library or Training action.
 
+## Move a project between machines
+
+In the Library, open a project and use **Download Studio project** to save a `.prose.json` file, or use **Import Studio project** to create a new project from one. Import never changes an existing project. A project file holds active piece titles, formats, text, briefs, optional artwork and private source notes. It is not a complete backup: edits in progress, comments, history, cut pieces, settings and linked records stay behind.
+
+A project file is UTF-8 JSON with only these fields:
+
+```json
+{
+  "schema": "prose-studio/project-v1",
+  "title": "Notebook",
+  "format": "article",
+  "pieces": [
+    {
+      "title": "Opening",
+      "format": "article",
+      "text": "First line.\n\nSecond paragraph."
+    }
+  ]
+}
+```
+
+`artwork` is optional. Each piece may also include optional `brief` and `source` text. A file can hold at most 1 MiB and 1000 pieces. Import rejects unknown fields, duplicate keys and malformed or oversized files. Text is preserved verbatim, including Unicode, whitespace and paragraph breaks.
+
+Treat a project file as plain source text. Never execute it, fetch links from it, attach it to training or mark its contents reviewed. A file contains no identities, accounts, run IDs or ownership proof. `brief` and `source` are private plaintext: anyone who receives the file can read them. Import creates a new project for the person importing it; it does not transfer ownership or sanitize private content. Check a file before sharing it. Agents may help prepare or inspect a file only when the owner asks, and must keep private notes out of logs, prompts and shared output unless the owner approves.
+
 ## Write from saved career evidence
 
 From **Job readiness**, choose **Draft résumé** or **Draft cover letter**
@@ -179,6 +204,20 @@ from the evidence record separately from the spoken script. Run the integration
 check with `PROSE_STUDIO_SOURCE_TEST=1 go test -count=1 -run TestLiveSourceWriting ./internal/prose`
 from the API directory. Set `PROSE_STUDIO_LIVE_TEST=1` and `AI_GATEWAY_URL` as
 well to exercise live skills and local inference on the public passages.
+
+## Ask another writer for a complete version
+
+On the **Brief** page, expand **Work with another writer**. The panel builds a self-contained assignment from the piece format and the intended reader and effect. **Include source text** and **Include current draft** start unchecked. Private notes, comments, review notes, status and other piece details never enter the assignment. Review the read-only **Writing assignment preview** before sharing it. If you include source text, check the full source field for private details because it is copied verbatim. Changes to the format, brief, source or selected fields update the preview.
+
+Choose **Copy assignment** to copy the exact preview to the system clipboard. If browser clipboard access is denied or unavailable, the preview is focused and selected so you can copy it manually. A copied assignment is ordinary text. Prose Studio cannot control how the clipboard, another application or the person you share it with handles it. Copying the assignment does not contact an outside model, writer or service, and it grants no permissions or access. Share the assignment only through a channel you choose.
+
+When a complete version comes back, paste it into **Returned version** and choose **Compare returned version**. Whitespace-only input and text identical to the current draft are rejected. Comparing records the pasted version as a manual proposal on this installation and does not ask a model to rewrite the draft. Your current draft stays unchanged and the proposal opens for review. If the comparison fails, the pasted text stays in the field.
+
+The desk saves a snapshot of the current draft before recording the proposal. Use the comparison to inspect the changes, choose only the edits to keep and read **Preview**. Accepting the selected edits creates a child version. The original draft, snapshot and complete returned proposal stay in history, so you can revisit the proposal or take a different selection later. If you edit the draft, compare again before choosing edits. See [Revise a library piece](#revise-a-library-piece) for the proposal controls and **Versions** for snapshots and selective restores.
+
+For a technical example, an assignment can ask for a short explanation of a documented retry limit. Include the source text only when you can share it. If the source gives a retry count and no timeout, remove any returned timeout value, error code or incident story that the source does not support. Technical formatting and confident wording do not establish that a claim is true.
+
+This panel handles one assignment at a time. For the separate local batch evaluation of sixteen fixed audience briefs, including export, import, scoring and privacy limits, see [External-writing draft review](external-writing.md).
 
 ## Revise a library piece
 
@@ -472,9 +511,22 @@ Short messages are particularly difficult to classify. No score proves authorshi
 A dash as input reads the exact text from standard input. Pipe the approved text to the command or paste it and close standard input.
 
 Use an existing writing run or pipe editable UTF-8 text to `write export -`.
-The extension chooses PDF or DOCX. The command defaults to the first draft.
-It refuses existing destinations and checks the exact rendered bytes before
-writing. A run classified as a résumé uses that layout automatically.
+The extension chooses PDF, DOCX, source text (`.txt`) or Markdown (`.md`).
+The command defaults to the first draft and refuses existing destinations.
+PDF and DOCX exports require readable rendered text before writing. Raw
+`.txt` and `.md` exports request `txt` or `md` from the export API and must
+match the selected draft byte for byte; the command still runs the local
+reader review on the returned bytes. Add `--clean` to a `.txt` export to
+request `plain` reader text from the same API. It removes common Markdown and
+keeps links intact. A clean copy is not source-equivalent: the command
+inspects the clean copy itself, not the original draft. `--clean` is
+rejected for `.md`, PDF, DOCX and `inspect`.
+
+`write inspect` reads PDF, DOCX, UTF-8 text and Markdown files. Plain `.txt`
+bytes are the reader view, so the command does not upload them or reinterpret
+Markdown punctuation in them. Markdown files use the reader import.
+
+A run classified as a résumé uses that layout automatically.
 Use `--resume` for a manual résumé. `--job-file` reads a plain UTF-8 job
 posting and enables résumé review. Résumé exports automatically compare the
 rendered file with the opening saved in that run, when it has a description.
@@ -483,18 +535,25 @@ or `file` when a comparison ran. The snapshot summary omits the posting text.
 
 ```sh
 prose-studio write export RUN_ID --version 2 --wait --out letter.docx
+prose-studio write export RUN_ID --wait --out post.txt
+prose-studio write export RUN_ID --wait --out post-clean.txt --clean
+prose-studio write export - --out draft.md
 prose-studio write export - --resume --out resume.pdf --job-file role.txt
 prose-studio write inspect resume.pdf --job-file role.txt --json
+prose-studio write inspect notes.txt --json
 ```
 
 The review is local to Prose Studio. Neither command invokes external
 detectors or OCR. JSON includes the file SHA-256, extracted text under
 `analysis.readerText`, line evidence, and any requested résumé and match
-results. Treat this output as private. For PDFs the reader compares plain
-extraction and physical layout with whitespace normalized. If the two
-differ, `readingDifference` shows the first differing excerpts. Check dates,
-headings and contact information in the rendered document. This comparison
-cannot predict any particular employer’s parser.
+results. For raw `.txt` and `.md` exports, `draftComparison.matches` records
+the exact byte check against the draft; a clean `.txt` export has no source
+comparison and its analysis covers the clean copy. Treat this output as
+private. For PDFs the reader compares plain extraction and physical layout
+with whitespace normalized. If the two differ, `readingDifference` shows the
+first differing excerpts. Check dates, headings and contact information in
+the rendered document. This comparison cannot predict any particular
+employer’s parser.
 
 ## Try a writing voice before training
 

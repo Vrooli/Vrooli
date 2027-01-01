@@ -59,7 +59,7 @@ export default function Root() {
   const { initial, queue } = session;
   return (
     <>
-      <Workspace initial={initial} persist={queue.push} />
+      <Workspace initial={initial} persist={queue.push} queue={queue} />
       {status.saving && (
         <small className="sync" role="status">
           Saving…

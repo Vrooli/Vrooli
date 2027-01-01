@@ -20,8 +20,15 @@ gateway, private library or external service is used.
   lines, anchors and a non-formulaic ending.
 - `RUBRIC.md` — editorial quality review rubric for adult readers. This is a
   human gate; the harness never completes or auto-approves it.
-- `run.sh` — convenience runner that builds the CLI into the sandbox (unless
-  `PROSE_MANUSCRIPT_CLI` is supplied) and executes the opt-in Go test.
+- `run.sh` — convenience runner that validates/initializes the explicit
+  sandbox, builds the CLI into it (unless `PROSE_MANUSCRIPT_CLI` is supplied)
+  and executes the opt-in Go test.
+- `sandbox.py` — shared guard rules for the disposable sandbox (ownership,
+  private permissions, guard marker and symlink refusal). `run.sh` and
+  `orchestrate.py` use `ensure`; read-only `monitor.sh` uses `verify`.
+- `orchestrate.py` — opt-in bounded retry wrapper over `run.sh` for a guarded
+  sandbox.
+- `monitor.sh` — read-only progress view for a guarded sandbox.
 
 Passing `TestNovelAcceptancePlan` validates the checked-in plan without a model.
 
@@ -29,7 +36,7 @@ Passing `TestNovelAcceptancePlan` validates the checked-in plan without a model.
 
 ```sh
 export AI_GATEWAY_URL="http://127.0.0.1:$(vrooli scenario port ai-gateway API_PORT)"
-export PROSE_NOVEL_SANDBOX=/tmp/prose-studio-novel-acceptance
+export PROSE_NOVEL_SANDBOX="$(mktemp -d /tmp/prose-novel-acceptance-XXXXXX)"
 
 # Smoke: checkpoint after the first 2 chapters and stop.
 PROSE_NOVEL_LIMIT=2 scripts/novel-acceptance/run.sh
@@ -42,20 +49,26 @@ scripts/novel-acceptance/run.sh
 PROSE_NOVEL_RETRY=<request-id> scripts/novel-acceptance/run.sh
 ```
 
-The sandbox defaults to `/tmp/prose-studio-novel-acceptance` when using
-`run.sh`. The Go test itself uses `t.TempDir()` when `PROSE_NOVEL_SANDBOX` is
-unset. A persistent sandbox must stay outside the `scenarios/prose-studio` tree;
-the test refuses to run inside the production scenario.
+`PROSE_NOVEL_SANDBOX` is always explicit: there is no host-specific default
+path. Name a private directory owned by you (mode `0700`), outside this
+repository, the production scenario tree and live home/library data, with no
+symlinks in its path or contents. `run.sh` creates the guard marker
+`.prose-novel-acceptance-sandbox.json` in a new or empty directory. It refuses a
+non-empty unmarked directory (unrecognized prior state), a differently owned or
+group/world-accessible directory, and any symlink; it never migrates an old
+sandbox. The Go test itself uses `t.TempDir()` when `PROSE_NOVEL_SANDBOX` is
+unset and still refuses a sandbox inside the production scenario.
 
-Equivalent direct command (after building `cli` to an absolute path):
+Equivalent direct command (after creating a guarded sandbox with `run.sh`, or
+using the test's temporary sandbox by omitting `PROSE_NOVEL_SANDBOX`):
 
 ```sh
-(cd scenarios/prose-studio/cli && go build -o /tmp/prose-studio-cli .)
+(cd scenarios/prose-studio/cli && go build -o "$PROSE_NOVEL_SANDBOX/bin/prose-studio" .)
 (cd scenarios/prose-studio/api && \
   PROSE_NOVEL_ACCEPTANCE=1 \
-  PROSE_NOVEL_SANDBOX=/tmp/prose-studio-novel-acceptance \
-  PROSE_MANUSCRIPT_CLI=/tmp/prose-studio-cli \
-  AI_GATEWAY_URL="http://127.0.0.1:PORT" \
+  PROSE_NOVEL_SANDBOX="$PROSE_NOVEL_SANDBOX" \
+  PROSE_MANUSCRIPT_CLI="$PROSE_NOVEL_SANDBOX/bin/prose-studio" \
+  AI_GATEWAY_URL="$AI_GATEWAY_URL" \
   PROSE_NOVEL_LIMIT=2 \
   go test -count=1 -v -timeout 12h ./handlers/studio -run '^TestNovelAcceptanceLive$')
 ```
@@ -72,7 +85,7 @@ assembles via production handback and creates a new exclusive export.
 | `PROSE_NOVEL_ACCEPTANCE=1` | Required opt-in flag. Without it the live test skips. |
 | `AI_GATEWAY_URL` | Required loopback (`localhost`, `127.0.0.1`, `::1`) local AI Gateway URL. |
 | `PROSE_MANUSCRIPT_CLI` | Absolute path to the built `prose-studio` CLI. |
-| `PROSE_NOVEL_SANDBOX` | Persistent sandbox directory outside the production scenario. |
+| `PROSE_NOVEL_SANDBOX` | Required explicit private disposable sandbox directory for `run.sh`, `orchestrate.py` and `monitor.sh`; outside the repository/home and guarded by a marker. |
 | `PROSE_NOVEL_LIMIT` | Optional `--limit` chapter count for the current invocation (smoke/resume). |
 | `PROSE_NOVEL_RETRY` | Optional paused/failed request ID passed as `--retry` to discard and regenerate only that chapter while preserving the existing project. |
 | `PROSE_NOVEL_TIMEOUT` | Overall test context duration, default `6h`. |
@@ -114,22 +127,32 @@ copies test output into the production library.
 
 ## Opt-in bounded retry orchestration (isolated sandbox only)
 
-For the disposable acceptance sandbox `/tmp/prose5/live/novel`, an opt-in
-wrapper can resume a failed run and retry at most two technically failed drafts
-per piece:
+For any explicit guarded disposal sandbox, an opt-in wrapper can resume a failed
+run and retry at most two technically failed drafts per piece:
 
 ```sh
 PROSE_NOVEL_ORCHESTRATE=1 \
-AI_GATEWAY_URL=http://127.0.0.1:19894 \
-PROSE_NOVEL_SANDBOX=/tmp/prose5/live/novel \
+AI_GATEWAY_URL="http://127.0.0.1:$(vrooli scenario port ai-gateway API_PORT)" \
+PROSE_NOVEL_SANDBOX="$PROSE_NOVEL_SANDBOX" \
 PROSE_NOVEL_RETRY=<failed-request-id> \
 python3 scripts/novel-acceptance/orchestrate.py
 ```
 
-The wrapper calls `run.sh` without `--limit`, uses the same `novel-acceptance`
-key, refuses any other sandbox or gateway, and never retries applied, available,
-discarded or non-technical requests. Before each retry it preserves the failed
-request and run payload under `private-retries/` (mode `0600`) and records the
-retry count per piece. It writes `orchestration-status.json` and a private log
-under `logs/orchestrate-*.log`. Monitor progress with
-`scripts/novel-acceptance/monitor.sh`.
+The wrapper requires the same explicit `PROSE_NOVEL_SANDBOX`, verifies the
+shared guard marker, ownership, private permissions and absence of symlinks,
+and refuses unrecognized prior state or a live workspace/database. It calls
+`run.sh` without `--limit`, uses the same `novel-acceptance` key, accepts only
+a loopback gateway, and never retries applied, available, discarded or
+non-technical requests. Before each retry it preserves the failed request and
+run payload under `private-retries/` (mode `0600`) and records the retry count
+per piece. It writes `orchestration-status.json` and a private log under
+`logs/orchestrate-*.log`.
+
+Monitor the same explicit sandbox read-only with:
+
+```sh
+PROSE_NOVEL_SANDBOX="$PROSE_NOVEL_SANDBOX" scripts/novel-acceptance/monitor.sh
+```
+
+`monitor.sh` verifies the guard marker and uses `sqlite3 -readonly`; it never
+creates, repairs or modifies sandbox files.

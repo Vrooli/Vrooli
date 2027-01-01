@@ -233,7 +233,9 @@
               "type": "bool",
               "required": false,
               "description": "Create a campaign-free simple text handoff without a native post type",
-              "bind": { "field": "one_off" }
+              "bind": {
+                "field": "one_off"
+              }
             },
             {
               "name": "lane",
@@ -249,6 +251,23 @@
               "name": "idempotency-key",
               "required": false,
               "description": "Stable key to recover an uncertain create request"
+            },
+            {
+              "name": "project-id",
+              "description": "Active editorial project",
+              "required": false
+            },
+            {
+              "name": "scenario-name",
+              "description": "Product being discussed",
+              "required": false
+            },
+            {
+              "name": "creative-json",
+              "description": "Exact title, destination URL, disclosure, source work and optional visual brand",
+              "bind": {
+                "field": "creative"
+              }
             }
           ],
           "binding": {
@@ -360,6 +379,20 @@
               "name": "body",
               "required": true,
               "description": "Revised draft body"
+            },
+            {
+              "name": "creative-json",
+              "description": "Exact title, destination URL, disclosure, source work and optional visual brand",
+              "bind": {
+                "field": "creative"
+              }
+            },
+            {
+              "name": "guard-json",
+              "description": "Current draft revision, body SHA-256 and operation key. Required for creative changes.",
+              "bind": {
+                "field": "guard"
+              }
             }
           ],
           "binding": {
@@ -391,7 +424,7 @@
           "flags": [
             {
               "name": "identity",
-              "required": true,
+              "required": false,
               "description": "Channel Manager identity id",
               "bind": {
                 "field": "identity_id"
@@ -399,19 +432,233 @@
             },
             {
               "name": "lane",
-              "required": true,
+              "required": false,
               "description": "Approved Channel Manager lane"
             },
             {
               "name": "idempotency-key",
               "required": true,
               "description": "Stable release idempotency key"
+            },
+            {
+              "name": "draft-revision-id",
+              "description": "Approved revision",
+              "required": true
+            },
+            {
+              "name": "package-digest",
+              "description": "Exact approved digest",
+              "required": true
+            },
+            {
+              "name": "decision-id",
+              "description": "Exact operator decision",
+              "required": true
             }
           ],
           "binding": {
             "kind": "connect-rpc",
             "service": "ArtifactsService",
             "method": "SubmitReleaseDraft"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "readiness",
+          "description": "Check current release authority and the next private action",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Draft id",
+              "bind": {
+                "field": "draft_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "GetReleaseReadiness"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "flags": [
+            {
+              "name": "intent-json",
+              "description": "Optional private ReleaseIntent JSON",
+              "required": false,
+              "bind": {
+                "field": "intent",
+                "kind": "json_inline"
+              }
+            }
+          ]
+        },
+        {
+          "name": "returns",
+          "description": "Compare retained studio takes with their source and decision",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Draft id",
+              "bind": {
+                "field": "draft_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "ListStudioReturns"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "revision",
+          "description": "Inspect historical wording and ordered media",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Draft id",
+              "bind": {
+                "field": "draft_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "GetDraftRevision"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "flags": [
+            {
+              "name": "revision-id",
+              "description": "Exact revision",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "record-return",
+          "description": "Keep a private studio candidate for comparison",
+          "flags": [
+            {
+              "name": "guard-json",
+              "description": "DraftRevisionGuard JSON with draft, revision, body hash and operation key",
+              "required": true,
+              "bind": {
+                "field": "guard",
+                "kind": "json_inline"
+              }
+            },
+            {
+              "name": "project-id",
+              "description": "Project id",
+              "required": true
+            },
+            {
+              "name": "campaign-id",
+              "description": "Campaign id",
+              "required": false
+            },
+            {
+              "name": "asset-id",
+              "description": "Asset id",
+              "required": true
+            },
+            {
+              "name": "expected-content-sha256",
+              "description": "Expected content sha256",
+              "required": true
+            },
+            {
+              "name": "producing-scenario",
+              "description": "Producing scenario",
+              "required": true
+            },
+            {
+              "name": "producer-version",
+              "description": "Producer version",
+              "required": true
+            },
+            {
+              "name": "role",
+              "description": "Role",
+              "required": true
+            },
+            {
+              "name": "alt-text",
+              "description": "Alt text",
+              "required": true
+            },
+            {
+              "name": "position",
+              "description": "Position",
+              "required": false
+            },
+            {
+              "name": "aspect-ratio",
+              "description": "Aspect ratio",
+              "required": true
+            },
+            {
+              "name": "brief",
+              "description": "Brief",
+              "required": false
+            },
+            {
+              "name": "parent-return-id",
+              "description": "Parent return id",
+              "required": false
+            },
+            {
+              "name": "language",
+              "description": "Caption language tag for WebVTT"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "RecordStudioReturn"
           },
           "governance": {
             "effect": "write",
@@ -422,6 +669,92 @@
           },
           "architecture": {
             "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "decide-return",
+          "description": "Adopt a released take or retain a correction",
+          "flags": [
+            {
+              "name": "guard-json",
+              "description": "DraftRevisionGuard JSON with draft, revision, body hash and operation key",
+              "required": true,
+              "bind": {
+                "field": "guard",
+                "kind": "json_inline"
+              }
+            },
+            {
+              "name": "return-id",
+              "description": "Stored take",
+              "required": true
+            },
+            {
+              "name": "disposition",
+              "description": "adopted or declined",
+              "required": true
+            },
+            {
+              "name": "correction",
+              "description": "Required for a decline",
+              "required": false
+            },
+            {
+              "name": "expected-release-version",
+              "description": "Required for adoption",
+              "required": false
+            },
+            {
+              "name": "companions-json",
+              "description": "Optional JSON array of returnId and expectedReleaseVersion pairs for this cut",
+              "bind": {
+                "field": "companions"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "DecideStudioReturn"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "targets",
+          "description": "List eligible and held routes for this draft from Channel Manager",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Draft id",
+              "bind": {
+                "field": "draft_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "ListReleaseTargets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
           }
         }
       ]
@@ -952,11 +1285,30 @@
           "name": "modes",
           "description": "List the required failure modes for a native post type",
           "flags": [
-            { "name": "post-type", "required": false, "description": "Native post type id; omit for campaign-free one-off global policy", "bind": { "field": "post_type_id" } }
+            {
+              "name": "post-type",
+              "required": false,
+              "description": "Native post type id; omit for campaign-free one-off global policy",
+              "bind": {
+                "field": "post_type_id"
+              }
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "ReviewService", "method": "ListRequiredReviewModes" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ListRequiredReviewModes"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "list",
@@ -1404,11 +1756,6 @@
       "reason": "Saved collections are read from a selected project workspace so membership and project scope remain visible."
     },
     {
-      "service": "ArtifactsService",
-      "method": "GetDraftRevision",
-      "reason": "Historical wording is opened from a saved collection with its exact draft and revision pins; detached shell output has no adjacent collection context."
-    },
-    {
       "service": "RelationshipsService",
       "method": "AddCollectionItem",
       "reason": "Collection membership pins a selected draft revision and must be reviewed in its project workspace."
@@ -1457,6 +1804,16 @@
       "service": "ArtifactsService",
       "method": "ApproveDraft",
       "reason": "Human approval is bound to the exact current body and revision in the Content Desk workbench; detached CLI approval cannot preserve the reviewed wording context."
+    },
+    {
+      "service": "ArtifactsService",
+      "method": "ResolveApprovedRelease",
+      "reason": "Internal source resolver for Channel Manager. Read the same package through readiness."
+    },
+    {
+      "service": "ArtifactsService",
+      "method": "RecordReleaseOutcomeV2",
+      "reason": "Channel Manager callback requiring a matching receipt and immutable observation."
     }
   ]
 }

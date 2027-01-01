@@ -3,18 +3,21 @@ package studio
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
-	"log"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	core "asset-studio/internal/studio"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/blobstore"
+	caller "github.com/vrooli/api-core/provenance"
 	studiov1 "github.com/vrooli/vrooli/packages/proto/gen/go/asset-studio/v1/studio"
+	"google.golang.org/protobuf/proto"
 )
 
 type connectHandler struct {
@@ -354,7 +357,7 @@ func (h *connectHandler) executeRender(id string) {
 	render.Provenance.Seed = result.Seed
 	render.Provenance.Parameters = result.Parameters
 	for _, output := range result.Outputs {
-		asset := &core.Asset{ID: uuid.NewString(), RenderID: render.ID, BlobKey: output.Reference, Status: core.Produced, AltText: "Generated asset", Disclosure: "AI-generated disclosure required", AIgenerated: true, IdentityVersionIDs: render.Provenance.IdentityVersionIDs, MediaType: output.MediaType, Width: output.Width, Height: output.Height, ParentAssetID: render.ParentAssetID, DerivationOperation: string(render.Producer)}
+		asset := &core.Asset{ID: uuid.NewString(), RenderID: render.ID, ProducingScenario: "asset-studio", ProducerVersion: render.ID, BlobKey: output.Reference, Status: core.Produced, AltText: "Generated asset", Disclosure: "AI-generated disclosure required", AIgenerated: true, IdentityVersionIDs: render.Provenance.IdentityVersionIDs, MediaType: output.MediaType, Width: output.Width, Height: output.Height, ParentAssetID: render.ParentAssetID, DerivationOperation: string(render.Producer)}
 		h.studio.Assets[asset.ID] = asset
 		render.AssetIDs = append(render.AssetIDs, asset.ID)
 	}
@@ -377,6 +380,9 @@ func (h *connectHandler) SelectCandidate(ctx context.Context, req *connect.Reque
 }
 
 func (h *connectHandler) JudgeConformance(ctx context.Context, req *connect.Request[studiov1.JudgeConformanceRequest]) (*connect.Response[studiov1.JudgeConformanceResponse], error) {
+	if caller.FromContext(ctx).IsAgent() && req.Msg.ActorKind == string(core.Operator) {
+		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("operator conformance requires the operator"))
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	err := h.studio.Judge(core.Verdict{AssetID: req.Msg.AssetId, IdentityVersionID: req.Msg.IdentityVersionId, ActorID: req.Msg.ActorId, ActorKind: core.ActorKind(req.Msg.ActorKind), Passed: req.Msg.Passed, Basis: core.VerdictBasis(req.Msg.Basis), At: time.Now()})
@@ -387,18 +393,6 @@ func (h *connectHandler) JudgeConformance(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	return connect.NewResponse(&studiov1.JudgeConformanceResponse{}), nil
-}
-
-func (h *connectHandler) ReleaseAsset(ctx context.Context, req *connect.Request[studiov1.ReleaseAssetRequest]) (*connect.Response[studiov1.ReleaseAssetResponse], error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if err := h.studio.Release(req.Msg.AssetId); err != nil {
-		return nil, invalid(err)
-	}
-	if err := h.persist(ctx); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&studiov1.ReleaseAssetResponse{Asset: toProtoAsset(h.studio.Assets[req.Msg.AssetId])}), nil
 }
 
 // IngestExternalAsset admits bytes another scenario produced.
@@ -423,26 +417,73 @@ func (h *connectHandler) IngestExternalAsset(ctx context.Context, req *connect.R
 		mediaType = "image/png"
 	}
 
+	if mediaType == "text/vtt" {
+		data := bytes.TrimPrefix(msg.Image, []byte{0xef, 0xbb, 0xbf})
+		header, body, ok := bytes.Cut(data, []byte("\n"))
+		if !ok || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 || !bytes.Equal(bytes.TrimSpace(header), []byte("WEBVTT")) || !bytes.Contains(body, []byte(" --> ")) {
+			return nil, invalid(fmt.Errorf("expected a UTF-8 WebVTT caption track with timed cues"))
+		}
+	}
+	if !opaqueVersion(provenance.ProducerVersion) || !opaqueVersion(provenance.ProducingScenario) {
+		return nil, invalid(fmt.Errorf("use opaque producer and version identifiers"))
+	}
 	assetID := uuid.NewString()
 	key := "external/" + assetID
-	// The bytes are stored before the record is written. The other order would
-	// leave a record pointing at a blob that failed to save, which reads as a
-	// released asset whose bytes cannot be fetched — the one failure mode a
-	// provenance store must not have.
 	if h.blobs == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("asset blob store is unavailable"))
 	}
-	if err := h.blobs.Put(ctx, key, bytes.NewReader(msg.GetImage()), mediaType); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("store ingested bytes: %w", err))
+	// One producer operation must never mint two takes on retry. The
+	// fingerprint covers the entire original metadata and bytes.
+	var fingerprint string
+	if msg.IdempotencyKey != "" {
+		data, err := proto.MarshalOptions{Deterministic: true}.Marshal(msg)
+		if err != nil {
+			return nil, invalid(err)
+		}
+		fingerprint = fmt.Sprintf("%x", sha256.Sum256(data))
 	}
-
 	conditioning := core.ConditioningReference{}
 	if c := provenance.GetConditioning(); c != nil {
 		conditioning = core.ConditioningReference{Kind: c.GetKind(), ID: c.GetId(), Version: c.GetVersion()}
 	}
 
+	origin := core.ExternalProvenance{
+		ProducingScenario: provenance.GetProducingScenario(),
+		Strategy:          provenance.GetStrategy(),
+		ModelBacked:       provenance.GetModelBacked(),
+		Model:             provenance.GetModel(),
+		Prompt:            provenance.GetPrompt(),
+		NegativePrompt:    provenance.GetNegativePrompt(),
+		Seed:              provenance.GetSeed(),
+		Conditioning:      conditioning,
+		Parameters:        provenance.GetParameters(),
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if msg.IdempotencyKey != "" {
+		for _, prior := range h.studio.Assets {
+			if prior.IngestKey != msg.IdempotencyKey {
+				continue
+			}
+			if prior.IngestDigest != fingerprint {
+				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("ingest key reused for a different upload"))
+			}
+			verified, err := h.verifiedAsset(ctx, prior.ID, false)
+			if err != nil {
+				return nil, err
+			}
+			// Reconstitute the exact original producer record only on a byte-
+			// and metadata-identical replay. This grants no new permissions.
+			if prior.External == nil {
+				prior.External = &origin
+				if err := h.persist(ctx); err != nil {
+					prior.External = nil
+					return nil, err
+				}
+			}
+			return connect.NewResponse(&studiov1.IngestExternalAssetResponse{Asset: verified}), nil
+		}
+	}
 	asset, err := h.studio.Ingest(assetID, core.IngestRequest{
 		BlobKey:    key,
 		MediaType:  mediaType,
@@ -450,44 +491,25 @@ func (h *connectHandler) IngestExternalAsset(ctx context.Context, req *connect.R
 		Decorative: msg.GetDecorative(),
 		Width:      int(msg.GetWidth()),
 		Height:     int(msg.GetHeight()),
-		Provenance: core.ExternalProvenance{
-			ProducingScenario: provenance.GetProducingScenario(),
-			Strategy:          provenance.GetStrategy(),
-			ModelBacked:       provenance.GetModelBacked(),
-			Model:             provenance.GetModel(),
-			Prompt:            provenance.GetPrompt(),
-			NegativePrompt:    provenance.GetNegativePrompt(),
-			Seed:              provenance.GetSeed(),
-			Conditioning:      conditioning,
-			Parameters:        provenance.GetParameters(),
-		},
+		Provenance: origin,
 	})
 	if err != nil {
-		// The stored bytes are removed: a refused ingest that left its blob
-		// behind would accumulate orphans that no record ever names, which is
-		// indistinguishable from a leak.
-		if delErr := h.blobs.Delete(ctx, key); delErr != nil {
-			log.Printf("ingest rollback: delete orphaned blob %s: %v", key, delErr)
-		}
 		return nil, invalid(err)
 	}
+	asset.ContentSHA256 = fmt.Sprintf("%x", sha256.Sum256(msg.Image))
+	asset.ByteLength = int64(len(msg.Image))
+	asset.ProducingScenario, asset.ProducerVersion = provenance.ProducingScenario, provenance.ProducerVersion
+	asset.IngestKey, asset.IngestDigest = msg.IdempotencyKey, fingerprint
+	// The mutex keeps uncommitted candidates private until the durable save.
+	if err := h.blobs.Put(ctx, key, bytes.NewReader(msg.Image), mediaType); err != nil {
+		delete(h.studio.Assets, assetID)
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("store ingested bytes: %w", err))
+	}
 	if err := h.persist(ctx); err != nil {
+		delete(h.studio.Assets, assetID)
 		return nil, err
 	}
 	return connect.NewResponse(&studiov1.IngestExternalAssetResponse{Asset: toProtoAsset(asset)}), nil
-}
-
-func (h *connectHandler) GetReleasedAssetReference(_ context.Context, req *connect.Request[studiov1.GetReleasedAssetReferenceRequest]) (*connect.Response[studiov1.GetReleasedAssetReferenceResponse], error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	asset := h.studio.Assets[req.Msg.AssetId]
-	if asset == nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("asset %q not found", req.Msg.AssetId))
-	}
-	if asset.Status != core.Released {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("asset %q is not released", req.Msg.AssetId))
-	}
-	return connect.NewResponse(&studiov1.GetReleasedAssetReferenceResponse{Asset: toProtoAsset(asset)}), nil
 }
 
 func (h *connectHandler) ImportCanon(ctx context.Context, req *connect.Request[studiov1.ImportCanonRequest]) (*connect.Response[studiov1.ImportCanonResponse], error) {
@@ -546,7 +568,8 @@ func toProtoIdentity(i core.Identity) *studiov1.Identity {
 }
 
 func toProtoAsset(a *core.Asset) *studiov1.AssetReference {
-	return &studiov1.AssetReference{Id: a.ID, Status: string(a.Status), AltText: a.AltText, Disclosure: a.Disclosure, AiGenerated: a.AIgenerated, MediaType: a.MediaType, Width: int32(a.Width), Height: int32(a.Height), ParentAssetId: a.ParentAssetID, DerivationOperation: a.DerivationOperation}
+	return &studiov1.AssetReference{Id: a.ID, Status: string(a.Status), AltText: a.AltText, Disclosure: a.Disclosure, AiGenerated: a.AIgenerated, MediaType: a.MediaType, Width: int32(a.Width), Height: int32(a.Height), ParentAssetId: a.ParentAssetID, DerivationOperation: a.DerivationOperation, ContentSha256: a.ContentSHA256, ByteLength: a.ByteLength,
+		ReleaseVersion: a.ReleaseVersion, RightsRef: a.RightsRef, ProducingScenario: a.ProducingScenario, ProducerVersion: a.ProducerVersion}
 }
 
 func toProtoRender(state *core.Studio, render *core.Render) *studiov1.Render {

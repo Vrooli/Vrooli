@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"content-desk/handlers/intents"
 	ledgerhandler "content-desk/handlers/ledger"
@@ -48,8 +49,8 @@ type localQueue struct {
 	err       error
 }
 
-func (*localQueue) CheckEligibility(context.Context, string, string) (string, error) {
-	return "eligible", nil
+func (*localQueue) CheckEligibility(_ context.Context, t channelmanager.Target) (channelmanager.Eligibility, error) {
+	return channelmanager.Eligibility{Status: "eligible", IdentityRevision: "identity-v1", Destination: t.Destination, Route: t.Route, PlatformID: "linkedin", CheckedAt: time.Now().UTC().Format(time.RFC3339Nano), ExpiresAt: time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano)}, nil
 }
 func (q *localQueue) SubmitRelease(_ context.Context, submission channelmanager.Submission) (channelmanager.Receipt, error) {
 	q.calls++
@@ -114,35 +115,33 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	edited, err := artifactClient.UpdateDraftBody(ctx, connect.NewRequest(&artifactsv1.UpdateDraftBodyRequest{Id: draft.Id, Body: "A synthetic note tied to a local evidence receipt."}))
 	require.NoError(t, err)
 	draft = edited.Msg.Draft
-	for _, event := range []string{"begin", "complete", "check"} {
-		response, transitionErr := artifactClient.TransitionDraft(ctx, connect.NewRequest(&artifactsv1.TransitionDraftRequest{Id: draft.Id, Event: event}))
-		require.NoError(t, transitionErr)
-		draft = response.Msg.Draft
-	}
-	require.Equal(t, "checking", draft.Status)
-	currentResponse, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
+	current, wordingID, verdicts := reviewFixture(t, ctx, artifactClient, reviewClient, draft)
+	_, err = artifactClient.ApproveDraft(ctx, connect.NewRequest(&artifactsv1.ApproveDraftRequest{Id: draft.Id, ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body}))
 	require.NoError(t, err)
-	current := currentResponse.Msg.CurrentRevision
-	modes, err := reviewClient.ListRequiredReviewModes(ctx, connect.NewRequest(&reviewv1.ListRequiredReviewModesRequest{PostTypeId: draft.PostTypeId}))
+	afterWording, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
 	require.NoError(t, err)
-	require.NotEmpty(t, modes.Msg.Modes)
-	var verdicts []*reviewv1.Verdict
-	for _, mode := range modes.Msg.Modes {
-		verdicts = append(verdicts, &reviewv1.Verdict{Mode: mode, Passed: true, Evidence: "Synthetic local check: no unsupported claim or imitation was found."})
-	}
-	reviewed, err := reviewClient.RecordReviewRun(ctx, connect.NewRequest(&reviewv1.RecordReviewRunRequest{DraftId: draft.Id, ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body, Verdicts: verdicts}))
+	releaseIntent := &artifactsv1.ReleaseIntent{IdentityId: "synthetic-test-identity", Lane: "test-lane", Route: "manual", Visibility: "public", Destination: "org:fixture", EditorialPackageId: wordingID,
+		ScheduledAt: time.Now().UTC().Add(time.Hour).Format(time.RFC3339), ExpiresAt: time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339), TimeZone: "UTC"}
+	preview, err := artifactClient.GetReleaseReadiness(ctx, connect.NewRequest(&artifactsv1.GetReleaseReadinessRequest{DraftId: draft.Id, Intent: releaseIntent}))
 	require.NoError(t, err)
-	require.Equal(t, current.RevisionId, reviewed.Msg.ReviewRun.SourceRevisionId)
-	transitioned, err := artifactClient.TransitionDraft(ctx, connect.NewRequest(&artifactsv1.TransitionDraftRequest{Id: draft.Id, Event: "review_pass"}))
-	require.NoError(t, err)
-	require.Equal(t, "reviewed", transitioned.Msg.Draft.Status)
-	approved, err := artifactClient.ApproveDraft(ctx, connect.NewRequest(&artifactsv1.ApproveDraftRequest{Id: draft.Id, IdentityId: "synthetic-test-identity", Lane: "test-lane", ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body}))
+	require.Equal(t, "needs_decision", preview.Msg.Decision, preview.Msg.Reasons)
+	require.False(t, preview.Msg.ExternalActionAllowed)
+	require.Equal(t, "editorial_only", preview.Msg.Approval)
+	approval := &artifactsv1.ApproveDraftRequest{Id: draft.Id, Intent: releaseIntent, ExpectedPackageDigest: preview.Msg.Preview.PackageDigest, ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body}
+	releaseIntent.FirstComment = "unreviewed change"
+	_, err = artifactClient.ApproveDraft(ctx, connect.NewRequest(approval))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	releaseIntent.FirstComment = ""
+	approved, err := artifactClient.ApproveDraft(ctx, connect.NewRequest(approval))
 	require.NoError(t, err)
 	require.Equal(t, "approved", approved.Msg.Draft.Status)
+	afterDecision, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
+	require.NoError(t, err)
+	require.Equal(t, afterWording.Msg.CurrentRevision.ApprovedAt, afterDecision.Msg.CurrentRevision.ApprovedAt, "wording approval preserved")
 	intent, err := intentClient.SetPublicationIntent(ctx, connect.NewRequest(&intentsv1.SetPublicationIntentRequest{DraftId: draft.Id, Destination: draft.Channel, DesiredLocalDate: "2026-12-01", TimeZone: "UTC", Daypart: "morning", ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body, IdempotencyKey: "synthetic-workflow-plan"}))
 	require.NoError(t, err)
 	require.Equal(t, "desired", intent.Msg.Intent.Status)
-	releaseRequest := &artifactsv1.SubmitReleaseDraftRequest{Id: draft.Id, IdempotencyKey: "synthetic-workflow-handoff", DisclosureVisible: true}
+	releaseRequest := &artifactsv1.SubmitReleaseDraftRequest{Id: draft.Id, IdempotencyKey: "synthetic-workflow-handoff", DecisionId: approved.Msg.DecisionId, PackageDigest: approved.Msg.PackageDigest, DraftRevisionId: current.RevisionId}
 	queue.err = errors.New("synthetic Channel Manager outage")
 	_, err = artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(releaseRequest))
 	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
@@ -150,6 +149,12 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	failedAttempt := queue.submitted[0]
 	require.Equal(t, draft.Id, failedAttempt.DraftID)
 	require.Equal(t, current.RevisionId, failedAttempt.DraftRevisionID, "even a failed handoff is bound to the exact approved revision")
+	observation := &artifactsv1.RecordReleaseOutcomeRequest{ReceiptId: "test-release", DraftId: draft.Id, DraftRevisionId: current.RevisionId, PackageDigest: approved.Msg.PackageDigest, Status: "published", PlatformPostId: "synthetic-post",
+		PublishedUrl: "https://example.test/fixture", PublishedAt: releaseIntent.ScheduledAt, ObservedAt: releaseIntent.ScheduledAt, AttemptId: "attempt-1", ObservationId: "observation-1", EvidenceSource: "manual"}
+	_, err = artifactClient.RecordReleaseOutcomeV2(ctx, connect.NewRequest(observation))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "callback waits for the original release id")
+	_, err = artifactClient.RecordReleaseOutcome(ctx, connect.NewRequest(observation))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "unversioned callback never advances a draft")
 	stillApproved, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
 	require.NoError(t, err)
 	require.Equal(t, current.RevisionId, stillApproved.Msg.CurrentRevision.RevisionId)
@@ -226,6 +231,18 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	_, err = artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: changed.Msg.Draft.Id, IdempotencyKey: "must-not-handoff-revised"}))
 	require.Error(t, err, "a revision change withdraws approval before another handoff")
 	require.Equal(t, 2, queue.calls)
+	late, err := artifactClient.RecordReleaseOutcomeV2(ctx, connect.NewRequest(observation))
+	require.NoError(t, err)
+	require.Equal(t, "blocked", late.Msg.Draft.Status, "a late receipt for the original revision must not publish its successor")
+	require.Equal(t, current.RevisionId, late.Msg.DraftRevisionId)
+	require.Equal(t, observation.ReceiptId, late.Msg.ReceiptId)
+	require.Equal(t, observation.ObservationId, late.Msg.ObservationId)
+	replay, err := artifactClient.RecordReleaseOutcomeV2(ctx, connect.NewRequest(observation))
+	require.NoError(t, err)
+	require.Equal(t, late.Msg.PublishRecordId, replay.Msg.PublishRecordId)
+	observation.PublishedUrl = "https://example.test/other"
+	_, err = artifactClient.RecordReleaseOutcomeV2(ctx, connect.NewRequest(observation))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	require.Len(t, queue.submitted, 2)
 }
 
@@ -309,4 +326,34 @@ func TestOneOffSourceRevisionRetryAndChangedRevisionBlockHandoff(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, metrics.Msg.HasMeasurements, "no real readback remains missing, not zero")
 	require.Empty(t, metrics.Msg.Readings)
+}
+
+func reviewFixture(t *testing.T, ctx context.Context, artifactClient artifactsconnect.ArtifactsServiceClient, reviewClient reviewconnect.ReviewServiceClient, draft *artifactsv1.Draft) (*artifactsv1.DraftCurrentRevision, string, []*reviewv1.Verdict) {
+	t.Helper()
+	for _, event := range []string{"begin", "complete", "check"} {
+		response, transitionErr := artifactClient.TransitionDraft(ctx, connect.NewRequest(&artifactsv1.TransitionDraftRequest{Id: draft.Id, Event: event}))
+		require.NoError(t, transitionErr)
+		draft = response.Msg.Draft
+	}
+	require.Equal(t, "checking", draft.Status)
+	currentResponse, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
+	require.NoError(t, err)
+	current := currentResponse.Msg.CurrentRevision
+	modes, err := reviewClient.ListRequiredReviewModes(ctx, connect.NewRequest(&reviewv1.ListRequiredReviewModesRequest{PostTypeId: draft.PostTypeId}))
+	require.NoError(t, err)
+	require.NotEmpty(t, modes.Msg.Modes)
+	var verdicts []*reviewv1.Verdict
+	for _, mode := range modes.Msg.Modes {
+		verdicts = append(verdicts, &reviewv1.Verdict{Mode: mode, Passed: true, Evidence: "Synthetic local check: no unsupported claim or imitation was found."})
+	}
+	reviewed, err := reviewClient.RecordReviewRun(ctx, connect.NewRequest(&reviewv1.RecordReviewRunRequest{DraftId: draft.Id, ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body, Verdicts: verdicts}))
+	require.NoError(t, err)
+	require.Equal(t, current.RevisionId, reviewed.Msg.ReviewRun.SourceRevisionId)
+	transitioned, err := artifactClient.TransitionDraft(ctx, connect.NewRequest(&artifactsv1.TransitionDraftRequest{Id: draft.Id, Event: "review_pass"}))
+	require.NoError(t, err)
+	require.Equal(t, "reviewed", transitioned.Msg.Draft.Status)
+	wording, err := reviewClient.CreateEditorialPackage(ctx, connect.NewRequest(&reviewv1.CreateEditorialPackageRequest{DraftId: draft.Id, ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body, IdempotencyKey: "wording-" + current.RevisionId}))
+	require.NoError(t, err)
+
+	return current, wording.Msg.EditorialPackage.Id, verdicts
 }

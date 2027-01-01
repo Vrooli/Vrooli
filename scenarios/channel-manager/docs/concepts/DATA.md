@@ -11,7 +11,8 @@ The Vrooli storage resolver locates the Channel Manager SQLite database. The dir
 | Record | Identity | What it establishes |
 | --- | --- | --- |
 | Campaign workspace | One row per installation, monotonically increasing revision | Shared preferences, channels and pause state, plus campaign-specific posts, conversations and observations. Switching campaigns filters these records in place. |
-| Account ledger | One service snapshot | Platform identities, program runs, action state, release receipts, observations and redacted activity events. |
+| Account ledger | One versioned service snapshot | Platform identities, program runs, action state, observations and redacted activity events. |
+| Publication | One `channel_release` row per release | Exact package and approval, placement, action, attempt and evidence with separate delivery states. Unique request keys, decisions and active placements fence competing writes. |
 | Result receipt | Event kind and source reference | One observed contribution to a post’s results. Reusing the reference for conflicting facts must fail. |
 
 ## Schema Map

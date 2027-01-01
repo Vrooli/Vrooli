@@ -88,7 +88,7 @@ func TestReleaseOutcomeDeliveryFailureSurvivesRestartAndManualRetry(t *testing.T
 		t.Fatal(err)
 	}
 	pending := restarted.Releases["synthetic-release-key"]
-	if pending == nil || pending.DeliveryStatus != "pending" || pending.DeliveryError != "synthetic content desk unavailable" || pending.DraftRevisionID != "approved-revision-1" {
+	if pending == nil || pending.DeliveryStatus != "pending" || pending.DeliveryError == "" || pending.DeliveryError == "synthetic content desk unavailable" || pending.DraftRevisionID != "approved-revision-1" {
 		t.Fatalf("failed delivery did not survive reopen with exact draft binding: %+v", pending)
 	}
 
@@ -101,6 +101,9 @@ func TestReleaseOutcomeDeliveryFailureSurvivesRestartAndManualRetry(t *testing.T
 	}
 	if recovered.release.ReceiptID != receipt.ID || recovered.release.DraftID != "synthetic-draft" {
 		t.Fatalf("manual retry delivered unexpected release: %+v", recovered.release)
+	}
+	if err := store.Load(ctx, restarted); err != nil {
+		t.Fatal(err)
 	}
 	if got := restarted.Releases["synthetic-release-key"].DeliveryStatus; got != "delivered" {
 		t.Fatalf("delivery status after explicit retry=%q, want delivered", got)

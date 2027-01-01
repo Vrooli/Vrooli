@@ -121,6 +121,10 @@ func (s *Server) reviewQueue(ctx context.Context, q url.Values) ([]map[string]an
 			allFlags = flags
 		}
 	}
+	verdicts, err := s.store.Verdicts(ctx)
+	if err != nil {
+		return nil, nil, 0, err
+	}
 	items := make([]map[string]any, 0, len(works))
 	counts := map[string]int{"unrated": 0, "needs_revision": 0, "needs_investigation": 0, "rated": 0, "publish_ready": 0}
 	for _, work := range works {
@@ -133,32 +137,9 @@ func (s *Server) reviewQueue(ctx context.Context, q url.Values) ([]map[string]an
 		if snapshot != nil {
 			productionID = asString(snapshot["production_id"])
 		}
-		var latestRating *float64
-		latestDecision := ""
-		latestFeedback := ""
-		latestReviewedAt := ""
-		latestReviewer := ""
-		latestSort := ""
-		for _, review := range version.Reviews {
-			when := review.ReviewedAt
-			if when == "" {
-				when = review.CreatedAt
-			}
-			if review.Rating != nil && latestRating == nil || (review.Rating != nil && when >= latestSort) {
-				latestRating = review.Rating
-			}
-			if when >= latestSort {
-				latestSort = when
-				latestFeedback = review.Feedback
-				latestReviewedAt = when
-				latestReviewer = review.Reviewer
-				if review.Decision != "" {
-					latestDecision = review.Decision
-				} else if latestDecision == "" {
-					latestDecision = ""
-				}
-			}
-		}
+		verdict := verdicts[version.ID]
+		latestRating, latestDecision := verdict.Score(), verdict.Decision
+		latestFeedback, latestReviewedAt, latestReviewer := verdict.Feedback, verdict.ReviewedAt, verdict.Reviewer
 		openFindings := findingsByVersion[version.ID]
 		openBlocking := 0
 		for _, finding := range openFindings {
@@ -184,13 +165,13 @@ func (s *Server) reviewQueue(ctx context.Context, q url.Values) ([]map[string]an
 		}
 		state := "rated"
 		switch {
-		case len(openFlags) > 0 || openBlocking > 0:
+		case len(openFlags) > 0 || openBlocking > 0 || verdict.Blocked:
 			state = "needs_investigation"
 		case latestDecision == "revise" || latestDecision == "reject":
 			state = "needs_revision"
 		case latestRating == nil && latestDecision == "" && latestFeedback == "":
 			state = "unrated"
-		case latestRating != nil && *latestRating >= 9.5 && (latestDecision == "publish_as_is" || latestDecision == "publishable" || latestDecision == "approve"):
+		case verdict.Approved():
 			state = "publish_ready"
 		}
 		if statusFilter != "" {

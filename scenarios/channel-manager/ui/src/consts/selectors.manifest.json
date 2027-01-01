@@ -117,13 +117,13 @@
       "testId": "operator-handle",
       "selector": "[data-testid=\"operator-handle\"]"
     },
-    "operator.region": {
-      "testId": "operator-region",
-      "selector": "[data-testid=\"operator-region\"]"
+    "operator.newProfile": {
+      "testId": "operator-new-profile",
+      "selector": "[data-testid=\"operator-new-profile\"]"
     },
-    "operator.fingerprint": {
-      "testId": "operator-fingerprint",
-      "selector": "[data-testid=\"operator-fingerprint\"]"
+    "operator.created": {
+      "testId": "operator-created-draft",
+      "selector": "[data-testid=\"operator-created-draft\"]"
     },
     "operator.program": {
       "testId": "operator-program",
@@ -312,7 +312,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "eb3b12d6326637f1e7d80846d71b0509df1c3267ed51792a1bd58172d1b0af5f",
-    "ui/src/consts/selectors.ts": "6d2b8ceab805b95e8776f3aaa3558a6e2245eff6605e3826f0106f306dbd6e95",
+    "ui/src/consts/selectors.ts": "7aa7b1f0b3b1261d0cb9f3eb672b5df42567528d284098cac7714ee9a6858a0b",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

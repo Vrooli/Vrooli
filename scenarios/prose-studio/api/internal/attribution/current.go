@@ -18,7 +18,7 @@ type Check struct {
 // Current checks explicit references against the working brief. A writer may
 // have changed either side since generation. Never reuse an earlier verdict.
 func Current(text, source string) []Check {
-	if !groundingMarker.MatchString(text) && !nullResult.MatchString(text) {
+	if len(scanCitations(text)) == 0 && !nullResult.MatchString(text) {
 		return nil
 	}
 	lines := passages(Numbered(source))
@@ -46,7 +46,7 @@ func checkLine(sentence string, lines [][]claimTerms, numbered bool) Finding {
 	if weakInference(sentence) {
 		return Finding{Text: sentence, Reason: inferenceReason}
 	}
-	if !numbered || !groundingMarker.MatchString(sentence) {
+	if !numbered || len(scanCitations(sentence)) == 0 {
 		return Finding{}
 	}
 	if len(lines) == 0 {

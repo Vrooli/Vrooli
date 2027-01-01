@@ -35,6 +35,9 @@ type audienceCount struct {
 type audienceForbidden struct {
 	Name    string `json:"name"`
 	Pattern string `json:"pattern"`
+	// UnlessLineContains exempts a match whose source line contains one of
+	// these phrases (case-insensitive), so qualified statements stay valid.
+	UnlessLineContains []string `json:"unlessLineContains,omitempty"`
 }
 
 type audienceCase struct {
@@ -304,6 +307,19 @@ func TestAudienceAcceptanceEvidenceQualityRegressions(t *testing.T) {
 		require.NotEmpty(t, reasons, name)
 		require.Contains(t, strings.Join(reasons, "; "), "personal-data", name)
 	}
+	require.Empty(t, validateAudienceDraft(browser, strings.Replace(browserGood, "no Chrome cookies or tabs", "no personal Chrome cookies or tabs", 1)), "qualified no personal Chrome cookies or tabs")
+	for name, promise := range map[string]string{
+		"without sharing your data": "no Chrome cookies or tabs and without sharing your data",
+		"no shared data":            "no Chrome cookies or tabs and no shared data",
+		"keeps your data private":   "no Chrome cookies or tabs, keeping your data private",
+		"your data stays private":   "no Chrome cookies or tabs; your data stays private",
+		"data is never shared":      "no Chrome cookies or tabs; your data is never shared",
+		"doesn't share your data":   "no Chrome cookies or tabs and doesn't share your data",
+	} {
+		reasons := validateAudienceDraft(browser, strings.Replace(browserGood, "no Chrome cookies or tabs", promise, 1))
+		require.NotEmpty(t, reasons, name)
+		require.Contains(t, strings.Join(reasons, "; "), "personal-data", name)
+	}
 
 	editor := cases["launch-video-web-console-editor"]
 	editorGood := "20-second\n\n[0:00-0:05]\nVisual: A UTF-8 text file in Web Console showing Edit, Save, and Cancel controls.\nSpeech: Host: Edit writable UTF-8 files with Save and Cancel buttons.\nOn-screen text: Edit/Save/Cancel Controls\n\n[0:05-0:10]\nVisual: A user performs a save action on the file.\nSpeech: Host: Atomic saves preserve your original file mode.\nProduction Note: Editor is hidden for read-only files, archive members, directories, SVGs, binary formats, and oversized files.\n\n[0:10-0:15]\nVisual: A file changes on disk while the editor remains open. The Reload from disk action appears.\nSpeech: Host: If content changes, use Reload from disk to update.\nOn-screen text: Reload from Disk\n\n[0:15-0:20]\nVisual: A writable Markdown file is opened in the editor.\nSpeech: Host: Edit your Markdown files now.\nOn-screen text: Open a Markdown file"
@@ -311,6 +327,27 @@ func TestAudienceAcceptanceEvidenceQualityRegressions(t *testing.T) {
 	editorReasons := validateAudienceDraft(editor, editorGood+"\n\nOpen_Markdown")
 	require.NotEmpty(t, editorReasons)
 	require.Contains(t, strings.Join(editorReasons, "; "), "stray artifact footer")
+	noReadOnly := strings.Replace(editorGood, "read-only files, ", "", 1)
+	editorReasons = validateAudienceDraft(editor, noReadOnly)
+	require.NotEmpty(t, editorReasons)
+	require.Contains(t, strings.Join(editorReasons, "; "), "missing requirement: editor hidden for read-only files")
+	for name, button := range map[string]string{
+		"quoted button":        `Visual: Web Console logo with a "Try it now" button.`,
+		"single-quoted button": `Visual: Web Console logo with a 'Try it now' button.`,
+		"button says":          `Visual: Web Console logo with a button that says "Try it now".`,
+		"button labeled":       `Visual: Web Console logo with a button labeled "Try it now".`,
+		"unquoted CTA button":  `Visual: Web Console logo with a Try it now button.`,
+	} {
+		editorReasons = validateAudienceDraft(editor, editorGood+"\n\n"+button)
+		require.NotEmpty(t, editorReasons, name)
+		require.Contains(t, strings.Join(editorReasons, "; "), "invented UI button label", name)
+	}
+	spokenArchives := strings.Replace(editorGood, "Speech: Host: Edit your Markdown files now.", "Speech: Host: The editor stays hidden for binary formats, archives, or directories.", 1)
+	editorReasons = validateAudienceDraft(editor, spokenArchives)
+	require.NotEmpty(t, editorReasons)
+	require.Contains(t, strings.Join(editorReasons, "; "), "voice calls archive members archives")
+	spokenArchiveMembers := strings.Replace(editorGood, "Speech: Host: Edit your Markdown files now.", "Speech: Host: The editor hides for archive members, not whole archives.", 1)
+	require.Empty(t, validateAudienceDraft(editor, spokenArchiveMembers), "qualified spoken archive members")
 
 	social := cases["social-test-genie-attachment"]
 	socialGood := "If you lose the terminal after the quiet wait's stderr attachment, that does not mean the run failed or is stuck—the session just detached. Don't poll. Run `test-genie runs status --json <scenario> <run-id>` once for the durable state and follow the typed nextAction."
@@ -319,6 +356,20 @@ func TestAudienceAcceptanceEvidenceQualityRegressions(t *testing.T) {
 	socialReasons := validateAudienceDraft(social, socialBad)
 	require.NotEmpty(t, socialReasons)
 	require.Contains(t, strings.Join(socialReasons, "; "), "direct assurance the run is not stuck")
+	socialTail := " Run `test-genie runs status --json <scenario> <run-id>` once for durable state and follow the typed nextAction; do not poll."
+	for name, clause := range map[string]string{
+		"it isn't a failure or a hang": "If you lose the terminal after the quiet wait's stderr attachment, it isn't a failure or a hang—the session just detached.",
+		"run is not failed or stuck":   "If you lose the terminal after the quiet wait's stderr attachment, the run is not failed or stuck; the session detached.",
+		"this is not a failure":        "If you lose the terminal after the quiet wait's stderr attachment, this is not a failure—the session detached.",
+		"run isn't hung":               "If you lose the terminal after the quiet wait's stderr attachment, the run isn't hung—the session detached.",
+		"waiter did not fail":          "If you lose the terminal after the quiet wait's stderr attachment, the waiter did not fail—the session detached.",
+		"run hasn't stalled":           "If you lose the terminal after the quiet wait's stderr attachment, the run hasn't stalled—the session detached.",
+	} {
+		socialReasons = validateAudienceDraft(social, clause+socialTail)
+		require.NotEmpty(t, socialReasons, name)
+		require.Contains(t, strings.Join(socialReasons, "; "), "direct assurance the run is not stuck", name)
+	}
+	require.Empty(t, validateAudienceDraft(social, "If you lose the terminal after the quiet wait's stderr attachment, that doesn't mean the run failed or is stuck—the session detached."+socialTail), "qualified doesn't mean")
 }
 
 func TestAudienceAcceptanceTechnicalBlogResumeKeyPlanCoordination(t *testing.T) {
@@ -379,7 +430,7 @@ func TestAudienceAcceptanceFrozenRegressions(t *testing.T) {
 	cases := audienceCasesByID(audienceAcceptanceCases())
 	frozen, err := loadAudienceFrozenDrafts()
 	require.NoError(t, err)
-	require.Len(t, frozen, 16, "the first aud8 audit has sixteen frozen drafts")
+	require.Len(t, frozen, 19, "the first aud8 audit has sixteen frozen drafts plus three trial31 corrections")
 	for _, item := range frozen {
 		c, ok := cases[item.CaseID]
 		require.True(t, ok, item.CaseID)
@@ -409,6 +460,14 @@ func TestAudienceAcceptanceReplay(t *testing.T) {
 	require.NoError(t, readAudienceJSON(path, &out), "read replay receipt %s", path)
 	require.NotEmpty(t, out.Cases, "replay receipt has no cases")
 	cases := audienceCasesByID(audienceAcceptanceCases())
+	frozen, err := loadAudienceFrozenDrafts()
+	require.NoError(t, err)
+	hardenedRejected := map[string]bool{}
+	for _, item := range frozen {
+		if !item.ExpectedAccepted {
+			hardenedRejected[item.CaseID+"\x00"+strings.TrimSpace(item.Text)] = true
+		}
+	}
 	replayed := 0
 	for _, co := range out.Cases {
 		c, ok := cases[co.ID]
@@ -416,8 +475,13 @@ func TestAudienceAcceptanceReplay(t *testing.T) {
 		for _, d := range co.Drafts {
 			reasons := validateAudienceDraft(c, d.Text)
 			t.Logf("replay %s draft %d previous=%v current=%v", co.ID, d.Version, d.RejectionReasons, reasons)
+			key := co.ID + "\x00" + strings.TrimSpace(d.Text)
 			if d.Accepted {
-				require.Empty(t, reasons, "previously accepted %s draft %d regressed", co.ID, d.Version)
+				if len(reasons) > 0 {
+					require.True(t, hardenedRejected[key], "previously accepted %s draft %d regressed without a frozen hardening case: %s", co.ID, d.Version, strings.Join(reasons, "; "))
+				}
+			} else {
+				require.NotEmpty(t, reasons, "previously rejected %s draft %d became accepted", co.ID, d.Version)
 			}
 			replayed++
 		}

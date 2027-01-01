@@ -53,11 +53,17 @@ func callWorkspace(t *testing.T, h http.Handler, body string, status int) string
 	return w.Body.String()
 }
 
+func seedLegacyWorkspace(t *testing.T, db *sql.DB, post string) {
+	t.Helper()
+	_, err := core.NewStore(db).SaveWorkspace(t.Context(), core.Workspace{State: []byte(fmt.Sprintf(initialWorkspace, post, ""))})
+	require.NoError(t, err)
+}
+
 func TestWorkspaceReopenAndStaleEdit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "workspace.db")
 	h, db := workspaceAPI(t, path, nil)
 	require.JSONEq(t, `{"revision":0,"state":null}`, callWorkspace(t, h, "", 200))
-	callWorkspace(t, h, saveBody(0, approved, ""), 200)
+	seedLegacyWorkspace(t, db, approved)
 	callWorkspace(t, h, saveBody(0, "", ""), 409)
 	require.NoError(t, db.Close())
 	h, _ = workspaceAPI(t, path, nil)
@@ -93,24 +99,21 @@ func TestWorkspaceConcurrentWriters(t *testing.T) {
 	}
 }
 
-func TestWorkspaceManualHandoff(t *testing.T) {
-	h, _ := workspaceAPI(t, ":memory:", nil)
-	callWorkspace(t, h, saveBody(0, published, ""), 422)
-	callWorkspace(t, h, saveBody(0, approved, ""), 200)
-	for _, change := range [][2]string{{"Open today", "tampered"}, {"linkedin.com", "linkedin.com.fake.example"}, {"linkedin.com", "user:pw@linkedin.com"}, {"https://linkedin.com/posts/launch-1", "sample-12345"}, {`"paused":false`, `"paused":true`}, {"Ready", "Paused"}} {
-		callWorkspace(t, h, strings.Replace(saveBody(1, published, ""), change[0], change[1], 1), 422)
+func TestWorkspaceCannotGrantOrRetryPublication(t *testing.T) {
+	h, db := workspaceAPI(t, ":memory:", nil)
+	uncertain := strings.Replace(approved, "Scheduled", "Uncertain", 1)
+	draft := strings.Replace(approved, "Scheduled", "Draft", 1)
+	for _, post := range []string{published, approved, uncertain, strings.Replace(draft, `"id":1`, `"id":1,"releaseId":"invented"`, 1)} {
+		callWorkspace(t, h, saveBody(0, post, ""), 422)
 	}
-	callWorkspace(t, h, saveBody(1, strings.Replace(approved, "Scheduled", "Uncertain", 1), ""), 200)
-	callWorkspace(t, h, saveBody(2, approved, ""), 422)
-	callWorkspace(t, h, saveBody(2, published, ""), 200)
-	callWorkspace(t, h, saveBody(3, "", ""), 422)
-	callWorkspace(t, h, saveBody(3, strings.Replace(published, "Open today", "edited", 1), ""), 422)
-	msg := `{"id":4,"from":1,"n":"Reader","q":"When?","sent":"Today","receipt":"https://www.linkedin.com/posts/launch-1/?utm_source=x"}`
-	callWorkspace(t, h, saveBody(3, published, msg), 422)
-	msg = strings.Replace(msg, "https://www.linkedin.com/posts/launch-1/?utm_source=x", "reply987", 1)
-	callWorkspace(t, h, saveBody(3, published, msg), 200)
-	callWorkspace(t, h, saveBody(4, published, ""), 422)
-	require.JSONEq(t, saveBody(4, published, msg), callWorkspace(t, h, "", 200))
+	seedLegacyWorkspace(t, db, uncertain)
+	for _, post := range []string{approved, draft, "", strings.Replace(published, "Open today", "tampered", 1), strings.Replace(published, "linkedin.com", "linkedin.com.fake.example", 1), strings.Replace(published, "https://linkedin.com/posts/launch-1", "fake123", 1)} {
+		callWorkspace(t, h, saveBody(1, post, ""), 422)
+	}
+	reported := strings.Replace(published, "10:20", "08:50", 1)
+	callWorkspace(t, h, saveBody(1, reported, ""), 200)
+	callWorkspace(t, h, saveBody(2, "", ""), 422)
+	callWorkspace(t, h, saveBody(2, strings.Replace(reported, "Open today", "edited", 1), ""), 422)
 }
 
 func TestWorkspaceInvalidData(t *testing.T) {
@@ -128,15 +131,15 @@ func TestWorkspaceInvalidData(t *testing.T) {
 	callWorkspace(t, h, saveBody(0, external, ""), 200)
 }
 
-func TestWorkspaceReleaseVerification(t *testing.T) {
+func TestWorkspaceClaimsCannotBypassMediaReview(t *testing.T) {
 	resolver := &assetResolverStub{reference: assetstudio.Reference{ID: "asset-2", AI: true}}
 	h, _ := workspaceAPI(t, ":memory:", resolver)
 	post := strings.Replace(approved, `"art":4`, `"art":1,"released":"asset-2","alt":"Logo"`, 1)
 	callWorkspace(t, h, saveBody(0, post, ""), 422)
 	post = strings.Replace(post, "Open today", "AI-generated illustration", 1)
-	callWorkspace(t, h, saveBody(0, post, ""), 200)
-	callWorkspace(t, h, saveBody(1, post, ""), 200)
-	require.Equal(t, []string{"asset-2", "asset-2"}, resolver.calls)
+	callWorkspace(t, h, saveBody(0, post, ""), 422)
+	callWorkspace(t, h, saveBody(0, strings.Replace(post, "Scheduled", "Review", 1), ""), 200)
+	require.Empty(t, resolver.calls, "draft saves must not impersonate approval")
 }
 
 func TestReceiptIdentity(t *testing.T) {
@@ -150,8 +153,8 @@ func TestReceiptIdentity(t *testing.T) {
 }
 
 func TestManualReceiptUsesActualPublicationTime(t *testing.T) {
-	h, _ := workspaceAPI(t, ":memory:", nil)
-	callWorkspace(t, h, saveBody(0, approved, ""), 200)
+	h, db := workspaceAPI(t, ":memory:", nil)
+	seedLegacyWorkspace(t, db, strings.Replace(approved, "Scheduled", "Uncertain", 1))
 	callWorkspace(t, h, saveBody(1, strings.Replace(published, "10:20", "11:15", 1), ""), 422)
 	callWorkspace(t, h, saveBody(1, strings.Replace(published, "10:20", "08:55", 1), ""), 200)
 }
@@ -190,8 +193,8 @@ func TestRoutedOperatorLedgerNeverLeaksIntoLiveCache(t *testing.T) {
 }
 
 func TestProfileZoneKeepsScheduledInstant(t *testing.T) {
-	h, _ := workspaceAPI(t, ":memory:", nil)
-	callWorkspace(t, h, saveBody(0, approved, ""), 200)
+	h, db := workspaceAPI(t, ":memory:", nil)
+	seedLegacyWorkspace(t, db, approved)
 	next := strings.Replace(saveBody(1, approved, ""), "UTC", "America/New_York", 1)
 	callWorkspace(t, h, next, 422)
 	callWorkspace(t, h, strings.Replace(next, "10:20", "05:20", 1), 200)

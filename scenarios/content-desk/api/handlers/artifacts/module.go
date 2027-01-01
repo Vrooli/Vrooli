@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
@@ -45,7 +46,7 @@ func (h handler) ListDrafts(ctx context.Context, _ *connect.Request[artifactsv1.
 }
 
 func (h handler) CreateDraft(ctx context.Context, request *connect.Request[artifactsv1.CreateDraftRequest]) (*connect.Response[artifactsv1.CreateDraftResponse], error) {
-	input := internalartifacts.Draft{CampaignID: request.Msg.CampaignId, PostTypeID: request.Msg.PostTypeId, Body: request.Msg.Body, Channel: request.Msg.Channel, Format: request.Msg.Format, Lane: request.Msg.Lane, SKU: request.Msg.Sku, ScenarioName: request.Msg.ScenarioName, ProjectID: request.Msg.ProjectId, OneOff: request.Msg.OneOff}
+	input := internalartifacts.Draft{CampaignID: request.Msg.CampaignId, PostTypeID: request.Msg.PostTypeId, Body: request.Msg.Body, Channel: request.Msg.Channel, Format: request.Msg.Format, Lane: request.Msg.Lane, SKU: request.Msg.Sku, ScenarioName: request.Msg.ScenarioName, ProjectID: request.Msg.ProjectId, OneOff: request.Msg.OneOff, Creative: creativeContext(request.Msg.Creative)}
 	var draft internalartifacts.Draft
 	var err error
 	if request.Msg.IdempotencyKey != "" {
@@ -70,11 +71,19 @@ func (h handler) UpdateDraftBody(ctx context.Context, request *connect.Request[a
 		if request.Msg.Id != "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("provide the guarded draft identifier only"))
 		}
-		draft, revision, err := h.repo.UpdateBodyExact(ctx, g.DraftId, request.Msg.Body, internalartifacts.RevisionGuard{RevisionID: g.RevisionId, BodySHA256: g.BodySha256, Key: g.IdempotencyKey})
+		guard := internalartifacts.RevisionGuard{RevisionID: g.RevisionId, BodySHA256: g.BodySha256, Key: g.IdempotencyKey}
+		if request.Msg.Creative != nil {
+			creative := creativeContext(request.Msg.Creative)
+			guard.Creative = &creative
+		}
+		draft, revision, err := h.repo.UpdateBodyExact(ctx, g.DraftId, request.Msg.Body, guard)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return connect.NewResponse(&artifactsv1.UpdateDraftBodyResponse{Draft: &artifactsv1.Draft{Id: draft.ID, Body: draft.Body}, RevisionId: revision}), nil
+	}
+	if request.Msg.Creative != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("changes to the creative context require the exact revision guard"))
 	}
 	draft, err := h.repo.UpdateBody(ctx, request.Msg.Id, request.Msg.Body)
 	if err != nil {
@@ -94,7 +103,14 @@ func (h handler) AttachReleasedAsset(ctx context.Context, request *connect.Reque
 	if asset.ID != request.Msg.AssetId {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("asset studio returned a mismatched asset reference"))
 	}
-	attachment, err := h.repo.Attach(ctx, internalartifacts.Attachment{DraftID: request.Msg.DraftId, AssetID: asset.ID, Role: request.Msg.Role, AspectRatio: request.Msg.AspectRatio, AltText: request.Msg.AltText, Position: int(request.Msg.Position)})
+	var guard internalartifacts.RevisionGuard
+	if g := request.Msg.Guard; g != nil {
+		if g.DraftId != request.Msg.DraftId || g.RevisionId == "" || g.BodySha256 == "" || g.IdempotencyKey == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("an exact revision guard is required"))
+		}
+		guard = internalartifacts.RevisionGuard{RevisionID: g.RevisionId, BodySHA256: g.BodySha256, Key: g.IdempotencyKey}
+	}
+	attachment, err := h.repo.AttachExact(ctx, internalartifacts.Attachment{Language: request.Msg.Language, DraftID: request.Msg.DraftId, AssetID: asset.ID, Pin: asset.Pin, Role: request.Msg.Role, AspectRatio: request.Msg.AspectRatio, AltText: request.Msg.AltText, Position: int(request.Msg.Position)}, guard)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -165,81 +181,25 @@ func (h handler) AdoptAgentSuggestion(ctx context.Context, request *connect.Requ
 	return connect.NewResponse(&artifactsv1.AdoptAgentSuggestionResponse{Draft: draftMessage(draft)}), nil
 }
 
-// SubmitReleaseDraft does not publish directly. It verifies the editorial
-// lifecycle state and delegates durable queue ownership to Channel Manager.
-// A scheduled receipt remains an approved draft until Channel Manager later
-// delivers a completed/partial outcome to the ledger inbox.
-//
-// The release must target the identity and lane that were eligibility-checked
-// when the draft was approved. A request may echo that approved target or omit
-// it, but never override it with a different account, so the operator's
-// approval and the actual release cannot diverge.
-func (h handler) SubmitReleaseDraft(ctx context.Context, request *connect.Request[artifactsv1.SubmitReleaseDraftRequest]) (*connect.Response[artifactsv1.SubmitReleaseDraftResponse], error) {
-	if h.submitter == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, nil)
-	}
-	snapshot, err := h.repo.RevalidateForRelease(ctx, request.Msg.Id)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	if len(snapshot.Attachments) > 0 && snapshot.Target == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("a draft with media needs approval for the release identity and lane"))
-	}
-	identityID, lane, err := resolveReleaseTarget(snapshot.Target, request.Msg.IdentityId, request.Msg.Lane)
-	if err != nil {
-		return nil, err
-	}
-	draft := snapshot.Draft
-	if snapshot.DraftRevisionID == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("approved draft has no stored revision to bind to the release"))
-	}
-	var assetIDs []string
-	for _, attachment := range snapshot.Attachments {
-		assetIDs = append(assetIDs, attachment.AssetID)
-	}
-	receipt, err := h.submitter.SubmitRelease(ctx, channelmanager.Submission{IdentityID: identityID, Lane: lane, DraftID: draft.ID, DraftRevisionID: snapshot.DraftRevisionID, IdempotencyKey: request.Msg.IdempotencyKey, AssetIDs: assetIDs, DisclosureVisible: request.Msg.DisclosureVisible})
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
-	}
-	return connect.NewResponse(&artifactsv1.SubmitReleaseDraftResponse{Draft: draftMessage(draft), ReleaseId: receipt.ID, ActionId: receipt.ActionID, ReleaseStatus: receipt.Status}), nil
-}
-
-// resolveReleaseTarget binds a submission to the approved release target. When
-// the operator recorded an eligible identity/lane at approval, the release must
-// use that target: a request may echo it or omit it, but not contradict it.
-// A submission with no request target and no recorded approval target fails
-// closed, because Channel Manager cannot own a release for an unidentified
-// account. Channel Manager's own eligibility check remains the second gate.
-func resolveReleaseTarget(target *internalartifacts.ReleaseTarget, requestIdentity, requestLane string) (string, string, error) {
-	recorded := target != nil
-	if recorded && target.Eligibility != "eligible" {
-		return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("approved release target %s/%s is %s", target.IdentityID, target.Lane, target.Eligibility))
-	}
-	identityID, lane := requestIdentity, requestLane
-	if identityID == "" && lane == "" {
-		if !recorded {
-			return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("release requires an approved channel identity and lane"))
-		}
-		identityID, lane = target.IdentityID, target.Lane
-	} else if identityID == "" || lane == "" {
-		return "", "", connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("release target requires both identity and lane"))
-	}
-	if recorded && (target.IdentityID != identityID || target.Lane != lane) {
-		return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("release target %s/%s differs from approved target %s/%s", identityID, lane, target.IdentityID, target.Lane))
-	}
-	return identityID, lane, nil
-}
-
 func (h handler) RecordReleaseOutcome(ctx context.Context, request *connect.Request[artifactsv1.RecordReleaseOutcomeRequest]) (*connect.Response[artifactsv1.RecordReleaseOutcomeResponse], error) {
-	publishedAt, err := time.Parse(time.RFC3339Nano, request.Msg.PublishedAt)
+	return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("use RecordReleaseOutcomeV2 with exact submission and observation evidence"))
+}
+
+func (h handler) RecordReleaseOutcomeV2(ctx context.Context, request *connect.Request[artifactsv1.RecordReleaseOutcomeRequest]) (*connect.Response[artifactsv1.RecordReleaseOutcomeResponse], error) {
+	m := request.Msg
+	observedAt, err := time.Parse(time.RFC3339Nano, m.ObservedAt)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("parse observed_at: %w", err))
+	}
+	publishedAt, err := time.Parse(time.RFC3339Nano, m.PublishedAt)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("parse published_at: %w", err))
 	}
-	draft, recordID, err := h.repo.RecordReleaseOutcome(ctx, internalartifacts.ReleaseOutcome{ReceiptID: request.Msg.ReceiptId, DraftID: request.Msg.DraftId, Status: request.Msg.Status, PlatformPostID: request.Msg.PlatformPostId, PublishedURL: request.Msg.PublishedUrl, PublishedAt: publishedAt})
+	draft, recordID, err := h.repo.RecordReleaseOutcome(ctx, internalartifacts.ReleaseOutcome{DraftRevisionID: m.DraftRevisionId, ObservationID: m.ObservationId, EvidenceSource: m.EvidenceSource, PackageDigest: m.PackageDigest, AttemptID: m.AttemptId, ObservedAt: observedAt, FirstCommentStatus: m.FirstCommentStatus, ReceiptID: request.Msg.ReceiptId, DraftID: request.Msg.DraftId, Status: request.Msg.Status, PlatformPostID: request.Msg.PlatformPostId, PublishedURL: request.Msg.PublishedUrl, PublishedAt: publishedAt})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	return connect.NewResponse(&artifactsv1.RecordReleaseOutcomeResponse{Draft: draftMessage(draft), PublishRecordId: recordID}), nil
+	return connect.NewResponse(&artifactsv1.RecordReleaseOutcomeResponse{Draft: draftMessage(draft), PublishRecordId: recordID, ReceiptId: m.ReceiptId, DraftRevisionId: m.DraftRevisionId, ObservationId: m.ObservationId}), nil
 }
 
 func (h handler) TransitionDraft(ctx context.Context, request *connect.Request[artifactsv1.TransitionDraftRequest]) (*connect.Response[artifactsv1.TransitionDraftResponse], error) {
@@ -262,24 +222,30 @@ func (h handler) ApproveDraft(ctx context.Context, request *connect.Request[arti
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("draft content changed; refresh the exact wording before approving"))
 	}
 	var target *internalartifacts.ReleaseTarget
-	if request.Msg.IdentityId != "" || request.Msg.Lane != "" {
-		if request.Msg.IdentityId == "" || request.Msg.Lane == "" || h.eligibility == nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("targeted approval requires identity and lane eligibility"))
+	m := request.Msg
+	response := &artifactsv1.ApproveDraftResponse{}
+	if m.Intent != nil || m.IdentityId != "" || m.Lane != "" || m.ExpectedPackageDigest != "" {
+		i := m.Intent
+		if i == nil || m.ExpectedPackageDigest == "" || (m.IdentityId != "" && i.IdentityId != m.IdentityId) || (m.Lane != "" && i.Lane != m.Lane) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("targeted approval requires the exact release preview and digest"))
 		}
-		eligibility, err := h.eligibility.CheckEligibility(ctx, request.Msg.IdentityId, request.Msg.Lane)
+		preview, err := h.inspect(ctx, m.Id, i)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, err)
+			return nil, err
 		}
-		if eligibility != "eligible" {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("identity is %s for lane %s", eligibility, request.Msg.Lane))
+		if preview.Decision != "needs_decision" || preview.Preview.PackageDigest != m.ExpectedPackageDigest {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("approval requires a current release preview: %s", preview.NextPrivateAction))
 		}
-		target = &internalartifacts.ReleaseTarget{IdentityID: request.Msg.IdentityId, Lane: request.Msg.Lane, Eligibility: eligibility}
+		response.DecisionId, response.PackageDigest = uuid.NewString(), m.ExpectedPackageDigest
+		target = &internalartifacts.ReleaseTarget{IdentityID: i.IdentityId, Lane: i.Lane, Eligibility: "eligible",
+			Decision: &internalartifacts.ReleaseDecision{ID: response.DecisionId, Digest: response.PackageDigest, Package: preview.pkg}}
 	}
 	draft, err := h.repo.ApproveExact(ctx, request.Msg.Id, request.Msg.ExpectedRevisionId, request.Msg.ExpectedBody, target)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	return connect.NewResponse(&artifactsv1.ApproveDraftResponse{Draft: draftMessage(draft)}), nil
+	response.Draft = draftMessage(draft)
+	return connect.NewResponse(response), nil
 }
 
 // GetDraftCurrentRevision exposes the honest current-state read: the effective
@@ -304,15 +270,29 @@ func (h handler) GetDraftRevision(ctx context.Context, request *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	return connect.NewResponse(&artifactsv1.GetDraftRevisionResponse{Revision: &artifactsv1.DraftRevisionSnapshot{DraftId: stored.DraftID, RevisionId: stored.RevisionID, Body: stored.Body, ActorKind: stored.ActorKind, Capacity: stored.Capacity, CreatedAt: formatTimestamp(stored.CreatedAt)}}), nil
+	rev := &artifactsv1.DraftRevisionSnapshot{Creative: creativeMessage(stored.Creative), DraftId: stored.DraftID, RevisionId: stored.RevisionID, Body: stored.Body, ActorKind: stored.ActorKind, Capacity: stored.Capacity, CreatedAt: formatTimestamp(stored.CreatedAt)}
+	for _, a := range stored.Attachments {
+		rev.Attachments = append(rev.Attachments, attachmentMessage(a))
+	}
+	return connect.NewResponse(&artifactsv1.GetDraftRevisionResponse{Revision: rev}), nil
 }
 
+func creativeContext(m *artifactsv1.CreativeContext) internalartifacts.CreativeContext {
+	return internalartifacts.CreativeContext{Title: m.GetTitle(), DestinationURL: m.GetDestinationUrl(), SourceWorkID: m.GetSourceWorkId(), Disclosure: m.GetDisclosure(), BrandID: m.GetBrandId(), BrandVersion: m.GetBrandVersion()}
+}
+func creativeMessage(c internalartifacts.CreativeContext) *artifactsv1.CreativeContext {
+	if c == (internalartifacts.CreativeContext{}) {
+		return nil
+	}
+	return &artifactsv1.CreativeContext{Title: c.Title, DestinationUrl: c.DestinationURL, SourceWorkId: c.SourceWorkID, Disclosure: c.Disclosure, BrandId: c.BrandID, BrandVersion: c.BrandVersion}
+}
 func draftMessage(draft internalartifacts.Draft) *artifactsv1.Draft {
-	return &artifactsv1.Draft{Id: draft.ID, CampaignId: draft.CampaignID, Status: string(draft.Status), PostTypeId: draft.PostTypeID, Body: draft.Body, Channel: draft.Channel, Format: draft.Format, Lane: draft.Lane, Sku: draft.SKU, ScenarioName: draft.ScenarioName, ProjectId: draft.ProjectID, OneOff: draft.OneOff}
+	return &artifactsv1.Draft{Id: draft.ID, CampaignId: draft.CampaignID, Status: string(draft.Status), PostTypeId: draft.PostTypeID, Body: draft.Body, Channel: draft.Channel, Format: draft.Format, Lane: draft.Lane, Sku: draft.SKU, ScenarioName: draft.ScenarioName, ProjectId: draft.ProjectID, OneOff: draft.OneOff, Creative: creativeMessage(draft.Creative)}
 }
 
 func attachmentMessage(attachment internalartifacts.Attachment) *artifactsv1.DraftAttachment {
-	return &artifactsv1.DraftAttachment{Id: attachment.ID, DraftId: attachment.DraftID, AssetId: attachment.AssetID, Role: attachment.Role, AspectRatio: attachment.AspectRatio, AltText: attachment.AltText, Position: int32(attachment.Position)}
+	pin := attachment.Pin
+	return &artifactsv1.DraftAttachment{Language: attachment.Language, ContentSha256: pin.ContentSHA256, ByteLength: pin.ByteLength, ReleaseVersion: pin.ReleaseVersion, RightsRef: pin.RightsRef, Disclosure: pin.Disclosure, MediaType: pin.MediaType, ProducingScenario: pin.ProducingScenario, ProducerVersion: pin.ProducerVersion, Width: pin.Width, Height: pin.Height, AiGenerated: pin.AIGenerated, Id: attachment.ID, DraftId: attachment.DraftID, AssetId: attachment.AssetID, Role: attachment.Role, AspectRatio: attachment.AspectRatio, AltText: attachment.AltText, Position: int32(attachment.Position)}
 }
 
 func currentRevisionMessage(current internalartifacts.CurrentRevision) *artifactsv1.DraftCurrentRevision {
@@ -351,11 +331,18 @@ func Module(db *database.RoutedDB) module.Module {
 func Schema() string { return internalartifacts.Schema() }
 
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "artifacts_list_release_targets", Path: artifactsconnect.ArtifactsServiceListReleaseTargetsProcedure, Method: "POST", Summary: "Inspect Channel Manager choices for this draft", Category: "artifacts"},
+	{ID: "artifacts_record_return", Path: artifactsconnect.ArtifactsServiceRecordStudioReturnProcedure, Method: "POST", Summary: "Retain an exact studio take for private comparison", Category: "artifacts"},
+	{ID: "artifacts_decide_return", Path: artifactsconnect.ArtifactsServiceDecideStudioReturnProcedure, Method: "POST", Summary: "Decline or adopt a returned take against its source revision", Category: "artifacts"},
+	{ID: "artifacts_list_returns", Path: artifactsconnect.ArtifactsServiceListStudioReturnsProcedure, Method: "POST", Summary: "List takes, dispositions and successor revisions", Category: "artifacts"},
+	{ID: "artifacts_release_readiness", Path: artifactsconnect.ArtifactsServiceGetReleaseReadinessProcedure, Method: "POST", Summary: "Check the exact private release preview and outstanding evidence", Category: "artifacts"},
+	{ID: "artifacts_resolve_release", Path: artifactsconnect.ArtifactsServiceResolveApprovedReleaseProcedure, Method: "POST", Summary: "Verify a specific destination decision and released media", Category: "artifacts"},
 	{ID: "artifacts_approve", Path: artifactsconnect.ArtifactsServiceApproveDraftProcedure, Method: "POST", Summary: "Approve draft after all gates pass", Category: "artifacts"},
 	{ID: "artifacts_create", Path: artifactsconnect.ArtifactsServiceCreateDraftProcedure, Method: "POST", Summary: "Create draft", Category: "artifacts"},
 	{ID: "artifacts_list", Path: artifactsconnect.ArtifactsServiceListDraftsProcedure, Method: "POST", Summary: "List drafts", Category: "artifacts"},
 	{ID: "artifacts_submit_release", Path: artifactsconnect.ArtifactsServiceSubmitReleaseDraftProcedure, Method: "POST", Summary: "Submit an approved draft to Channel Manager", Category: "artifacts"},
-	{ID: "artifacts_record_release_outcome", Path: artifactsconnect.ArtifactsServiceRecordReleaseOutcomeProcedure, Method: "POST", Summary: "Record an idempotent Channel Manager publication outcome", Category: "artifacts"},
+	{ID: "artifacts_record_release_outcome", Path: artifactsconnect.ArtifactsServiceRecordReleaseOutcomeProcedure, Method: "POST", Summary: "Reject unbound legacy publication evidence", Category: "artifacts"},
+	{ID: "artifacts_record_release_outcome_v2", Path: artifactsconnect.ArtifactsServiceRecordReleaseOutcomeV2Procedure, Method: "POST", Summary: "Match exact Channel Manager publication evidence", Category: "artifacts"},
 	{ID: "artifacts_transition", Path: artifactsconnect.ArtifactsServiceTransitionDraftProcedure, Method: "POST", Summary: "Transition draft", Category: "artifacts"},
 	{ID: "artifacts_get_current_revision", Path: artifactsconnect.ArtifactsServiceGetDraftCurrentRevisionProcedure, Method: "POST", Summary: "Read a draft's effective body and applicable review/approval authority", Category: "artifacts"},
 	{ID: "artifacts_get_revision", Path: artifactsconnect.ArtifactsServiceGetDraftRevisionProcedure, Method: "POST", Summary: "Read exact historical draft wording without review or release authority", Category: "artifacts"},

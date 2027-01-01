@@ -26,6 +26,10 @@ export default function Proof({
   const { t } = useTranslation();
 
   const p = w.piece;
+  const persisted = w.saved;
+  const currentChecks = persisted.currentChecks?.length
+    ? [{ text: persisted.text, checks: persisted.currentChecks }]
+    : undefined;
   const [params, setParams] = useSearchParams();
   const mode =
     sections.find(([key]) => key === params.get("mode"))?.[0] ?? "AI";
@@ -173,7 +177,12 @@ export default function Proof({
             ))}
           </nav>
           <div key={mode} id="edSummary">
-            <AuthorChecks text={p.text} runId={p.runId} />
+            <AuthorChecks
+              text={p.text}
+              savedChecks={currentChecks}
+              savedText={persisted.text}
+              runId={p.runId}
+            />
             {mode === "Continuity" ? (
               <>
                 {volume.error ? (

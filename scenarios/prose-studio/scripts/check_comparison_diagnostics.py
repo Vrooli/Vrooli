@@ -16,7 +16,7 @@ Run after building the UI, for example:
     PROSE_STUDIO_COMPARISON_REPLAY=voice-retained-id \\
     CHROMIUM_BIN=/path/to/chromium \\
     python3 -B scripts/check_comparison_diagnostics.py \\
-      ui/dist /tmp/prose5/acceptance/comparison-diagnostics \\
+      ui/dist /path/to/comparison-diagnostics-output \\
       --evaluation /path/to/redacted/evaluation.json
 """
 

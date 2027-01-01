@@ -199,10 +199,10 @@ Usage:
   video-studio productions create --title <title> [--game minecraft|roblox] [--kit X] [--id slug] [--campaign X] [--category X]
                      [--lane X] [--format X] [--ad-format X] [--hook X] [--objective X]
                      [--audience X] [--offer X] [--success-metric X] [--seed N]
-                     [--pins JSON] [--posture strict|adaptive|open] [--research first|local|none] [--guidance file.json]
+                     [--pins JSON] [--posture strict|adaptive|open] [--research first|local|none] [--guidance JSON-or-file]
                      [--ambition text] [--json]
   video-studio productions update <id> [--title X] [--status X] [--format X] [--seed N]
-                     [--posture strict|adaptive|open] [--research first|local|none] [--guidance file.json] [--ambition text] ...
+                     [--posture strict|adaptive|open] [--research first|local|none] [--guidance JSON-or-file] [--ambition text] ...
   video-studio productions stage <id> <stage> [--artifact file.json] [--status X] [--json]
   video-studio productions pick-format <id> [--seed N] [--format X] [--category X]
                      [--aesthetic X] [--hook X] [--json]
@@ -391,9 +391,7 @@ type listedVersion struct {
 	SizeBytes int64             `json:"size_bytes"`
 	Sha256    string            `json:"sha256"`
 	Reviews   []struct {
-		Rating   *float64 `json:"rating"`
-		Decision string   `json:"decision"`
-		Feedback string   `json:"feedback"`
+		OperatorScore *float64 `json:"operator_score"`
 	} `json:"reviews"`
 	Media []struct {
 		Role      string `json:"role"`
@@ -405,13 +403,26 @@ type listedVersion struct {
 	} `json:"media"`
 }
 
-func bestRating(v listedVersion) string {
+func operatorScore(v listedVersion) *float64 {
 	for _, r := range v.Reviews {
-		if r.Rating != nil {
-			return fmt.Sprintf("%.1f/10", *r.Rating)
+		if r.OperatorScore != nil {
+			return r.OperatorScore
 		}
 	}
-	return "-"
+	return nil
+}
+
+// JSON clients need the same provenance, media and scales the server returned.
+func readWorks(q url.Values, asJSON bool, out *workListResponse) error {
+	var raw json.RawMessage
+	if err := doJSON(http.MethodGet, "/api/v1/works?"+q.Encode(), nil, &raw); err != nil {
+		return err
+	}
+	if asJSON {
+		printJSON(raw)
+		return nil
+	}
+	return json.Unmarshal(raw, out)
 }
 
 func cmdHealth(args []string) error {
@@ -519,12 +530,8 @@ func cmdList(args []string) error {
 		}
 	}
 	var out workListResponse
-	if err := doJSON(http.MethodGet, "/api/v1/works?"+q.Encode(), nil, &out); err != nil {
+	if err := readWorks(q, *asJSON, &out); err != nil || *asJSON {
 		return err
-	}
-	if *asJSON {
-		printJSON(out)
-		return nil
 	}
 	fmt.Printf("%d work(s)\n", out.Total)
 	for _, w := range out.Items {
@@ -533,10 +540,21 @@ func cmdList(args []string) error {
 		res := ""
 		rating := "-"
 		if len(w.Versions) > 0 {
+			if *sortBy == "rating" {
+				// Show the actual cut which determined this work's position.
+				for i := 1; i < len(w.Versions); i++ {
+					a, b := operatorScore(w.Versions[i]), operatorScore(w.Versions[0])
+					if a != nil && (b == nil || *a > *b) {
+						w.Versions[0] = w.Versions[i]
+					}
+				}
+			}
 			primary = w.Versions[0].ID
 			dur = w.Versions[0].Duration
 			res = fmt.Sprintf("%dx%d", w.Versions[0].Width, w.Versions[0].Height)
-			rating = bestRating(w.Versions[0])
+			if n := operatorScore(w.Versions[0]); n != nil {
+				rating = fmt.Sprintf("%.1f/10", *n)
+			}
 		}
 		fmt.Printf("%-42s %-9s %-14s %-8s %6.1fs %-10s %-8s %s\n", w.ID, w.Scope+"/"+w.Purpose, w.Lane, w.Status, dur, res, rating, w.Title)
 		if primary != "" {
@@ -611,12 +629,8 @@ func cmdSearch(args []string) error {
 	q.Set("q", query)
 	q.Set("limit", "50")
 	var out workListResponse
-	if err := doJSON(http.MethodGet, "/api/v1/works?"+q.Encode(), nil, &out); err != nil {
+	if err := readWorks(q, *asJSON, &out); err != nil || *asJSON {
 		return err
-	}
-	if *asJSON {
-		printJSON(out)
-		return nil
 	}
 	fmt.Printf("%d match(es) for %q\n", out.Total, query)
 	for _, w := range out.Items {
@@ -1205,7 +1219,7 @@ func cmdProductions(args []string) error {
 		pinsRaw := fs.String("pins", "", "pins JSON")
 		research := fs.String("research", "", "research mode: first|local|none")
 		posture := fs.String("posture", "", "guidance posture: strict|adaptive|open")
-		guidancePath := fs.String("guidance", "", "guidance JSON file")
+		guidancePath := fs.String("guidance", "", "guidance JSON object or file")
 		ambition := fs.String("ambition", "", "ambition/craft goal recorded in guidance")
 		asJSON := fs.Bool("json", false, "JSON output")
 		if err := parseArgs(fs, args[1:]); err != nil {
@@ -1275,7 +1289,7 @@ func cmdProductions(args []string) error {
 		seed := fs.Int64("seed", 0, "seed")
 		research := fs.String("research", "", "research mode: first|local|none")
 		posture := fs.String("posture", "", "guidance posture: strict|adaptive|open")
-		guidancePath := fs.String("guidance", "", "guidance JSON file")
+		guidancePath := fs.String("guidance", "", "guidance JSON object or file")
 		ambition := fs.String("ambition", "", "ambition/craft goal recorded in guidance")
 		asJSON := fs.Bool("json", false, "JSON output")
 		if err := parseArgs(fs, args[1:]); err != nil {
@@ -1378,7 +1392,10 @@ func cmdProductions(args []string) error {
 		if *hook != "" {
 			pins["hook_archetype"] = *hook
 		}
-		body := map[string]any{"seed": *seed, "format_key": *format, "category": *category, "pins": pins}
+		body := map[string]any{"seed": *seed, "format_key": *format, "category": *category}
+		if len(pins) > 0 {
+			body["pins"] = pins
+		}
 		var out map[string]any
 		if err := doJSON(http.MethodPost, "/api/v1/productions/"+url.PathEscape(fs.Arg(0))+"/format/pick", body, &out); err != nil {
 			return err
@@ -2015,17 +2032,17 @@ func cmdCaptionKits(args []string) error {
 
 func guidanceFromArgs(path, ambition, posture string) (map[string]any, error) {
 	guidance := map[string]any{}
-	if strings.TrimSpace(path) != "" {
-		raw, err := readJSONFile(path)
-		if err != nil {
-			return nil, err
+	if raw := strings.TrimSpace(path); raw != "" {
+		data := []byte(raw)
+		if !strings.HasPrefix(raw, "{") {
+			var err error
+			data, err = os.ReadFile(path)
+			if err != nil {
+				return nil, err
+			}
 		}
-		obj, ok := raw.(map[string]any)
-		if !ok {
-			return nil, errors.New("--guidance file must contain a JSON object")
-		}
-		for key, value := range obj {
-			guidance[key] = value
+		if err := json.Unmarshal(data, &guidance); err != nil || guidance == nil {
+			return nil, errors.New("--guidance must contain a JSON object or name a file containing one")
 		}
 	}
 	if strings.TrimSpace(ambition) != "" {

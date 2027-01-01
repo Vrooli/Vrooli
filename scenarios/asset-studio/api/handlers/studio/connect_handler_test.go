@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,13 +74,21 @@ func TestProductIdentityToReleasedReference(t *testing.T) { // [REQ:ASSET-P0-004
 	if _, err := h.SelectCandidate(context.Background(), connect.NewRequest(&studiov1.SelectCandidateRequest{AssetId: assetID})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.ReleaseAsset(context.Background(), connect.NewRequest(&studiov1.ReleaseAssetRequest{AssetId: assetID})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if err := blobs.Put(context.Background(), h.studio.Assets[assetID].BlobKey, strings.NewReader("generated fixture"), "image/png"); err != nil {
+		t.Fatal(err)
+	}
+	candidate, err := h.GetAssetCandidate(context.Background(), connect.NewRequest(&studiov1.GetAssetCandidateRequest{AssetId: assetID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := connect.NewRequest(&studiov1.ReleaseAssetRequest{AssetId: assetID, RightsRef: "rights:original", ExpectedContentSha256: candidate.Msg.Asset.ContentSha256})
+	if _, err := h.ReleaseAsset(context.Background(), release); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("unresolved release error = %v", err)
 	}
 	if _, err := h.JudgeConformance(context.Background(), connect.NewRequest(&studiov1.JudgeConformanceRequest{AssetId: assetID, IdentityVersionId: created.Msg.Identity.Id, ActorId: "operator-1", ActorKind: "operator", Passed: true, Basis: "prose-only"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.ReleaseAsset(context.Background(), connect.NewRequest(&studiov1.ReleaseAssetRequest{AssetId: assetID})); err != nil {
+	if _, err := h.ReleaseAsset(context.Background(), release); err != nil {
 		t.Fatal(err)
 	}
 	ref, err := h.GetReleasedAssetReference(context.Background(), connect.NewRequest(&studiov1.GetReleasedAssetReferenceRequest{AssetId: assetID}))

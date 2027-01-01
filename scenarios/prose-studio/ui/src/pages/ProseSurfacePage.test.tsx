@@ -120,7 +120,8 @@ describe("Prose Studio surfaces", () => {
       candidates, session,
       round: { semantic_set_measurements: { diversity: 0, diversity_available: false, pair_count: 0 } },
     });
-    vi.spyOn(proseApi, "reroll").mockResolvedValue({ candidates, session, round: {} });
+    const sessionAction = vi.spyOn(proseApi, "sessionAction").mockResolvedValue(session);
+    const reroll = vi.spyOn(proseApi, "reroll").mockResolvedValue({ candidates, session, round: {} });
     renderSurface("variation");
     fireEvent.change(screen.getByPlaceholderText(en.studioTools.describeTheShippedSubject), {
       target: { value: "A narrow comparison" },
@@ -131,6 +132,9 @@ describe("Prose Studio surfaces", () => {
     expect(screen.queryByText("0.00")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /reroll/i }));
     expect(await screen.findByText("1.00")).toBeVisible();
+    expect(sessionAction).toHaveBeenCalledWith("reject", "comparison", "one");
+    expect(sessionAction).toHaveBeenCalledWith("reject", "comparison", "two");
+    expect(reroll).toHaveBeenCalledWith("comparison");
   });
 
   it("shows measured diversity and transient generation states", () => {

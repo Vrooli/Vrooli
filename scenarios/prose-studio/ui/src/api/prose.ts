@@ -39,6 +39,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+// The REST document routes return the document itself; older mocks and
+// callers wrap it in a {document} envelope. Accept both without dropping the
+// returned outline or assembled text.
+function documentEnvelope(value: StudioDocument | { document: StudioDocument }): { document: StudioDocument } {
+  const candidate = value as { document?: StudioDocument };
+  return "document" in value && candidate.document ? value : { document: value as StudioDocument };
+}
+
 export type Deliverable = {
   deliverable_id: string;
   title: string;
@@ -54,8 +62,10 @@ export const proseApi = {
   generate: (profileKey: string, query: string) => post<Generation>("/api/v1/prose/generate", { profile_key: profileKey, query, include_candidates: true }),
   reroll: (sessionId: string) => post<Generation>("/api/v1/prose/sessions/reroll", { session_id: sessionId, include_candidates: true }),
   sessionAction: (action: "pin" | "unpin" | "reject" | "commit", sessionId: string, candidateId: string) => post<Session>("/api/v1/prose/sessions/action", { action, session_id: sessionId, candidate_id: candidateId }),
-  createDocument: (title: string, profileKey: string) => post<{ document: StudioDocument }>("/api/v1/prose/documents", { document: { title, profile_key: profileKey } }),
-  assemble: (id: string) => post<{ document: StudioDocument }>("/api/v1/prose/documents/assemble", { id }),
+  createDocument: async (title: string, profileKey: string) =>
+    documentEnvelope(await post<StudioDocument | { document: StudioDocument }>("/api/v1/prose/documents", { document: { title, profile_key: profileKey } })),
+  assemble: async (id: string) =>
+    documentEnvelope(await post<StudioDocument | { document: StudioDocument }>("/api/v1/prose/documents/assemble", { id })),
   renderDeliverable: (id: string, options: { pdf?: boolean; byline?: string; title?: string } = {}) =>
     post<{ deliverable: Deliverable }>("/api/v1/prose/documents/render", { id, pdf: options.pdf ?? false, byline: options.byline ?? "", title_override: options.title ?? "" }),
   registry: () => post<Record<string, unknown>>("/api/v1/prose/registry", {}),

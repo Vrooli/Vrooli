@@ -16,17 +16,22 @@ import (
 
 func TestProviderReleaseSnapshotRequiresVerifiedPrincipalAndReadCapability(t *testing.T) {
 	now := time.Date(2026, 12, 11, 15, 4, 5, 0, time.UTC)
-	service := &core.Service{Releases: map[string]*core.ReleaseReceipt{
-		"queued": {ID: "rel-queued", DraftID: "draft-queued", DraftRevisionID: "approved-rev-queued", Status: "queued"},
-		"done": {
-			ID: "rel-done", DraftID: "draft-done", DraftRevisionID: "approved-rev-done",
-			Status: "published", OutcomeSource: "verified_provider_receipt", CompletedAt: now,
-			IdentityID: "private-account", PlatformPostID: "private-post", PublishedURL: "https://example.test/private",
-			ProviderState: "provider_scheduled", ProviderScheduleID: "owner-only-provider-reference",
-			ProviderScheduledFor: now.Add(time.Hour), ProviderObservedAt: now.Add(-time.Minute),
-			ProviderStateHistory: []core.ProviderReleaseState{{State: "provider_scheduled", Reference: "history-only-provider-reference", ScheduledFor: now.Add(time.Hour), ObservedAt: now.Add(-time.Minute)}},
+	service := &core.Service{
+		Actions: map[string]*core.Action{
+			"held-action": {ID: "held-action", Kind: "publish", Status: core.Scheduled},
+			"done-action": {ID: "done-action", Kind: "publish", Status: core.Succeeded, IdentityID: "private-account"},
 		},
-	}}
+		Releases: map[string]*core.ReleaseReceipt{
+			"queued": {ID: "rel-queued", ActionID: "held-action", IdempotencyKey: "queued", DraftID: "draft-queued", DraftRevisionID: "approved-rev-queued", Status: "queued"},
+			"done": {
+				ID: "rel-done", ActionID: "done-action", IdempotencyKey: "done", DraftID: "draft-done", DraftRevisionID: "approved-rev-done",
+				Status: "published", OutcomeSource: "verified_provider_receipt", CompletedAt: now,
+				IdentityID: "private-account", PlatformPostID: "private-post", PublishedURL: "https://example.test/private",
+				ProviderState: "provider_scheduled", ProviderScheduleID: "owner-only-provider-reference",
+				ProviderScheduledFor: now.Add(time.Hour), ProviderObservedAt: now.Add(-time.Minute),
+				ProviderStateHistory: []core.ProviderReleaseState{{State: "provider_scheduled", Reference: "history-only-provider-reference", ScheduledFor: now.Add(time.Hour), ObservedAt: now.Add(-time.Minute)}},
+			},
+		}}
 	router := mux.NewRouter()
 	moduleWithClock(service, core.Store{}, nil, nil, nil, scheduletest.New(now)).Mount(router)
 

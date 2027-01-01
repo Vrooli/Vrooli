@@ -533,7 +533,7 @@ func TestReviewGateRequiresMatchingExactVersionAndFlagshipTen(t *testing.T) {
 	createReviewedVersion(t, env, work.ID, work.ID+"-ten", 10, "publish_as_is")
 
 	resp, raw = env.req(t, http.MethodPost, "/api/v1/productions", map[string]any{
-		"title": "Review Gate Production", "campaign": "review-gate", "format_key": "ui-launch-film", "seed": 3,
+		"id": work.ID, "title": "Review Gate Production", "campaign": "review-gate", "format_key": "ui-launch-film", "seed": 3,
 	}, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create production status=%d body=%s", resp.StatusCode, raw)

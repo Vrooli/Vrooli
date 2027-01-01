@@ -20,8 +20,8 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
-	"github.com/vrooli/api-core/scheduletest"
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
 	channelmanagerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager/channelmanager_v1connect"
 	_ "modernc.org/sqlite"
@@ -83,88 +83,42 @@ func (d *deliveryStub) DeliverMetric(_ context.Context, sample contentdesk.Metri
 // [REQ:CHANMGR-P0-013] [REQ:CHANMGR-P0-014] Content Desk's typed seam
 // returns fail-closed eligibility and a replay-safe release receipt.
 func TestEligibilityAndReleaseOverConnect(t *testing.T) {
-	fixedNow := time.Date(2026, 12, 11, 15, 4, 5, 123, time.FixedZone("test", -5*60*60))
-	clock := scheduletest.New(fixedNow)
-	service, err := core.NewWithClock([]core.Platform{{ID: "x", DailyCeiling: 2, ActionKinds: []string{"publish"}, Formats: testFormats()}}, nil, clock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	service.SetBrowserProfileDeclarations(map[string]browserdeclaration.Profile{"operator-account": {Key: "operator-account", WorkflowRef: "declared-workflow"}})
-	if err = service.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", "file:connect-release?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err = db.Exec(core.Schema()); err != nil {
-		t.Fatal(err)
-	}
-	router := mux.NewRouter()
-	moduleWithClock(service, core.NewStore(db), nil, nil, nil, clock).Mount(router)
-	server := httptest.NewServer(router)
-	defer server.Close()
-	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
-	eligibility, err := client.GetEligibility(t.Context(), connect.NewRequest(&channelmanagerv1.GetEligibilityRequest{IdentityId: "active", Lane: "main"}))
-	if err != nil || eligibility.Msg.Eligibility != "eligible" {
-		t.Fatalf("eligibility=%v err=%v", eligibility, err)
-	}
-	missingRevision, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", IdempotencyKey: "missing-revision"}))
-	if err == nil || missingRevision != nil {
-		t.Fatal("release admission accepted a missing approved draft revision")
-	}
-	first, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", DraftRevisionId: "approved-rev-1", IdempotencyKey: "connect-key"}))
-	if err != nil || first.Msg.Receipt.ActionId == "" || first.Msg.Receipt.DraftRevisionId != "approved-rev-1" {
-		t.Fatalf("release=%v err=%v", first, err)
-	}
-	if got := service.Releases["connect-key"].CreatedAt; !got.Equal(fixedNow.UTC()) {
-		t.Fatalf("release created_at=%s, want injected clock time %s", got, fixedNow.UTC())
-	}
-	second, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", DraftRevisionId: "approved-rev-1", IdempotencyKey: "connect-key"}))
-	if err != nil || second.Msg.Receipt.Id != first.Msg.Receipt.Id {
-		t.Fatalf("retry=%v err=%v", second, err)
-	}
-	conflict, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", DraftRevisionId: "approved-rev-2", IdempotencyKey: "connect-key"}))
-	if err == nil || conflict != nil {
-		t.Fatal("same idempotency key accepted a different approved revision")
-	}
+	h := privateInstallation(t)
+	request := h.draft("linkedin", h.activate("linkedin", ""))
+	result, err := h.client.GetEligibility(t.Context(), connect.NewRequest(&channelmanagerv1.GetEligibilityRequest{IdentityId: "publisher", Lane: "launch", Destination: "other-org"}))
+	require.NoError(t, err)
+	require.Equal(t, "publisher_mismatch", result.Msg.Reason)
+	_, err = h.client.SubmitRelease(t.Context(), connect.NewRequest(request))
+	require.Error(t, err)
+	request.DraftRevisionId = ""
+	_, err = h.client.SubmitReleaseV2(t.Context(), connect.NewRequest(request))
+	require.Error(t, err)
+	request.DraftRevisionId = "rev-1"
+	first, err := h.client.SubmitReleaseV2(t.Context(), connect.NewRequest(request))
+	require.NoError(t, err)
+	require.Equal(t, h.now.Now(), h.state().Releases[request.IdempotencyKey].CreatedAt)
+	again, err := h.client.SubmitReleaseV2(t.Context(), connect.NewRequest(request))
+	require.NoError(t, err)
+	require.Equal(t, first.Msg.Receipt.Id, again.Msg.Receipt.Id)
+	request.DraftRevisionId = "changed"
+	_, err = h.client.SubmitReleaseV2(t.Context(), connect.NewRequest(request))
+	require.Error(t, err)
 }
 
-// [REQ:CHANMGR-P1-003] A release carrying asset IDs must verify each released
-// Asset Studio reference. An unavailable or mismatched lookup never releases.
+// [REQ:CHANMGR-P1-003] A byte replacement without an ID change cannot pass.
 func TestSubmitReleaseFailsClosedWhenAssetVerificationCannotBeProven(t *testing.T) {
-	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 2, ActionKinds: []string{"publish"}, Formats: testFormats()}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = service.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", "file:asset-release?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err = db.Exec(core.Schema()); err != nil {
-		t.Fatal(err)
-	}
-	resolver := &assetResolverStub{err: errors.New("asset studio unavailable")}
-	router := mux.NewRouter()
-	moduleWithAssetResolver(service, core.NewStore(db), nil, nil, resolver).Mount(router)
-	server := httptest.NewServer(router)
-	defer server.Close()
-	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
-	request := connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-asset", DraftRevisionId: "approved-rev-asset", IdempotencyKey: "asset-key", AssetIds: []string{"asset-1"}})
-	if _, err = client.SubmitRelease(t.Context(), request); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("unverified release error=%v", err)
-	}
-	resolver.err = nil
-	resolver.reference = assetstudio.Reference{ID: "asset-1"}
-	response, err := client.SubmitRelease(t.Context(), request)
-	if err != nil || response.Msg.Receipt.ActionId == "" || len(resolver.calls) != 2 {
-		t.Fatalf("verified release=%v err=%v calls=%v", response, err, resolver.calls)
-	}
+	h := privateInstallation(t)
+	request := h.frame()
+	original := h.assets.reference
+	h.assets.reference.ContentSHA256 = strings.Repeat("1", 64)
+	_, err := h.client.SubmitReleaseV2(t.Context(), connect.NewRequest(request))
+	require.Error(t, err)
+	require.Empty(t, h.state().Releases)
+	h.assets.reference = original
+	response, err := h.client.SubmitReleaseV2(t.Context(), connect.NewRequest(request))
+	require.NoError(t, err)
+	require.NotEmpty(t, response.Msg.Receipt.ActionId)
+	require.Len(t, h.assets.calls, 2)
 }
 
 // [REQ:CHANMGR-P0-001] [REQ:CHANMGR-P0-015] [REQ:CHANMGR-P0-016] The
@@ -192,11 +146,11 @@ func TestManualWorkflowOverHTTP(t *testing.T) {
 		router.ServeHTTP(w, r)
 		return w
 	}
-	identity := map[string]any{"id": "x-1", "platform_id": "x", "purpose": "brand", "environment_ref": "device", "credential_ref": "authority://channel/x", "attestations": map[string]bool{"region": true}}
+	identity := map[string]any{"id": "x-1", "platform_id": "x", "purpose": "brand", "environment_ref": "device", "credential_ref": "authority://channel/x"}
 	if got := call(http.MethodPost, "/api/v1/channel-manager/identities", identity).Code; got != http.StatusCreated {
 		t.Fatalf("create=%d", got)
 	}
-	if got := call(http.MethodPost, "/api/v1/channel-manager/identities/x-1/start", map[string]string{"program_id": "warm"}).Code; got != http.StatusOK {
+	if got := call(http.MethodPost, "/api/v1/channel-manager/identities/x-1/start", map[string]string{"program_id": "warm"}).Code; got != http.StatusConflict {
 		t.Fatalf("start=%d", got)
 	}
 	action := call(http.MethodPost, "/api/v1/channel-manager/actions", map[string]any{"identity_id": "x-1", "kind": "engage", "seed": 4})
@@ -244,11 +198,13 @@ func TestIdentityMetadataUpdateAndRetirementOverHTTP(t *testing.T) {
 		router.ServeHTTP(response, request)
 		return response
 	}
-	update := call(http.MethodPut, "/api/v1/channel-manager/identities/identity", map[string]any{"handle": "@brand", "display_label": "Brand account", "purpose": "brand", "environment_ref": "env", "lifecycle": "active", "d009_acceptance_ref": "D-009/test", "automation_mode": "operator-gated"})
+	update := call(http.MethodPut, "/api/v1/channel-manager/identities/identity", map[string]any{"handle": "@brand", "display_label": "Brand account", "purpose": "brand", "environment_ref": "env", "lifecycle": "active"})
+	require.NoError(t, core.NewStore(db).Load(t.Context(), service))
 	if update.Code != http.StatusOK || service.Identities["identity"].DisplayLabel != "Brand account" || service.Identities["identity"].CredentialRef != "authority://identity" {
 		t.Fatalf("update=%d identity=%+v", update.Code, service.Identities["identity"])
 	}
 	retire := call(http.MethodPost, "/api/v1/channel-manager/identities/identity/retire", map[string]any{})
+	require.NoError(t, core.NewStore(db).Load(t.Context(), service))
 	if retire.Code != http.StatusOK || service.Identities["identity"].Status != "retired" {
 		t.Fatalf("retire=%d identity=%+v", retire.Code, service.Identities["identity"])
 	}
@@ -365,7 +321,7 @@ func TestRESTOverviewDoesNotExposeCredentialReference(t *testing.T) {
 
 // [REQ:CHANMGR-P0-013] [REQ:CHANMGR-P0-014] Eligibility never fails open and
 // release retries return the original record rather than creating another one.
-func TestEligibilityAndIdempotentReleaseOverHTTP(t *testing.T) {
+func TestLegacyHTTPAdmissionCannotCreateOrCompletePublication(t *testing.T) {
 	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 3, ActionKinds: []string{"publish"}, Formats: testFormats()}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -395,21 +351,10 @@ func TestEligibilityAndIdempotentReleaseOverHTTP(t *testing.T) {
 		t.Fatalf("unknown eligibility=%s", unknown.Body.String())
 	}
 	first := call(http.MethodPost, "/api/v1/channel-manager/releases", map[string]string{"identity_id": "active", "lane": "main", "draft_id": "draft-1", "idempotency_key": "release-1"})
-	if first.Code != http.StatusCreated {
-		t.Fatalf("first=%s", first.Body.String())
-	}
-	second := call(http.MethodPost, "/api/v1/channel-manager/releases", map[string]string{"identity_id": "active", "lane": "main", "draft_id": "draft-1", "idempotency_key": "release-1"})
-	if second.Code != http.StatusCreated || first.Body.String() != second.Body.String() {
-		t.Fatalf("retry must return original: %s / %s", first.Body.String(), second.Body.String())
-	}
-	var receipt core.ReleaseReceipt
-	if err := json.Unmarshal(first.Body.Bytes(), &receipt); err != nil {
-		t.Fatal(err)
-	}
-	completed := call(http.MethodPost, "/api/v1/channel-manager/actions/"+receipt.ActionID+"/complete-release", map[string]string{"platform_post_id": "post-1", "published_url": "https://example.test/post-1", "first_comment_status": "succeeded"})
-	if completed.Code != http.StatusOK || !strings.Contains(completed.Body.String(), "https://example.test/post-1") {
-		t.Fatalf("manual release completion=%d %s", completed.Code, completed.Body.String())
-	}
+	require.Equal(t, http.StatusNotFound, first.Code)
+	require.Equal(t, http.StatusConflict, call(http.MethodPost, "/api/v1/channel-manager/actions", map[string]string{"identity_id": "active", "kind": "publish"}).Code)
+	require.Equal(t, http.StatusNotFound, call(http.MethodPost, "/api/v1/channel-manager/actions/act-1/complete-release", map[string]string{}).Code)
+	require.Empty(t, service.Releases)
 }
 
 // [REQ:CHANMGR-P1-009] The operator transport returns a descriptor-derived
@@ -502,7 +447,7 @@ func TestBrowserAutomationOverConnect(t *testing.T) {
 	server := httptest.NewServer(browserOperatorFixture(router))
 	defer server.Close()
 	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
-	if _, err = client.AssignAutomation(t.Context(), connect.NewRequest(&channelmanagerv1.AssignAutomationRequest{IdentityId: "active", ConsumerProfileKey: "operator-account", SessionProfileRef: "profile-active", WorkflowRef: "workflow-active", EnabledActionKinds: []string{"engage"}, OperatorNote: "synthetic acceptance"})); err != nil {
+	if _, err = client.AssignAutomation(t.Context(), connect.NewRequest(&channelmanagerv1.AssignAutomationRequest{IdentityId: "active", ConsumerProfileKey: "operator-account", SessionProfileRef: "profile-active", WorkflowRef: "workflow-active@1", EnabledActionKinds: []string{"engage"}, OperatorNote: "synthetic acceptance"})); err != nil {
 		t.Fatal(err)
 	}
 	dispatch, err := client.DispatchBrowserAction(t.Context(), connect.NewRequest(&channelmanagerv1.DispatchBrowserActionRequest{ActionId: action.ID}))
@@ -522,7 +467,7 @@ func TestBrowserExecutionReviewOverHTTP(t *testing.T) {
 	if err = service.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 		t.Fatal(err)
 	}
-	if err = service.AssignAutomation("active", "operator-account", "profile-active", "workflow-active", []string{"engage"}, "synthetic acceptance"); err != nil {
+	if err = service.AssignAutomation("active", "operator-account", "profile-active", "workflow-active@1", []string{"engage"}, "synthetic acceptance"); err != nil {
 		t.Fatal(err)
 	}
 	action, err := service.Enqueue("active", "engage", time.Now().UTC(), 1, "browser-review")
@@ -540,7 +485,10 @@ func TestBrowserExecutionReviewOverHTTP(t *testing.T) {
 	browser := inspectingBrowserStub{browserStub: browserStub{id: "browser-execution-review"}, review: core.BrowserExecution{Status: "execution_status_completed", ArtifactRefs: []string{"artifact-safe"}}}
 	router := mux.NewRouter()
 	moduleWithDependencies(service, core.NewStore(db), nil, browser).Mount(router)
-	if _, err = service.DispatchBrowser(t.Context(), action.ID, browser); err != nil {
+	if _, err = service.BeginBrowser(action.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = service.RecordBrowserExecution(action.ID, browser.id, nil); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(browserOperatorFixture(router))
@@ -597,6 +545,8 @@ func TestDeliveryAcknowledgesDurableReleaseAndMetric(t *testing.T) {
 	if deliverer.release.ReceiptID != receipt.ID || deliverer.metric.ID != "sample-delivery" {
 		t.Fatalf("deliveries=%#v/%#v", deliverer.release, deliverer.metric)
 	}
+	require.NoError(t, core.NewStore(db).Load(t.Context(), service))
+	receipt = service.Releases["delivery-key"]
 	if receipt.DeliveryStatus != "delivered" || service.MetricSamples["sample-delivery"].DeliveryStatus != "acknowledged" {
 		t.Fatalf("delivery state=%#v/%#v", receipt, service.MetricSamples["sample-delivery"])
 	}
@@ -648,6 +598,7 @@ func TestRecordMetricRequiresCompletedReleaseAndRetriesIdempotently(t *testing.T
 	if pending.Code != http.StatusCreated {
 		t.Fatalf("record=%d: %s", pending.Code, pending.Body.String())
 	}
+	require.NoError(t, core.NewStore(db).Load(t.Context(), service))
 	if sample := service.MetricSamples["sample-zero"]; sample == nil || sample.DeliveryStatus != "pending" || sample.Value != 0 {
 		t.Fatalf("pending metric=%#v", sample)
 	}
@@ -656,6 +607,7 @@ func TestRecordMetricRequiresCompletedReleaseAndRetriesIdempotently(t *testing.T
 	if replayed.Code != http.StatusCreated {
 		t.Fatalf("replay=%d: %s", replayed.Code, replayed.Body.String())
 	}
+	require.NoError(t, core.NewStore(db).Load(t.Context(), service))
 	if len(service.MetricSamples) != 1 {
 		t.Fatalf("replay must not duplicate the sample: %#v", service.MetricSamples)
 	}
@@ -673,7 +625,7 @@ func (b disconnectedBrowser) Dispatch(context.Context, string, string, string) (
 	b.cancel()
 	return "", nil, context.Canceled
 }
-func TestBrowserDispatchPersistsFallbackAfterDisconnect(t *testing.T) {
+func TestBrowserDispatchPersistsHoldAfterDisconnect(t *testing.T) {
 	config := []core.Platform{{ID: "x", DailyCeiling: 3, ActionKinds: []string{"engage"}, Formats: testFormats()}}
 	svc, err := core.New(config, nil)
 	if err != nil {
@@ -683,7 +635,7 @@ func TestBrowserDispatchPersistsFallbackAfterDisconnect(t *testing.T) {
 	if err := svc.CreateIdentity(core.Identity{ID: "active", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active", D009AcceptanceRef: "D-009/synthetic", AutomationMode: "operator-gated"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.AssignAutomation("active", "operator-account", "profile", "workflow", []string{"engage"}, "approved"); err != nil {
+	if err := svc.AssignAutomation("active", "operator-account", "profile", "workflow@1", []string{"engage"}, "approved"); err != nil {
 		t.Fatal(err)
 	}
 	action, err := svc.Enqueue("active", "engage", time.Now().UTC(), 1, "queued")
@@ -712,7 +664,7 @@ func TestBrowserDispatchPersistsFallbackAfterDisconnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := after.Actions[action.ID]
-	if loaded == nil || loaded.Status != core.Scheduled || loaded.FailureClass != "manual_fallback" || loaded.ExecutionID != "" {
-		t.Fatalf("fallback lost after disconnect: %+v", loaded)
+	if loaded == nil || loaded.Status != core.Executing || loaded.FailureClass != "reconciliation_required" || loaded.ExecutionID != "" {
+		t.Fatalf("hold lost after disconnect: %+v", loaded)
 	}
 }

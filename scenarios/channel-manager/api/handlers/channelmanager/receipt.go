@@ -49,7 +49,7 @@ func publicReceipt(a workspaceAccount, u *url.URL, host, path string) string {
 	case "Instagram":
 		return instagramReceipt(host, parts)
 	case "YouTube":
-		return youtubeReceipt(host, parts, u.Query().Get("v"))
+		return youtubeLink(u, host, parts)
 	case "X":
 		return statusReceipt(host, parts, a.H)
 	case "LinkedIn":
@@ -111,4 +111,59 @@ func (seen receipts) record(value string, a workspaceAccount, imported bool) err
 	}
 	seen[key] = true
 	return nil
+}
+
+// For platforms that encode the post ID in the permalink, bind both
+// fields to that one publication. A comment permalink is not a post receipt.
+var linkedinActivityID = regexp.MustCompile(`(?:-activity-|urn:li:activity:)([0-9]+)(?:-|$)`)
+
+func (a workspaceAccount) matchesPost(raw, id string) bool {
+	if !postLocator(raw, id) {
+		return false
+	}
+	ref := receiptKey(raw, a, true)
+	if ref == "" {
+		return false
+	}
+	switch a.P {
+	case "X", "YouTube":
+		return strings.HasSuffix(ref, "/"+id) && mediaID.MatchString(id)
+	case "LinkedIn":
+		return linkedInPostID(ref, id)
+	case "Website":
+		return true
+	}
+	return false
+}
+
+func youtubeLink(u *url.URL, host string, parts []string) string {
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil || len(q["v"]) > 1 {
+		return ""
+	}
+	return youtubeReceipt(host, parts, q.Get("v"))
+}
+
+func linkedInPostID(ref, id string) bool {
+	slug := ref[strings.LastIndex(ref, "/")+1:]
+	match := linkedinActivityID.FindStringSubmatch(slug)
+	if len(match) > 1 {
+		return id == match[1] || id == "urn:li:activity:"+match[1]
+	}
+	return slug == id
+}
+
+func postLocator(raw, id string) bool {
+	if id == "" || id != strings.TrimSpace(id) {
+		return false
+	}
+	u, ok := httpsURL(raw)
+	if !ok {
+		return false
+	}
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil || q.Has("lc") || q.Has("commentUrn") || q.Has("comment_id") {
+		return false
+	}
+	return true
 }

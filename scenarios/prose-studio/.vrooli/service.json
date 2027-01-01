@@ -124,7 +124,7 @@
   "lifecycle": {
     "version": "2.0.0",
     "setup": {
-      "description": "Provision the optional offline grammar engine.",
+      "description": "Provision the optional offline grammar engine and the on-host AI-text detector.",
       "steps": [
         {
           "name": "install-harper",
@@ -133,6 +133,14 @@
           "timeout": 180000,
           "on_error": "continue",
           "description": "Install the pinned local Harper CLI; inspection reports unavailable if it cannot run."
+        },
+        {
+          "name": "build-prosedetect",
+          "exec": ["sh", "-c", "cd ../../.. && go build -o packages/prosedetect/prosedetect ./packages/prosedetect/cmd/prosedetect"],
+          "cwd": "api",
+          "timeout": 180000,
+          "on_error": "continue",
+          "description": "Build the on-host AI-text detector beside its shipped calibration; the ai-detection acceptance criterion abstains if the binary is unavailable."
         }
       ]
     },

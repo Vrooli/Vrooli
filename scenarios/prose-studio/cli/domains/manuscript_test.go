@@ -113,6 +113,38 @@ func TestNovelPreservesWriterEnding(t *testing.T) {
 	require.ErrorContains(t, err, "planned ending")
 }
 
+func TestManuscriptOpeningMemoryBoundedAndBackwardsCompatible(t *testing.T) {
+	p := testPlan(t)
+	p.Situation = "novel-chapter"
+	p.Chapters = append(p.Chapters, chapterPlan{Title: "Second", Brief: "Continue the story", Carry: "Key one moved", MinWords: 4, MaxWords: 100, Anchors: []string{"SQLite"}})
+	previous := "The last sentence of the first chapter."
+	plain := p.instruction(1, previous, false)
+	require.NotContains(t, plain, "Earlier chapter openings")
+	require.Contains(t, plain, previous)
+	require.Equal(t, plain, p.instructionWithOpenings(1, previous, nil, false))
+
+	session := manuscriptSession{book: p}
+	for i := range 10 {
+		session.rememberOpening(fmt.Sprintf("Lena gripped the heavy number %d handle while the inspection continued. More words follow here.", i))
+	}
+	require.Len(t, session.openings, manuscriptOpeningMemoryCount)
+	for _, opening := range session.openings {
+		require.LessOrEqual(t, len([]rune(opening)), manuscriptOpeningMemoryRunes)
+	}
+	message := p.instructionWithOpenings(1, previous, session.openings, false)
+	require.Contains(t, message, "Earlier chapter openings (style memory only; do not copy or continue them):")
+	require.Contains(t, message, "- Lena gripped the heavy number 4 handle")
+	require.NotContains(t, message, "number 3 handle")
+	require.Greater(t, strings.Index(message, "Earlier chapter openings"), strings.Index(message, "Previous ending for continuity only"))
+
+	// The extraction keeps the first sentence and skips common abbreviations.
+	require.Equal(t, "Dr. Hannah Feld stepped inside the annex.", chapterOpening("\n\n  Dr. Hannah Feld stepped inside the annex. The door shut behind her.\n\nSecond paragraph."))
+	require.Equal(t, "At 7:20 a.m., the school bus crossed the span.", chapterOpening("At 7:20 a.m., the school bus crossed the span. Trucks waited."))
+	long := chapterOpening(strings.Repeat("word ", 80) + "end.")
+	require.LessOrEqual(t, len([]rune(long)), manuscriptOpeningMemoryRunes)
+	require.NotContains(t, long, "  ")
+}
+
 func TestManuscriptDocumentationPlans(t *testing.T) {
 	data, err := os.ReadFile("../../docs/operations/MANUSCRIPT.md")
 	require.NoError(t, err)

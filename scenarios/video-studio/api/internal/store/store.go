@@ -20,6 +20,7 @@ import (
 )
 
 var ErrNotFound = errors.New("not found")
+var ErrDifferentCut = errors.New("these bytes belong to a different cut. Register a new version to keep feedback with the original")
 
 type Store struct {
 	db *sql.DB
@@ -36,6 +37,8 @@ func newID(prefix string) string {
 	_, _ = rand.Read(b)
 	return prefix + "-" + hex.EncodeToString(b)
 }
+
+func NewVersionID(workID string) string { return newID(workID + "-v") }
 
 func locID(mediaID, uri string) string {
 	sum := sha1.Sum([]byte(mediaID + "|" + uri))
@@ -360,16 +363,18 @@ type Location struct {
 }
 
 type Review struct {
-	ID         string   `json:"id"`
-	VersionID  string   `json:"version_id"`
-	Reviewer   string   `json:"reviewer"`
-	Rating     *float64 `json:"rating"`
-	Scale      float64  `json:"scale"`
-	Decision   string   `json:"decision"`
-	Feedback   string   `json:"feedback"`
-	Source     string   `json:"source"`
-	ReviewedAt string   `json:"reviewed_at"`
-	CreatedAt  string   `json:"created_at"`
+	CurrentOperatorReview bool     `json:"current_operator_review,omitempty"`
+	OperatorScore         *float64 `json:"operator_score,omitempty"`
+	ID                    string   `json:"id"`
+	VersionID             string   `json:"version_id"`
+	Reviewer              string   `json:"reviewer"`
+	Rating                *float64 `json:"rating"`
+	Scale                 float64  `json:"scale"`
+	Decision              string   `json:"decision"`
+	Feedback              string   `json:"feedback"`
+	Source                string   `json:"source"`
+	ReviewedAt            string   `json:"reviewed_at"`
+	CreatedAt             string   `json:"created_at"`
 }
 
 type FormatRecord struct {
@@ -528,7 +533,7 @@ func (s *Store) UpsertVersion(ctx context.Context, v Version) error {
 		v.CreatedAt = now()
 	}
 	v.UpdatedAt = now()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO versions
+	res, err := s.db.ExecContext(ctx, `INSERT INTO versions
 		(id,work_id,version_label,role,kind,status,origin,owner,deliverable_id,manifest_path,summary,
 		 duration_seconds,width,height,fps,video_codec,audio_codec,has_audio,size_bytes,sha256,mtime,aliases_json,created_at,updated_at,models_json)
  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -540,14 +545,24 @@ func (s *Store) UpsertVersion(ctx context.Context, v Version) error {
 			duration_seconds=excluded.duration_seconds, width=excluded.width, height=excluded.height, fps=excluded.fps,
 			video_codec=excluded.video_codec, audio_codec=excluded.audio_codec, has_audio=excluded.has_audio,
 			size_bytes=excluded.size_bytes, sha256=excluded.sha256, mtime=excluded.mtime,
-			aliases_json=excluded.aliases_json, updated_at=excluded.updated_at`,
+			aliases_json=excluded.aliases_json, updated_at=excluded.updated_at
+		WHERE versions.work_id=excluded.work_id
+		  AND (versions.sha256='' OR versions.sha256=excluded.sha256 COLLATE NOCASE)`,
 		v.ID, v.WorkID, v.VersionLabel, v.Role, v.Kind, v.Status, v.Origin, v.Owner, v.DeliverableID, v.ManifestPath, v.Summary,
 		v.DurationSeconds, v.Width, v.Height, v.FPS, v.VideoCodec, v.AudioCodec, boolInt(v.HasAudio), v.SizeBytes, v.Sha256, v.Mtime,
 		string(aliases), v.CreatedAt, v.UpdatedAt, string(models))
 	if err != nil {
 		return fmt.Errorf("upsert version: %w", err)
 	}
-	return nil
+	return checkBinding(res)
+}
+
+func checkBinding(result sql.Result) error {
+	n, err := result.RowsAffected()
+	if err == nil && n == 0 {
+		return ErrDifferentCut
+	}
+	return err
 }
 
 func (s *Store) UpsertMedia(ctx context.Context, m Media) error {
@@ -561,20 +576,22 @@ func (s *Store) UpsertMedia(ctx context.Context, m Media) error {
 	if meta == "" {
 		meta = "{}"
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO media
+	res, err := s.db.ExecContext(ctx, `INSERT INTO media
 		(id,version_id,role,mime_type,container,duration_seconds,width,height,fps,video_codec,audio_codec,has_audio,size_bytes,sha256,metadata_json,created_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET
 			version_id=excluded.version_id, role=excluded.role, mime_type=excluded.mime_type, container=excluded.container,
 			duration_seconds=excluded.duration_seconds, width=excluded.width, height=excluded.height, fps=excluded.fps,
 			video_codec=excluded.video_codec, audio_codec=excluded.audio_codec, has_audio=excluded.has_audio,
-			size_bytes=excluded.size_bytes, sha256=excluded.sha256, metadata_json=excluded.metadata_json`,
+			size_bytes=excluded.size_bytes, sha256=excluded.sha256, metadata_json=excluded.metadata_json
+		WHERE media.version_id=excluded.version_id AND media.role=excluded.role
+		  AND (media.sha256='' OR media.sha256=excluded.sha256 COLLATE NOCASE)`,
 		m.ID, m.VersionID, m.Role, m.MimeType, m.Container, m.DurationSeconds, m.Width, m.Height, m.FPS,
 		m.VideoCodec, m.AudioCodec, boolInt(m.HasAudio), m.SizeBytes, m.Sha256, meta, m.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("upsert media: %w", err)
 	}
-	return nil
+	return checkBinding(res)
 }
 
 type UpsertLocationParams struct {
@@ -600,6 +617,11 @@ type UpsertLocationParams struct {
 func (s *Store) UpsertLocation(ctx context.Context, p UpsertLocationParams) (Location, error) {
 	if p.MediaID == "" || p.URI == "" {
 		return Location{}, errors.New("media_id and uri are required")
+	}
+	if p.VerifiedChecksum != "" {
+		if err := s.ApplyVerifiedMediaChecksum(ctx, p.MediaID, p.VerifiedChecksum, p.VerifiedSizeBytes); err != nil {
+			return Location{}, err
+		}
 	}
 	ts := now()
 	if p.PromotionStatus == "" {
@@ -652,12 +674,29 @@ func (s *Store) GetLocation(ctx context.Context, id string) (Location, error) {
 }
 
 func (s *Store) UpdateLocationVerification(ctx context.Context, id string, available bool, checksum string, size int64, verifiedAt string) (Location, error) {
+	var mismatch error
+	if available && checksum != "" {
+		loc, err := s.GetLocation(ctx, id)
+		if err != nil {
+			return Location{}, err
+		}
+		if err := s.ApplyVerifiedMediaChecksum(ctx, loc.MediaID, checksum, size); err != nil {
+			if !errors.Is(err, ErrDifferentCut) {
+				return Location{}, err
+			}
+			available, mismatch = false, err
+		}
+	}
 	_, err := s.db.ExecContext(ctx, `UPDATE locations SET available=?, verified_checksum=?, verified_size_bytes=?, verified_at=?, updated_at=? WHERE id=?`,
 		boolInt(available), checksum, size, verifiedAt, now(), id)
 	if err != nil {
 		return Location{}, fmt.Errorf("update location verification: %w", err)
 	}
-	return s.GetLocation(ctx, id)
+	loc, err := s.GetLocation(ctx, id)
+	if err != nil {
+		return Location{}, err
+	}
+	return loc, mismatch
 }
 
 func (s *Store) SetLocationPromotion(ctx context.Context, id, status string) error {
@@ -712,26 +751,38 @@ func (s *Store) AddReview(ctx context.Context, r Review) (Review, error) {
 	return r, nil
 }
 
-// ApplyVerifiedMediaChecksum propagates a verified picture/video location hash
-// to its media record and exact version so canonical search and review bind to
-// the actual bytes, not just the location row.
+// The first verified copy binds a master. Later locations must have the same
+// bytes, including when two writers race to register the first copy.
 func (s *Store) ApplyVerifiedMediaChecksum(ctx context.Context, mediaID, checksum string, sizeBytes int64) error {
 	if checksum == "" || mediaID == "" {
 		return nil
 	}
-	row := s.db.QueryRowContext(ctx, `SELECT version_id, role FROM media WHERE id = ?`, mediaID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	row := tx.QueryRowContext(ctx, `UPDATE media SET sha256=?, size_bytes=?
+		WHERE id=? AND (sha256='' OR sha256=? COLLATE NOCASE)
+		RETURNING version_id, role`, checksum, sizeBytes, mediaID, checksum)
 	var versionID, role string
 	if err := row.Scan(&versionID, &role); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrDifferentCut
+		}
 		return err
 	}
-	if role != "picture" && role != "video" {
-		return nil
+	if role == "picture" || role == "video" || role == "master" {
+		res, err := tx.ExecContext(ctx, `UPDATE versions SET sha256=?, size_bytes=?
+			WHERE id=? AND (sha256='' OR sha256=? COLLATE NOCASE)`, checksum, sizeBytes, versionID, checksum)
+		if err != nil {
+			return err
+		}
+		if err := checkBinding(res); err != nil {
+			return err
+		}
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE media SET sha256 = ?, size_bytes = ? WHERE id = ?`, checksum, sizeBytes, mediaID); err != nil {
-		return err
-	}
-	_, err := s.db.ExecContext(ctx, `UPDATE versions SET sha256 = ?, size_bytes = ? WHERE id = ?`, checksum, sizeBytes, versionID)
-	return err
+	return tx.Commit()
 }
 
 func (s *Store) GetVersion(ctx context.Context, id string) (Version, error) {
@@ -842,15 +893,17 @@ func (s *Store) hydrateVersion(ctx context.Context, v *Version) error {
 	if v.Media == nil {
 		v.Media = []Media{}
 	}
-	revRows, err := s.db.QueryContext(ctx, `SELECT id,version_id,reviewer,rating,scale,decision,feedback,source,reviewed_at,created_at
-		FROM reviews WHERE version_id = ? ORDER BY COALESCE(reviewed_at,'') DESC, created_at DESC`, v.ID)
+	revRows, err := s.db.QueryContext(ctx, currentReviews+`SELECT r.id,r.version_id,r.reviewer,r.rating,r.scale,r.decision,r.feedback,r.source,r.reviewed_at,r.created_at,
+           cur.id IS NOT NULL,cur.score
+    FROM reviews r LEFT JOIN current_reviews cur ON cur.id=r.id AND cur.version_id=?1
+    WHERE r.version_id=?1 ORDER BY r.reviewed_at DESC,r.created_at DESC,r.rowid DESC`, v.ID)
 	if err != nil {
 		return fmt.Errorf("load reviews: %w", err)
 	}
 	for revRows.Next() {
 		var r Review
 		var rating sql.NullFloat64
-		if err := revRows.Scan(&r.ID, &r.VersionID, &r.Reviewer, &rating, &r.Scale, &r.Decision, &r.Feedback, &r.Source, &r.ReviewedAt, &r.CreatedAt); err != nil {
+		if err := revRows.Scan(&r.ID, &r.VersionID, &r.Reviewer, &rating, &r.Scale, &r.Decision, &r.Feedback, &r.Source, &r.ReviewedAt, &r.CreatedAt, &r.CurrentOperatorReview, &r.OperatorScore); err != nil {
 			revRows.Close()
 			return err
 		}
@@ -921,17 +974,19 @@ func (s *Store) ListWorks(ctx context.Context, f ListFilter) ([]Work, int, error
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM works w`+whereSQL, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count works: %w", err)
 	}
+	prefix := ""
 	order := "w.title COLLATE NOCASE ASC"
 	switch f.Sort {
 	case "recent":
 		order = "w.updated_at DESC, w.title COLLATE NOCASE ASC"
 	case "rating":
-		order = `COALESCE((SELECT MAX(r.rating) FROM reviews r JOIN versions v ON v.id = r.version_id WHERE v.work_id = w.id AND r.rating IS NOT NULL), -1) DESC, w.title COLLATE NOCASE ASC`
+		prefix = currentReviews
+		order = `COALESCE((SELECT MAX(r.score) FROM current_reviews r JOIN versions v ON v.id = r.version_id WHERE v.work_id = w.id), -1) DESC, w.title COLLATE NOCASE ASC`
 	case "duration":
 		order = `COALESCE((SELECT MAX(v.duration_seconds) FROM versions v WHERE v.work_id = w.id), 0) DESC, w.title COLLATE NOCASE ASC`
 	}
 	queryArgs := append(append([]any{}, args...), f.Limit, f.Offset)
-	rows, err := s.db.QueryContext(ctx, `SELECT w.id FROM works w`+whereSQL+` ORDER BY `+order+` LIMIT ? OFFSET ?`, queryArgs...)
+	rows, err := s.db.QueryContext(ctx, prefix+`SELECT w.id FROM works w`+whereSQL+` ORDER BY `+order+` LIMIT ? OFFSET ?`, queryArgs...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list works: %w", err)
 	}
@@ -1210,7 +1265,7 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 		{`SELECT COUNT(*) FROM locations WHERE managed=1`, &st.ManagedLocations},
 		{`SELECT COUNT(*) FROM locations WHERE available=1`, &st.AvailableLocation},
 		{`SELECT COUNT(*) FROM locations WHERE available=0`, &st.UnavailableLoc},
-		{`SELECT COUNT(DISTINCT version_id) FROM reviews WHERE rating IS NOT NULL`, &st.RatedVersions},
+		{currentReviews + `SELECT COUNT(score) FROM current_reviews`, &st.RatedVersions},
 	}
 	for _, c := range counts {
 		if err := s.db.QueryRowContext(ctx, c.query).Scan(c.dest); err != nil {
@@ -1246,9 +1301,9 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 		}
 		rows.Close()
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT w.id, v.id, w.title, r.rating, r.decision, r.feedback, r.reviewed_at
-		FROM reviews r JOIN versions v ON v.id=r.version_id JOIN works w ON w.id=v.work_id
-		WHERE r.rating IS NOT NULL ORDER BY r.rating DESC, COALESCE(r.reviewed_at,'') DESC LIMIT 10`)
+	rows, err := s.db.QueryContext(ctx, currentReviews+`SELECT w.id, v.id, w.title, r.score, r.decision, r.feedback, r.reviewed_at
+		FROM current_reviews r JOIN versions v ON v.id=r.version_id JOIN works w ON w.id=v.work_id
+		WHERE r.score IS NOT NULL ORDER BY r.score DESC, r.reviewed_at DESC,v.id LIMIT 10`)
 	if err != nil {
 		return st, err
 	}

@@ -917,3 +917,23 @@ func TestGameCommission(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotAttributesAutomaticHookToSeed(t *testing.T) {
+	env := newTestEnv(t)
+	syncQualityRegistries(t, env)
+	p := createQualityProduction(t, env, map[string]any{"id": "auto-hook", "seed": 106})
+	if p.HookArchetype == "" {
+		t.Fatal("expected a drawn hook")
+	}
+	v := createQualityVersion(t, env, p.ID, "auto-hook-v1", "draft", 30, "hook-sha")
+	syncQualitySnapshots(t, env, "project")
+	res, raw := env.req(t, http.MethodGet, "/api/v1/quality/snapshots/"+v.ID, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatal(string(raw))
+	}
+	recipe := decode[map[string]any](t, raw)["recipe"].(map[string]any)
+	origin := recipe["set_vs_seeded"].(map[string]any)
+	if origin["sources"].(map[string]any)["hook_archetype"] != "seeded" || origin["seeded"].(map[string]any)["hook_archetype"] != p.HookArchetype {
+		t.Fatalf("expected automatic hook %q in seeded choices, got %+v", p.HookArchetype, origin)
+	}
+}

@@ -6,6 +6,7 @@ export type Opening = {
   title: string;
   company: string;
   location?: string;
+  posted_on?: string;
   url?: string;
   category?: string;
   status?: string;
@@ -29,7 +30,17 @@ async function request<T>(path: string, method: "GET" | "POST" | "PATCH", body?:
   return (await response.json()) as T;
 }
 
+export type MaterialReview = {
+  verdict: "pass" | "review" | "fail";
+  checks: { id: string; label: string; status: "pass" | "warn" | "fail" | "skipped"; detail: string; evidence?: string[] }[];
+  claimSources?: { claim: string; supported: boolean; sources?: string[] }[];
+  limitations?: string[];
+};
+export type PacketReview = { verdict: MaterialReview["verdict"]; resume: MaterialReview; coverLetter: MaterialReview };
+
 export const jobsApi = {
+  reviewPacket: (openingId: string, resumeId: string, coverLetterId: string) =>
+    request<PacketReview>("/api/v1/jobs/packet/acceptance", "POST", { openingId, resumeId, coverLetterId }),
   openings: () => request<{ openings: Opening[] }>("/api/v1/jobs/openings", "GET"),
   addOpening: (opening: Omit<Opening, "id">) => request<{ opening: Opening }>("/api/v1/jobs/openings", "POST", opening),
   updateOpening: (id: string, update: Partial<Opening>) => request<{ opening: Opening }>(`/api/v1/jobs/openings/${encodeURIComponent(id)}`, "PATCH", update),

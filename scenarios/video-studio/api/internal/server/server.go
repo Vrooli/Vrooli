@@ -23,12 +23,20 @@ import (
 )
 
 type Server struct {
-	reviews    *studioreview.Service
-	store      *store.Store
-	resolver   *library.Resolver
-	importer   *importer.Importer
-	quality    *quality.Service
-	qualityErr error
+	streamHashes streamChecks
+	reviews      *studioreview.Service
+	store        *store.Store
+	resolver     *library.Resolver
+	importer     *importer.Importer
+	quality      *quality.Service
+	qualityErr   error
+}
+
+func writeMediaError(w http.ResponseWriter, status int, code string, err error) {
+	if errors.Is(err, store.ErrDifferentCut) {
+		status, code = http.StatusConflict, "different_cut"
+	}
+	writeError(w, status, code, err.Error())
 }
 
 func New(s *store.Store, r *library.Resolver) *Server {
@@ -303,17 +311,20 @@ func (s *Server) handleCreateWork(w http.ResponseWriter, r *http.Request) {
 		if err := s.store.UpsertVersion(r.Context(), store.Version{
 			ID: vid, WorkID: id, VersionLabel: body.Version.Label, Role: role, Status: status, Summary: body.Version.Summary,
 		}); err != nil {
-			writeError(w, http.StatusInternalServerError, "create_version_failed", err.Error())
+			writeMediaError(w, http.StatusInternalServerError, "create_version_failed", err)
 			return
 		}
 		if err := s.store.UpsertMedia(r.Context(), store.Media{
 			ID: "media-" + vid, VersionID: vid, Role: "picture", MetadataJSON: "{}",
 		}); err != nil {
-			writeError(w, http.StatusInternalServerError, "create_media_failed", err.Error())
+			writeMediaError(w, http.StatusInternalServerError, "create_media_failed", err)
 			return
 		}
 		if body.Version.Location != "" {
-			s.registerLocationForVersion(r.Context(), vid, "picture", body.Version.Location, "registered", "own-work", "durable", nil, true)
+			if _, err := s.registerLocationForVersion(r.Context(), vid, "picture", body.Version.Location, "registered", "own-work", "durable", nil, true); err != nil {
+				writeMediaError(w, http.StatusBadRequest, "register_failed", err)
+				return
+			}
 		}
 	}
 	work, err := s.store.GetWork(r.Context(), id)
@@ -426,7 +437,7 @@ func (s *Server) handleCreateVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	versionID := body.ID
 	if versionID == "" {
-		versionID = fmt.Sprintf("%s-v%d", workID, time.Now().Unix())
+		versionID = store.NewVersionID(workID)
 	}
 	role := body.Role
 	if role == "" {
@@ -443,7 +454,7 @@ func (s *Server) handleCreateVersion(w http.ResponseWriter, r *http.Request) {
 		Width: body.Width, Height: body.Height, FPS: body.FPS, VideoCodec: body.VideoCodec,
 		AudioCodec: body.AudioCodec, HasAudio: body.HasAudio, SizeBytes: body.SizeBytes, Sha256: body.Sha256,
 	}); err != nil {
-		writeError(w, http.StatusInternalServerError, "create_version_failed", err.Error())
+		writeMediaError(w, http.StatusInternalServerError, "create_version_failed", err)
 		return
 	}
 	if err := s.store.UpsertMedia(r.Context(), store.Media{
@@ -452,15 +463,13 @@ func (s *Server) handleCreateVersion(w http.ResponseWriter, r *http.Request) {
 		VideoCodec: body.VideoCodec, AudioCodec: body.AudioCodec, HasAudio: body.HasAudio,
 		SizeBytes: body.SizeBytes, Sha256: body.Sha256, MetadataJSON: "{}",
 	}); err != nil {
-		writeError(w, http.StatusInternalServerError, "create_media_failed", err.Error())
+		writeMediaError(w, http.StatusInternalServerError, "create_media_failed", err)
 		return
 	}
 	if body.URI != "" {
-		if loc, err := s.registerLocationForVersion(r.Context(), versionID, "picture", body.URI, "registered", body.Rights, "durable", nil, true); err != nil {
-			writeError(w, http.StatusBadRequest, "register_failed", err.Error())
+		if _, err := s.registerLocationForVersion(r.Context(), versionID, "picture", body.URI, "registered", body.Rights, "durable", nil, true); err != nil {
+			writeMediaError(w, http.StatusBadRequest, "register_failed", err)
 			return
-		} else {
-			_ = loc
 		}
 	}
 	v, err := s.store.GetVersion(r.Context(), versionID)
@@ -573,10 +582,11 @@ func (s *Server) registerLocationForVersion(ctx context.Context, versionID, medi
 		return store.Location{}, err
 	}
 	if verify {
-		loc, _ = s.verifyLocation(ctx, loc)
-	}
-	if loc.VerifiedChecksum != "" {
-		_ = s.store.ApplyVerifiedMediaChecksum(ctx, mediaID, loc.VerifiedChecksum, loc.VerifiedSizeBytes)
+		loc, err = s.verifyLocation(ctx, loc)
+		// Keep offline references, but never report a conflict as a new copy.
+		if err != nil && !errors.Is(err, library.ErrNonLocal) && !os.IsNotExist(err) {
+			return loc, err
+		}
 	}
 	return loc, nil
 }
@@ -609,7 +619,7 @@ func (s *Server) handleRegisterLocation(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "register_failed", err.Error())
+		writeMediaError(w, http.StatusBadRequest, "register_failed", err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, loc)
@@ -641,62 +651,41 @@ func (s *Server) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": r.PathValue("id")})
 }
 
-func (s *Server) verifyLocation(ctx context.Context, loc store.Location) (store.Location, error) {
+// Probe the source once. Availability and the expected digest belong to the
+// store, including when a paired asset is temporarily offline.
+func (s *Server) locationHash(ctx context.Context, loc store.Location) (string, int64, error) {
 	if loc.Scheme == "asset" {
-		assetID := strings.TrimPrefix(loc.URI, "asset://")
-		reader, _, err := s.resolver.FetchAsset(ctx, assetID)
+		reader, _, err := s.resolver.FetchAsset(ctx, strings.TrimPrefix(loc.URI, "asset://"))
 		if err != nil {
-			if errors.Is(err, library.ErrNonLocal) {
-				return loc, err
-			}
-			updated, uerr := s.store.UpdateLocationVerification(ctx, loc.ID, false, "", 0, time.Now().UTC().Format(time.RFC3339))
-			if uerr != nil {
-				return loc, uerr
-			}
-			return updated, err
+			return "", 0, err
 		}
 		defer reader.Close()
-		sha, size, err := library.HashReader(reader)
-		if err != nil {
-			updated, uerr := s.store.UpdateLocationVerification(ctx, loc.ID, false, "", 0, time.Now().UTC().Format(time.RFC3339))
-			if uerr != nil {
-				return loc, uerr
-			}
-			return updated, err
-		}
-		return s.store.UpdateLocationVerification(ctx, loc.ID, true, sha, size, time.Now().UTC().Format(time.RFC3339))
+		return library.HashReader(reader)
 	}
 	path, err := s.resolver.ResolveURI(loc.URI)
 	if err != nil {
-		if errors.Is(err, library.ErrNonLocal) {
-			return loc, err
-		}
-		updated, uerr := s.store.UpdateLocationVerification(ctx, loc.ID, false, "", 0, time.Now().UTC().Format(time.RFC3339))
-		if uerr != nil {
-			return loc, uerr
-		}
-		return updated, err
+		return "", 0, err
 	}
 	st, err := os.Stat(path)
-	if err != nil || st.IsDir() {
-		updated, uerr := s.store.UpdateLocationVerification(ctx, loc.ID, false, "", 0, time.Now().UTC().Format(time.RFC3339))
-		if uerr != nil {
-			return loc, uerr
-		}
-		if err == nil {
-			err = fmt.Errorf("location is a directory")
-		}
-		return updated, err
-	}
-	sha, size, err := library.HashFile(path)
 	if err != nil {
-		updated, uerr := s.store.UpdateLocationVerification(ctx, loc.ID, false, "", 0, time.Now().UTC().Format(time.RFC3339))
-		if uerr != nil {
-			return loc, uerr
-		}
+		return "", 0, err
+	}
+	if !st.Mode().IsRegular() {
+		return "", 0, errors.New("source is not a regular file")
+	}
+	return library.HashFile(path)
+}
+
+func (s *Server) verifyLocation(ctx context.Context, loc store.Location) (store.Location, error) {
+	sha, size, probeErr := s.locationHash(ctx, loc)
+	if errors.Is(probeErr, library.ErrNonLocal) {
+		return loc, probeErr
+	}
+	updated, err := s.store.UpdateLocationVerification(ctx, loc.ID, probeErr == nil, sha, size, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
 		return updated, err
 	}
-	return s.store.UpdateLocationVerification(ctx, loc.ID, true, sha, size, time.Now().UTC().Format(time.RFC3339))
+	return updated, probeErr
 }
 
 func (s *Server) handleVerifyLocation(w http.ResponseWriter, r *http.Request) {
@@ -710,15 +699,20 @@ func (s *Server) handleVerifyLocation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updated, verr := s.verifyLocation(r.Context(), loc)
-	if verr != nil && errors.Is(verr, library.ErrNonLocal) {
-		writeJSON(w, http.StatusOK, map[string]any{"location": loc, "verified": false, "note": "non-local locations are references and cannot be verified locally"})
+	if verr != nil {
+		status, code := http.StatusUnprocessableEntity, "source_unavailable"
+		switch {
+		case errors.Is(verr, store.ErrDifferentCut):
+			status, code = http.StatusConflict, "different_cut"
+		case errors.Is(verr, library.ErrNonLocal):
+			code = "reference_only"
+		case updated.ID == "":
+			status, code = http.StatusInternalServerError, "verification_failed"
+		}
+		writeJSON(w, status, map[string]any{"location": updated, "verified": false, "error": map[string]string{"code": code, "message": verr.Error()}})
 		return
 	}
-	resp := map[string]any{"location": updated, "verified": updated.Available != nil && *updated.Available}
-	if verr != nil {
-		resp["verification_error"] = verr.Error()
-	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSON(w, http.StatusOK, map[string]any{"location": updated, "verified": true})
 }
 
 func (s *Server) handlePromoteLocation(w http.ResponseWriter, r *http.Request) {
@@ -765,7 +759,7 @@ func (s *Server) handlePromoteLocation(w http.ResponseWriter, r *http.Request) {
 		Rights: rights, Retention: "durable", PromotionStatus: "managed",
 	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "promote_failed", err.Error())
+		writeMediaError(w, http.StatusInternalServerError, "promote_failed", err)
 		return
 	}
 	if loc.ID != created.ID {
@@ -775,21 +769,11 @@ func (s *Server) handlePromoteLocation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findMedia(ctx context.Context, id string) (store.Media, error) {
-	// Small helper to avoid loading the whole work for one media row.
-	v, err := s.store.DB().QueryContext(ctx, `SELECT version_id, role FROM media WHERE id=?`, id)
-	if err != nil {
-		return store.Media{}, err
-	}
-	defer v.Close()
-	if v.Next() {
-		var m store.Media
-		if err := v.Scan(&m.VersionID, &m.Role); err != nil {
-			return store.Media{}, err
-		}
-		m.ID = id
-		return m, nil
-	}
-	return store.Media{}, store.ErrNotFound
+	m := store.Media{ID: id}
+	err := s.store.DB().QueryRowContext(ctx, `SELECT m.version_id,m.role,m.mime_type,
+		CASE WHEN m.role IN ('picture','video','master') AND v.sha256<>'' THEN v.sha256 ELSE m.sha256 END
+		FROM media m JOIN versions v ON m.version_id=v.id WHERE m.id=?`, id).Scan(&m.VersionID, &m.Role, &m.MimeType, &m.Sha256)
+	return m, err
 }
 
 func (s *Server) proxyAssetLocation(w http.ResponseWriter, r *http.Request, loc store.Location) {
@@ -828,7 +812,18 @@ func (s *Server) proxyAssetLocation(w http.ResponseWriter, r *http.Request, loc 
 }
 
 func (s *Server) streamLocation(w http.ResponseWriter, r *http.Request, loc store.Location) {
+	media, err := s.findMedia(r.Context(), loc.MediaID)
+	if err != nil {
+		writeMediaError(w, http.StatusInternalServerError, "media_read_failed", err)
+		return
+	}
 	if loc.Scheme == "asset" {
+		if media.Sha256 != "" && !strings.EqualFold(media.Sha256, loc.VerifiedChecksum) {
+			if _, err := s.verifyLocation(r.Context(), loc); err != nil {
+				writeMediaError(w, http.StatusConflict, "unverified_asset", err)
+				return
+			}
+		}
 		s.proxyAssetLocation(w, r, loc)
 		return
 	}
@@ -852,12 +847,13 @@ func (s *Server) streamLocation(w http.ResponseWriter, r *http.Request, loc stor
 		writeError(w, http.StatusNotFound, "content_missing", "registered location is not a readable file")
 		return
 	}
-	ctype := library.MimeForExt(path)
-	if media, merr := s.findMedia(r.Context(), loc.MediaID); merr == nil {
-		// Prefer media mime when available; fall back to extension.
-		if media.MimeType != "" {
-			ctype = media.MimeType
-		}
+	if err := s.streamHashes.check(f, st, media.Sha256); err != nil {
+		writeMediaError(w, http.StatusInternalServerError, "media_read_failed", err)
+		return
+	}
+	ctype := media.MimeType
+	if ctype == "" {
+		ctype = library.MimeForExt(path)
 	}
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Accept-Ranges", "bytes")
@@ -911,6 +907,9 @@ func (s *Server) handleVersionContent(w http.ResponseWriter, r *http.Request) {
 		}
 		for j := range m.Locations {
 			loc := &m.Locations[j]
+			if loc.Available != nil && !*loc.Available {
+				continue
+			}
 			if chosen == nil {
 				chosen = loc
 				continue
@@ -962,8 +961,13 @@ func (s *Server) handleListFormats(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "list_failed", err.Error())
 		return
 	}
+	proof, err := s.formatEvidence(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "proof_failed", err.Error())
+		return
+	}
 	for i := range formats {
-		formats[i].ProofCount, formats[i].ProofStatus = s.formatProof(r.Context(), formats[i].Key)
+		formats[i].ProofCount, formats[i].ProofStatus = proof.status(formats[i].Key)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": formats, "total": len(formats)})
 }
@@ -978,7 +982,12 @@ func (s *Server) handleGetFormat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "read_failed", err.Error())
 		return
 	}
-	format.ProofCount, format.ProofStatus = s.formatProof(r.Context(), format.Key)
+	proof, err := s.formatEvidence(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "proof_failed", err.Error())
+		return
+	}
+	format.ProofCount, format.ProofStatus = proof.status(format.Key)
 	writeJSON(w, http.StatusOK, format)
 }
 
@@ -1003,6 +1012,11 @@ func (s *Server) handlePickFormat(w http.ResponseWriter, r *http.Request) {
 	}
 	category := q.Get("category")
 	includeAll := q.Get("include_non_active") == "1"
+	proof, err := s.formatEvidence(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "proof_failed", err.Error())
+		return
+	}
 	requireProof := q.Get("proof") == "proven"
 	candidates := make([]store.FormatRecord, 0, len(formats))
 	for _, f := range formats {
@@ -1012,7 +1026,7 @@ func (s *Server) handlePickFormat(w http.ResponseWriter, r *http.Request) {
 		if !includeAll && f.Status != "active" {
 			continue
 		}
-		proofCount, proofStatus := s.formatProof(r.Context(), f.Key)
+		proofCount, proofStatus := proof.status(f.Key)
 		if requireProof && proofCount == 0 {
 			continue
 		}

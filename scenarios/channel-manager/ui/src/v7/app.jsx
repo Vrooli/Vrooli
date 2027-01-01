@@ -1,3 +1,5 @@
+import { route, useWorkspaceNavigation } from "./useWorkspaceNavigation";
+import { ReleaseWorkspace } from "./publication/session";
 import { rezone } from "./clock";
 import { campaignView, mergeCampaign, switchCampaign } from "./campaigns";
 import React, { useState, useRef, useEffect } from "react";
@@ -21,15 +23,7 @@ import { Navigation } from "./Navigation";
 import { postReview } from "./postReview";
 import { workspaceDialogs } from "./workspaceDialogs";
 import { workspacePages } from "./workspacePages";
-function route() {
-  const key = location.hash.slice(2) || location.pathname.split("/").pop();
-  return (
-    [...nav.map(([name]) => name), "Settings"].find(
-      (name) => name.toLowerCase() === key,
-    ) || "Today"
-  );
-}
-export function Workspace({ initial, persist }) {
+export function Workspace({ initial, persist, queue }) {
   const fresh = !initial?.s.url,
     onRecover = () => location.reload();
   let [prefs, configure] = useState(() => ({
@@ -212,50 +206,7 @@ export function Workspace({ initial, persist }) {
       persist({ s: all, prefs });
     }
   }, [s, prefs, first]);
-  useEffect(() => {
-    if (first) return;
-    const fn = (e) => {
-      if (document.querySelector("dialog[open]")) return;
-      if ((e.metaKey || e.ctrlKey) && e.key === "k" && !stack.length) {
-        e.preventDefault();
-        open("search");
-      }
-      if (
-        !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) &&
-        !stack.length &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        e.key === "n"
-      )
-        edit();
-    };
-    window.addEventListener("keydown", fn);
-    return () => window.removeEventListener("keydown", fn);
-  });
-  useEffect(() => {
-    const mq = matchMedia("(prefers-color-scheme:dark)");
-    const apply = () => {
-      document.documentElement.dataset.look =
-        prefs.theme === "System"
-          ? mq.matches
-            ? "Dark"
-            : "Light"
-          : prefs.theme;
-      document.documentElement.dataset.still = prefs.still ? "yes" : "no";
-    };
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [prefs.theme, prefs.still]);
-  useEffect(() => {
-    const navigate = () => visit(route());
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
-  });
-  useEffect(() => {
-    if (page !== "Profile" && route() !== page)
-      history.replaceState(null, "", "#/" + page.toLowerCase());
-  }, [page]);
+  useWorkspaceNavigation({ first, page, stack, open, edit, visit, prefs });
   if (first && page === "Today")
     return (
       <div data-testid="page-dashboard">
@@ -354,7 +305,7 @@ export function Workspace({ initial, persist }) {
     reply,
     logs,
   });
-  const { bodyPost, problem, Preview, text } = postReview({
+  const { bodyPost, problem, Preview } = postReview({
     acc,
     all,
     s,
@@ -390,7 +341,6 @@ export function Workspace({ initial, persist }) {
     visit,
     inboxProps,
     acc,
-    text,
     update,
     posts,
     close,
@@ -419,8 +369,35 @@ export function Workspace({ initial, persist }) {
     visit,
     detail,
   };
+  const releases = {
+    revision: () => {
+      if (!queue) throw new Error("Open your saved workspace first.");
+      return queue.revision();
+    },
+    beginReply: async (message) => {
+      if (!queue) throw new Error("Open your saved workspace first.");
+      const handoffAt = new Date().toISOString();
+      const next = { ...all, msgs: all.msgs.map((m) =>
+        m.id === message.id ? { ...m, handoffAt } : m) };
+      const latest = await queue.commit({ s: next, prefs });
+      if (!latest?.s.msgs.some(m => m.id === message.id && m.handoffAt === handoffAt))
+        throw new Error("Check the original conversation. The reply handoff could not be confirmed.");
+      mounted.current = { s: latest.s, prefs };
+      set(latest.s);
+      return handoffAt;
+    },
+    refresh: async () => {
+      if (!queue) return;
+      const latest = await queue.reload();
+      if (!latest) return;
+      const prefs = { ...defaults(), ...latest.prefs };
+      mounted.current = { s: latest.s, prefs };
+      set(latest.s);
+      configure(prefs);
+    },
+  };
   return (
-    <>
+    <ReleaseWorkspace.Provider value={releases}>
       {page === "Settings" ? (
         <div data-testid="page-settings">
           <Preferences {...settingsProps} />
@@ -492,6 +469,6 @@ export function Workspace({ initial, persist }) {
           )}
         </div>
       )}
-    </>
+    </ReleaseWorkspace.Provider>
   );
 }

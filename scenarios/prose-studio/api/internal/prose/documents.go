@@ -253,19 +253,21 @@ func (s *Service) ResumeDocument(ctx context.Context, documentID string) (Docume
 }
 
 func (s *Service) resolveDocumentProfiles(ctx context.Context, doc Document) (Profile, Profile, error) {
-	sectionKey := doc.ProfileKey
-	sectionProfile, err := s.latestProfile(ctx, sectionKey)
+	documentProfile, err := s.latestProfile(ctx, doc.ProfileKey)
 	if err != nil {
 		return Profile{}, Profile{}, err
 	}
-	if sectionProfile.SectionProfileKey != "" {
-		sectionKey = sectionProfile.SectionProfileKey
-		sectionProfile, err = s.latestProfile(ctx, sectionKey)
+	sectionProfile := documentProfile
+	if documentProfile.SectionProfileKey != "" {
+		sectionProfile, err = s.latestProfile(ctx, documentProfile.SectionProfileKey)
 		if err != nil {
 			return Profile{}, Profile{}, err
 		}
 	}
 	outlineKey := doc.OutlineProfileKey
+	if outlineKey == "" {
+		outlineKey = documentProfile.OutlineProfileKey
+	}
 	if outlineKey == "" {
 		outlineKey = sectionProfile.OutlineProfileKey
 	}

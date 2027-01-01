@@ -172,11 +172,34 @@ func audienceForbiddenReasons(c audienceCase, text string) []string {
 			reasons = append(reasons, fmt.Sprintf("invalid forbidden pattern %q for %s: %v", forbid.Pattern, forbid.Name, err))
 			continue
 		}
-		if match := re.FindString(text); match != "" {
+		for _, loc := range re.FindAllStringIndex(text, -1) {
+			match := text[loc[0]:loc[1]]
+			if audienceForbiddenExempt(text, loc[0], loc[1], forbid.UnlessLineContains) {
+				continue
+			}
 			reasons = append(reasons, fmt.Sprintf("forbidden %s: %q", forbid.Name, audienceSnippet(match)))
+			break
 		}
 	}
 	return reasons
+}
+
+func audienceForbiddenExempt(text string, start, end int, unlessLineContains []string) bool {
+	if len(unlessLineContains) == 0 {
+		return false
+	}
+	lineStart := strings.LastIndexByte(text[:start], '\n') + 1
+	lineEnd := len(text)
+	if offset := strings.IndexByte(text[end:], '\n'); offset >= 0 {
+		lineEnd = end + offset
+	}
+	line := strings.ToLower(text[lineStart:lineEnd])
+	for _, phrase := range unlessLineContains {
+		if strings.Contains(line, strings.ToLower(phrase)) {
+			return true
+		}
+	}
+	return false
 }
 
 func audienceSnippet(match string) string {

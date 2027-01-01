@@ -20,11 +20,19 @@ import (
 const scenarioID = "asset-studio"
 
 type Reference struct {
-	ID         string `json:"id"`
-	Alt        string `json:"alt"`
-	Disclosure string `json:"disclosure"`
-	MediaType  string `json:"mediaType"`
-	AI         bool   `json:"ai"`
+	ProducingScenario string `json:"producingScenario,omitempty"`
+	ProducerVersion   string `json:"producerVersion,omitempty"`
+	ID                string `json:"id"`
+	Alt               string `json:"alt"`
+	Disclosure        string `json:"disclosure"`
+	MediaType         string `json:"mediaType"`
+	AI                bool   `json:"ai"`
+	ContentSHA256     string `json:"contentSha256,omitempty"`
+	ByteLength        int64  `json:"byteLength,omitempty"`
+	ReleaseVersion    string `json:"releaseVersion,omitempty"`
+	RightsRef         string `json:"-"`
+	Width             int    `json:"width,omitempty"`
+	Height            int    `json:"height,omitempty"`
 }
 
 func (c *Client) SearchReleased(ctx context.Context, query string) ([]Reference, error) {
@@ -53,15 +61,19 @@ type Resolver interface {
 	ResolveReleasedAsset(context.Context, string) (Reference, error)
 }
 
+type URLResolver interface {
+	ResolveScenarioURLDefault(context.Context, string) (string, error)
+}
 type Client struct {
-	resolver interface {
-		ResolveScenarioURLDefault(context.Context, string) (string, error)
-	}
-	http *http.Client
+	resolver URLResolver
+	http     *http.Client
 }
 
 func NewClient() *Client {
-	return &Client{resolver: discovery.NewResolver(discovery.ResolverConfig{}), http: &http.Client{Timeout: 10 * time.Second}}
+	return NewClientWithResolver(discovery.NewResolver(discovery.ResolverConfig{}))
+}
+func NewClientWithResolver(resolver URLResolver) *Client {
+	return &Client{resolver: resolver, http: &http.Client{Timeout: 10 * time.Second}}
 }
 
 func (c *Client) ResolveReleasedAsset(ctx context.Context, assetID string) (Reference, error) {
@@ -88,5 +100,5 @@ func (c *Client) ResolveReleasedAsset(ctx context.Context, assetID string) (Refe
 	if a.Id != assetID || a.Status != "released" {
 		return Reference{}, fmt.Errorf("release identity or status changed")
 	}
-	return Reference{ID: a.Id, Alt: a.AltText, Disclosure: a.Disclosure, MediaType: a.MediaType, AI: a.AiGenerated}, nil
+	return Reference{ID: a.Id, ProducingScenario: a.ProducingScenario, ProducerVersion: a.ProducerVersion, Alt: a.AltText, Disclosure: a.Disclosure, MediaType: a.MediaType, AI: a.AiGenerated, ContentSHA256: a.ContentSha256, ByteLength: a.ByteLength, ReleaseVersion: a.ReleaseVersion, RightsRef: a.RightsRef, Width: int(a.Width), Height: int(a.Height)}, nil
 }

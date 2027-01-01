@@ -139,5 +139,12 @@ func (r *Run) novelChapterInstructions() string {
 	if c.delimiter != "" {
 		b.WriteString(" Put the literal transport delimiter " + c.delimiter + " alone on the final line after the complete prose; include the brackets and do not mention or repeat it in the prose.")
 	}
+	openings := novelOpeningMemoryFromPrompt(r.Request.Message)
+	if len(openings) == 0 {
+		openings = novelOpeningMemoryFromPrompt(r.Request.Context)
+	}
+	if guidance := novelOpeningGuidance(openings); guidance != "" {
+		b.WriteString(" " + strings.ReplaceAll(strings.TrimSpace(guidance), "\n", " "))
+	}
 	return b.String()
 }

@@ -181,9 +181,10 @@ Commands:
   handoff <run-id>   Get public research instructions without the draft or private brief
   recover <run-id>   Pipe an authorized excerpt with --browser-source - to queue a new run
                      Use --retry-remaining only to fetch unread selected pages
-  export <run-id|->  Save checked PDF or Word with --out PATH [--version 1|2] [--wait]
+  export <run-id|->  Save checked PDF, Word, text or Markdown with --out PATH [--version 1|2] [--wait]
                      Use - for UTF-8 draft text on stdin. Existing files are protected.
-  inspect <file>     Review the embedded text of a PDF or DOCX
+                     --clean exports a .txt reader copy with common Markdown removed.
+  inspect <file>     Review a PDF, DOCX, UTF-8 text or Markdown file
                      Both support --resume and --job-file PATH for local checks
                      Résumé export uses the saved opening unless --job-file overrides it
   review <run-id|->  Review saved draft [--version 1|2] [--wait] or stdin plain text

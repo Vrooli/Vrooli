@@ -17,14 +17,12 @@ import (
 
 // TestManuscriptAuditBookLive exercises the whole-book manuscript continuity
 // audit through AuditManuscriptContinuity with an isolated Studio and a real
-// loopback AI Gateway. It reads only the explicitly provided synthetic
-// originals and writes private JSON receipts. Enable with
+// loopback AI Gateway. It reads only the explicitly provided plan and
+// manuscript inputs and writes private JSON receipts. Enable with
 // PROSE_STORY_AUDIT_BOOK_LIVE=1. Configure the loopback Gateway with
-// AI_GATEWAY_URL; input paths default to the synthetic load-rating evidence
-// files under /tmp/prose5/spec/implementation-evidence/load-rating and can be
-// overridden with PROSE_STORY_AUDIT_PLAN, PROSE_STORY_AUDIT_ORIGINAL and
-// PROSE_STORY_AUDIT_REVISED. Receipts land in PROSE_STORY_AUDIT_OUT (default
-// /tmp/prose5/live/bookprobe).
+// AI_GATEWAY_URL and provide PROSE_STORY_AUDIT_PLAN. Provide at least one of
+// PROSE_STORY_AUDIT_ORIGINAL or PROSE_STORY_AUDIT_REVISED. Receipts land in
+// PROSE_STORY_AUDIT_OUT when set, otherwise in a private temporary directory.
 func TestManuscriptAuditBookLive(t *testing.T) {
 	if os.Getenv("PROSE_STORY_AUDIT_BOOK_LIVE") != "1" {
 		t.Skip("set PROSE_STORY_AUDIT_BOOK_LIVE=1 to run the opt-in whole-book local Gateway audit")
@@ -38,9 +36,12 @@ func TestManuscriptAuditBookLive(t *testing.T) {
 	host := parsed.Hostname()
 	require.True(t, host == "127.0.0.1" || host == "localhost" || host == "::1", "gateway must be loopback, got %q", host)
 
-	baseDir := "/tmp/prose5/spec/implementation-evidence/load-rating"
-	planPath := envOrDefault("PROSE_STORY_AUDIT_PLAN", filepath.Join(baseDir, "novel-plan.json"))
-	outDir := envOrDefault("PROSE_STORY_AUDIT_OUT", "/tmp/prose5/live/bookprobe")
+	planPath := strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_PLAN"))
+	require.NotEmpty(t, planPath, "PROSE_STORY_AUDIT_PLAN must point at an explicit plan JSON file")
+	outDir := strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_OUT"))
+	if outDir == "" {
+		outDir = t.TempDir()
+	}
 	require.NoError(t, os.MkdirAll(outDir, 0700))
 
 	planRaw, err := os.ReadFile(planPath)
@@ -52,7 +53,8 @@ func TestManuscriptAuditBookLive(t *testing.T) {
 		} `json:"chapters"`
 	}
 	require.NoError(t, json.Unmarshal(planRaw, &plan))
-	require.Len(t, plan.Chapters, 24, "whole-book acceptance expects 24 planned chapters")
+	require.GreaterOrEqual(t, len(plan.Chapters), 2, "whole-book acceptance needs a multi-chapter plan")
+	require.LessOrEqual(t, len(plan.Chapters), 500, "whole-book acceptance plan has an implausible chapter count")
 	titles := make([]string, len(plan.Chapters))
 	for i := range plan.Chapters {
 		titles[i] = plan.Chapters[i].Title
@@ -65,16 +67,18 @@ func TestManuscriptAuditBookLive(t *testing.T) {
 
 	cases := []struct {
 		name, env, file string
-	}{
-		{name: "novel", env: "PROSE_STORY_AUDIT_ORIGINAL", file: "novel-book.json"},
-		{name: "reading-copy", env: "PROSE_STORY_AUDIT_REVISED", file: "reading-copy-book.json"},
+	}{}
+	if strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_ORIGINAL")) != "" {
+		cases = append(cases, struct{ name, env, file string }{name: "original", env: "PROSE_STORY_AUDIT_ORIGINAL", file: "original-book.json"})
 	}
+	if strings.TrimSpace(os.Getenv("PROSE_STORY_AUDIT_REVISED")) != "" {
+		cases = append(cases, struct{ name, env, file string }{name: "revised", env: "PROSE_STORY_AUDIT_REVISED", file: "revised-book.json"})
+	}
+	require.NotEmpty(t, cases, "provide PROSE_STORY_AUDIT_ORIGINAL and/or PROSE_STORY_AUDIT_REVISED")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			copyPath := envOrDefault(tc.env, filepath.Join(baseDir, map[string]string{
-				"novel":        "novel.md",
-				"reading-copy": "reading-copy.md",
-			}[tc.name]))
+			copyPath := strings.TrimSpace(os.Getenv(tc.env))
+			require.NotEmpty(t, copyPath)
 			copyRaw, err := os.ReadFile(copyPath)
 			require.NoError(t, err)
 			copyText := string(copyRaw)
@@ -124,9 +128,9 @@ func TestManuscriptAuditBookLive(t *testing.T) {
 			require.Equal(t, "none", result.Guarantee)
 			require.NotEmpty(t, result.Notice)
 
-			require.Equal(t, 24, result.Summary.ChaptersRequested)
-			require.Equal(t, 24, result.Summary.ChaptersAudited)
-			require.Len(t, result.Chapters, 24)
+			require.Equal(t, len(titles), result.Summary.ChaptersRequested)
+			require.Equal(t, len(titles), result.Summary.ChaptersAudited)
+			require.Len(t, result.Chapters, len(titles))
 			totalFindings, totalSkipped := 0, 0
 			for i, chapter := range result.Chapters {
 				chapterNumber := i + 1
@@ -205,6 +209,14 @@ func bookAuditChapterWindows(text string, titles []string) (map[int]bookAuditCha
 	}
 	headings := []heading{}
 	pos, line := 0, 1
+	fenceChar, fenceLen := byte(0), 0
+	fenceRest := func(raw string) string {
+		spaces := 0
+		for spaces < len(raw) && spaces < 3 && raw[spaces] == ' ' {
+			spaces++
+		}
+		return raw[spaces:]
+	}
 	for pos <= len(text) {
 		offset := strings.IndexByte(text[pos:], '\n')
 		end, next := len(text), len(text)
@@ -212,37 +224,109 @@ func bookAuditChapterWindows(text string, titles []string) (map[int]bookAuditCha
 			end, next = pos+offset, pos+offset+1
 		}
 		raw := strings.TrimSuffix(text[pos:end], "\r")
-		if strings.HasPrefix(raw, "## ") {
-			headings = append(headings, heading{title: strings.TrimSpace(raw[3:]), start: pos, bodyStart: next, line: line})
+		if fenceChar != 0 {
+			rest := fenceRest(raw)
+			n := 0
+			for n < len(rest) && rest[n] == fenceChar {
+				n++
+			}
+			if n >= fenceLen && strings.Trim(rest[n:], " \t") == "" {
+				fenceChar, fenceLen = 0, 0
+			}
+		} else {
+			rest := fenceRest(raw)
+			if len(rest) >= 3 && (rest[0] == '`' || rest[0] == '~') {
+				char, n := rest[0], 0
+				for n < len(rest) && rest[n] == char {
+					n++
+				}
+				if n >= 3 && (char != '`' || strings.IndexByte(rest[n:], '`') < 0) {
+					fenceChar, fenceLen = char, n
+				} else if strings.HasPrefix(raw, "## ") {
+					headings = append(headings, heading{title: strings.TrimSpace(raw[3:]), start: pos, bodyStart: next, line: line})
+				}
+			} else if strings.HasPrefix(raw, "## ") {
+				headings = append(headings, heading{title: strings.TrimSpace(raw[3:]), start: pos, bodyStart: next, line: line})
+			}
 		}
 		if offset < 0 {
 			break
 		}
 		pos, line = next, line+1
 	}
-	windows := make(map[int]bookAuditChapterWindow, len(titles))
-	for i, title := range titles {
-		found := -1
-		for h := range headings {
-			if headings[h].title == title {
-				found = h
-				break
+	matches := func(headingTitle string, index int) []int {
+		matched := []int{}
+		for i, title := range titles {
+			if bookAuditHeadingMatches(headingTitle, title, i+1) {
+				matched = append(matched, i+1)
 			}
 		}
-		if found < 0 {
-			return nil, fmt.Errorf("chapter %d heading not found", i+1)
+		return matched
+	}
+	windows := make(map[int]bookAuditChapterWindow, len(titles))
+	for i, title := range titles {
+		found := []int{}
+		for h := range headings {
+			if bookAuditHeadingMatches(headings[h].title, title, i+1) {
+				found = append(found, h)
+			}
+		}
+		if len(found) == 0 {
+			return nil, fmt.Errorf("chapter %d heading not found: %q", i+1, title)
+		}
+		if len(found) > 1 {
+			return nil, fmt.Errorf("chapter %d heading %q is ambiguous: %d headings match", i+1, title, len(found))
+		}
+		h := found[0]
+		if planHits := matches(headings[h].title, i+1); len(planHits) > 1 {
+			return nil, fmt.Errorf("chapter %d heading %q matches multiple planned chapters %v", i+1, title, planHits)
 		}
 		bodyEnd := len(text)
-		if found+1 < len(headings) {
-			bodyEnd = headings[found+1].start
+		if h+1 < len(headings) {
+			bodyEnd = headings[h+1].start
 		}
 		windows[i+1] = bookAuditChapterWindow{
-			headingLine: headings[found].line,
-			bodyStart:   headings[found].bodyStart,
+			headingLine: headings[h].line,
+			bodyStart:   headings[h].bodyStart,
 			bodyEnd:     bodyEnd,
 		}
 	}
 	return windows, nil
+}
+
+func bookAuditHeadingMatches(title, target string, chapter int) bool {
+	title, target = strings.TrimSpace(title), strings.TrimSpace(target)
+	if title == target {
+		return true
+	}
+	if base, ok := bookAuditStripNumber(title, chapter); ok && base == target {
+		return true
+	}
+	if base, ok := bookAuditStripNumber(target, chapter); ok && base == title {
+		return true
+	}
+	return false
+}
+
+func bookAuditStripNumber(text string, chapter int) (string, bool) {
+	dot := strings.Index(text, ". ")
+	if dot <= 0 || text[0] == '0' {
+		return "", false
+	}
+	digits := text[:dot]
+	for i := 0; i < len(digits); i++ {
+		if digits[i] < '0' || digits[i] > '9' {
+			return "", false
+		}
+	}
+	if digits != fmt.Sprintf("%d", chapter) {
+		return "", false
+	}
+	base := strings.TrimSpace(text[dot+2:])
+	if base == "" {
+		return "", false
+	}
+	return base, true
 }
 
 func bookAuditFindingInChapter(text string, window bookAuditChapterWindow, finding ManuscriptAuditFinding) bool {

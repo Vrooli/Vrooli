@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * Shows a preview at a chosen screen size and scales the picture to the space available, so a phone
  * can show the desktop page. The document always gets the true width and height; only its image is scaled.
@@ -18,16 +19,20 @@ const MAX_ZOOM = 4;
 
 export const screenById = id => SCREENS.find(screen => screen.id === id) || SCREENS[0];
 
-/** Sizes for one layout. `zoom` is "fit" or a number; `tall` lets the page use the full stage height. */
-export function measureViewport({ screen, zoom, tall, stageWidth, stageHeight }) {
+/** Keep the authored viewport intact. Width fitting can leave a vertical scroll range.
+ * Tall is independent and explicitly extends the document itself on a deep panel. */
+export function measureViewport({ screen, zoom, tall, stageWidth, stageHeight, compact = false }) {
   if (!screen.width) {
-    const scale = zoom === 'fit' ? 1 : zoom;
+    const scale = typeof zoom === 'number' ? zoom : 1;
     return { width: stageWidth, height: stageHeight, scale, fit: 1 };
   }
   const byWidth = Math.min(1, stageWidth / screen.width);
-  const fit = tall ? byWidth : Math.min(byWidth, stageHeight / screen.height);
-  const scale = zoom === 'fit' ? fit : zoom;
-  return { width: screen.width, height: tall ? Math.max(screen.height, Math.round(stageHeight / byWidth)) : screen.height, scale, fit };
+  const byPanel = Math.min(byWidth, stageHeight / screen.height);
+  const preferWidth = tall || (compact && screen.width >= 1024);
+  const widthFit = zoom === 'width' || (zoom !== 'panel' && preferWidth);
+  const fit = widthFit ? byWidth : byPanel;
+  const scale = typeof zoom === 'number' ? zoom : fit;
+  return { width: screen.width, height: tall ? Math.max(screen.height, Math.round(stageHeight / byWidth)) : screen.height, scale, fit, byPanel, widthFit, preferWidth };
 }
 
 export function nextZoom(scale, direction) {
@@ -37,19 +42,21 @@ export function nextZoom(scale, direction) {
 }
 
 /** Script a preview document needs so its touches can zoom and pan the picture. */
-export const previewTouchScript = () => `<script type="module" data-ws-touch>${pinchRuntime}\ninstallHtmlPreviewPinch(window);</script>`;
+export const previewTouchScript = () => `<script type="module" data-ws-touch>${pinchRuntime}\ninstallHtmlPreviewPinch(window, true);</script>`;
 
 /** Toolbar markup, shared by the review canvas and the full-window preview. */
-export function viewportControlsHtml({ screen, zoom, tall }, disabled = false) {
+export function viewportControlsHtml({ screen, zoom, tall }, disabled = false, options = '') {
   const off = disabled ? 'disabled' : '';
   return `<div class="viewport-controls" role="group" aria-label="Preview size">
-    <label class="vp-select"><span class="sr-only">Screen size</span><select data-viewport="screen" aria-label="Screen size" ${off}>
+    <label class="vp-select"><span class="vp-name" aria-hidden="true">${screenById(screen).label}</span><select data-viewport="screen" aria-label="Screen size" ${off}>
       ${SCREENS.map(s => `<option value="${s.id}" ${s.id === screen ? 'selected' : ''}>${s.label}${s.width ? ` · ${s.width} × ${s.height}` : ''}</option>`).join('')}
     </select></label>
-    <button type="button" class="vp-btn vp-tall" data-viewport="tall" aria-pressed="${Boolean(tall)}" title="Use the full height of this panel" ${off}>Tall</button>
+    ${options ? '<div class="review-options" id="previewOptions" aria-label="Preview options">' : ''}
+    <button type="button" class="vp-btn vp-tall" data-viewport="tall" aria-pressed="${Boolean(tall)}" title="Use the full height of this panel" ${off}>Tall<span class="compact-only">&nbsp;viewport</span></button>
+    ${options ? `${options}</div>` : ''}
     <span class="vp-zoom">
       <button type="button" class="vp-btn" data-viewport="out" aria-label="Zoom out" ${off}>−</button>
-      <button type="button" class="vp-btn vp-level" data-viewport="fit" aria-label="Fit to panel" title="Fit to panel" ${off}>${zoom === 'fit' ? 'Fit' : `${Math.round(zoom * 100)}%`}</button>
+      <button type="button" class="vp-btn vp-level" data-viewport="fit" aria-label="Fit to panel" title="Fit to panel" ${off}>${typeof zoom === 'number' ? `${Math.round(zoom * 100)}%` : 'Fit'}</button>
       <button type="button" class="vp-btn" data-viewport="in" aria-label="Zoom in" ${off}>+</button>
     </span></div>`;
 }
@@ -60,8 +67,9 @@ const number = value => typeof value === 'number' && Number.isFinite(value) && M
  * Lay `frame` out inside `box`, which scrolls inside `stage`. `overlay` covers the page and scales with it.
  * `state` holds { screen, zoom, tall } and is written when a gesture changes the zoom.
  */
-export function attachViewport({ frame, box, stage, overlay, state, onChange = () => {} }) {
+export function attachViewport({ frame, box, stage, overlay, state, onChange = _view => {} }) {
   let last = null, touch = null, pan = null;
+  const compact = matchMedia('(max-width: 1024px)');
   const post = message => frame.contentWindow?.postMessage({ type: 'fv-html-inspection', ...message }, '*');
   const space = () => {
     const style = getComputedStyle(stage);
@@ -71,7 +79,7 @@ export function attachViewport({ frame, box, stage, overlay, state, onChange = (
   function apply(anchor) {
     const room = space();
     if (room.stageWidth < 2 || room.stageHeight < 2) return;
-    const next = { ...measureViewport({ screen: screenById(state.screen), zoom: state.zoom, tall: state.tall, ...room }), ...room };
+    const next = { ...measureViewport({ screen: screenById(state.screen), zoom: state.zoom, tall: state.tall, compact: compact.matches, ...room }), ...room };
     const before = box.getBoundingClientRect();
     box.style.width = `${next.width * next.scale}px`;
     box.style.height = `${next.height * next.scale}px`;
@@ -93,22 +101,33 @@ export function attachViewport({ frame, box, stage, overlay, state, onChange = (
     post({ pan: canPan() });
     onChange({ ...next, screen: state.screen, zoom: state.zoom, tall: state.tall });
   }
+  function gestureZoom(value) {
+    const min = last.byPanel ?? last.fit;
+    if (value <= min * 1.01) return last.preferWidth ? 'panel' : 'fit';
+    return Math.min(MAX_ZOOM, value);
+  }
   function onMessage(event) {
-    const data = event.data;
+    let data = event.data;
     if (event.source !== frame.contentWindow || !data || data.type !== 'fv-html-gesture' || !last) return;
     if (data.kind === 'ready') return post({ pan: canPan() });
     if (data.kind === 'end' || data.kind === 'cancel') { touch = pan = null; return; }
     if (data.kind === 'wheel' && number(data.delta) && number(data.localX) && number(data.localY)) {
-      state.zoom = Math.min(MAX_ZOOM, Math.max(last.fit, last.scale * Math.exp(-Math.max(-500, Math.min(500, data.delta)) * .01)));
+      state.zoom = gestureZoom(last.scale * Math.exp(-Math.max(-500, Math.min(500, data.delta)) * .01));
       return apply({ localX: data.localX, localY: data.localY });
     }
     if (!number(data.x) || !number(data.y)) return;
-    if (data.kind === 'pinch-start' && number(data.distance) && data.distance > 0) {
+    // Opaque frames can mask or translate screen touches. Convert the frame points
+    // to the host viewport before subtracting, as the frame itself moves under the fingers.
+    if (data.client) {
+      const bounds = frame.getBoundingClientRect();
+      data = { ...data, x: bounds.left + data.x * last.scale, y: bounds.top + data.y * last.scale,
+        distance: number(data.distance) ? data.distance * last.scale : undefined };
+    }
+    if (data.kind === 'pinch-start' && number(data.localX) && number(data.localY) && number(data.distance) && data.distance > 0) {
       touch = { distance: data.distance, scale: last.scale, x: data.x, y: data.y, localX: data.localX, localY: data.localY };
       pan = null;
     } else if (data.kind === 'pinch-move' && touch && number(data.distance) && data.distance > 0) {
-      state.zoom = Math.min(MAX_ZOOM, Math.max(last.fit, touch.scale * data.distance / touch.distance));
-      if (state.zoom <= last.fit * 1.01) state.zoom = 'fit';
+      state.zoom = gestureZoom(touch.scale * data.distance / touch.distance);
       apply({ localX: touch.localX, localY: touch.localY, dx: data.x - touch.x, dy: data.y - touch.y });
       touch.x = data.x; touch.y = data.y;
     } else if (data.kind === 'pan-start') {
@@ -129,15 +148,22 @@ export function attachViewport({ frame, box, stage, overlay, state, onChange = (
     apply,
     /** Handle a click or change on the shared controls. Returns true when it did something. */
     control(name, value) {
+      let anchor;
       if (name === 'screen') { state.screen = screenById(value).id; state.zoom = 'fit'; }
       else if (name === 'tall') state.tall = !state.tall;
-      else if (name === 'fit') state.zoom = 'fit';
+      else if (name === 'fit' || name === 'width' || name === 'panel') state.zoom = name;
       else if (name === 'in' || name === 'out') {
         const step = nextZoom(last ? last.scale : 1, name === 'in' ? 1 : -1);
         if (step === undefined) return false;
+        // Zoom buttons keep the middle of the visible area in view, just as pinch keeps its midpoint.
+        if (last) {
+          const bounds = stage.getBoundingClientRect(), origin = box.getBoundingClientRect();
+          anchor = { localX: (bounds.left + bounds.width / 2 - origin.left) / last.scale,
+            localY: (bounds.top + bounds.height / 2 - origin.top) / last.scale };
+        }
         state.zoom = step;
       } else return false;
-      apply();
+      apply(anchor);
       return true;
     },
     dispose() { observer.disconnect(); window.removeEventListener('message', onMessage); },
@@ -147,7 +173,18 @@ export function attachViewport({ frame, box, stage, overlay, state, onChange = (
 /** Refresh control labels after a change made by a gesture. */
 export function syncViewportControls(root, view) {
   const level = root.querySelector('[data-viewport="fit"]');
-  if (level) level.textContent = `${view.zoom === 'fit' && view.scale === 1 ? 'Fit' : `${Math.round(view.scale * 100)}%`}`;
+  if (level) {
+    level.textContent = view.zoom === 'fit' && view.scale === 1 ? 'Fit' : `${Math.round(view.scale * 100)}%`;
+    const label = view.preferWidth ? 'Fit to width' : 'Fit to panel';
+    level.title = label;
+    level.setAttribute('aria-label', label);
+  }
+  const name = root.querySelector('.vp-name');
+  if (name) name.textContent = screenById(view.screen).label;
+  for (const button of root.querySelectorAll('[data-viewport="width"], [data-viewport="panel"]')) {
+    button.hidden = view.screen === 'fit';
+    button.setAttribute('aria-pressed', String(typeof view.zoom !== 'number' && (button.dataset.viewport === 'width') === view.widthFit));
+  }
   const tall = root.querySelector('[data-viewport="tall"]');
   if (tall) { tall.setAttribute('aria-pressed', String(Boolean(view.tall))); tall.hidden = view.screen === 'fit'; }
   const select = root.querySelector('[data-viewport="screen"]');

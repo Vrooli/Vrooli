@@ -9,6 +9,7 @@ import (
 func novelStageRules(r *Run, prompt writingPrompt, contract novelContract, plan novelStagePlan, beat novelStageBeat, total, count int, low, high int, missingAnchors []string, feedback string) string {
 	var b strings.Builder
 	novelStageRulesBeat(&b, beat, total)
+	novelStageRulesOpeningMemory(&b, plan, beat)
 	novelStageRulesEnding(&b, contract, plan, beat)
 	novelStageRulesBudget(&b, r, plan, beat, count, low, high)
 	novelStageRulesDetails(&b, plan, beat)

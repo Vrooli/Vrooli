@@ -90,6 +90,7 @@
           "company": "string",
           "description": "string",
           "location": "string",
+          "posted_on": "string",
           "source": "string",
           "source_id": "string",
           "status": "string",
@@ -136,6 +137,7 @@
           "company": "string",
           "description": "string",
           "location": "string",
+          "posted_on": "string",
           "source": "string",
           "source_id": "string",
           "status": "string",
@@ -212,6 +214,7 @@
         "properties": {
           "content": "string",
           "label": "string",
+          "source": "string",
           "tags": "array<string>"
         }
       },

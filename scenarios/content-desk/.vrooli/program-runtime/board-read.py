@@ -6,8 +6,7 @@ envelope = program.envelope('content-desk.board-read', '1', phase="validate", in
 ROW_CAP = 80
 SAMPLE_CAP = 8
 
-# The artifact lifecycle is the sole source of the next action. Held here so an
-# unrecognised status is reported as drift rather than silently given an action.
+# A lifecycle state is editorial evidence only. Execution requires the owner read.
 KNOWN_DRAFT_STATUS = ('requested', 'drafting', 'drafted', 'checking', 'blocked',
                       'reviewed', 'approved', 'published', 'abandoned')
 NEXT_ACTION = {
@@ -17,7 +16,7 @@ NEXT_ACTION = {
     'checking': 'Complete the review run',
     'blocked': 'Resolve the blocking gate',
     'reviewed': 'Operator approval required',
-    'approved': 'Submit for release',
+    'approved': 'Check the exact release decision, media and current route',
 }
 KNOWN_CAMPAIGN_STATUS = ('proposed', 'active', 'closed')
 READINESS_DIMENSIONS = ('definition_status', 'implementation_status', 'operational_readiness',
@@ -56,6 +55,11 @@ def _dedupe(values, cap=SAMPLE_CAP):
 def step_validate():
     # phase: validate — inputs only; no binding may be called here.
     envelope['phase'] = 'validate'
+    selected = inputs.get('draft_id', '')
+    if (not isinstance(selected, str) or len(selected) > 200 or
+            any(c not in '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._:-' for c in selected)):
+        return fail('failed', 'invalid_input', 'draft_id must be a single draft identifier', 'validate')
+    state['selected_draft'] = selected
     raw = inputs.get('baseline') or {}
     if not isinstance(raw, dict):
         return fail('failed', 'invalid_input', 'baseline must be an object', 'validate')
@@ -75,6 +79,30 @@ def step_validate():
         'baseline_captured_at': raw.get('captured_at') or '',
     }
     return 'collect'
+
+
+def _release_summary(handle, selected):
+    row = handle.raw()
+    preview = row.get('preview') or {}
+    if _field(preview, 'draftId', 'draft_id') != selected or not _field(row, 'asOf', 'as_of'):
+        raise ValueError('Release evidence did not match the selected draft')
+    return {
+        'draft_id': selected,
+        'revision_id': _field(preview, 'draftRevisionId', 'draft_revision_id'),
+        'package_digest': _field(preview, 'packageDigest', 'package_digest'),
+        'as_of': _field(row, 'asOf', 'as_of'),
+        'work_scope': _field(row, 'workScope', 'work_scope'),
+        'checked_at': _field(row, 'eligibilityCheckedAt', 'eligibility_checked_at'),
+        'expires_at': _field(row, 'eligibilityExpiresAt', 'eligibility_expires_at'),
+        'decision': row.get('decision') or 'hold',
+        'approval': row.get('approval') or 'unknown',
+        'execution': row.get('execution') or 'unknown',
+        'customer_outcome': _field(row, 'customerOutcome', 'customer_outcome') or 'unknown',
+        'reasons': [{'owner': reason.get('owner'), 'code': reason.get('code')}
+                    for reason in (row.get('reasons') or [])[:16]],
+        'next_private_action': _field(row, 'nextPrivateAction', 'next_private_action'),
+        'external_action_allowed': False,
+    }
 
 
 def _outreach_summary(handle):
@@ -129,6 +157,9 @@ def step_collect():
         'outreach': guarded(lambda: content_desk.outreach.summary()),
         'offer_ladder': guarded(lambda: offer_desk.offers.release_ladder(rows='entries')),
     }
+    selected = state['selected_draft']
+    if selected:
+        reads['readiness'] = guarded(lambda: content_desk.artifacts.readiness(id=selected))
     names = list(reads.keys())
     outcomes = gather(*[reads[name] for name in names])
     by_name = dict(zip(names, outcomes))
@@ -157,6 +188,18 @@ def step_collect():
             status, klass = program.classify(exc)
             return fail(status, klass, exc, 'collect')
         envelope['evidence'].append(binding)
+
+    state['readiness'] = None
+    if selected:
+        answer = by_name['readiness']
+        if not isinstance(answer, Exception):
+            answer = guarded(lambda: _release_summary(answer, selected))()
+        if isinstance(answer, Exception):
+            envelope['errors'].append({'class': 'release_readiness_unavailable', 'where': 'collect',
+                                       'detail': 'Refresh exact release evidence in Content Desk.'})
+        else:
+            state['readiness'] = answer
+            envelope['evidence'].append('content-desk/artifacts/readiness')
 
     outreach = by_name['outreach']
     if not isinstance(outreach, Exception):
@@ -263,6 +306,8 @@ def step_classify():
         draft_counts[status] = draft_counts.get(status, 0) + 1
         drafts_by_campaign[campaign_id] = drafts_by_campaign.get(campaign_id, 0) + 1
         action = NEXT_ACTION.get(status)
+        if draft_id == state['selected_draft'] and state['readiness']:
+            action = state['readiness']['next_private_action'] or action
         if status not in KNOWN_DRAFT_STATUS:
             unknown_draft_status.append({'draft_id': draft_id, 'status': status})
             action = 'Verify unrecognized draft status in Content Desk'
@@ -392,6 +437,7 @@ def step_classify():
         }
 
     envelope['signals'] = {
+        'release_readiness': state['readiness'],
         'campaign_total': len(campaign_snapshot),
         'excluded_campaign_count': state['campaigns_excluded_count'],
         'excluded_draft_count': state['drafts_excluded_count'],

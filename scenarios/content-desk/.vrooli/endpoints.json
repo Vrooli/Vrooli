@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -45,6 +45,54 @@
       }
     },
     {
+      "id": "artifacts_list_release_targets",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/ListReleaseTargets",
+      "method": "POST",
+      "summary": "Inspect Channel Manager choices for this draft",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
+      "id": "artifacts_record_return",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/RecordStudioReturn",
+      "method": "POST",
+      "summary": "Retain an exact studio take for private comparison",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
+      "id": "artifacts_decide_return",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/DecideStudioReturn",
+      "method": "POST",
+      "summary": "Decline or adopt a returned take against its source revision",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
+      "id": "artifacts_list_returns",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/ListStudioReturns",
+      "method": "POST",
+      "summary": "List takes, dispositions and successor revisions",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
+      "id": "artifacts_release_readiness",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/GetReleaseReadiness",
+      "method": "POST",
+      "summary": "Check the exact private release preview and outstanding evidence",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
+      "id": "artifacts_resolve_release",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/ResolveApprovedRelease",
+      "method": "POST",
+      "summary": "Verify a specific destination decision and released media",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
       "id": "artifacts_approve",
       "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/ApproveDraft",
       "method": "POST",
@@ -80,7 +128,15 @@
       "id": "artifacts_record_release_outcome",
       "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/RecordReleaseOutcome",
       "method": "POST",
-      "summary": "Record an idempotent Channel Manager publication outcome",
+      "summary": "Reject unbound legacy publication evidence",
+      "description": "",
+      "category": "artifacts"
+    },
+    {
+      "id": "artifacts_record_release_outcome_v2",
+      "path": "/vrooli.content_desk.v1.artifacts.ArtifactsService/RecordReleaseOutcomeV2",
+      "method": "POST",
+      "summary": "Match exact Channel Manager publication evidence",
       "description": "",
       "category": "artifacts"
     },

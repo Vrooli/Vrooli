@@ -28,11 +28,11 @@ func (releaseHandler) GetEligibility(_ context.Context, request *connect.Request
 	return connect.NewResponse(&channelmanagerv1.GetEligibilityResponse{Eligibility: "eligible"}), nil
 }
 
-func (releaseHandler) SubmitRelease(_ context.Context, request *connect.Request[channelmanagerv1.SubmitReleaseRequest]) (*connect.Response[channelmanagerv1.SubmitReleaseResponse], error) {
-	if request.Msg.IdempotencyKey != "release-1" || request.Msg.DraftRevisionId != "approved-revision-1" || len(request.Msg.AssetIds) != 1 || request.Msg.AssetIds[0] != "asset-1" || !request.Msg.DisclosureVisible {
+func (releaseHandler) SubmitReleaseV2(_ context.Context, request *connect.Request[channelmanagerv1.SubmitReleaseRequest]) (*connect.Response[channelmanagerv1.SubmitReleaseResponse], error) {
+	if request.Msg.PackageDigest != "digest" || request.Msg.DecisionId != "decision" || request.Msg.IdempotencyKey != "release-1" || request.Msg.DraftRevisionId != "approved-revision-1" || len(request.Msg.AssetIds) != 1 || request.Msg.AssetIds[0] != "asset-1" || !request.Msg.DisclosureVisible {
 		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
 	}
-	return connect.NewResponse(&channelmanagerv1.SubmitReleaseResponse{Receipt: &channelmanagerv1.ReleaseReceipt{Id: "release-1", ActionId: "action-1", Status: "scheduled"}}), nil
+	return connect.NewResponse(&channelmanagerv1.SubmitReleaseResponse{Receipt: &channelmanagerv1.ReleaseReceipt{Id: "release-1", DraftId: "draft-1", DraftRevisionId: "approved-revision-1", PackageDigest: "digest", DecisionId: "decision", ActionId: "action-1", Status: "scheduled"}}), nil
 }
 
 type overviewHandler struct {
@@ -49,12 +49,12 @@ func TestClientUsesGeneratedContractAndResolvedURL(t *testing.T) {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	client := &Client{resolver: staticResolver{url: server.URL}, http: server.Client()}
-	receipt, err := client.SubmitRelease(context.Background(), Submission{IdentityID: "identity-1", Lane: "main", DraftID: "draft-1", DraftRevisionID: "approved-revision-1", IdempotencyKey: "release-1", AssetIDs: []string{"asset-1"}, DisclosureVisible: true})
+	receipt, err := client.SubmitRelease(context.Background(), Submission{IdentityID: "identity-1", Lane: "main", DraftID: "draft-1", DraftRevisionID: "approved-revision-1", IdempotencyKey: "release-1", AssetIDs: []string{"asset-1"}, DisclosureVisible: true, PackageDigest: "digest", DecisionID: "decision"})
 	require.NoError(t, err)
 	require.Equal(t, Receipt{ID: "release-1", ActionID: "action-1", Status: "scheduled"}, receipt)
-	eligibility, err := client.CheckEligibility(context.Background(), "identity-1", "main")
+	eligibility, err := client.CheckEligibility(context.Background(), Target{IdentityID: "identity-1", Lane: "main", Route: "manual", FormatKind: "image"})
 	require.NoError(t, err)
-	require.Equal(t, "eligible", eligibility)
+	require.Equal(t, "eligible", eligibility.Status)
 }
 
 func TestClientRequiresExactDraftRevision(t *testing.T) {

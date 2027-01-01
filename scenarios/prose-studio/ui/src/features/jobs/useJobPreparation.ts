@@ -38,10 +38,12 @@ export function useJobPreparation() {
   const [notice, setNotice] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [company, setCompany] = useState("");
+  const [postedOn, setPostedOn] = useState("");
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [factLabel, setFactLabel] = useState("");
+  const [factSource, setFactSource] = useState("");
   const [factContent, setFactContent] = useState("");
   const [resumeTitle, setResumeTitle] = useState("");
   const [resumeContent, setResumeContent] = useState("");
@@ -123,6 +125,7 @@ export function useJobPreparation() {
         title: jobTitle.trim(),
         company: company.trim(),
         url: url.trim(),
+        posted_on: postedOn || undefined,
         description: description.trim(),
         category: category.trim() || "Needs review",
         status: "saved",
@@ -131,6 +134,7 @@ export function useJobPreparation() {
       setJobTitle("");
       setCompany("");
       setUrl("");
+      setPostedOn("");
       setDescription("");
       setCategory("");
     }, t(strings.jobsDesk.openingSavedYouCanCategorizeItNowOrReturnLater));
@@ -144,9 +148,11 @@ export function useJobPreparation() {
       await jobsApi.addFact({
         label: factLabel.trim(),
         content: factContent.trim(),
+        source: factSource.trim() || undefined,
       });
       setFactLabel("");
       setFactContent("");
+      setFactSource("");
     }, t(strings.jobsDesk.evidenceSavedForReuse));
 
   const addResume = () =>
@@ -237,6 +243,8 @@ export function useJobPreparation() {
     setCompany,
     url,
     setUrl,
+    postedOn,
+    setPostedOn,
     description,
     setDescription,
     category,
@@ -245,6 +253,8 @@ export function useJobPreparation() {
     setFactLabel,
     factContent,
     setFactContent,
+    factSource,
+    setFactSource,
     resumeTitle,
     setResumeTitle,
     resumeContent,

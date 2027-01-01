@@ -22,7 +22,7 @@ metadata:
 
 Start with the outcome the operator wants.
 
-- **Prepare a launch** — inspect Today, Planner and Accounts in the campaign workspace. Follow the [first campaign guide](../../docs/START-HERE.md). A planned time schedules a manual handoff.
+- **Prepare a launch** — inspect Today, Planner and Accounts in the campaign workspace. Follow the [first campaign guide](../../docs/START-HERE.md). Only exact owner approval reserves a manual handoff.
 - **Review an interested customer** — use Inbox. Keep the original post and evidence together. A draft task gives no permission to contact anyone.
 - **Inspect performance** — follow the [results contract](../../docs/reference/results.md). Match a checkout reference to its tagged visit. Report any missing evidence and keep unattributed orders separate.
 - **Check an integration or payer** — use Settings. Verify the selected account with its owner. Never treat a balance or a healthy service as a grant.
@@ -30,7 +30,7 @@ Start with the outcome the operator wants.
 
 The [workspace API](../../docs/reference/api-endpoints.md) uses conditional saves. Preserve pending changes on conflict. A workspace edit cannot authorize a platform action. Avoid returning private workspace content in a diagnostic report.
 
-Every command sits under the `channel` group: `channel-manager channel <command>`.
+Use `channel-manager channel <command>` for accounts and non-publication actions. Use `channel-manager release <command>` for publication. Check `release eligibility` with the exact identity, lane, action, format and route. Unknown or missing evidence keeps the route unavailable. After any interruption, use `release get` with the original release ID or admission key. Read [the recovery table](../../docs/operations/RUNBOOK.md#recover-a-release). Never repeat a send on the strength of a missing acknowledgement.
 
 ### Decision tree
 
@@ -111,7 +111,7 @@ an authority reference, not a literal.
 | `start` refuses with an unsatisfied precondition | An environment attestation is missing. Record the environment reference first; do not bypass the gate. |
 | An eligibility read returns `unknown` | Treat as not eligible. Do not release the draft; report the missing identity or attestation. |
 | An identity is `quarantined` | Terminal. Rebuild a new identity; `quarantined → running` is illegal. |
-| `dispatch-browser` is rejected | Expected while no D-009 acceptance row exists for that platform and action kind. Check whether the effect occurred before any authorized manual action. |
+| `dispatch-browser` is rejected | Keep the action on hold. Use `release recover-browser` for the original action ID. Never substitute a second workflow or manual send for an uncertain result. |
 | A reading looks empty | Confirm the read succeeded and check its scope. No records can mean missing observations. |
 
 ### Promotion note

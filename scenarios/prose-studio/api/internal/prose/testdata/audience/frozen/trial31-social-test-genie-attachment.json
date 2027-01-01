@@ -1,0 +1,13 @@
+{
+  "caseId": "social-test-genie-attachment",
+  "source": "trial31",
+  "version": 1,
+  "text": "If your terminal closes after the quiet wait's stderr attachment, it isn't a failure or a hang—the session just detached. For current status, run `test-genie runs status --json <scenario> <run-id>` once and follow the typed nextAction rather than polling.",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "forbidden direct assurance the run is not stuck"
+  ],
+  "forbiddenReasonContains": [
+    "missing requirement"
+  ]
+}

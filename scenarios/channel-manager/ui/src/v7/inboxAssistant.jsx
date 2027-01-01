@@ -11,7 +11,7 @@ import {
   post,
 } from "./shared";
 import { request } from "./request";
-import { cleanDestination } from "./links";
+import { cleanDestination, commentKey } from "./links";
 
 export const checkReplies = "Check replies and stats";
 const followUp = "Find the next post";
@@ -106,15 +106,19 @@ function ImportReplies({
       ...all.msgs.flatMap((x) => [x.sourceURL, x.receipt]),
     ]
       .filter(Boolean)
-      .map((x) => cleanDestination(x)),
+      .map((x) => commentKey(x, account, p.receipt) || cleanDestination(x)),
   );
   function importData(comments, observation) {
     const now = Date.now();
     const nextID = all.msgs.reduce((id, m) => Math.max(id, m.id + 1), now);
+    if (comments.some(c => !commentKey(c.url, account, p.receipt))) {
+      setError("Check the comment link against the original public post. No changes made.");
+      return;
+    }
     const seen = new Set(existing);
     const fresh = comments
       .filter((c) => {
-        const key = cleanDestination(c.url);
+        const key = commentKey(c.url, account, p.receipt);
         if (!key || seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -125,6 +129,13 @@ function ImportReplies({
         q: c.text.trim(),
         from: p.id,
         sourceURL: c.url.trim(),
+        sourceId: commentKey(c.url, account, p.receipt),
+        visibility: "public",
+        provider: account.p === "Website" ? "site" : account.p.toLowerCase(),
+        identityId: account.identityId || "manual-account/" + p.a,
+        conversationId: p.releaseId || "workspace/post/" + p.id,
+        origin: mode === "Manual" ? "operator_import" : "operator_reviewed_reading",
+        readingRef: mode === "Manual" ? "" : preview.ref,
         importedAt: new Date(now).toISOString(),
       }));
     const checks =
@@ -206,6 +217,7 @@ function ImportReplies({
             maxLength={120}
             required
           />
+          <small>Public replies only. Match the original post before importing. This is a partial reading.</small>
           <Field label="Comment">
             <textarea
               name="text"
@@ -262,7 +274,7 @@ function ImportReplies({
                     <strong>{c.name}</strong>
                     {c.text}
                     <small>{c.url}</small>
-                    {existing.has(cleanDestination(c.url)) && (
+                    {existing.has(commentKey(c.url, account, p.receipt)) && (
                       <small>Already imported</small>
                     )}
                   </div>

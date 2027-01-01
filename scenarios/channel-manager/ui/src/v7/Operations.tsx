@@ -86,7 +86,9 @@ export default function Operations() {
       {notice && (
         <div
           data-testid={
-            savedResource.endsWith("/observations")
+            savedResource === "/identities" && current?.id === id && current.status === "draft"
+              ? selectors.operator.created
+              : savedResource.endsWith("/observations")
               ? selectors.operator.status
               : savedResource.endsWith("/complete")
                 ? selectors.operator.completed
@@ -119,7 +121,7 @@ export default function Operations() {
               </select>
             )}
             {current && (
-              <button type="button" className="btn line" onClick={() => add(!adding)}>
+              <button type="button" data-testid={selectors.operator.newProfile} className="btn line" onClick={() => add(!adding)}>
                 <Plus />
                 {adding ? i18n.t(strings.operations.cancel) : i18n.t(strings.operations.newProfile)}
               </button>

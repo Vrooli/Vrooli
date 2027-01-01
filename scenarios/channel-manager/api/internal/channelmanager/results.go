@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/packages/proto/contracts/placement"
 )
 
 // Evidence is append-only. An opaque receipt identifies one fact across
@@ -25,7 +27,7 @@ CREATE TABLE IF NOT EXISTS channel_result (
  PRIMARY KEY(kind,ref)
 );
 CREATE INDEX IF NOT EXISTS result_time ON channel_result(happened);
-`
+` + comparisonSchema
 
 type ResultEvent struct {
 	Kind      string    `json:"kind"`
@@ -54,9 +56,9 @@ type resultsWorkspace struct {
 }
 
 type resultPost struct {
-	ID                    int64
-	A                     int
-	St, Link, Campaign, D string
+	ID                                            int64
+	A                                             int
+	St, Link, Campaign, D, ReleaseID, PublishedAt string
 }
 
 // RecordResult resolves attribution on the server. A conversion never takes
@@ -86,7 +88,23 @@ func (s Store) resolveAttribution(ctx context.Context, e *ResultEvent) error {
 		if err != nil {
 			return err
 		}
-		e.PostID, err = taggedPostID(u)
+		if placement.ValidKey(u.Query().Get("utm_content")) {
+			places, readErr := s.PublishedPlacements(ctx)
+			if readErr != nil {
+				return readErr
+			}
+			for _, post := range places {
+				if post.WorkspacePostID > 0 && post.DestinationURL == e.TaggedURL && !post.PublishedAt.After(e.At) {
+					e.PostID = post.WorkspacePostID
+					break
+				}
+			}
+			if e.PostID == 0 {
+				return ResultError("Include the exact link from the original published handoff.")
+			}
+		} else {
+			e.PostID, err = taggedPostID(u)
+		}
 		if err != nil {
 			return err
 		}
@@ -214,6 +232,16 @@ func (p resultPost) validateVisit(at time.Time, attribution *url.URL, campaign, 
 	// before the earliest possible UTC instant for that calendar day.
 	if published, err := time.Parse(time.DateOnly, p.D); err == nil && at.Before(published.Add(-14*time.Hour)) {
 		return ResultError("The event predates this publication.")
+	}
+	if p.ReleaseID != "" {
+		published, err := time.Parse(time.RFC3339Nano, p.PublishedAt)
+		if err != nil || at.Before(published) {
+			return ResultError("The event predates this publication.")
+		}
+		if attribution != nil && (attribution.String() != p.Link || !placement.ValidKey(attribution.Query().Get("utm_content"))) {
+			return ResultError("Use the exact reviewed placement.")
+		}
+		return nil
 	}
 	if attribution == nil {
 		return nil

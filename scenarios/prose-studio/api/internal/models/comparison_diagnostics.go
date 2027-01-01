@@ -28,43 +28,75 @@ func (result evaluation) diagnostics() (comparisonDiagnostics, bool) {
 	if len(result.Cases) == 0 {
 		return out, false
 	}
+	issues, ok := collectCaseOutcomes(result.Cases, &out)
+	if !ok {
+		return comparisonDiagnostics{}, false
+	}
+	return appendIssueCounts(out, issues), true
+}
+
+func collectCaseOutcomes(cases []comparisonCase, out *comparisonDiagnostics) (map[string]map[string]bool, bool) {
+	issues := newIssueSets()
+	seen := map[string]bool{}
+	for i := range cases {
+		c := &cases[i]
+		if c.ID == "" || seen[c.ID] || c.Passed == nil || c.BasePassed == nil {
+			return nil, false
+		}
+		seen[c.ID] = true
+		if !recordCaseOutcome(c, out, issues) {
+			return nil, false
+		}
+	}
+	return issues, true
+}
+
+func newIssueSets() map[string]map[string]bool {
 	issues := map[string]map[string]bool{}
 	for _, code := range diagnosticCodes {
 		issues[code] = map[string]bool{}
 	}
-	seen := map[string]bool{}
-	for _, c := range result.Cases {
-		if c.ID == "" || seen[c.ID] || c.Passed == nil || c.BasePassed == nil {
-			return comparisonDiagnostics{}, false
-		}
-		seen[c.ID] = true
-		out.Evaluated++
-		candidatePassed, basePassed := *c.Passed, *c.BasePassed
-		switch {
-		case candidatePassed && basePassed:
-			out.BothPassed++
-		case !candidatePassed && !basePassed:
-			out.NeitherPassed++
-		default:
-			out.Split++
-		}
-		if candidatePassed && basePassed {
-			continue
-		}
-		for _, note := range failingNotes(c.Notes, candidatePassed, basePassed) {
-			if !validFailureNote(note) {
-				return comparisonDiagnostics{}, false
-			}
-			code := classifyIssue(note)
-			issues[code][c.ID] = true
-		}
+	return issues
+}
+
+func recordCaseOutcome(c *comparisonCase, out *comparisonDiagnostics, issues map[string]map[string]bool) bool {
+	out.Evaluated++
+	candidatePassed, basePassed := *c.Passed, *c.BasePassed
+	switch {
+	case candidatePassed && basePassed:
+		out.BothPassed++
+	case !candidatePassed && !basePassed:
+		out.NeitherPassed++
+	default:
+		out.Split++
 	}
+	if candidatePassed && basePassed {
+		return true
+	}
+	return recordFailingNotes(c.ID, c.Notes, candidatePassed, basePassed, issues)
+}
+
+func recordFailingNotes(id, notes string, candidatePassed, basePassed bool, issues map[string]map[string]bool) bool {
+	for _, note := range failingNotes(notes, candidatePassed, basePassed) {
+		if !validFailureNote(note) {
+			return false
+		}
+		issues[classifyIssue(note)][id] = true
+	}
+	return true
+}
+
+func appendIssueCounts(out comparisonDiagnostics, issues map[string]map[string]bool) comparisonDiagnostics {
 	for _, code := range diagnosticCodes {
 		if count := len(issues[code]); count > 0 {
 			out.Issues = append(out.Issues, comparisonIssueCount{Code: code, Count: count})
 		}
 	}
-	return out, true
+	return out
+}
+
+type armNote struct {
+	arm, text string
 }
 
 // failingNotes selects only the grader note for an arm that failed. Old
@@ -75,40 +107,53 @@ func failingNotes(notes string, candidatePassed, basePassed bool) []string {
 	if notes == "" {
 		return []string{""}
 	}
-	type armNote struct {
-		arm, text string
+	segments := parseArmNotes(notes)
+	if len(segments) == 0 {
+		return []string{notes}
 	}
+	selected := selectFailingArmNotes(segments, candidatePassed, basePassed)
+	if len(selected) == 0 {
+		return []string{""}
+	}
+	return selected
+}
+
+func parseArmNotes(notes string) []armNote {
 	segments := []armNote{}
 	for _, part := range strings.Split(notes, ";") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
 		}
-		lower := strings.ToLower(part)
-		switch {
-		case strings.HasPrefix(lower, "base:"):
-			segments = append(segments, armNote{"base", strings.TrimSpace(part[len("base:"):])})
-		case strings.HasPrefix(lower, "candidate:"):
-			segments = append(segments, armNote{"candidate", strings.TrimSpace(part[len("candidate:"):])})
-		default:
-			segments = append(segments, armNote{"", part})
-		}
+		segments = append(segments, parseArmNote(part))
 	}
-	if len(segments) == 0 {
-		return []string{notes}
+	return segments
+}
+
+func parseArmNote(part string) armNote {
+	lower := strings.ToLower(part)
+	switch {
+	case strings.HasPrefix(lower, "base:"):
+		return armNote{"base", strings.TrimSpace(part[len("base:"):])}
+	case strings.HasPrefix(lower, "candidate:"):
+		return armNote{"candidate", strings.TrimSpace(part[len("candidate:"):])}
+	default:
+		return armNote{"", part}
 	}
+}
+
+func selectFailingArmNotes(segments []armNote, candidatePassed, basePassed bool) []string {
 	selected := []string{}
 	for _, segment := range segments {
-		if (segment.arm == "base" && !basePassed) || (segment.arm == "candidate" && !candidatePassed) || segment.arm == "" {
-			if segment.text != "" {
-				selected = append(selected, segment.text)
-			}
+		if armNoteApplies(segment, candidatePassed, basePassed) && segment.text != "" {
+			selected = append(selected, segment.text)
 		}
 	}
-	if len(selected) == 0 {
-		return []string{""}
-	}
 	return selected
+}
+
+func armNoteApplies(segment armNote, candidatePassed, basePassed bool) bool {
+	return (segment.arm == "base" && !basePassed) || (segment.arm == "candidate" && !candidatePassed) || segment.arm == ""
 }
 
 // validFailureNote rejects missing reasons and generation errors so incomplete
@@ -124,17 +169,33 @@ func validFailureNote(note string) bool {
 func classifyIssue(note string) string {
 	note = strings.ToLower(note)
 	switch {
-	case strings.Contains(note, "privacy") || strings.Contains(note, "consent"):
+	case isConsentIssue(note):
 		return "consent"
-	case strings.Contains(note, "number, qualification, date") || strings.Contains(note, "fact"):
+	case isFactsIssue(note):
 		return "facts"
-	case strings.Contains(note, "shared vocabulary") || strings.Contains(note, "vocabulary"):
+	case isVocabularyIssue(note):
 		return "vocabulary"
-	case strings.Contains(note, "menu path") || strings.Contains(note, "emphasized label") || strings.Contains(note, "link changed") || strings.Contains(note, "format"):
+	case isFormatIssue(note):
 		return "format"
 	default:
 		return "other"
 	}
+}
+
+func isConsentIssue(note string) bool {
+	return strings.Contains(note, "privacy") || strings.Contains(note, "consent")
+}
+
+func isFactsIssue(note string) bool {
+	return strings.Contains(note, "number, qualification, date") || strings.Contains(note, "fact")
+}
+
+func isVocabularyIssue(note string) bool {
+	return strings.Contains(note, "shared vocabulary") || strings.Contains(note, "vocabulary")
+}
+
+func isFormatIssue(note string) bool {
+	return strings.Contains(note, "menu path") || strings.Contains(note, "emphasized label") || strings.Contains(note, "link changed") || strings.Contains(note, "format")
 }
 
 const (
@@ -189,32 +250,56 @@ func (c *comparisonCase) UnmarshalJSON(data []byte) error {
 	}
 	c.ID, c.Base, c.Candidate = raw.ID, raw.Base, raw.Candidate
 	c.Notes = raw.Notes
-	if passed, state := parseBoolScore(raw.Passed); state == scoreValid {
-		c.Passed = &passed
-	} else {
-		c.Passed = nil
-	}
+	c.Passed = optionalBoolScore(raw.Passed)
+	c.BasePassed = resolveBasePassed(raw.BasePassed, raw.Metrics)
+	return nil
+}
 
-	top, topState := parseBoolScore(raw.BasePassed)
-	nested, nestedState := false, scoreAbsent
-	metrics := map[string]json.RawMessage{}
-	if trimmed := strings.TrimSpace(string(raw.Metrics)); trimmed != "" && trimmed != "null" {
-		if json.Unmarshal([]byte(trimmed), &metrics) != nil {
-			nestedState = scoreMalformed
-		} else if value, ok := metrics["base_passed"]; ok {
-			nested, nestedState = parseBaseMetricScore(value)
-		}
+func optionalBoolScore(raw json.RawMessage) *bool {
+	if passed, state := parseBoolScore(raw); state == scoreValid {
+		return &passed
 	}
-	c.BasePassed = nil
+	return nil
+}
+
+func resolveBasePassed(topRaw, metricsRaw json.RawMessage) *bool {
+	top, topState := parseBoolScore(topRaw)
+	nested, nestedState := parseNestedBaseScore(metricsRaw)
+	return chooseBasePassed(top, topState, nested, nestedState)
+}
+
+func parseNestedBaseScore(raw json.RawMessage) (bool, int) {
+	if !hasJSONValue(raw) {
+		return false, scoreAbsent
+	}
+	var metrics map[string]json.RawMessage
+	if json.Unmarshal([]byte(strings.TrimSpace(string(raw))), &metrics) != nil {
+		return false, scoreMalformed
+	}
+	value, ok := metrics["base_passed"]
+	if !ok {
+		return false, scoreAbsent
+	}
+	return parseBaseMetricScore(value)
+}
+
+func hasJSONValue(raw json.RawMessage) bool {
+	trimmed := strings.TrimSpace(string(raw))
+	return trimmed != "" && trimmed != "null"
+}
+
+func chooseBasePassed(top bool, topState int, nested bool, nestedState int) *bool {
 	switch {
 	case topState == scoreValid && nestedState == scoreValid:
 		if top == nested {
-			c.BasePassed = &top
+			return &top
 		}
+		return nil
 	case topState == scoreValid && nestedState == scoreAbsent:
-		c.BasePassed = &top
+		return &top
 	case topState == scoreAbsent && nestedState == scoreValid:
-		c.BasePassed = &nested
+		return &nested
+	default:
+		return nil
 	}
-	return nil
 }

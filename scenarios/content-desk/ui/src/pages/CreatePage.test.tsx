@@ -22,10 +22,6 @@ vi.mock("./DashboardPage", () => ({ DashboardPage: () => <div data-testid="journ
 vi.mock("@vrooli/react-component-library/Select/1", () => ({
   Select: ({ value, onChange, options, required }: { value: string; onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void; options: Array<{ value: string; label: string }>; required?: boolean }) => <select aria-label={strings.pages.create.postType} value={value} onChange={onChange} required={required}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
 }));
-vi.mock("@vrooli/react-component-library/Textarea/1", () => ({
-  Textarea: ({ value, onChange, rows, className }: { value: string; onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void; rows?: number; className?: string }) => <textarea aria-label={strings.pages.create.body} value={value} onChange={onChange} rows={rows} className={className} />,
-}));
-
 function renderCreate() {
   return renderWithProviders(
     <MemoryRouter initialEntries={["/create"]} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
@@ -183,6 +179,7 @@ describe("CreatePage", () => {
   it("carries a campaign-free draft from Create through exact review into its focused Plan", async () => {
     const draft: { id: string; status: string; body: string; channel: string; format: string; postTypeId: string } = { id: "saved-native-draft", status: "requested", body: "A short observation.", channel: "x-twitter", format: "post", postTypeId: "dev-log" };
     mocks.createDraft.mockResolvedValueOnce({ draft });
+    mocks.readBoard.mockImplementation(() => Promise.resolve({ signals: { draft_snapshot: { [draft.id]: draft.status }, campaign_snapshot: {} } }));
     mocks.listDrafts.mockImplementation(() => Promise.resolve({ drafts: [draft] }));
     mocks.transitionDraft.mockImplementation(({ event }: { event: string }) => {
       const nextStatus: Record<string, string> = { begin: "drafting", complete: "drafted", check: "checking", review_pass: "reviewed" };

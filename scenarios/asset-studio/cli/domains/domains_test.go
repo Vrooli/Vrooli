@@ -34,6 +34,6 @@ func TestSubcommandGroups(t *testing.T) {
 	require.NoError(t, err, "SubcommandGroups must build cleanly from cli/manifest.json")
 	cliapptest.RequireCommandGroups(t, got, map[string][]string{
 		"identities": {"list", "create-product", "import"},
-		"renders":    {"show", "set-campaign-budget", "regenerate", "analyze-conformance"},
+		"renders":    {"show", "set-campaign-budget", "regenerate", "analyze-conformance", "candidate", "released"},
 	})
 }

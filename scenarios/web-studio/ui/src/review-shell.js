@@ -88,23 +88,6 @@ window.WebStudioShell = (() => {
         });
       };
     });
-    // Some touch browsers deliver the tap to the sandbox without synthesizing
-    // a click. Handle short button taps once and leave scrolling to the browser.
-    let tap;
-    root.addEventListener('touchstart', e => {
-      tap = e.touches.length === 1 && e.target.closest('button') ? e.touches[0] : null;
-    }, { passive:true });
-    root.addEventListener('touchmove', e => {
-      if (tap && Math.hypot(e.touches[0].clientX - tap.clientX, e.touches[0].clientY - tap.clientY) > 8) tap = null;
-    }, { passive:true });
-    root.addEventListener('touchcancel', () => { tap = null; });
-    root.addEventListener('touchend', e => {
-      const start = tap;
-      tap = null;
-      if (!start || !e.cancelable || start.identifier !== e.changedTouches[0].identifier) return;
-      e.preventDefault();
-      e.target.closest('button')?.click();
-    }, { passive:false });
     for (const type of ['click','input','change']) root.addEventListener(type, event => {
       event.stopImmediatePropagation();
       if (type === 'click') {

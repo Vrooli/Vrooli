@@ -1,7 +1,70 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { studioApi, type Run } from "../../api/studio";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { draftLinks } from "./links";
+
+export function LinksInDraft({ text }: { text: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState("");
+  const links = draftLinks(text);
+  function copy(url: string) {
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard) return;
+    setCopied(url);
+    try {
+      void Promise.resolve(clipboard.writeText(url)).catch(() =>
+        setCopied((current) => (current === url ? "" : current)),
+      );
+    } catch {
+      setCopied("");
+    }
+  }
+  return (
+    <section
+      className="edSource edDraftLinks"
+      aria-labelledby="edDraftLinksTitle"
+    >
+      <h3 id="edDraftLinksTitle">{t(strings.studioEditor.draftLinks)}</h3>
+      <p className="quiet">{t(strings.studioEditor.draftLinksHint)}</p>
+      {links.length ? (
+        <ul className="edLinkList">
+          {links.map((link) => (
+            <li className="edLinkItem" key={link.href}>
+              <a
+                className="edLinkMain"
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span className="edLinkTitle">{link.title}</span>
+                <span className="edLinkHost">{link.host}</span>
+              </a>
+              <div className="edLinkUrlRow">
+                <code className="edLinkUrl">{link.url}</code>
+                <button
+                  type="button"
+                  className="outline edLinkCopy"
+                  aria-label={t(strings.studioEditor.copyLinkLabel, {
+                    title: link.title,
+                  })}
+                  onClick={() => copy(link.url)}
+                >
+                  {copied === link.url
+                    ? t(strings.studioEditor.copied)
+                    : t(strings.studioEditor.copyLink)}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="quiet">{t(strings.studioEditor.noDraftLinks)}</p>
+      )}
+    </section>
+  );
+}
 
 function webLink(value: string) {
   try {

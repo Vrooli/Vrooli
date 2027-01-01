@@ -8,9 +8,10 @@ import (
 // A deliberately small source dialect shared by print and reflowable output.
 // Unknown syntax stays visible. Never resolve embedded HTML or fetch media.
 type block struct {
-	kind  string
-	text  string
-	level int
+	kind   string
+	text   string
+	marker string
+	level  int
 }
 
 func walkChapter(c chapter, visit func(block) error) error {
@@ -59,7 +60,8 @@ func proseLine(line string) block {
 	case isSceneBreak(line):
 		return block{kind: "scene", text: line}
 	case strings.HasPrefix(line, "- "), strings.HasPrefix(line, "* "), strings.HasPrefix(line, "• "):
-		return block{kind: "bullet", text: strings.SplitN(line, " ", 2)[1]}
+		marker, text, _ := strings.Cut(line, " ")
+		return block{kind: "bullet", text: text, marker: marker}
 	case strings.HasPrefix(line, "> "):
 		return block{kind: "quote", text: line[2:]}
 	case tableCells(line) != nil:

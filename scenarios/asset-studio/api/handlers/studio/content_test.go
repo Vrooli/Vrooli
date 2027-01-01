@@ -59,7 +59,17 @@ func TestIngestVideoAndStreamWithRange(t *testing.T) {
 		t.Fatalf("stream status=%d type=%s body=%q", get.StatusCode, get.Header.Get("Content-Type"), body.String())
 	}
 
-	req, _ := http.NewRequest(http.MethodGet, server.URL+"/api/v1/assets/"+asset.Id+"/content", nil)
+	for _, invalid := range []string{"?preview_sha256=wrong", "?preview_sha256=" + asset.ContentSha256 + "&content_sha256=" + asset.ContentSha256} {
+		res, err := http.Get(server.URL + "/api/v1/assets/" + asset.Id + "/content" + invalid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusPreconditionFailed {
+			t.Fatalf("unverified preview returned %d", res.StatusCode)
+		}
+	}
+	req, _ := http.NewRequest(http.MethodGet, server.URL+"/api/v1/assets/"+asset.Id+"/content?preview_sha256="+asset.ContentSha256, nil)
 	req.Header.Set("Range", "bytes=10-19")
 	partial, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -104,5 +114,144 @@ func TestIngestExternalAssetAcceptsConnectJSONVideoPayload(t *testing.T) {
 	_, _ = buf.ReadFrom(resp.Body)
 	if resp.StatusCode != http.StatusOK || !strings.Contains(buf.String(), `"mediaType":"video/mp4"`) {
 		t.Fatalf("connect JSON ingest status=%d body=%s", resp.StatusCode, buf.String())
+	}
+}
+
+func TestExactTransferRejectsChangedBytesAndRevocation(t *testing.T) {
+	ctx := context.Background()
+	blobs := blobstore.NewFilesystemBlobStore(t.TempDir())
+	h := NewConnectHandlerWithStore(core.New(), nil, blobs)
+	router := mux.NewRouter()
+	router.HandleFunc("/api/v1/assets/{id}/content", h.AssetContent)
+	path, handler := studioconnect.NewStudioServiceHandler(h)
+	router.PathPrefix(path).Handler(handler)
+	server := httptest.NewServer(router)
+	defer server.Close()
+	c := studioconnect.NewStudioServiceClient(http.DefaultClient, server.URL)
+	upload := &studiov1.IngestExternalAssetRequest{IdempotencyKey: "video:v1", Image: []byte("cut one"), MediaType: "video/mp4", Width: 1080, Height: 1920, AltText: "First cut", Provenance: &studiov1.ExternalProvenance{ProducingScenario: "video-studio", ProducerVersion: "v1"}}
+	resp, err := c.IngestExternalAsset(ctx, connect.NewRequest(upload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asset := resp.Msg.Asset
+	prior, err := c.IngestExternalAsset(ctx, connect.NewRequest(upload))
+	if err != nil || prior.Msg.Asset.Id != asset.Id || asset.ByteLength != 7 || len(asset.ContentSha256) != 64 || asset.ReleaseVersion != "" || asset.ProducerVersion != "v1" {
+		t.Fatalf("candidate replay: %+v / %v", prior, err)
+	}
+	upload.Image = []byte("cut two")
+	if _, err = c.IngestExternalAsset(ctx, connect.NewRequest(upload)); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("changed upload accepted: %v", err)
+	}
+	read := connect.NewRequest(&studiov1.GetReleasedAssetReferenceRequest{AssetId: asset.Id})
+	if _, err = c.GetReleasedAssetReference(ctx, read); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("unreleased read: %v", err)
+	}
+	release := connect.NewRequest(&studiov1.ReleaseAssetRequest{AssetId: asset.Id, ExpectedContentSha256: asset.ContentSha256})
+	if _, err = c.ReleaseAsset(ctx, release); err == nil {
+		t.Fatal("released without rights evidence")
+	}
+	release.Msg.RightsRef = "rights:fixture"
+	first, err := c.ReleaseAsset(ctx, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := first.Msg.Asset
+	target := server.URL + "/api/v1/assets/" + asset.Id + "/content?release_version=" + pin.ReleaseVersion
+	check := func(url string, status int) {
+		t.Helper()
+		r, err := http.Get(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		buf := new(bytes.Buffer)
+		_, _ = buf.ReadFrom(r.Body)
+		if r.StatusCode != status || (status == 200 && buf.String() != "cut one") {
+			t.Fatalf("transfer %d, %q", r.StatusCode, buf.String())
+		}
+	}
+	check(target, http.StatusPreconditionFailed)
+	target += "&content_sha256=" + pin.ContentSha256
+	check(target, 200)
+	replace := func(value string) {
+		t.Helper()
+		if err := blobs.Put(ctx, "external/"+asset.Id, strings.NewReader(value), "video/mp4"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	replace("cut two")
+	if _, err = c.GetReleasedAssetReference(ctx, read); connect.CodeOf(err) != connect.CodeDataLoss {
+		t.Fatalf("swapped bytes: %v", err)
+	}
+	check(target, http.StatusPreconditionFailed)
+	replace("cut one")
+	withdraw := connect.NewRequest(&studiov1.WithdrawReleaseRequest{AssetId: asset.Id, ReleaseVersion: pin.ReleaseVersion, Reason: "expired rights"})
+	if _, err = c.WithdrawRelease(ctx, withdraw); err != nil {
+		t.Fatal(err)
+	}
+	check(target, http.StatusPreconditionFailed)
+	if _, err = c.GetReleasedAssetReference(ctx, read); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("withdrawn read: %v", err)
+	}
+	second, err := c.ReleaseAsset(ctx, release)
+	if err != nil || second.Msg.Asset.ReleaseVersion == pin.ReleaseVersion {
+		t.Fatalf("stale version reused: %v", err)
+	}
+	if _, err = c.WithdrawRelease(ctx, withdraw); err == nil {
+		t.Fatal("stale withdrawal succeeded")
+	}
+	check(target, http.StatusPreconditionFailed)
+}
+
+func TestCaptionCompanionIsBytePinnedWithoutPixelDimensions(t *testing.T) {
+	h := NewConnectHandlerWithStore(core.New(), nil, blobstore.NewFilesystemBlobStore(t.TempDir()))
+	m := &studiov1.IngestExternalAssetRequest{MediaType: "text/vtt", AltText: "English captions", Provenance: &studiov1.ExternalProvenance{ProducingScenario: "video-studio", ProducerVersion: "cut-7", Strategy: "captions"}}
+	for _, invalid := range []string{"<html>not captions</html>", "WEBVTT\n\nNo timed cue", "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n\xff"} {
+		m.Image = []byte(invalid)
+		if _, err := h.IngestExternalAsset(t.Context(), connect.NewRequest(m)); err == nil {
+			t.Fatal("invalid WebVTT accepted")
+		}
+	}
+	m.Image = []byte("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n[Click]\n")
+	res, err := h.IngestExternalAsset(t.Context(), connect.NewRequest(m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := res.Msg.Asset
+	if a.Status != "in_review" || a.Width != 0 || a.Height != 0 || a.ByteLength != int64(len(m.Image)) || a.ProducerVersion != "cut-7" || a.ContentSha256 == "" {
+		t.Fatalf("caption track lost its cut or byte evidence %+v", a)
+	}
+}
+
+func TestGeneratedCandidatePreviewRequiresTheObservedBytes(t *testing.T) {
+	ctx := t.Context()
+	blobs := blobstore.NewFilesystemBlobStore(t.TempDir())
+	h := NewConnectHandlerWithStore(core.New(), nil, blobs)
+	asset := &core.Asset{ID: "pending", BlobKey: "generated.png", Status: core.InReview, MediaType: "image/png"}
+	h.studio.Assets[asset.ID] = asset
+	put := func(data string) {
+		if err := blobs.Put(ctx, asset.BlobKey, strings.NewReader(data), asset.MediaType); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("first")
+	observed, err := h.GetAssetCandidate(ctx, connect.NewRequest(&studiov1.GetAssetCandidateRequest{AssetId: asset.ID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	router.HandleFunc("/api/v1/assets/{id}/content", h.AssetContent)
+	preview := func(want int) {
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/assets/pending/content?preview_sha256="+observed.Msg.Asset.ContentSha256, nil))
+		if res.Code != want {
+			t.Fatalf("got %d, want %d", res.Code, want)
+		}
+	}
+	preview(http.StatusOK)
+	put("other")
+	preview(http.StatusPreconditionFailed)
+	if asset.ContentSHA256 != "" || asset.ReleaseVersion != "" {
+		t.Fatal("a preview changed the stored asset")
 	}
 }

@@ -47,6 +47,11 @@ export function DocumentPage() {
       setLoading(false);
     }
   };
+  const createReason = loading
+    ? t(strings.studioTools.documentCreationOrAssemblyRunning)
+    : !title.trim()
+      ? t(strings.studioTools.enterTitleBeforeCreatingDocument)
+      : undefined;
   const outline = document?.outline ?? [];
   return (
     <SurfaceFrame
@@ -76,15 +81,14 @@ export function DocumentPage() {
         <Button
           disabled={loading || !title.trim()}
           onClick={() => void createDocument()}
-          title={
-            !title.trim()
-              ? "Enter a title before creating a document"
-              : undefined
-          }
+          title={createReason}
         >
           {t(strings.studioTools.createDocument)}
         </Button>
       </div>
+      {createReason && (
+        <p className="text-sm text-app-muted-foreground">{createReason}</p>
+      )}
       {error && (
         <p
           role="alert"
@@ -157,22 +161,43 @@ export function DocumentPage() {
                   className="mt-4"
                   onClick={() => void assemble()}
                   disabled={loading}
+                  title={
+                    loading
+                      ? t(strings.studioTools.assemblyIsRunning)
+                      : undefined
+                  }
                 >
                   {t(strings.studioTools.reAssemble)}
                 </Button>
+                {loading && (
+                  <p role="status">
+                    {t(strings.studioTools.assemblyIsRunning)}
+                  </p>
+                )}
               </>
             ) : (
               <EmptyState
                 title={t(strings.studioTools.noAssembledDocumentYet)}
                 description="The outline is being composed; assemble after sections commit."
                 action={
-                  <Button
-                    onClick={() => void assemble()}
-                    disabled={loading}
-                    title={loading ? "Assembly is running" : undefined}
-                  >
-                    {t(strings.studioTools.assemble)}
-                  </Button>
+                  <>
+                    <Button
+                      onClick={() => void assemble()}
+                      disabled={loading}
+                      title={
+                        loading
+                          ? t(strings.studioTools.assemblyIsRunning)
+                          : undefined
+                      }
+                    >
+                      {t(strings.studioTools.assemble)}
+                    </Button>
+                    {loading && (
+                      <p role="status">
+                        {t(strings.studioTools.assemblyIsRunning)}
+                      </p>
+                    )}
+                  </>
                 }
               />
             )}

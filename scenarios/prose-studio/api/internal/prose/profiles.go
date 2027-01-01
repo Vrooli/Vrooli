@@ -2,6 +2,7 @@ package prose
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strconv"
@@ -15,9 +16,8 @@ func (s *Service) CreateStyle(ctx context.Context, style Style) (Style, error) {
 	if err := s.ensureWritable(ctx, "style", style.Key); err != nil {
 		return Style{}, err
 	}
-	var frozen int
-	if err := s.db.QueryRowContext(ctx, `SELECT frozen FROM prose_records WHERE kind='style' AND record_key=? ORDER BY version DESC LIMIT 1`, style.Key).Scan(&frozen); err == nil && frozen != 0 {
-		return Style{}, fmt.Errorf("style version %s is frozen; create a new style key", style.Key)
+	if err := s.checkStyleWrite(ctx, style.Key, style.Version); err != nil {
+		return Style{}, err
 	}
 	if err := s.checkStyleCycle(ctx, style.Key, style.Parent); err != nil {
 		return Style{}, err
@@ -34,6 +34,24 @@ func (s *Service) CreateStyle(ctx context.Context, style Style) (Style, error) {
 	return style, nil
 }
 
+func (s *Service) checkStyleWrite(ctx context.Context, key string, version int) error {
+	var latestVersion, frozen int
+	err := s.db.QueryRowContext(ctx, `SELECT version, frozen FROM prose_records WHERE kind='style' AND record_key=? ORDER BY version DESC LIMIT 1`, key).Scan(&latestVersion, &frozen)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if version > 0 && version <= latestVersion {
+		return fmt.Errorf("style %s@%d already exists; create a new version %d", key, version, latestVersion+1)
+	}
+	if frozen != 0 && version <= latestVersion {
+		return fmt.Errorf("style %s@%d is frozen; create a new version %d", key, latestVersion, latestVersion+1)
+	}
+	return nil
+}
+
 func (s *Service) CreateProfile(ctx context.Context, profile Profile) (Profile, error) {
 	if strings.TrimSpace(profile.Key) == "" {
 		return Profile{}, errors.New("profile key is required")
@@ -45,6 +63,12 @@ func (s *Service) CreateProfile(ctx context.Context, profile Profile) (Profile, 
 		profile.Version = s.nextVersion(ctx, "profile", profile.Key)
 	}
 	profile.applyDefaults()
+	if err := profile.checkMode(); err != nil {
+		return Profile{}, err
+	}
+	if err := profile.checkSelectionPolicy(); err != nil {
+		return Profile{}, err
+	}
 	if err := profile.checkSampler(); err != nil {
 		return Profile{}, err
 	}
@@ -70,8 +94,11 @@ func (profile *Profile) applyDefaults() {
 	if profile.Sampler.K <= 0 {
 		profile.Sampler.K = 1
 	}
+	if profile.Mode == "" {
+		profile.Mode = "agent"
+	}
 	if profile.SelectionPolicy == "" {
-		profile.SelectionPolicy = "threshold_then_rarest"
+		profile.SelectionPolicy = defaultSelectionPolicy(profile.Mode)
 	}
 	if profile.GatewayRole == "" {
 		profile.GatewayRole = "write.default"
@@ -94,6 +121,36 @@ func (profile *Profile) applyDefaults() {
 	if profile.Locality == "" {
 		profile.Locality = "local_first"
 	}
+}
+
+func defaultSelectionPolicy(mode string) string {
+	if mode == "human" {
+		return "coverage"
+	}
+	return "threshold_then_rarest"
+}
+
+func (profile Profile) checkMode() error {
+	if profile.Mode != "agent" && profile.Mode != "human" {
+		return fmt.Errorf("unknown profile mode %q", profile.Mode)
+	}
+	return nil
+}
+
+var selectionPolicies = map[string]bool{
+	"take_first":            true,
+	"sample_uniform":        true,
+	"threshold_then_rarest": true,
+	policyContinuation:      true,
+	"coverage":              true,
+	"human_pick":            true,
+}
+
+func (profile Profile) checkSelectionPolicy() error {
+	if !selectionPolicies[profile.SelectionPolicy] {
+		return fmt.Errorf("unknown selection policy %q", profile.SelectionPolicy)
+	}
+	return nil
 }
 
 func (profile Profile) checkSampler() error {
@@ -258,9 +315,20 @@ func antiPatternDefinition(name string) string {
 
 func (s *Service) Registry() Registry {
 	return Registry{
-		Samplers: []RegistryKind{{Kind: "direct", Description: "One gateway call per candidate.", ParameterSchema: map[string]any{"k": "integer >= 1", "temperature_stance": "string"}}, {Kind: "vs_standard", Description: "One call enumerating k candidates under tau.", ParameterSchema: map[string]any{"k": "integer >= 2", "tau": "number 0..1", "temperature_stance": "string"}}},
-		Policies: []RegistryKind{{Kind: "take_first", Description: "Measurement control: first eligible.", ParameterSchema: map[string]any{}}, {Kind: "sample_uniform", Description: "Uniform among eligible candidates.", ParameterSchema: map[string]any{}}, {Kind: "threshold_then_rarest", Description: "Eligible candidate with greatest lexical rarity.", ParameterSchema: map[string]any{"threshold": "number"}}, {Kind: "coverage", Description: "Spread for human review; never a quality order.", ParameterSchema: map[string]any{"bins": "integer >= 1"}}, {Kind: "human_pick", Description: "Return the full spread for operator choice.", ParameterSchema: map[string]any{}}},
-		Metrics:  []RegistryKind{{Kind: "deterministic", Description: "Reproducible lexical and readability metrics.", ParameterSchema: map[string]any{"lexicon": "string[]"}}},
+		Samplers: []RegistryKind{
+			{Kind: samplerDirect, Description: "One gateway call per candidate.", ParameterSchema: map[string]any{"k": "integer >= 1", "temperature_stance": "string"}},
+			{Kind: samplerVSStandard, Description: "One call enumerating k candidates under tau.", ParameterSchema: map[string]any{"k": "integer >= 2", "tau": "number 0..1", "temperature_stance": "string"}},
+			{Kind: samplerComposite, Description: "One bounded round per planned axis cell.", ParameterSchema: map[string]any{"k": "integer >= 1", "axis_space_key": "string"}},
+		},
+		Policies: []RegistryKind{
+			{Kind: "take_first", Description: "Measurement control: first eligible.", ParameterSchema: map[string]any{}},
+			{Kind: "sample_uniform", Description: "Uniform among eligible candidates.", ParameterSchema: map[string]any{}},
+			{Kind: "threshold_then_rarest", Description: "Eligible candidate with greatest lexical rarity above threshold.", ParameterSchema: map[string]any{"threshold": "number"}},
+			{Kind: policyContinuation, Description: "Least redundant continuation against committed text and outline target.", ParameterSchema: map[string]any{}},
+			{Kind: "coverage", Description: "Spread for human review; never a quality order.", ParameterSchema: map[string]any{"bins": "integer >= 1"}},
+			{Kind: "human_pick", Description: "Return the full spread for operator choice.", ParameterSchema: map[string]any{}},
+		},
+		Metrics: []RegistryKind{{Kind: "deterministic", Description: "Reproducible lexical and readability metrics.", ParameterSchema: map[string]any{"lexicon": "string[]"}}},
 		Transforms: []RegistryKind{
 			{Kind: "reading_level", Description: "Rewrite a candidate toward a target reading grade.", ParameterSchema: map[string]any{"target_grade": "number"}},
 			{Kind: "elaboration", Description: "Expand a candidate toward a target word count while preserving its claims.", ParameterSchema: map[string]any{"target_words": "integer >= 1"}},

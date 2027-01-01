@@ -123,6 +123,16 @@ func contentTypeFor(path string) string {
 		return "video/mp4"
 	case ".webm":
 		return "video/webm"
+	case ".vtt":
+		return "text/vtt; charset=utf-8"
+	case ".mp3":
+		return "audio/mpeg"
+	case ".m4a":
+		return "audio/mp4"
+	case ".wav":
+		return "audio/wav"
+	case ".pdf":
+		return "application/pdf"
 	case ".wasm":
 		return "application/wasm"
 	case ".riv":

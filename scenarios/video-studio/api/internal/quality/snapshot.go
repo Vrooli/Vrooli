@@ -166,79 +166,12 @@ func dimensionSummary(value any) map[string]any {
 const snapshotSchema = "vrooli.video.production-snapshot/v1"
 
 func (s *Service) findProductionForVersion(ctx context.Context, version store.Version) (*store.Production, error) {
-	rows, err := s.store.DB().QueryContext(ctx, `SELECT id FROM productions ORDER BY id`)
-	if err != nil {
+	id, err := s.store.ProductionOwner(ctx, version.WorkID, version.ID, version.Sha256)
+	if err != nil || id == "" {
 		return nil, err
 	}
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if scanErr := rows.Scan(&id); scanErr != nil {
-			rows.Close()
-			return nil, scanErr
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	var byArtifact *store.Production
-	for _, id := range ids {
-		production, err := s.store.GetProduction(ctx, id)
-		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				continue
-			}
-			return nil, err
-		}
-		if production.ID == version.WorkID || production.ID == version.ID {
-			copy := production
-			return &copy, nil
-		}
-		if byArtifact == nil {
-			for _, stage := range production.Stages {
-				if artifactReferences(stage.Artifact, version.ID, version.Sha256) {
-					copy := production
-					byArtifact = &copy
-					break
-				}
-			}
-		}
-	}
-	return byArtifact, nil
-}
-
-func artifactReferences(value any, versionID, sha string) bool {
-	if versionID == "" && sha == "" {
-		return false
-	}
-	switch v := value.(type) {
-	case map[string]any:
-		for _, item := range v {
-			if artifactReferences(item, versionID, sha) {
-				return true
-			}
-		}
-	case []any:
-		for _, item := range v {
-			if artifactReferences(item, versionID, sha) {
-				return true
-			}
-		}
-	case string:
-		text := strings.TrimSpace(v)
-		if text == "" {
-			return false
-		}
-		if versionID != "" && (text == versionID || strings.HasSuffix(text, "/"+versionID) || strings.HasSuffix(text, "_"+versionID)) {
-			return true
-		}
-		if sha != "" && (text == sha || strings.HasSuffix(text, "/"+sha)) {
-			return true
-		}
-	}
-	return false
+	p, err := s.store.GetProduction(ctx, id)
+	return &p, err
 }
 
 func normalizeGuidance(raw any, styleCard map[string]any, cfg *Config) map[string]any {
@@ -562,38 +495,19 @@ func codeStyleID(card map[string]any) string {
 
 func setVsSeeded(production *store.Production, card map[string]any, plan map[string]any) map[string]any {
 	pins := mapFrom(card["pins"])
+	// A fresh set of alternatives can reuse the same index. The exact card
+	// carried by the production is the only evidence of the chosen content.
 	selected := map[string]any{}
-	directions := listFrom(plan["directions"])
-	if len(directions) > 0 {
-		bestIndex := -1.0
-		if idx, ok := floatFrom(card["direction_index"]); ok {
-			bestIndex = idx
-		}
-		for _, raw := range directions {
-			direction := mapFrom(raw)
-			if bestIndex >= 0 {
-				if idx, ok := floatFrom(direction["direction_index"]); ok && idx == bestIndex {
-					selected = direction
-					break
-				}
-			}
-			if stringFrom(direction["style_key"]) != "" && stringFrom(direction["style_key"]) == stringFrom(card["style_key"]) {
-				selected = direction
-				break
-			}
-		}
-	}
-	candidatePins := pins
-	if len(candidatePins) == 0 {
-		candidatePins = mapFrom(selected["pins"])
+	if plan["selected_direction"] != nil {
+		selected = card
 	}
 	explicit := map[string]any{
 		"seed": production.Seed, "posture": production.Posture, "format_key": production.FormatKey,
-		"ad_format": production.AdFormat, "hook_archetype": production.HookArchetype,
+		"ad_format": production.AdFormat, "hook_archetype": production.ChosenHook(),
 		"category": production.Category, "lane": production.Lane, "campaign": production.Campaign,
 	}
 	setFields := map[string]string{}
-	for key, value := range candidatePins {
+	for key, value := range pins {
 		if value != nil && stringFrom(value) != "" {
 			setFields["pin:"+key] = "set"
 		}
@@ -612,6 +526,10 @@ func setVsSeeded(production *store.Production, card map[string]any, plan map[str
 		"direction_role": card["direction_role"], "direction_index": card["direction_index"], "code_style": codeStyleID(card),
 		"dimensions": styleDimensionIDs(card), "channel": card["channel"], "aspect_ratio": card["aspect_ratio"],
 	}
+	if production.ChosenHook() == "" && production.HookArchetype != "" {
+		seeded["hook_archetype"] = production.HookArchetype
+		setFields["hook_archetype"] = "seeded"
+	}
 	for _, key := range []string{
 		"style_key", "direction_name", "direction_role", "direction_index", "channel", "aspect_ratio",
 		"primary_aesthetic", "code_style", "story_device", "text_kit", "palette_system", "type_treatment", "motion_language", "sound_palette",
@@ -621,7 +539,7 @@ func setVsSeeded(production *store.Production, card map[string]any, plan map[str
 		}
 	}
 	return map[string]any{
-		"pins":     candidatePins,
+		"pins":     pins,
 		"explicit": explicit,
 		"seeded":   seeded,
 		"sources":  setFields,

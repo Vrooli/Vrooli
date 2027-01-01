@@ -1,8 +1,9 @@
 # Length targets and bounded repair
 
 Prose Studio enforces an unambiguous whole-piece word target for long-form
-situations (`novel-chapter`, `research-essay` and `technical-article`). Passage
-edits and timed narration are excluded because they carry their own budgets.
+situations (`novel-chapter`, `research-essay`, `technical-article` and
+`decision-memo`). Passage edits and timed narration are excluded because they
+carry their own budgets.
 
 ## Supported targets
 
@@ -33,6 +34,16 @@ operational opening, practical explanations of each supplied distinction,
 exact supplied commands and flags, the requested heading and checklist items,
 and no generic preamble or filler.
 
+A decision memo uses the same bounded local repair and keeps the citation guard:
+a candidate that drops a source marker or introduces a new citation conflict is
+rejected and the closest valid draft is retained. Its repair and failure advice
+stay memo-specific: the recommendation, explicit objective and assumption,
+strongest alternative, measurable reversal condition, next observable check,
+supplied figures and `[n]` citations. Memo repairs never use essay or fiction
+expansion instructions. When short, add decision-relevant detail the brief
+supports; when long, trim repeated rationale and secondary background while
+preserving the recommendation, figures, citations and reversal condition.
+
 ## Technical article guidance
 
 The `technical-article` situation library guidance also tells the writer to
@@ -46,11 +57,13 @@ checklists to list concrete evidence to verify.
 - `api/internal/prose/length.go`: target parsing, repair loop and logging.
 - `api/internal/prose/length_approx_test.go`: approximate target and repair
   regressions.
+- `api/internal/prose/length_memo_test.go`: decision memo target, repair,
+  advice and citation-guard regressions.
 - `api/internal/prose/library/technical-article.json`: technical article
   guidance.
 
 Run focused tests from `scenarios/prose-studio/api`:
 
 ```sh
-go test -count=1 ./internal/prose -run 'TestWordRange|TestRepairBounded|TestApproximate|TestTechnicalArticleGuidance'
+go test -count=1 ./internal/prose -run 'TestWordRange|TestRepairBounded|TestApproximate|TestTechnicalArticleGuidance|TestDecisionMemo'
 ```

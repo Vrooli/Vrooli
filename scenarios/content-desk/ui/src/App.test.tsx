@@ -17,8 +17,8 @@ import { TestAppRouter } from "./app/routes";
 import { selectors } from "./consts/selectors";
 import { strings } from "./consts/strings";
 
-const mocks = vi.hoisted(() => ({ listDrafts: vi.fn() }));
-vi.mock("./api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts } }));
+const mocks = vi.hoisted(() => ({ readBoard: vi.fn() }));
+vi.mock("./api/board", () => ({ readBoard: mocks.readBoard }));
 
 describe("App composition", () => {
   afterEach(() => {
@@ -26,7 +26,7 @@ describe("App composition", () => {
   });
 
   it("renders the shell title (smoke: providers + routes wire up)", async () => {
-    mocks.listDrafts.mockResolvedValue({ drafts: [] });
+    mocks.readBoard.mockResolvedValue({signals:{current_work:[]}});
     renderWithProviders(
       <Providers>
         <TestAppRouter initialEntries={["/"]} />

@@ -1,4 +1,5 @@
 import { buildApiUrl } from "@vrooli/api-base";
+import type { AuthorCheck } from "../api/studio";
 import { API_BASE, ApiError, decodeApiError } from "../api/client";
 
 // Replaying a missing or forbidden workspace link cannot open the record.
@@ -48,6 +49,7 @@ export type Piece = PieceSummary & {
   situation?: string;
   source?: string;
   reviewNote?: string;
+  currentChecks?: AuthorCheck[];
 };
 export type Version = Pick<
   Piece,

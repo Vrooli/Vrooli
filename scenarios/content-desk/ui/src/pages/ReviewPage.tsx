@@ -8,6 +8,7 @@ import { artifactsClient } from "../api/artifacts";
 import { reviewClient } from "../api/review";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { ReleasePanel } from "./ReleasePanel";
 import { DashboardPage } from "./DashboardPage";
 import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
@@ -247,6 +248,7 @@ export function ReviewPage() {
         <p className="text-xs text-app-muted-foreground">{t(strings.pages.review.queueLimit)}</p>
       </CardContent>
     </Card>
+    {selectedDraft ? <ReleasePanel key={selectedDraft.id + selectedDraft.status} draft={selectedDraft} changed={() => void refresh()} /> : null}
     <DashboardPage key={`${selectedID ?? "no-selected-draft"}:${selectedDraft?.status ?? "unloaded"}`} initialSelectedDraftId={selectedID ?? undefined} preserveEmptySelection />
   </section>;
 }

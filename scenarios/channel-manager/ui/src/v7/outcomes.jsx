@@ -89,7 +89,7 @@ export function Outcomes(props) {
   const published = props.posts.filter((p) => p.st === "Published");
   const actions = (
     <>
-      {published.length > 0 && (
+      {(published.length > 0 || props.prefs?.apps?.["Site analytics"]) && (
         <B cls="line" onClick={() => check(true)}>
           <ShoppingBag />
           Check sales

@@ -14,43 +14,51 @@ import (
 // regenerated section is produced under exactly the same band, format, and
 // selection rules as an original one; the previous inline body could only be
 // reached by the first path, which is how a repair path would have drifted.
-func (s *Service) produceSection(ctx context.Context, doc Document, sectionProfile Profile, position int, planned OutlineSection, prior []Section, followingIntents []string, totalSections int, negative NegativeContext, reuseID string) (Section, error) {
+func (s *Service) produceSection(ctx context.Context, doc Document, sectionProfile Profile, position int, planned OutlineSection, prior []Section, followingIntents []string, totalSections int, negative NegativeContext, reuseID string) (Section, RequestAccounting, error) {
 	id := reuseID
 	if strings.TrimSpace(id) == "" {
 		id = uuid.NewString()
 	}
 	section := Section{ID: id, DocumentID: doc.ID, Position: position, Intent: planned.Intent, Summary: planned.Summary, TargetWords: planned.TargetWords, ProfileKey: sectionProfile.Key, Context: s.buildContextSnapshot(ctx, doc, prior, followingIntents), Kind: planned.Kind}
 	if doc.BookBrief != nil {
-		return s.produceBookSectionChunked(ctx, doc, sectionProfile, section, planned, prior, followingIntents, totalSections)
+		bookSection, err := s.produceBookSectionChunked(ctx, doc, sectionProfile, section, planned, prior, followingIntents, totalSections)
+		if err != nil {
+			return Section{}, RequestAccounting{}, err
+		}
+		accounting, err := s.accountingForCandidate(ctx, bookSection.CommittedCandidateID, "section")
+		return bookSection, accounting, err
 	}
 	preparedContext, err := s.prepareContextSnapshot(ctx, doc, prior, section.Context)
 	if err != nil {
-		return Section{}, err
+		return Section{}, RequestAccounting{}, err
 	}
 	section.Context = preparedContext
 	contextText, err := s.assembleSectionContext(ctx, doc, doc.OutlineText, section, totalSections, prior)
 	if err != nil {
-		return Section{}, err
+		return Section{}, RequestAccounting{}, err
 	}
 	sectionProfile, sectionTargetWords := profileForSection(sectionProfile, planned.TargetWords)
 	sectionMinWords, sectionMaxWords := sectionProfile.Constraints.MinWords, sectionProfile.Constraints.MaxWords
 	sectionQuery := sectionRequestQuery(doc, planned, contextText, sectionMinWords, sectionMaxWords, sectionTargetWords)
+	if err := validateSectionContextFeasibility(sectionProfile, sectionQuery); err != nil {
+		return Section{}, RequestAccounting{}, err
+	}
 	selectionContext := &SelectionContext{PriorText: s.committedSectionTexts(ctx, prior), TargetWords: sectionTargetWords}
 	req := GenerateRequest{ProfileKey: sectionProfile.Key, Query: sectionQuery, IncludeCandidates: true, Negative: negative, Selection: selectionContext, Artifacts: doc.Artifacts}
 	generated, selected, err := s.generateSectionCandidate(ctx, req, sectionProfile, position)
 	if err != nil {
-		return Section{}, err
+		return Section{}, RequestAccounting{}, err
 	}
 	section.SessionID = generated.Session.ID
 	if err := s.commitSectionCandidate(ctx, section.ID, selected.ID, section); err != nil {
-		return Section{}, err
+		return Section{}, RequestAccounting{}, err
 	}
 	section.CommittedCandidateID = selected.ID
 	section.GenerationRun = ptrGenerationRun(generationRun(generated.Session.Query, *selected, s.now()))
 	if err := s.saveSection(ctx, section); err != nil {
-		return Section{}, err
+		return Section{}, RequestAccounting{}, err
 	}
-	return section, nil
+	return section, accountingFromGenerated(generated, "section"), nil
 }
 
 func (s *Service) generateSectionCandidate(ctx context.Context, req GenerateRequest, profile Profile, position int) (GenerateResponse, *Candidate, error) {
@@ -181,14 +189,19 @@ func (s *Service) repairDocument(ctx context.Context, doc Document, sectionProfi
 		if target+1 < len(intents) {
 			following = intents[target+1:]
 		}
-		replaced, err := s.produceSection(ctx, doc, sectionProfile, target, doc.Outline[target], prior, following, len(doc.Outline), negative, sections[target].ID)
+		replaced, request, err := s.produceSection(ctx, doc, sectionProfile, target, doc.Outline[target], prior, following, len(doc.Outline), negative, sections[target].ID)
 		if err != nil {
 			// A repair that cannot produce an eligible section leaves the prior
 			// document standing with its failed verdict intact. Reporting the
 			// honest failed verdict beats replacing it with nothing.
 			return doc, nil
 		}
+		request.Kind = "repair"
+		doc.RequestAccounting = append(doc.RequestAccounting, request)
 		doc.Sections[target] = replaced
+		if err := s.saveJSON(ctx, "prose_documents", doc.ID, doc); err != nil {
+			return doc, err
+		}
 		reassembled, err := s.assembleDocument(ctx, doc.ID)
 		if err != nil {
 			return doc, err

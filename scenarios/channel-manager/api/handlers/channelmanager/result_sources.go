@@ -1,6 +1,7 @@
 package channelmanager
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,12 +13,14 @@ import (
 	"strings"
 	"time"
 
+	core "channel-manager/internal/channelmanager"
 	"channel-manager/internal/operator"
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
 	authority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	"github.com/vrooli/vrooli/packages/proto/contracts/placement"
 	offers "github.com/vrooli/vrooli/packages/proto/gen/go/offer-desk/v1/offers"
 	catalog "github.com/vrooli/vrooli/packages/proto/gen/go/offer-desk/v1/offers/offers_v1connect"
 )
@@ -30,10 +33,23 @@ func (h *api) resultSource(w http.ResponseWriter, r *http.Request, source string
 		fail(403, "An authenticated operator session is required to read connected reports.")
 		return
 	}
+	if r.Method == http.MethodPost && (r.ContentLength != 0 || r.URL.Query().Get("snapshot") != "") {
+		fail(400, "Check sales accepts published links only from the workspace.")
+		return
+	}
+	if source == "site" && r.Method == http.MethodGet && r.URL.Query().Get("snapshot") != "" {
+		c, err := h.store.Comparison(r.Context(), r.URL.Query().Get("snapshot"))
+		if err != nil {
+			fail(404, "The saved comparison is unavailable.")
+			return
+		}
+		writeJSON(w, 200, map[string]any{"comparison": c, "historical": true, "nextChecks": c.NextChecks()})
+		return
+	}
 	name, slug := "Site analytics", "landing-page-business-suite"
 	if source == "offers" {
 		name, slug = "Offer Desk", "offer-desk"
-	} else if source != "site" {
+	} else if source != "site" && source != "legacy" {
 		fail(400, "Unknown evidence source.")
 		return
 	}
@@ -49,7 +65,7 @@ func (h *api) resultSource(w http.ResponseWriter, r *http.Request, source string
 		fail(409, "Enable "+name+" under Settings → Integrations.")
 		return
 	}
-	h.readConnectedReport(ctx, w, source, name, slug, doc)
+	h.readConnectedReport(ctx, w, source, name, slug, doc, r.Method == http.MethodPost)
 }
 
 type reportWorkspace struct {
@@ -61,7 +77,7 @@ type reportWorkspace struct {
 	Prefs struct{ Apps map[string]bool }
 }
 
-func (h *api) readConnectedReport(ctx context.Context, w http.ResponseWriter, source, name, slug string, doc reportWorkspace) {
+func (h *api) readConnectedReport(ctx context.Context, w http.ResponseWriter, source, name, slug string, doc reportWorkspace, save bool) {
 	fail := func(code int, msg string) { writeJSON(w, code, map[string]string{"error": msg}) }
 	base, err := discovery.ResolveScenarioURLDefault(ctx, slug)
 	if err != nil || !reportOrigin(base) {
@@ -88,7 +104,36 @@ func (h *api) readConnectedReport(ctx context.Context, w http.ResponseWriter, so
 		fail(503, "Configure the Landing Page Business Suite metrics reader.")
 		return
 	}
-	report, err := fetchSiteReport(ctx, client, base, strings.TrimSpace(token), doc.S.Name, h.clock.Now().UTC())
+	now := h.clock.Now().UTC()
+	if source == "site" {
+		releases, err := h.store.PublishedPlacements(ctx)
+		if err != nil {
+			fail(503, "Could not read publication receipts.")
+			return
+		}
+		comparison, err := core.SelectPublished(releases, now)
+		if err != nil {
+			fail(409, "Check the publication links, dates and distinct placement keys.")
+			return
+		}
+		if len(comparison.Query.Links) > 0 {
+			comparison.Report, err = fetchPlacementReport(ctx, client, base, strings.TrimSpace(token), comparison.Query, now)
+			if err != nil {
+				fail(502, "Could not verify current placement results. Earlier comparisons remain available.")
+				return
+			}
+			if save {
+				comparison, err = h.store.SaveComparison(ctx, comparison, now)
+				if err != nil {
+					fail(409, "Could not save a consistent site comparison.")
+					return
+				}
+			}
+			writeJSON(w, 200, map[string]any{"campaign": doc.S.Name, "comparison": comparison, "nextChecks": comparison.NextChecks()})
+			return
+		}
+	}
+	report, err := fetchSiteReport(ctx, client, base, strings.TrimSpace(token), doc.S.Name, now)
 	if err != nil {
 		fail(502, "Could not confirm site results. Check the metrics reader and website report.")
 		return
@@ -216,4 +261,38 @@ func sitePath(link string) string {
 		return "/"
 	}
 	return path
+}
+
+func fetchPlacementReport(ctx context.Context, client *http.Client, base, token string, q placement.Query, now time.Time) (placement.Report, error) {
+	var result placement.Report
+	if _, _, err := q.Range(now); err != nil || !reportOrigin(base) || token == "" {
+		return result, placement.ErrInvalid
+	}
+	payload, err := json.Marshal(q)
+	if err != nil || len(payload) > 64<<10 {
+		return result, placement.ErrInvalid
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(base, "/")+"/api/v1/metrics/channel-results", bytes.NewReader(payload))
+	if err != nil {
+		return result, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	safe := *client
+	safe.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := safe.Do(req)
+	if err != nil {
+		return result, err
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, (4<<20)+1))
+	if err != nil || res.StatusCode != 200 || len(raw) > 4<<20 {
+		return result, placement.ErrInvalid
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&result) != nil || dec.Decode(new(any)) != io.EOF || result.Check(q, now) != nil {
+		return placement.Report{}, placement.ErrInvalid
+	}
+	return result, nil
 }

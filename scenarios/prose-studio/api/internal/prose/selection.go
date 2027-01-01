@@ -388,7 +388,13 @@ func candidateRarity(c Candidate) float64 {
 }
 
 func coverageCandidates(candidates []Candidate, policy string, params map[string]float64) []Candidate {
-	if policy != "coverage" || len(candidates) == 0 {
+	if len(candidates) == 0 {
+		return nil
+	}
+	if policy == "human_pick" {
+		return append([]Candidate(nil), candidates...)
+	}
+	if policy != "coverage" {
 		return nil
 	}
 	bins := 3

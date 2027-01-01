@@ -249,7 +249,12 @@ func deskResource(ctx context.Context, tx *sql.Tx, op, id string, q url.Values) 
 	case "studio_project":
 		return deskProject(ctx, tx, id)
 	case "studio_piece":
-		return deskPiece(ctx, tx, id)
+		p, err := deskPiece(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		p.CurrentChecks = currentDeskAuthorChecks(p)
+		return p, nil
 	case "studio_versions":
 		versions, err := deskVersions(ctx, tx, id)
 		if err == nil && len(versions) == 0 {

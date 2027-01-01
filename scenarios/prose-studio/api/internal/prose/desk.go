@@ -18,28 +18,29 @@ func deskID() string { return uuid.NewString() }
 func deskNow() string { return time.Now().UTC().Format(time.RFC3339Nano) }
 
 type DeskPiece struct {
-	Reviewed   bool       `json:"reviewed"`
-	ID         string     `json:"id"`
-	ProjectID  string     `json:"projectId"`
-	Title      string     `json:"title"`
-	Format     string     `json:"format"`
-	Position   int        `json:"position"`
-	Cut        bool       `json:"cut"`
-	Generation int        `json:"generation"`
-	HeadID     string     `json:"headId"`
-	Words      int        `json:"words"`
-	OpenNotes  int        `json:"openNotes"`
-	Status     string     `json:"status"`
-	UpdatedAt  string     `json:"updatedAt"`
-	RunID      string     `json:"runId"`
-	Version    int        `json:"version"`
-	Text       string     `json:"text"`
-	Notes      []DeskNote `json:"notes"`
-	Brief      string     `json:"brief"`
-	Voice      string     `json:"voice"`
-	Situation  string     `json:"situation"`
-	Source     string     `json:"source"`
-	ReviewNote string     `json:"reviewNote"`
+	Reviewed      bool          `json:"reviewed"`
+	ID            string        `json:"id"`
+	ProjectID     string        `json:"projectId"`
+	Title         string        `json:"title"`
+	Format        string        `json:"format"`
+	Position      int           `json:"position"`
+	Cut           bool          `json:"cut"`
+	Generation    int           `json:"generation"`
+	HeadID        string        `json:"headId"`
+	Words         int           `json:"words"`
+	OpenNotes     int           `json:"openNotes"`
+	Status        string        `json:"status"`
+	UpdatedAt     string        `json:"updatedAt"`
+	RunID         string        `json:"runId"`
+	Version       int           `json:"version"`
+	Text          string        `json:"text"`
+	Notes         []DeskNote    `json:"notes"`
+	Brief         string        `json:"brief"`
+	Voice         string        `json:"voice"`
+	Situation     string        `json:"situation"`
+	Source        string        `json:"source"`
+	ReviewNote    string        `json:"reviewNote"`
+	CurrentChecks []AuthorCheck `json:"currentChecks,omitempty"`
 }
 
 type DeskVersion struct {

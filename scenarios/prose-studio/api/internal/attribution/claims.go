@@ -19,8 +19,7 @@ type Finding struct {
 
 var (
 	groundingSentences = regexp.MustCompile(`[.!?]+(?:\s+|$)|\n+`)
-	groundingMarker    = regexp.MustCompile(`\[(\d+)\]`)
-	groundingQuantity  = regexp.MustCompile(`[+−-]?[$€£]?\p{Nd}+(?:[,.٫٬]\p{Nd}+)*(?:[%٪]|[xXkKmM])?|(?i)\bper ?cent\b`)
+	groundingQuantity  = regexp.MustCompile(`[+−-]?[$€£¥]?\p{Nd}+(?:[,.٫٬]\p{Nd}+)*(?:[%٪％]|[xXkKmM])?|(?i)\bper ?cent\b`)
 	groundingClaim     = regexp.MustCompile(`(?i)\b(?:stud(?:y|ies)|research|report(?:ed|s)?|found|shows?|showed|proves?|proved|discover(?:ed|y|ies)|announc(?:ed|es)|releas(?:ed|es)|wins?|won|increas(?:e|es|ed|ing)|decreas(?:e|es|ed|ing)|grow(?:s|th|ing)?|grew|declin(?:e|es|ed|ing)|ris(?:e|es|ing)|rose|fall(?:s|ing)?|fell|dropp(?:ed|ing)?|according to|correlation|observed|findings?|results?|significant)\b`)
 	groundingTokens    = regexp.MustCompile(`[\p{L}\p{Nd}]+`)
 )
@@ -38,6 +37,9 @@ var groundingStopWord = map[string]bool{
 func distinctiveTokens(text string) map[string]bool {
 	out := map[string]bool{}
 	for _, token := range groundingTokens.FindAllString(strings.ToLower(text), -1) {
+		if direction, ok := directionWords[token]; ok {
+			out["direction:"+direction] = true
+		}
 		if len(token) >= 4 && !groundingStopWord[token] {
 			out[token] = true
 		}
@@ -83,18 +85,20 @@ func GroundDraft(text string, citations []string) []Finding {
 }
 
 type claimTerms struct {
+	raw      string
 	words    map[string]bool
 	numbers  map[string]bool
 	negation string
+	facts    reviewFacts
 }
 
 var groundingNegation = regexp.MustCompile("(?i)\\b(?:not|never|no|without|lack(?:ed|s)?|neither|cannot|[a-z]+n['’]t)\\b")
 
 func terms(text string) claimTerms {
-	text = groundingMarker.ReplaceAllString(text, "")
-	t := claimTerms{words: distinctiveTokens(text), numbers: map[string]bool{}, negation: strings.ToLower(groundingNegation.FindString(text))}
+	text = StripCitations(text)
+	t := claimTerms{raw: strings.TrimSpace(text), words: distinctiveTokens(text), numbers: map[string]bool{}, negation: strings.ToLower(groundingNegation.FindString(text)), facts: parseReviewFacts(text)}
 	for _, v := range groundingQuantity.FindAllString(text, -1) {
-		t.numbers[v] = true
+		t.numbers[normalizeSymbols(v)] = true
 	}
 	return t
 }
@@ -119,24 +123,6 @@ func (claim claimTerms) matchesAny(lines []claimTerms) bool {
 	return false
 }
 
-func citedSources(sentence string, count int) ([]int, bool) {
-	var citations []int
-	seen := map[int]bool{}
-	valid := true
-	for _, match := range groundingMarker.FindAllStringSubmatch(sentence, -1) {
-		index, err := strconv.Atoi(match[1])
-		if err != nil || index < 1 || index > count {
-			valid = false
-			continue
-		}
-		if !seen[index] {
-			seen[index] = true
-			citations = append(citations, index)
-		}
-	}
-	return citations, valid
-}
-
 // Flag an inference for review even when it repeats the source verbatim.
 var nullResult = regexp.MustCompile(`(?i)\b(?:no (?:statistically )?significant difference|(?:not (?:statistically )?significant|non[- ]?significant)|fail(?:ed|s)? to reject)\b`)
 var deniedInference = regexp.MustCompile(`(?i)\b(?:cannot|not|never|can[’']t|doesn[’']t) (?:alone )?(?:suggest|mean|confirm|prove|establish|demonstrate|imply)\b`)
@@ -148,11 +134,64 @@ func weakInference(sentence string) bool {
 	return nullResult.MatchString(sentence) && positiveInference.MatchString(deniedInference.ReplaceAllString(sentence, ""))
 }
 
+type refReview int
+
+const (
+	refNoMatch refReview = iota
+	refClean
+	refConflict
+)
+
+func reviewLines(claim claimTerms, lines []claimTerms, ref int) (refReview, string) {
+	matched, clean, conflict := false, false, ""
+	for _, line := range lines {
+		if !claim.matches(line) {
+			continue
+		}
+		matched = true
+		if issue, ok := reviewLexical(claim, line); ok {
+			if conflict == "" {
+				conflict = issue.reason(ref)
+			}
+		} else {
+			clean = true
+		}
+	}
+	if matched {
+		if clean {
+			return refClean, ""
+		}
+		return refConflict, conflict
+	}
+	return reviewCandidateLines(claim, lines, ref)
+}
+
+func reviewCandidateLines(claim claimTerms, lines []claimTerms, ref int) (refReview, string) {
+	candidate, clean, conflict := false, false, ""
+	for _, line := range lines {
+		if !claim.reviewsAgainst(line) {
+			continue
+		}
+		candidate = true
+		if issue, ok := reviewLexical(claim, line); ok {
+			if conflict == "" {
+				conflict = issue.reason(ref)
+			}
+		} else {
+			clean = true
+		}
+	}
+	if !candidate || clean {
+		return refNoMatch, ""
+	}
+	return refConflict, conflict
+}
+
 func groundClaim(sentence string, sources [][]claimTerms) Finding {
-	refs, valid := citedSources(sentence, len(sources))
+	refs, reason := citedSources(sentence, len(sources))
 	finding := Finding{Text: sentence, Citations: refs}
-	if !valid {
-		finding.Reason = "Reference number outside the supplied source list"
+	if reason != "" {
+		finding.Reason = reason
 		return finding
 	}
 	if weakInference(sentence) {
@@ -161,24 +200,52 @@ func groundClaim(sentence string, sources [][]claimTerms) Finding {
 	}
 	claim := terms(sentence)
 	if len(refs) == 0 {
-		for _, lines := range sources {
-			if claim.matchesAny(lines) {
-				finding.Supported = true
-				finding.Reason = "shares wording with a supplied source"
-				return finding
-			}
+		clean, conflict := groundWithoutRefs(claim, sources)
+		if clean {
+			finding.Supported = true
+			finding.Reason = "shares wording with a supplied source"
+			return finding
+		}
+		if conflict != "" {
+			finding.Reason = conflict
+			return finding
 		}
 		finding.Reason = "No matching passage found in the supplied excerpts"
 		return finding
 	}
+	groundWithRefs(claim, sources, refs, &finding)
+	return finding
+}
+
+func groundWithoutRefs(claim claimTerms, sources [][]claimTerms) (bool, string) {
+	conflict := ""
+	for _, lines := range sources {
+		status, reason := reviewLines(claim, lines, 0)
+		if status == refClean {
+			return true, ""
+		}
+		if status == refConflict && conflict == "" {
+			conflict = reason
+		}
+	}
+	return false, conflict
+}
+
+func groundWithRefs(claim claimTerms, sources [][]claimTerms, refs []int, finding *Finding) {
 	for _, i := range refs {
-		if !claim.matchesAny(sources[i-1]) {
+		status, reason := reviewLines(claim, sources[i-1], i)
+		switch status {
+		case refClean:
+			continue
+		case refConflict:
+			finding.Reason = reason
+			return
+		default:
 			finding.Reason = fmt.Sprintf("Check wording, figures and negation against source [%d]", i)
-			return finding
+			return
 		}
 	}
 	finding.Supported = true
-	return finding
 }
 
 // Numbered passages in an essay brief can be compared locally. Never promote

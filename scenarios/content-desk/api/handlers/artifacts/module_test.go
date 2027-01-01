@@ -50,7 +50,7 @@ func (r *repositoryStub) Create(_ context.Context, draft internalartifacts.Draft
 	return draft, nil
 }
 
-func (r *repositoryStub) Attach(_ context.Context, attachment internalartifacts.Attachment) (internalartifacts.Attachment, error) {
+func (r *repositoryStub) AttachExact(_ context.Context, attachment internalartifacts.Attachment, _ internalartifacts.RevisionGuard) (internalartifacts.Attachment, error) {
 	attachment.ID = "attachment-1"
 	r.attachment = attachment
 	return attachment, nil
@@ -67,12 +67,12 @@ func (r repositoryStub) Get(context.Context, string) (internalartifacts.Draft, e
 	return r.draft, nil
 }
 
-func (r repositoryStub) RevalidateForRelease(ctx context.Context, id string) (internalartifacts.ReleaseSnapshot, error) {
+func (r repositoryStub) RevalidateForRelease(ctx context.Context, id string) (internalartifacts.ReleaseState, error) {
 	if r.draft.Status != internalartifacts.DraftApproved {
-		return internalartifacts.ReleaseSnapshot{}, context.Canceled
+		return internalartifacts.ReleaseState{}, context.Canceled
 	}
 	attachments, err := r.ListAttachments(ctx, id)
-	snapshot := internalartifacts.ReleaseSnapshot{Draft: r.draft, DraftRevisionID: r.current.RevisionID, Attachments: attachments}
+	snapshot := internalartifacts.ReleaseState{Draft: r.draft, Current: r.current, Attachments: attachments}
 	if r.target.Eligibility != "" {
 		snapshot.Target = &r.target
 	}
@@ -130,12 +130,16 @@ type assetStub struct {
 	err       error
 }
 
+func (s assetStub) ResolveCandidate(context.Context, string) (assetstudio.Reference, error) {
+	return s.reference, s.err
+}
+
 func (s assetStub) ResolveReleasedAsset(context.Context, string) (assetstudio.Reference, error) {
 	return s.reference, s.err
 }
 
-func (s eligibilityStub) CheckEligibility(context.Context, string, string) (string, error) {
-	return s.result, s.err
+func (s eligibilityStub) CheckEligibility(context.Context, channelmanager.Target) (channelmanager.Eligibility, error) {
+	return channelmanager.Eligibility{Status: s.result}, s.err
 }
 
 func (s *submitterStub) SubmitRelease(_ context.Context, request channelmanager.Submission) (channelmanager.Receipt, error) {
@@ -144,7 +148,7 @@ func (s *submitterStub) SubmitRelease(_ context.Context, request channelmanager.
 }
 
 // [REQ:CONTENTD-P1-006]
-func TestSubmitReleaseDraftDelegatesOnlyApprovedDrafts(t *testing.T) {
+func TestSubmitReleaseDraftRejectsLegacyAttachmentApproval(t *testing.T) {
 	submitter := &submitterStub{receipt: channelmanager.Receipt{ID: "release-1", ActionID: "action-1", Status: "scheduled"}}
 	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, current: internalartifacts.CurrentRevision{DraftID: "draft-1", RevisionID: "human-approved-rev-1"}, attachment: internalartifacts.Attachment{ID: "attachment-1", DraftID: "draft-1", AssetID: "asset-1"}}
 	h := handler{repo: repo, submitter: submitter}
@@ -153,10 +157,9 @@ func TestSubmitReleaseDraftDelegatesOnlyApprovedDrafts(t *testing.T) {
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	require.Empty(t, submitter.request.DraftID)
 	repo.target = internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}
-	response, err := h.SubmitReleaseDraft(context.Background(), request)
-	require.NoError(t, err)
-	require.Equal(t, "release-1", response.Msg.ReleaseId)
-	require.Equal(t, channelmanager.Submission{IdentityID: "identity-1", Lane: "main", DraftID: "draft-1", DraftRevisionID: "human-approved-rev-1", IdempotencyKey: "release-key", AssetIDs: []string{"asset-1"}, DisclosureVisible: true}, submitter.request)
+	_, err = h.SubmitReleaseDraft(context.Background(), request)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.Empty(t, submitter.request.DraftID)
 }
 
 func TestSubmitReleaseDraftFailsClosedForNonApprovedDraft(t *testing.T) {
@@ -189,17 +192,14 @@ func TestSubmitReleaseDraftRejectsTargetThatDiffersFromApproved(t *testing.T) {
 	require.Empty(t, submitter.request.IdentityID)
 }
 
-// When the request omits the target, the recorded approved target is used
-// instead of failing on an empty identity.
-func TestSubmitReleaseDraftUsesApprovedTargetWhenRequestOmitsIt(t *testing.T) {
-	submitter := &submitterStub{receipt: channelmanager.Receipt{ID: "release-1"}}
-	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, current: internalartifacts.CurrentRevision{RevisionID: "approved-revision-1"}, target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}}
+// A recorded target alone can no longer turn a wording approval into a release.
+func TestSubmitReleaseDraftRejectsLegacyTargetWithoutPackage(t *testing.T) {
+	submitter := &submitterStub{}
+	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}}
 	h := handler{repo: repo, submitter: submitter}
-	if _, err := h.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-1", IdempotencyKey: "release-key"})); err != nil {
-		t.Fatal(err)
-	}
-	require.Equal(t, "identity-1", submitter.request.IdentityID)
-	require.Equal(t, "main", submitter.request.Lane)
+	_, err := h.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-1", IdempotencyKey: "release-key"}))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.Empty(t, submitter.request.DraftID)
 }
 
 // A targetless approval cannot release without naming both an identity and a
@@ -245,7 +245,7 @@ func TestApproveDraftRejectsMissingExactBasis(t *testing.T) {
 // [REQ:CONTENTD-P1-009]
 func TestAttachReleasedAssetStoresOnlyValidatedMetadataReference(t *testing.T) {
 	repo := &repositoryStub{}
-	h := handler{repo: repo, assets: assetStub{reference: assetstudio.Reference{ID: "asset-1", AltText: "Asset Studio alt", MediaType: "image/png", Width: 1600, Height: 900}}}
+	h := handler{repo: repo, assets: assetStub{reference: assetstudio.Reference{ID: "asset-1", AltText: "Asset Studio alt", Pin: internalartifacts.AssetPin{MediaType: "image/png", Width: 1600, Height: 900}}}}
 	response, err := h.AttachReleasedAsset(context.Background(), connect.NewRequest(&artifactsv1.AttachReleasedAssetRequest{DraftId: "draft-1", AssetId: "asset-1", Role: "hero", AspectRatio: "16:9", AltText: "Operator-provided accessible description", Position: 0}))
 	require.NoError(t, err)
 	require.Equal(t, "asset-1", response.Msg.Attachment.AssetId)

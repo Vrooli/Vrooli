@@ -2,6 +2,7 @@
 
 import os, sys, re, json
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright
 
 out = Path(os.environ["CHANNEL_BROWSER_PROOF"])
@@ -22,8 +23,12 @@ browser = pw.chromium.launch(channel="chrome", args=["--no-sandbox"])
 def device(width, height):
     size = dict(width=width, height=height)
     ctx = browser.new_context(
-        viewport=size, record_video_dir=out, record_video_size=size
+        viewport=size, record_video_dir=out, record_video_size=size,
+        timezone_id=os.getenv("CHANNEL_BROWSER_ZONE", "Asia/Kathmandu"),
+        color_scheme="dark" if width < 500 else "light",
+        reduced_motion="reduce" if width < 500 else "no-preference",
     )
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base + "/") else r.abort())
     if photos:
         ctx.route(
             "https://covers.example/*",
@@ -35,7 +40,7 @@ def device(width, height):
     if axe:
         ctx.add_init_script(path=axe)
     page = ctx.new_page()
-    page.set_default_timeout(3500)
+    page.set_default_timeout(9000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
         "response",
@@ -43,7 +48,7 @@ def device(width, height):
             print(
                 r.status,
                 r.url,
-                r.text()[:240] if "/workspace" in r.url and r.status >= 400 else "",
+                r.text()[:240] if r.url.startswith(base) and r.status >= 400 else "",
                 flush=True,
             )
             if r.status >= 400
@@ -105,7 +110,7 @@ try:
     p.get_by_text("Make a sale", exact=True).click()
     click("Continue")
     fill("Campaign name", "Aquila launch")
-    fill("Destination", "https://vrooli.com/apps/aquila")
+    fill("Destination", "https://vrooli.com/apps/aquila#web")
     click("Continue")
     p.get_by_role("button", name=re.compile("LinkedIn")).click()
     click("Continue")
@@ -114,9 +119,9 @@ try:
     shot("first-day")
     click("Write a draft")
     p.locator("textarea").first.fill(
-        "What happens if your payment succeeds but the receipt never arrives? Try the Aquila example to see how retries work."
+        "Which click changes the page? Watch Aquila take the next step in a managed browser."
     )
-    fill("Post title", "The double charge")
+    fill("Post title", "The click test")
     shot("composer")
     click("Save draft")
     click("Set up LinkedIn")
@@ -129,42 +134,89 @@ try:
     click("Finish manual setup")
     shot("today")
     nav("Planner")
-    p.get_by_text("The double charge", exact=True).first.click()
+    p.get_by_text("The click test", exact=True).first.click()
+    click("Link a publisher")
+    click("Create a publisher draft for Vrooli")
+    fill("Public destination or channel ID", "private-vrooli-page")
+    fill("Ownership evidence reference", "fixture/owner-proof")
+    fill("Access ends (UTC)", (datetime.now(timezone.utc) + timedelta(days=15)).strftime("%Y-%m-%dT%H:%M"))
+    click("Confirm ownership and enable manual handoffs")
+    click("Review handoff")
+    tagged = p.locator(".cm-copy").inner_text().split()[-1]
+    assert "utm_medium=organic_social" in tagged and "utm_content=pl_" in tagged and tagged.endswith("#web")
+    shot("review")
+    exact_body = p.locator(".cm-copy").inner_text()
+    desktop, desktop_page = ctx, p
+    ctx, p = device(390, 844)
+    p.goto(base + "/#/planner")
+    p.get_by_text("The click test", exact=True).first.click()
+    click("Review handoff")
+    assert p.locator(".cm-copy").inner_text() == exact_body
+    p.get_by_role("button", name="Approve & schedule").focus()
+    assert p.locator(".cm-release").evaluate("e => e.scrollWidth <= e.clientWidth")
+    shot("phone-review")
+    p.set_viewport_size({"width": 320, "height": 768})
+    shot("narrow-review")
+    finish("phone-review")
+    ctx, p = desktop, desktop_page
     click("Approve & schedule")
+    p.get_by_text("Scheduled handoff", exact=True).wait_for()
+    assert not p.get_by_text("Begin manual handoff", exact=True).count()
     shot("planner")
-    p.get_by_text("The double charge", exact=True).first.click()
-    click("Manual handoff")
-    fill("Public URL or platform receipt", "https://www.linkedin.com/posts/aquila-001")
-    tagged = p.locator("dialog .bubble").last.inner_text().split()[-1]
-    assert "utm_medium=cm-" in tagged
+    planned = p.request.get(base + "/api/v1/workspace").json()["state"]["s"]["posts"][0]
+    slot = datetime.fromisoformat(planned["scheduledAt"]).astimezone(timezone.utc)
+    assert planned["link"] == tagged and planned["releaseId"]
+    assert p.request.post(base + "/fixture/window", params={"at": slot.isoformat()}).ok
+    click("Refresh release")
+    click("Begin manual handoff")
+    p.get_by_text("Copy exact caption", exact=True).wait_for()
     shot("handoff")
-    click("Record publication")
+    p.reload()
+    p.get_by_text("The click test", exact=True).first.click()
+    p.get_by_text(re.compile("A handoff already started")).wait_for()
+    assert not p.get_by_text("Copy exact caption", exact=True).count()
+    assert not p.get_by_text("Begin manual handoff", exact=True).count()
+    shot("interrupted")
+    fill("Platform post ID", "aquila-001")
+    fill("Public post URL", "https://www.linkedin.com/posts/aquila-001")
+    fill("Actual publication time (UTC)", slot.strftime("%Y-%m-%dT%H:%M"))
+    click("Record my report")
+    p.get_by_text(re.compile("Owner report")).wait_for()
     shot("published")
+    assert p.request.post(base + "/fixture/window", params={"at": (slot+timedelta(minutes=4)).isoformat()}).ok
+    p.clock.install(time=slot+timedelta(minutes=2))
     p.reload()
     p.get_by_text("Published", exact=True).filter(visible=True).first.wait_for()
     nav("Inbox")
     shot("inbox")
     click("Check replies")
     fill("Public name", "Maya Chen")
-    fill("Comment", "Can I test my code before buying?")
-    fill("Comment link", "https://www.linkedin.com/posts/aquila-comment-101")
+    fill("Comment", "Is this using one of my personal browser tabs?")
+    fill("Comment link", "https://www.linkedin.com/posts/aquila-001?commentUrn=urn:li:comment:101")
     click("Import reply")
     shot("conversation")
     fill(
         "Reply",
-        "Hi Maya! Yes, the example project lets you compare the two retries before buying.",
+        "Hi Maya. This example uses a separate managed browser. Your personal tabs stay private.",
     )
     click("Review reply")
     shot("review-reply")
+    click("Begin manual reply")
+    p.get_by_text(re.compile("Manual handoff saved")).wait_for()
+    shot("reply-hold")
+    p.reload()
+    p.get_by_text("Record existing reply", exact=True).first.wait_for()
+    assert not p.get_by_label("Reply", exact=True).count()
+    click("Record existing reply")
     fill(
-        "Public URL or platform receipt",
-        "https://www.linkedin.com/posts/aquila-response-102",
+        "Public confirmation URL",
+        "https://www.linkedin.com/posts/aquila-001?commentUrn=urn:li:comment:102",
     )
     click("Record publication")
     shot("resolved")
     nav("Results")
     post = p.request.get(base + "/api/v1/workspace").json()["state"]["s"]["posts"][0]
-    assert "utm_content=" + str(post["id"]) in tagged
+    assert post["link"] == tagged and post["outcomeSource"] == "manual_owner_report"
     for kind, field, value in [
         ("views", "count", "8420"),
         ("visit", "taggedUrl", tagged),

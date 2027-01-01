@@ -72,21 +72,25 @@ type Run struct {
 	Claims        [][]jobs.ClaimReview  `json:"claims,omitempty"`
 	// Grounding compares original drafts with retrieved passages or a writer's
 	// numbered essay context. Matches are lexical hints for review.
-	Grounding    [][]GroundingFinding    `json:"grounding,omitempty"`
-	ID           string                  `json:"id"`
-	Status       string                  `json:"status"`
-	Request      Brief                   `json:"request"`
-	Situation    *Situation              `json:"situation,omitempty"`
-	Guidance     []string                `json:"guidance,omitempty"`
-	Evidence     *ResearchEvidence       `json:"evidence,omitempty"`
-	Sources      []string                `json:"sources,omitempty"`
-	Drafts       []string                `json:"drafts,omitempty"`
-	AuthorChecks []CandidateAuthorChecks `json:"authorChecks,omitempty"`
-	Error        string                  `json:"error,omitempty"`
-	CreatedAt    string                  `json:"createdAt"`
-	Model        string                  `json:"model,omitempty"`
-	Steps        []WritingStep           `json:"steps,omitempty"`
-	LengthRepair *LengthRepairLog        `json:"lengthRepair,omitempty"`
+	Grounding [][]GroundingFinding `json:"grounding,omitempty"`
+	ID        string               `json:"id"`
+	Status    string               `json:"status"`
+	Request   Brief                `json:"request"`
+	Situation *Situation           `json:"situation,omitempty"`
+	Guidance  []string             `json:"guidance,omitempty"`
+	Evidence  *ResearchEvidence    `json:"evidence,omitempty"`
+	Sources   []string             `json:"sources,omitempty"`
+	Drafts    []string             `json:"drafts,omitempty"`
+	// AcceptedProse preserves prose from already-validated scene beats when a
+	// later staged beat fails. It is recovery material only: Drafts stays empty
+	// until the complete chapter is accepted.
+	AcceptedProse string                  `json:"acceptedProse,omitempty"`
+	AuthorChecks  []CandidateAuthorChecks `json:"authorChecks,omitempty"`
+	Error         string                  `json:"error,omitempty"`
+	CreatedAt     string                  `json:"createdAt"`
+	Model         string                  `json:"model,omitempty"`
+	Steps         []WritingStep           `json:"steps,omitempty"`
+	LengthRepair  *LengthRepairLog        `json:"lengthRepair,omitempty"`
 }
 type Studio struct {
 	contentDesk func(context.Context) (contentClient, error)

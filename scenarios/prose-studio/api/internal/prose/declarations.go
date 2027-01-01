@@ -2,6 +2,7 @@ package prose
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -105,6 +106,12 @@ func (s *Service) indexDeclaration(ctx context.Context, scan *declarationScan, d
 			d.Status = "collision"
 			d.Error = fmt.Sprintf("declaration_key_collision: %s also claims %s", prior, d.Key)
 			s.markPriorCollision(ctx, prior, d)
+			for i := range scan.found {
+				if scan.found[i].Path == prior {
+					scan.found[i].Status = d.Status
+					scan.found[i].Error = fmt.Sprintf("declaration_key_collision: %s also claims %s", d.Path, d.Key)
+				}
+			}
 		} else {
 			scan.keys[d.Key] = d.Path
 			if err := s.registerDeclaration(ctx, d); err != nil {
@@ -160,6 +167,25 @@ func (s *Service) unregisterMissing(ctx context.Context, base string, seenPaths 
 	return found, nil
 }
 
+// declaredRecordVersion makes a declaration's projection idempotent and keyed
+// by the file content hash: an unchanged file keeps its existing version, and
+// changed content appends the next version.
+func (s *Service) declaredRecordVersion(ctx context.Context, kind, key, contentHash string) (int, bool, error) {
+	var version int
+	var hash, status string
+	err := s.db.QueryRowContext(ctx, `SELECT version, COALESCE(content_hash,''), status FROM prose_records WHERE kind=? AND record_key=? ORDER BY version DESC LIMIT 1`, kind, key).Scan(&version, &hash, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 1, true, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	if hash == contentHash && status == "active" {
+		return version, false, nil
+	}
+	return version + 1, true, nil
+}
+
 func (s *Service) registerDeclaration(ctx context.Context, d Declaration) error {
 	if d.Status != "registered" || len(d.Record) == 0 {
 		return nil
@@ -170,10 +196,14 @@ func (s *Service) registerDeclaration(ctx context.Context, d Declaration) error 
 		if err := json.Unmarshal(d.Record, &style); err != nil {
 			return fmt.Errorf("style declaration %s: %w", d.Path, err)
 		}
-		style.Key, style.Authority, style.SourcePath, style.ContentHash = d.Key, "file", d.Path, d.ContentHash
-		if style.Version == 0 {
-			style.Version = s.nextVersion(ctx, "style", d.Key)
+		version, write, err := s.declaredRecordVersion(ctx, "style", d.Key, d.ContentHash)
+		if err != nil {
+			return err
 		}
+		if !write {
+			return nil
+		}
+		style.Key, style.Version, style.Authority, style.SourcePath, style.ContentHash = d.Key, version, "file", d.Path, d.ContentHash
 		style.Status = "active"
 		return s.putRecord(ctx, "style", d.Key, style.Version, style, "file", d.Path, d.ContentHash, style.Status, false)
 	case "profile":
@@ -181,10 +211,14 @@ func (s *Service) registerDeclaration(ctx context.Context, d Declaration) error 
 		if err := json.Unmarshal(d.Record, &profile); err != nil {
 			return fmt.Errorf("profile declaration %s: %w", d.Path, err)
 		}
-		profile.Key, profile.Authority, profile.SourcePath, profile.ContentHash = d.Key, "file", d.Path, d.ContentHash
-		if profile.Version == 0 {
-			profile.Version = s.nextVersion(ctx, "profile", d.Key)
+		version, write, err := s.declaredRecordVersion(ctx, "profile", d.Key, d.ContentHash)
+		if err != nil {
+			return err
 		}
+		if !write {
+			return nil
+		}
+		profile.Key, profile.Version, profile.Authority, profile.SourcePath, profile.ContentHash = d.Key, version, "file", d.Path, d.ContentHash
 		profile.Status = "active"
 		return s.putRecord(ctx, "profile", d.Key, profile.Version, profile, "file", d.Path, d.ContentHash, profile.Status, false)
 	case "axis_space":

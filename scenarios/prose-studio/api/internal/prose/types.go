@@ -30,6 +30,7 @@ type Profile struct {
 	Key               string              `json:"key"`
 	Version           int                 `json:"version"`
 	Parent            string              `json:"parent,omitempty"`
+	Mode              string              `json:"mode,omitempty"`
 	StyleRefs         []string            `json:"style_refs,omitempty"`
 	Sampler           Sampler             `json:"sampler"`
 	Constraints       Constraints         `json:"constraints"`
@@ -159,6 +160,7 @@ type Provenance struct {
 	StrategyParameters       Sampler          `json:"strategy_parameters"`
 	Provider                 string           `json:"provider"`
 	ResolvedModelRef         string           `json:"resolved_model_ref"`
+	DeclaredContextWindow    int              `json:"context_window,omitempty"`
 	PromptSHA256             string           `json:"prompt_sha256,omitempty"`
 	GatewayRole              string           `json:"gateway_role"`
 	TemperatureSent          float64          `json:"temperature_sent"`
@@ -419,6 +421,9 @@ type GatewayCandidate struct {
 	// for: a role policy can supply one, and the gateway can impose none.
 	MaxOutputTokensEffective int    `json:"max_output_tokens_effective"`
 	MaxOutputTokensSource    string `json:"max_output_tokens_source"`
+	// ContextWindow is the model context window the gateway declines to
+	// fabricate: zero means undeclared, never a guessed ceiling.
+	ContextWindow int `json:"context_window,omitempty"`
 	// HintOrdinal is the candidate's rank by the probability the model verbalized
 	// for it, 1 being the highest, scoped to this round only. It is zero for any
 	// strategy that elicits no probability. The probability itself is deliberately

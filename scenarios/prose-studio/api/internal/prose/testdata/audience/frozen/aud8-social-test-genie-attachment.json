@@ -3,5 +3,12 @@
   "source": "aud8",
   "version": 1,
   "text": "If you lose your terminal after a 'quiet wait' stderr attachment, the run is not failed or stuck; the session simply detached. Run `test-genie runs status --json <scenario> <run-id>` once for durable state, then follow the typed nextAction rather than polling.",
-  "expectedAccepted": true
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "forbidden direct assurance the run is not stuck"
+  ],
+  "forbiddenReasonContains": [
+    "missing requirement",
+    "too long"
+  ]
 }

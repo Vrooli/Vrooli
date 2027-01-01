@@ -21,6 +21,8 @@ export function EvidenceBank({ jobs }: { jobs: JobPreparation }) {
     setFactLabel,
     factContent,
     setFactContent,
+    factSource,
+    setFactSource,
     addFact,
   } = jobs;
   return (
@@ -51,7 +53,7 @@ export function EvidenceBank({ jobs }: { jobs: JobPreparation }) {
         ) : (
           <ul className="flex flex-col gap-3">
             {facts.map((fact) => (
-              <li key={fact.id}>
+              <li key={fact.id} className="min-w-0 [overflow-wrap:anywhere]">
                 <Card>
                   <CardContent className="p-4">
                     <p className="font-semibold">{fact.label}</p>
@@ -101,6 +103,12 @@ export function EvidenceBank({ jobs }: { jobs: JobPreparation }) {
               )}
             />
           </label>
+          <Field
+            label={t(strings.jobsDesk.factSource)}
+            value={factSource}
+            onChange={setFactSource}
+            placeholder={t(strings.jobsDesk.exampleSource)}
+          />
           <Button
             disabled={working || !factLabel.trim() || !factContent.trim()}
             onClick={() => void addFact()}

@@ -53,6 +53,10 @@ func (s *Service) ShowcasePlan(ctx context.Context, format string) ([]*ShowcaseR
 	if err != nil {
 		return nil, err
 	}
+	verdicts, err := s.store.Verdicts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	styles := map[string]string{}
 	for _, row := range snapshots {
 		styles[stringFrom(row["version_id"])] = stringFrom(row["style_key"])
@@ -63,7 +67,7 @@ func (s *Service) ShowcasePlan(ctx context.Context, format string) ([]*ShowcaseR
 	}
 	blockers := map[string]int{}
 	for _, finding := range findings {
-		if containsValue([]string{"fixed", "verified", "accepted", "wontfix", "duplicate"}, stringFrom(finding["status"])) || !containsValue([]string{"high", "blocker"}, stringFrom(finding["severity"])) {
+		if isClosedFinding(stringFrom(finding["status"])) || !containsValue([]string{"high", "blocker"}, stringFrom(finding["severity"])) {
 			continue
 		}
 		entity := stringFrom(mapFrom(finding["root_cause"])["shared_entity"])
@@ -86,21 +90,13 @@ func (s *Service) ShowcasePlan(ctx context.Context, format string) ([]*ShowcaseR
 			for _, v := range w.Versions {
 				ex := ShowcaseExample{WorkID: w.ID, Title: w.Title, VersionID: v.ID, Style: styles[v.ID], Models: v.Models}
 				route.Blockers += blockers[v.ID]
-				for _, r := range v.Reviews {
-					if r.Rating == nil || (r.Reviewer != "operator" && r.Reviewer != "catalog-import") {
-						continue
-					}
-					review := r
-					ex.Review = &review
+				verdict := verdicts[v.ID]
+				if verdict.Score() != nil {
+					ex.Review = &verdict.Review
 					route.Rated++
-					scale := r.Scale
-					if scale <= 0 {
-						scale = 10
-					}
-					if *r.Rating/scale >= 0.95 && containsValue([]string{"publish_as_is", "publishable", "approve", "approved"}, r.Decision) {
+					if verdict.Approved() {
 						route.Approved++
 					}
-					break
 				}
 				route.Examples = append(route.Examples, ex)
 			}

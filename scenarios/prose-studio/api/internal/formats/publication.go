@@ -17,11 +17,12 @@ type chapter struct {
 }
 
 var media = map[string]string{
-	"txt":  "text/plain; charset=utf-8",
-	"md":   "text/markdown; charset=utf-8",
-	"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	"pdf":  "application/pdf",
-	"epub": "application/epub+zip",
+	"txt":   "text/plain; charset=utf-8",
+	"plain": "text/plain; charset=utf-8",
+	"md":    "text/markdown; charset=utf-8",
+	"docx":  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	"pdf":   "application/pdf",
+	"epub":  "application/epub+zip",
 }
 
 var languageTag = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
@@ -53,14 +54,21 @@ func exportHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", media[req.Format])
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name+"."+req.Format))
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name+"."+exportExtension(req.Format)))
 	w.Write(data)
+}
+
+func exportExtension(format string) string {
+	if format == "plain" {
+		return "txt"
+	}
+	return format
 }
 
 func (req *exportRequest) validate() error {
 	req.Format = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(req.Format), "."))
 	if media[req.Format] == "" {
-		return errors.New("format must be txt, md, pdf, docx or epub")
+		return errors.New("format must be txt, plain, md, pdf, docx or epub")
 	}
 	if req.Language == "" {
 		req.Language = "und"
@@ -72,7 +80,7 @@ func (req *exportRequest) validate() error {
 		return errors.New("choose one text or 1 to 1024 chapters")
 	}
 	switch req.Format {
-	case "txt", "md":
+	case "txt", "plain", "md":
 		return nil
 	}
 	return req.validateXML()
@@ -103,6 +111,8 @@ func (req exportRequest) render(ctx context.Context) ([]byte, error) {
 	switch req.Format {
 	case "txt", "md":
 		return req.source(), nil
+	case "plain":
+		return req.plain(), nil
 	case "epub":
 		if req.Chapters == nil {
 			req.Chapters = []chapter{{Text: req.Text}}

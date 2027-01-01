@@ -238,6 +238,9 @@ func (s *Studio) fitCharacterLimit(ctx context.Context, r *Run, prompt writingPr
 			return best, err
 		}
 		next, n, reason := r.characterRepairCandidate(candidate, target, protected, prompt.input, bestCount)
+		if reason == "" {
+			reason = r.rewriteRegression(best, next)
+		}
 		if reason != "" {
 			r.recordLengthRepair(LengthRepairEvent{Kind: "character", Outcome: "rejected", Reason: reason})
 			problem = reason

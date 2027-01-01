@@ -283,7 +283,7 @@
   padding: 8px 13px;
 }
 .v5 .pfEvidence {
-  background: #fffcf0bd;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
   border: 1px solid var(--edge);
   padding: 14px 16px 4px;
   box-shadow: 0 4px 10px #44382d0d;
@@ -789,5 +789,321 @@
   }
   .v5:not(.reading) .pfDirect ~ h1 {
     clear: right;
+  }
+}
+
+/* Compact, book-wide mechanical plan comparison in Proof > Continuity. */
+.v5 .pfPlanAudit > div > label {
+  display: block;
+  margin: 10px 0 4px;
+}
+.v5 .pfPlanLocal {
+  margin: 14px 0 5px;
+  padding: 12px 13px 11px;
+  border: 1px solid var(--outline);
+  border-left: 3px solid var(--red);
+  border-radius: 5px;
+  background: linear-gradient(150deg, #ffffff12, #8899ff0c);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v5.day .pfPlanLocal {
+  background: linear-gradient(150deg, #fffdf45c, #8874590c);
+}
+.v5 .pfPlanLocalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 4px;
+}
+.v5 .pfPlanLocalHead > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.v5 .pfPlanLocalHead strong {
+  font:
+    590 18px/1.25 Lit,
+    serif;
+  letter-spacing: -0.02em;
+}
+.v5 .pfPlanLocalHead .tag {
+  margin: 0;
+}
+.v5 .pfPlanRefresh {
+  min-height: 34px;
+  padding: 4px 9px;
+  font-size: 13px;
+}
+.v5 .pfPlanLocal > .edInfo {
+  margin: 5px 0 9px;
+  font-size: 13px;
+  line-height: 1.42;
+}
+.v5 .pfPlanLocal p[role="status"],
+.v5 .pfPlanLocal p[role="alert"] {
+  margin: 8px 0;
+  font-size: 14px;
+}
+.v5 .pfPlanLocalError {
+  padding: 8px 10px;
+  border: 1px solid #d16b4c88;
+  border-radius: 4px;
+  background: #c9481314;
+}
+.v5 .pfPlanLocalSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--outline);
+  border-bottom: 1px solid var(--outline);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.v5 .pfPlanLocalSummary .tag {
+  color: var(--red);
+  margin: 0;
+}
+.v5 .pfPlanLocalClean {
+  margin: 9px 0 2px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.v5 .pfPlanFindings {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+.v5 .pfPlanLocal .pfPlanFinding {
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  padding: 0;
+  background: #ffffff09;
+  min-width: 0;
+}
+.v5.day .pfPlanLocal .pfPlanFinding {
+  background: #fffdf33d;
+}
+.v5 .pfPlanLocal .pfPlanFinding[open] {
+  padding-bottom: 0;
+  background: #ffffff12;
+}
+.v5 .pfPlanLocal .pfPlanFinding > summary {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 24px 7px 8px;
+  min-height: 36px;
+  line-height: 1.35;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.v5 .pfPlanLocal .pfPlanFinding > summary::-webkit-details-marker {
+  display: none;
+}
+.v5 .pfPlanLocal .pfPlanFinding > summary::after {
+  content: "▸";
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  color: var(--red);
+  font-size: 11px;
+  line-height: 1.3;
+  transition: transform 120ms ease;
+}
+.v5 .pfPlanLocal .pfPlanFinding[open] > summary::after {
+  transform: rotate(90deg);
+}
+.v5 .pfPlanKind {
+  flex-shrink: 0;
+  color: var(--red);
+  margin: 0;
+  font-size: 10px;
+}
+.v5 .pfPlanSummaryText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v5 .pfPlanFindingBody {
+  padding: 2px 10px 10px 19px;
+  border-top: 1px solid var(--outline);
+  min-width: 0;
+}
+.v5 .pfPlanFindingBody .edInfo {
+  margin: 8px 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.v5 .pfPlanExcerptBlock {
+  margin-top: 6px;
+}
+.v5 .pfPlanExcerpt {
+  margin: 4px 0 0;
+  padding: 7px 9px;
+  border-left: 2px solid var(--red);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font:
+    450 15px/1.55 Lit,
+    serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.v5 .pfPlanOccurrences,
+.v5 .pfPlanOrderGrid ol {
+  margin: 4px 0 0;
+  padding-left: 19px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.v5 .pfPlanOccurrences li + li,
+.v5 .pfPlanOrderGrid li + li {
+  margin-top: 6px;
+}
+.v5 .pfPlanOccurrences b,
+.v5 .pfPlanOrderGrid b {
+  font-weight: 560;
+}
+.v5 .pfPlanOrderGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 8px;
+}
+.v5 .pfPlanOrderGrid > div {
+  min-width: 0;
+}
+.v5 .pfPlanLocalLimits {
+  margin-top: 2px !important;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 12px !important;
+}
+.v5 .pfPlanAudit .pfPlanHelp,
+.v5 .pfPlanLocal .pfPlanHelp {
+  margin-top: 8px;
+  padding: 0 0 2px;
+  border-top: 1px solid var(--outline);
+}
+.v5 .pfPlanAudit .pfPlanHelp[open],
+.v5 .pfPlanLocal .pfPlanHelp[open] {
+  padding-bottom: 6px;
+}
+.v5 .pfPlanAudit .pfPlanHelp > summary,
+.v5 .pfPlanLocal .pfPlanHelp > summary {
+  min-height: 32px;
+  padding: 5px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.v5 .pfPlanAudit .pfPlanHelp .edInfo,
+.v5 .pfPlanLocal .pfPlanHelp .edInfo {
+  margin: 3px 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.v5 .pfPlanUncertain {
+  margin: 12px 0 4px;
+  padding: 0;
+  border-top: 1px solid var(--outline);
+  min-width: 0;
+}
+.v5 .pfPlanUncertain > summary {
+  min-height: 40px;
+  padding: 9px 0;
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
+}
+.v5 .pfPlanUncertain[open] > summary {
+  padding-bottom: 5px;
+}
+.v5 .pfPlanUncertain > .edInfo {
+  margin: 0 0 9px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.v5 .pfPlanUncertainItem {
+  min-width: 0;
+}
+.v5 .pfPlanAudit .pfEvidence {
+  background: color-mix(in srgb, var(--paper) 88%, var(--soft) 12%);
+  border-color: var(--outline);
+  color: var(--ink);
+}
+.v5 .pfPlanAudit .pfEvidence .tag {
+  color: var(--red);
+}
+.v5 .pfPlanAudit .pfEvidence .edInfo {
+  color: var(--muted);
+}
+.v5 .pfPlanAudit .pfEvidence .pfQuote,
+.v5 .pfPlanAudit .pfEvidence .pfPlanExcerpt {
+  color: var(--ink);
+}
+.v5 .pfPlanAudit .pfEvidence .pfQuote {
+  border-color: var(--outline);
+}
+.v5 .pfPlanAudit .pfEvidence mark {
+  background: color-mix(in srgb, var(--red) 26%, transparent);
+  color: var(--ink);
+  border-color: var(--red);
+}
+.v5 .pfPlanUncertainItem .pfEvidence {
+  padding: 10px 12px 4px;
+  margin-bottom: 10px;
+}
+.v5 .pfPlanUncertainItem .pfPlanExcerpt {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.v5 .pfPlanSemantic {
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid var(--outline);
+  min-width: 0;
+}
+.v5 .pfPlanSemantic h3 {
+  margin: 3px 0 5px;
+  font-size: 18px;
+}
+@media (max-width: 420px) {
+  .v5 .pfPlanLocal {
+    padding: 10px 9px 9px;
+  }
+  .v5 .pfPlanLocalHead strong {
+    font-size: 16px;
+  }
+  .v5 .pfPlanLocal .pfPlanFinding > summary {
+    flex-wrap: wrap;
+    gap: 2px 5px;
+    padding: 6px 22px 6px 7px;
+  }
+  .v5 .pfPlanLocal .pfPlanFinding > summary::after {
+    right: 6px;
+    top: 8px;
+  }
+  .v5 .pfPlanFindingBody {
+    padding: 2px 8px 9px 10px;
+  }
+  .v5 .pfPlanOrderGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v5 .pfPlanExcerpt {
+    font-size: 14px;
+    padding: 6px 7px;
   }
 }

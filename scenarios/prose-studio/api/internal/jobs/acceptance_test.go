@@ -30,6 +30,10 @@ func priorAIDetector(_ context.Context, _ string) (inspection.LocalReading, bool
 	return inspection.LocalReading{AILikelihood: 0.93, Band: "ai", Confident: true, Reliability: "prior", CalibrationID: "prosedetect-prior"}, true
 }
 
+func mixedDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
+	return inspection.LocalReading{AILikelihood: 0.55, Band: "mixed", Confident: true, Reliability: "fitted", CalibrationID: "test-fitted"}, true
+}
+
 func unavailableDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
 	return inspection.LocalReading{}, false
 }
@@ -84,6 +88,20 @@ func TestEvaluateFailsTheWholeMaterialOnAMachineReading(t *testing.T) {
 	require.Equal(t, StatusFail, ai.Status)
 	require.True(t, ai.Blocking)
 	require.Equal(t, "fail", report.Verdict)
+}
+
+func TestEvaluateWarnsOnAMixedReadingAndStillReviews(t *testing.T) {
+	report := Evaluate(context.Background(), AcceptanceInput{
+		Kind: KindResume, Content: cleanResume, Company: "Acme",
+		Facts:    []Fact{{ID: "f1", Content: "Led 12 engineers on the platform team."}},
+		Now:      time.Now().UTC(),
+		Detector: mixedDetector,
+	})
+	ai := checkByID(t, report, "ai-detection")
+	require.Equal(t, StatusWarn, ai.Status)
+	require.False(t, ai.Blocking)
+	require.True(t, report.Detector.Calibrated)
+	require.Equal(t, "review", report.Verdict)
 }
 
 func TestUncalibratedPriorIsAdvisoryAndNeverDecidesAcceptance(t *testing.T) {
@@ -437,4 +455,30 @@ func TestPacketAcceptanceRejectsAMismatchedPair(t *testing.T) {
 
 	_, err = s.PacketAcceptance(ctx, PacketRequest{ResumeID: resume.ID})
 	require.ErrorIs(t, err, ErrInvalid)
+}
+
+func TestSavedPostingDateSurvivesCaptureAndReview(t *testing.T) {
+	ctx := t.Context()
+	s := newService(t)
+	opening := Opening{Company: "Example", Title: "Engineer", PostedOn: "2026-02-30"}
+	_, err := s.CreateOpening(ctx, opening)
+	require.ErrorIs(t, err, ErrInvalid)
+	opening.PostedOn = "2026-12-01"
+	o, err := s.CreateOpening(ctx, opening)
+	require.NoError(t, err)
+	_, err = s.UpdateOpening(ctx, o.ID, map[string]any{"posted_on": "yesterday"})
+	require.ErrorIs(t, err, ErrInvalid)
+	updated, err := s.UpdateOpening(ctx, o.ID, map[string]any{"category": "Engineering"})
+	require.NoError(t, err)
+	require.Equal(t, opening.PostedOn, updated.PostedOn)
+	input := AcceptanceRequest{Kind: KindResume, OpeningID: o.ID, Content: cleanResume, Now: "2026-12-29T12:00:00Z"}
+	for _, row := range []struct{ date, want string }{{"", StatusFail}, {"2026-12-22", StatusPass}, {"2026-12-21", StatusFail}, {"2026-12-30", StatusWarn}} {
+		if row.date != "" {
+			_, err = s.UpdateOpening(ctx, o.ID, map[string]any{"posted_on": row.date})
+			require.NoError(t, err)
+		}
+		report, err := s.Acceptance(ctx, input)
+		require.NoError(t, err)
+		require.Equal(t, row.want, checkByID(t, report, "stale-posting").Status)
+	}
 }

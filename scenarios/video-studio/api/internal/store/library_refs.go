@@ -193,14 +193,12 @@ func (s *Store) DeleteLibraryReference(ctx context.Context, id string) error {
 
 // WorkScores returns evidence/rating summaries for every work.
 func (s *Store) WorkScores(ctx context.Context) ([]WorkScore, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT w.id, w.title, w.status, w.purpose, w.format_key, w.campaign,
-			(SELECT COUNT(*) FROM versions v WHERE v.work_id=w.id),
-			(SELECT COUNT(*) FROM versions v JOIN reviews r ON r.version_id=v.id
-				WHERE v.work_id=w.id AND r.rating IS NOT NULL),
-			COALESCE((SELECT MAX(r.rating) FROM versions v JOIN reviews r ON r.version_id=v.id
-				WHERE v.work_id=w.id AND r.rating IS NOT NULL), 0)
-		FROM works w`)
+	rows, err := s.db.QueryContext(ctx, currentReviews+`
+		SELECT w.id,w.title,w.status,w.purpose,w.format_key,w.campaign,
+			count(v.id),count(r.score),coalesce(max(r.score),0)
+		FROM works w LEFT JOIN versions v ON v.work_id=w.id
+		LEFT JOIN current_reviews r ON r.version_id=v.id
+		GROUP BY w.id`)
 	if err != nil {
 		return nil, err
 	}

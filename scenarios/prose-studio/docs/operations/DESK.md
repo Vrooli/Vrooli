@@ -6,7 +6,7 @@ The desk shares the scenario's local SQLite store. One installation owns one pri
 
 Create a consistent SQLite online backup using the configured scenario storage path. Keep it inside private storage with restricted permissions. Copying a running database file alone can omit its write-ahead log.
 
-From `scenarios/prose-studio`, run the following against a **pre-desk** backup. The storage owner defaults to the current installation’s `outreach` entry. Pass `--owner /absolute/path/to/outreach` when restoring a different installation.
+From `scenarios/prose-studio`, run the following against a **pre-desk** or **already upgraded** backup. The storage owner defaults to the current installation’s `outreach` entry. Pass `--owner /absolute/path/to/outreach` when restoring a different installation.
 
 ```sh
 python3 scripts/rehearse_desk.py --backup /absolute/path/to/pre-desk-backup.db
@@ -15,7 +15,7 @@ python3 -m unittest scripts/test_rehearse_desk.py
 
 The rehearsal reads the supplied backup and review owner. All writes happen in private temporary directories. Allow enough free space for three database copies, the replayed manuscripts and two copies of the review owner. Run it while the review owner is quiet. A concurrent change fails verification.
 
-1. The migration test applies the additive schema twice and compares every existing table by column names, row counts and row hashes. It checks draft and committed-section counts and compares each mapped text to its source by SHA-256. A separate test interrupts backfill, resumes it, and checks that a newly saved revision stays with the correct parent and draft number.
+1. The migration test applies the additive schema twice and compares every pre-existing table by column names, row counts and row hashes before and after, plus digests of stored text and classic source payloads. On a pre-desk backup it requires every projected piece to equal its source by SHA-256. On an already upgraded backup it allows legitimate edits only when the classic source remains in that piece’s saved versions, checks every first draft against its classic source, and keeps draft and committed-section coverage checks. Archived projects and archived showcase entries remain covered. A separate test interrupts backfill, resumes it, and checks that a newly saved revision stays with the correct parent and draft number.
 2. The rollback test adds an edited draft with a source, private note and final read, a cut passage, a blank draft and an archived project. It closes the staging database, saves a checkpoint, then replays **all nonblank working copies** into classic manual saves on the disposable branch. It checks each result through the classic run reader. Blank drafts stay in the checkpoint because manual save requires text. This branch is discarded after the test.
 3. A fresh restore from the post-edit checkpoint must pass SQLite integrity checks and match the full set of table fingerprints before and after schema setup and projection. The test reads back the edited draft, its source and private note. A copy of each review file must match the original byte for byte. The shared reader checks the restored owner, including verified copy, flag and open-finding counts. The isolated operator-verdict fixture confirms that a missing judgement fails recovery.
 4. Tests print counts and timings. The procedure performs no live database swap, publication, external requests or review decisions on real records.

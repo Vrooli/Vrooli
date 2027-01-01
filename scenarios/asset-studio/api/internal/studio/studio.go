@@ -198,7 +198,19 @@ const (
 	Released  AssetStatus = "released"
 )
 
+// ReleaseWithdrawal keeps earlier version pins auditable without restoring them.
+type ReleaseWithdrawal struct {
+	Version, RightsRef, Reason string
+	At                         time.Time
+}
+
 type Asset struct {
+	External                                                     *ExternalProvenance `json:",omitempty"`
+	ContentSHA256, ReleaseVersion, RightsRef                     string
+	ByteLength                                                   int64
+	ProducingScenario, ProducerVersion                           string
+	IngestKey, IngestDigest                                      string
+	Withdrawals                                                  []ReleaseWithdrawal
 	ID, RenderID, BlobKey, AltText, Disclosure, CredentialClaims string
 	Status                                                       AssetStatus
 	AIgenerated                                                  bool
@@ -387,6 +399,11 @@ func (s *Studio) Select(assetID string) error {
 		return fmt.Errorf("render %q not found", asset.RenderID)
 	}
 	for _, candidateID := range render.AssetIDs {
+		if candidate := s.Assets[candidateID]; candidate == nil || candidate.Status == Released {
+			return errors.New("a release must be withdrawn before reselecting this render")
+		}
+	}
+	for _, candidateID := range render.AssetIDs {
 		candidate := s.Assets[candidateID]
 		if candidateID == assetID {
 			candidate.Status = InReview
@@ -440,7 +457,8 @@ func (s *Studio) Release(assetID string) error {
 	}
 	for _, identityID := range asset.IdentityVersionIDs {
 		found := false
-		for _, verdict := range s.Verdicts {
+		for i := len(s.Verdicts) - 1; i >= 0; i-- {
+			verdict := s.Verdicts[i]
 			if verdict.AssetID == assetID && verdict.IdentityVersionID == identityID {
 				found = true
 				if !verdict.Passed {

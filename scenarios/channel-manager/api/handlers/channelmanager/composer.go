@@ -23,6 +23,10 @@ func (h *api) releasedAsset(w http.ResponseWriter, r *http.Request) {
 		if h.assets != nil {
 			ref, err := h.assets.ResolveReleasedAsset(r.Context(), id)
 			if err == nil && ref.ID == id {
+				// Procedural producer notes belong in provenance, not the caption.
+				if !ref.AI {
+					ref.Disclosure = ""
+				}
 				writeJSON(w, http.StatusOK, ref)
 				return
 			}

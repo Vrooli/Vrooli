@@ -203,7 +203,7 @@ it("selects a desktop conversation, preserves neighboring drafts and reviews the
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   const args = props(),
     detail = vi.fn();
-  const second = { id: 3, n: "Ellie", q: "When is opening?", from: 1 };
+  const second = { id: 3, visibility:"public", sourceId:"x.com/6", n: "Ellie", q: "When is opening?", from: 1 };
   const workspace = { ...s, msgs: [m, second] };
   const { rerender } = renderWithProviders(
     <Inbox {...args} detail={detail} s={workspace} />,

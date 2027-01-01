@@ -139,8 +139,16 @@ func (s *Service) Letters(ctx context.Context) ([]CoverLetter, error) {
 	return decodeList[CoverLetter](r), e
 }
 
+func validPostedOn(date string) bool {
+	if date == "" {
+		return true
+	}
+	_, err := time.Parse(time.DateOnly, date)
+	return err == nil
+}
+
 func (s *Service) CreateOpening(ctx context.Context, v Opening) (Opening, error) {
-	if !validText(v.Company) || !validText(v.Title) {
+	if !validText(v.Company) || !validText(v.Title) || !validPostedOn(v.PostedOn) {
 		return v, ErrInvalid
 	}
 	if v.Status == "" {
@@ -194,6 +202,13 @@ func (s *Service) UpdateOpening(ctx context.Context, id string, patch map[string
 		return v, e
 	}
 	_ = json.Unmarshal(b, &v)
+	if raw, ok := patch["posted_on"]; ok {
+		date, ok := raw.(string)
+		if !ok || !validPostedOn(date) {
+			return v, ErrInvalid
+		}
+		v.PostedOn = date
+	}
 	fields := map[string]*string{
 		"category": &v.Category, "status": &v.Status, "source": &v.Source, "source_id": &v.SourceID,
 		"location": &v.Location, "url": &v.URL, "description": &v.Description, "company": &v.Company, "title": &v.Title,

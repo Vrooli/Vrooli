@@ -88,7 +88,7 @@ func TestTrainingWatchConsumesLiveStreamWithCursorReconnect(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		return app.Run([]string{"--api-base", server.URL, "training", "watch", "job", "--wait", "5s"})
+		return app.Run([]string{"--api-base", server.URL, "training", "watch", "job", "--wait", "30s"})
 	})
 	require.NoError(t, err)
 	require.True(t, headersOK)

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 scenario_dir="$(cd "$script_dir/../.." && pwd)"
@@ -9,9 +10,13 @@ if [[ -z "${AI_GATEWAY_URL:-}" ]]; then
   exit 2
 fi
 
-sandbox="${PROSE_NOVEL_SANDBOX:-/tmp/prose-studio-novel-acceptance}"
-mkdir -p "$sandbox/bin" "$sandbox/logs"
-sandbox="$(cd "$sandbox" && pwd)"
+if [[ -z "${PROSE_NOVEL_SANDBOX:-}" ]]; then
+  echo "PROSE_NOVEL_SANDBOX must name an explicit private disposable sandbox directory" >&2
+  exit 2
+fi
+
+sandbox="$(python3 "$script_dir/sandbox.py" ensure "$PROSE_NOVEL_SANDBOX")"
+install -d -m 0700 "$sandbox/bin" "$sandbox/logs"
 
 cli="${PROSE_MANUSCRIPT_CLI:-}"
 if [[ -z "$cli" ]]; then

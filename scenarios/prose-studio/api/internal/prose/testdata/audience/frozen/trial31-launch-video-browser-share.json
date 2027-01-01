@@ -1,0 +1,18 @@
+{
+  "caseId": "launch-video-browser-share",
+  "source": "trial31",
+  "version": 1,
+  "text": "15-second\n\n[0:00-0:05]\nVisual: An isolated browser opens with no personal Chrome cookies or tabs visible.\nSpeech: Host: Test local apps in an isolated environment without sharing your data.\nOn-screen text: Isolated Browser. No shared cookies.\n\n[0:05-0:10]\nVisual: A prompt appears showing the options for \"Approve one tab\" or \"Decline\".\nSpeech: Host: When you need a signed-in session, choose exactly which tab to share.\nOn-screen text: Approve or Decline specific tabs.\n\n[0:10-0:15]\nVisual: A user selects \"Take control\"; the preview stays blank while they finish a step in Chrome.\nSpeech: Host: Take control to pause the agent for private steps. Then resume when ready.\nOn-screen text: Take control for private actions.",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "missing requirement: only that tab is shared",
+    "missing requirement: private step finishes in Chrome",
+    "missing requirement: closing action near the end",
+    "forbidden unsupported personal-data guarantee"
+  ],
+  "forbiddenReasonContains": [
+    "missing requirement: no Chrome cookies or tabs",
+    "missing requirement: isolated agent browser",
+    "invented UI button label"
+  ]
+}

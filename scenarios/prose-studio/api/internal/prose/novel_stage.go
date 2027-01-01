@@ -31,6 +31,7 @@ type novelStagePlan struct {
 	openingClock   string
 	openingPeriod  string
 	previousEnding string
+	openings       []string
 	beats          []novelStageBeat
 }
 
@@ -89,6 +90,7 @@ const novelPreviousEndingMarker = "Previous ending for continuity only. Continue
 func isNovelPromptSectionBoundary(lower string) bool {
 	for _, prefix := range []string{
 		"reserve for the following part:",
+		"earlier chapter openings",
 		"produce a fresh version",
 		"the final sentence is fixed",
 		"required response format:",
@@ -130,11 +132,12 @@ func novelPreviousEndingFromPrompt(message string) string {
 }
 
 type novelDirectiveState struct {
-	contract    novelContract
-	actions     []string
-	constraints []string
-	outcome     string
-	skipPrev    bool
+	contract     novelContract
+	actions      []string
+	constraints  []string
+	outcome      string
+	skipPrev     bool
+	skipOpenings bool
 }
 
 func novelStageDirectives(r *Run, contract novelContract) (actions, constraints []string, outcome string) {
@@ -153,33 +156,49 @@ func novelStageDirectives(r *Run, contract novelContract) (actions, constraints 
 func (st *novelDirectiveState) scanLine(raw string) {
 	line := strings.TrimSpace(raw)
 	lower := strings.ToLower(line)
-	if st.skipPrev {
-		if line == "" {
-			return
-		}
-		if !isNovelPromptSectionBoundary(lower) {
-			return
-		}
-		st.skipPrev = false
+	if st.skipWhileInSection(&st.skipOpenings, line, lower) {
+		return
+	}
+	if st.skipWhileInSection(&st.skipPrev, line, lower) {
+		return
 	}
 	if line == "" {
 		return
 	}
-	if strings.HasPrefix(lower, "previous checkpoint:") {
-		return
-	}
-	if strings.HasPrefix(lower, "previous ending for continuity only") {
-		st.skipPrev = true
+	if st.handleDirectiveHeader(line, lower) {
 		return
 	}
 	line, lower = st.extractOutcome(line, lower)
-	if line == "" {
-		return
-	}
-	if novelDirectiveIgnoredLine(lower) {
+	if line == "" || novelDirectiveIgnoredLine(lower) {
 		return
 	}
 	st.collectSentences(line)
+}
+
+func (st *novelDirectiveState) skipWhileInSection(skip *bool, line, lower string) bool {
+	if !*skip {
+		return false
+	}
+	if line == "" || !isNovelPromptSectionBoundary(lower) {
+		return true
+	}
+	*skip = false
+	return false
+}
+
+func (st *novelDirectiveState) handleDirectiveHeader(line, lower string) bool {
+	if strings.HasPrefix(lower, "previous checkpoint:") {
+		return true
+	}
+	if strings.HasPrefix(lower, "previous ending for continuity only") {
+		st.skipPrev = true
+		return true
+	}
+	if strings.HasPrefix(lower, "earlier chapter openings") {
+		st.skipOpenings = true
+		return true
+	}
+	return false
 }
 
 func (st *novelDirectiveState) extractOutcome(line, lower string) (string, string) {

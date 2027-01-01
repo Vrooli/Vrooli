@@ -67,15 +67,14 @@ it("uses the release receipt operation for governed publications", async () => {
   api.mockResolvedValue({
     ...ledger,
     actions: { one: { ...ledger.actions.one, kind: "publish" } },
-    releases: { launch: { action_id: "one", identity_id: "alpha", draft_id: "launch" } },
+    releases: { launch: { id: "release-1", action_id: "one", identity_id: "alpha", draft_id: "launch" } },
   });
   renderWithProviders(<Operations />);
   await user.click(await screen.findByText(/publish ·/));
   expect(screen.queryByText(/Record completion/i)).toBeNull();
-  await user.type(screen.getByLabelText(/Platform post ID/i), "92");
-  await user.type(screen.getByLabelText(/Published address/i), "https://x.com/team/status/92");
-  await user.click(screen.getByText(/Record release/i));
-  await waitFor(() => expect(api.mock.calls[1]?.[0]).toBe("/channel-manager/actions/one/complete-release"));
+  expect(screen.queryByText(/Record release/i)).toBeNull();
+  expect(screen.getByText(/Inspect release/i)).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(1);
 });
 
 it("recovers from a failed overview", async () => {
@@ -163,7 +162,7 @@ function expectWrite(resource: string, fields: object, method = "POST") {
   expect(JSON.parse(options.body)).toMatchObject(fields);
 }
 
-it("creates a profile with only explicitly attested prerequisites and selects it", async () => {
+it("creates a draft without claiming authority and selects it", async () => {
   const { user, click, fill } = clicker();
   api
     .mockResolvedValueOnce({ ...configured, identities: {} })
@@ -178,14 +177,12 @@ it("creates a profile with only explicitly attested prerequisites and selects it
   await fill(/Public handle/i, "@team");
   await fill(/Environment reference/i, "us-west");
   await fill(/Goals, one per line/i, "First goal{enter}Second goal");
-  await click(/region locked/i);
+  expect(screen.queryByText(/region locked/i)).toBeNull();
   await click(/^Create profile$/);
   expect(await screen.findByText(/profile created/i)).toBeVisible();
   expectWrite("/identities", {
     id: "alpha",
-    automation_mode: "manual",
     goals: ["First goal", "Second goal"],
-    attestations: { region_locked: true, unique_fingerprint: false },
   });
   expect(screen.getByLabelText(/Managed profile/i)).toHaveValue("alpha");
   await click(/^New profile$/);
@@ -220,7 +217,7 @@ it("blocks warming without prerequisites and allows no assignment without approv
   expect(screen.getByRole("button", { name: /start warming/i })).toBeDisabled();
   await click(/^Profile$/);
   await click(/Device Control ·/);
-  expect(screen.getByText(/Add the operator approval reference/i)).toBeVisible();
+  expect(screen.getByText(/lacks verified browser access/i)).toBeVisible();
   await click(/^History$/);
   expect(screen.getByText(/identity created/)).toBeVisible();
   expect(api).toHaveBeenCalledTimes(1);
@@ -236,17 +233,17 @@ it("saves edits, scopes browser assignment and requires retirement confirmation"
   await click(/^Save profile$/);
   expectWrite(
     "/identities/alpha",
-    { display_label: "Campaign lead UK", d009_acceptance_ref: "review-1", automation_mode: "operator-gated" },
+    { display_label: "Campaign lead UK" },
     "PUT",
   );
   await click(/Device Control ·/);
   await fill(/Session profile reference/i, "profile-123");
-  await fill(/Workflow reference/i, "flow-123");
+  await fill(/Workflow reference/i, "flow-123@4");
   await click(/^Assign browser$/);
   expectWrite("/identities/alpha/automation", {
     consumer_profile_key: "operator-account",
     session_profile_ref: "profile-123",
-    workflow_ref: "flow-123",
+    workflow_ref: "flow-123@4",
     enabled_action_kinds: ["engage"],
   });
   await click(/^Retire profile$/);
@@ -257,7 +254,7 @@ it("saves edits, scopes browser assignment and requires retirement confirmation"
   expectWrite("/identities/alpha/retire", {});
 });
 
-it("submits an approved browser request, displays refusals, and keeps manual completion available", async () => {
+it("submits an approved browser request, displays refusals, and blocks ambiguous manual fallback", async () => {
   const { click } = clicker();
   api.mockResolvedValueOnce(configured).mockRejectedValueOnce(new Error("Verified operator required"));
   renderWithProviders(<Operations />);
@@ -266,7 +263,8 @@ it("submits an approved browser request, displays refusals, and keeps manual com
   await click(/Start browser action/i);
   expectWrite("/actions/one/dispatch-browser", {});
   expect(await screen.findByRole("alert")).toHaveTextContent("Verified operator required");
-  expect(screen.getByRole("button", { name: /Record completion/i })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: /Record completion/i })).toBeNull();
+  expect(screen.getByRole("button", { name: /Check execution/i })).toBeVisible();
 });
 
 it("sorts pending work, shows an existing execution and prevents dispatch before the window", async () => {

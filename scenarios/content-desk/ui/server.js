@@ -1,4 +1,4 @@
-import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
+import { createEmbeddedProxyRouter, proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -27,6 +27,16 @@ startScenarioServer({
   distDir: './dist',
   serviceName: 'content-desk',
   setupRoutes(app) {
+    // Keep producer bytes at their source. Only exact browser reads mount
+    // here. Media selection and every mutation go through an owner RPC.
+    const peers = createEmbeddedProxyRouter({ allowedScenarios: ['asset-studio', 'prose-studio'] })
+    app.use('/embedded', (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+      const media = /^\/asset-studio\/api\/v1\/assets\/[A-Za-z0-9_-]+\/content$/.test(req.path)
+      const discovery = req.path === '/prose-studio/external-url' || req.path === '/asset-studio/external-url'
+      if (!media && !discovery) return next()
+      return peers(req, res, next)
+    })
     app.use((req, res, next) => {
       if (!connectRpcPath.test(req.path)) {
         next()

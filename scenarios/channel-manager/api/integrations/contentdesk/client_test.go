@@ -25,11 +25,11 @@ type artifactsHandler struct {
 	artifactsconnect.UnimplementedArtifactsServiceHandler
 }
 
-func (artifactsHandler) RecordReleaseOutcome(_ context.Context, request *connect.Request[artifactsv1.RecordReleaseOutcomeRequest]) (*connect.Response[artifactsv1.RecordReleaseOutcomeResponse], error) {
+func (artifactsHandler) RecordReleaseOutcomeV2(_ context.Context, request *connect.Request[artifactsv1.RecordReleaseOutcomeRequest]) (*connect.Response[artifactsv1.RecordReleaseOutcomeResponse], error) {
 	if request.Msg.ReceiptId != "release-1" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
 	}
-	return connect.NewResponse(&artifactsv1.RecordReleaseOutcomeResponse{PublishRecordId: "record-1"}), nil
+	return connect.NewResponse(&artifactsv1.RecordReleaseOutcomeResponse{PublishRecordId: "record-1", ReceiptId: "release-1", DraftRevisionId: "revision-1", ObservationId: "observation-1"}), nil
 }
 
 type ledgerHandler struct {
@@ -53,7 +53,7 @@ func TestClientDeliversTypedReleaseAndMetric(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := &Client{resolver: staticResolver{url: server.URL}, http: server.Client()}
 	now := time.Date(2026, 7, 29, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, client.DeliverRelease(context.Background(), ReleaseOutcome{ReceiptID: "release-1", DraftID: "draft-1", Status: "published", PlatformPostID: "post-1", PublishedURL: "https://example.test/post-1", PublishedAt: now}))
+	require.NoError(t, client.DeliverRelease(context.Background(), ReleaseOutcome{ReceiptID: "release-1", DraftID: "draft-1", Status: "published", PlatformPostID: "post-1", PublishedURL: "https://example.test/post-1", PublishedAt: now, ObservedAt: now, DraftRevisionID: "revision-1", ObservationID: "observation-1", Source: "manual_owner_report", PackageDigest: "digest", AttemptID: "attempt-1"}))
 	require.NoError(t, client.DeliverMetric(context.Background(), MetricSample{ID: "sample-1", ReleaseID: "release-1", DraftID: "draft-1", Metric: "impressions", Value: 2, ObservedAt: now}))
 }
 

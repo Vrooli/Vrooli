@@ -1,8 +1,6 @@
 package domains
 
 import (
-	"archive/zip"
-	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -67,7 +65,7 @@ type documentReport struct {
 
 type documentOptions struct {
 	verb, input, out, format, jobFile, job, text string
-	resume, wait                                 bool
+	resume, wait, clean                          bool
 	version                                      int
 	timeout                                      time.Duration
 	machine                                      *bool
@@ -88,6 +86,9 @@ func documentCommand(core *cliapp.ScenarioApp, verb string, args []string) error
 	}
 	if !isDocument(data, o.format) {
 		return fmt.Errorf("expected a valid %s document", o.format)
+	}
+	if err := o.verifyText(data); err != nil {
+		return err
 	}
 	o.report.File = o.out
 	o.report.SHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
@@ -114,10 +115,11 @@ func (o *documentOptions) parse(args []string) error {
 	o.machine = cliutil.JSONFlag(fs)
 	fs.BoolVar(&o.resume, "resume", false, "use résumé layout and inspect extracted fields")
 	fs.StringVar(&o.jobFile, "job-file", "", "compare with a UTF-8 job posting")
+	fs.BoolVar(&o.clean, "clean", false, "remove common Markdown for a .txt export")
 	if o.verb == "export" {
 		fs.BoolVar(&o.wait, "wait", false, "wait for the writing run without submitting it again")
 		fs.DurationVar(&o.timeout, "timeout", 65*time.Minute, "maximum wait for a queued run")
-		fs.StringVar(&o.out, "out", "", "new .pdf or .docx file")
+		fs.StringVar(&o.out, "out", "", "new .pdf, .docx, .txt or .md file")
 		fs.IntVar(&o.version, "version", 1, "draft number, starting at 1")
 	}
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
@@ -131,12 +133,22 @@ func (o *documentOptions) parse(args []string) error {
 	if o.verb == "inspect" {
 		o.out = o.input
 	}
-	o.format = strings.ToLower(filepath.Ext(o.out))
-	if o.format != ".pdf" && o.format != ".docx" {
-		return errors.New("choose a .pdf or .docx file")
+	if err := o.validateOutput(); err != nil {
+		return err
 	}
 	if o.verb == "export" {
 		return o.validateExport()
+	}
+	return nil
+}
+
+func (o *documentOptions) validateOutput() error {
+	o.format = strings.ToLower(filepath.Ext(o.out))
+	if o.format != ".pdf" && o.format != ".docx" && o.format != ".txt" && o.format != ".md" {
+		return errors.New("choose a .pdf, .docx, .txt or .md file")
+	}
+	if o.clean && (o.verb != "export" || o.format != ".txt") {
+		return errors.New("--clean is only available for .txt export")
 	}
 	return nil
 }
@@ -197,7 +209,11 @@ func (o *documentOptions) document(core *cliapp.ScenarioApp) ([]byte, error) {
 	if o.resume {
 		style = "resume"
 	}
-	request := map[string]string{"format": o.format[1:], "text": o.text, "style": style, "title": strings.TrimSuffix(filepath.Base(o.out), filepath.Ext(o.out))}
+	format := o.format[1:]
+	if o.clean {
+		format = "plain"
+	}
+	request := map[string]string{"format": format, "text": o.text, "style": style, "title": strings.TrimSuffix(filepath.Base(o.out), filepath.Ext(o.out))}
 	return core.APIClient.WithTimeout(60*time.Second).Request("POST", core.APIPath("/formats/export"), nil, request)
 }
 
@@ -244,22 +260,6 @@ func readDocumentFile(path string, max int64) ([]byte, error) {
 	return readBounded(f, max)
 }
 
-func isDocument(data []byte, ext string) bool {
-	if ext == ".pdf" {
-		return bytes.HasPrefix(data, []byte("%PDF-"))
-	}
-	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return false
-	}
-	for _, entry := range archive.File {
-		if entry.Name == "word/document.xml" {
-			return true
-		}
-	}
-	return false
-}
-
 func readVersion(core *cliapp.ScenarioApp, id string, index int, timeout time.Duration) (draftVersion, error) {
 	method, path := studioEndpoint("status", id)
 	if path == "" {
@@ -303,26 +303,15 @@ func decodeVersion(raw []byte, id string, index int) (draftVersion, error) {
 }
 
 func (report *documentReport) inspect(core *cliapp.ScenarioApp, data []byte, ext string, resume bool, job, draft string) error {
-	var fields map[string]string
-	if draft != "" {
-		fields = map[string]string{"draft": draft}
-	}
-	raw, err := cliapp.UploadFile(core, "/formats/import?view=reader", fields, cliapp.UploadedFile{Name: "document" + ext, Reader: bytes.NewReader(data)})
+	extracted, err := extractForInspect(core, data, ext, draft)
 	if err != nil {
-		return fmt.Errorf("extract document text: %w", err)
-	}
-	var extracted struct {
-		Comparison     *draftComparison `json:"draftComparison,omitempty"`
-		Header, Footer string
-		Text           string
-		Difference     *readingDifference `json:"readingDifference"`
-	}
-	if err = json.Unmarshal(raw, &extracted); err != nil || !validText(extracted.Text) {
-		return errors.New("no readable text extracted")
+		return err
 	}
 	report.Header, report.Footer = extracted.Header, extracted.Footer
 	report.Difference = extracted.Difference
-	report.Comparison = extracted.Comparison
+	if extracted.Comparison != nil {
+		report.Comparison = extracted.Comparison
+	}
 	body := map[string]string{"text": extracted.Text}
 	if resume {
 		body["situation"] = "resume"
@@ -332,9 +321,8 @@ func (report *documentReport) inspect(core *cliapp.ScenarioApp, data []byte, ext
 	if err != nil {
 		return err
 	}
-	var result struct{ ReaderText string }
-	if json.Unmarshal(report.Analysis, &result) != nil || result.ReaderText != strings.TrimSpace(extracted.Text) {
-		return errors.New("reader analysis did not match extracted document text")
+	if err = verifyReaderAnalysis(report.Analysis, extracted.Text); err != nil {
+		return err
 	}
 	if !resume {
 		return nil

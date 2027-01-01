@@ -5,7 +5,7 @@ import { integration } from "./connections";
 import { request } from "./request";
 import { Attachment, validMediaURL } from "./attachment";
 
-function StudioLink({ name }) {
+export function StudioLink({ name, draftId, media }) {
   const [studio, setStudio] = useState(null);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -23,6 +23,16 @@ function StudioLink({ name }) {
           setStudio({ ready: false });
           return;
         }
+        if (media) {
+          url.pathname = url.pathname.replace(/\/$/, "") + "/api/v1/assets/" + encodeURIComponent(media.assetId) + "/content";
+          url.search = new URLSearchParams({release_version: media.releaseVersion, content_sha256: media.contentSha256}).toString();
+          url.hash = "";
+        }
+        if (draftId) {
+          url.pathname = url.pathname.replace(/\/$/, "") + "/content";
+          url.search = new URLSearchParams({ draft: draftId }).toString();
+          url.hash = "";
+        }
         setStudio({ ready: result.ready === true, url: url.href });
       })
       .catch(() => {
@@ -31,7 +41,7 @@ function StudioLink({ name }) {
     return () => {
       active = false;
     };
-  }, [name, retry]);
+  }, [name, retry, draftId, media]);
   if (!studio) return <small role="status">Finding {name}…</small>;
   if (!studio.ready)
     return (
@@ -49,7 +59,7 @@ function StudioLink({ name }) {
       target="_blank"
       rel="noopener noreferrer"
     >
-      Open {name} <ExternalLink />
+      {media ? "Open exact file in Asset Studio" : "Open " + name} <ExternalLink />
     </a>
   );
 }

@@ -10,7 +10,7 @@ import { useTranslation } from "../i18n";
 
 type Attachment = { id: string; assetId: string; role: string; aspectRatio: string; altText: string; position: number };
 
-export function DraftAssetAttachments({ draft }: { draft: Draft }) {
+export function DraftAssetAttachments({ draft, onChange }: { draft: Draft; onChange?(): void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -20,12 +20,19 @@ export function DraftAssetAttachments({ draft }: { draft: Draft }) {
   const [altText, setAltText] = useState("");
   const [position, setPosition] = useState("0");
   const [state, setState] = useState<"idle" | "loading" | "saving" | "error">("idle");
+  const [guard, setGuard] = useState<{ draftId: string; revisionId: string; bodySha256: string; idempotencyKey: string }>();
   const [message, setMessage] = useState("");
 
   const loadAttachments = useCallback(async (): Promise<boolean> => {
     setState("loading");
     try {
-      const response = await artifactsClient.listDraftAttachments({ draftId: draft.id });
+      const [response, source] = await Promise.all([
+        artifactsClient.listDraftAttachments({ draftId: draft.id }),
+        artifactsClient.getDraftCurrentRevision({ id: draft.id }),
+      ]);
+      const revision = source.currentRevision;
+      if (!revision?.bodySha256 || !revision.revisionId || revision.body !== draft.body) throw new Error();
+      setGuard({ draftId: draft.id, revisionId: revision.revisionId, bodySha256: revision.bodySha256, idempotencyKey: crypto.randomUUID() });
       setAttachments(response.attachments.map((item) => ({ id: item.id, assetId: item.assetId, role: item.role, aspectRatio: item.aspectRatio, altText: item.altText, position: item.position })));
       setState("idle");
       return true;
@@ -34,7 +41,7 @@ export function DraftAssetAttachments({ draft }: { draft: Draft }) {
       setMessage(t(strings.pages.content.assetLoadError));
       return false;
     }
-  }, [draft.id, t]);
+  }, [draft.id, draft.body, t]);
 
   useEffect(() => {
     if (open) void loadAttachments();
@@ -44,11 +51,12 @@ export function DraftAssetAttachments({ draft }: { draft: Draft }) {
     setState("saving");
     setMessage("");
     try {
-      await artifactsClient.attachReleasedAsset({ draftId: draft.id, assetId: assetId.trim(), role: role.trim(), aspectRatio: aspectRatio.trim(), altText: altText.trim(), position: positionValue });
+      await artifactsClient.attachReleasedAsset({ guard, draftId: draft.id, assetId: assetId.trim(), role: role.trim(), aspectRatio: aspectRatio.trim(), altText: altText.trim(), position: positionValue });
       setAssetId("");
       setAltText("");
       if (!await loadAttachments()) return;
       setMessage(t(strings.pages.content.assetAttached));
+      onChange?.();
     } catch (caught) {
       setState("error");
       setMessage(caught instanceof Error ? caught.message : t(strings.pages.content.assetAttachError));
@@ -57,7 +65,7 @@ export function DraftAssetAttachments({ draft }: { draft: Draft }) {
 
   const positionValue = Number(position);
   const validPosition = Number.isSafeInteger(positionValue) && positionValue >= 0;
-  const canAttach = draft.status !== "published" && draft.status !== "abandoned" && validPosition && Boolean(assetId.trim() && role.trim() && aspectRatio.trim() && altText.trim());
+  const canAttach = guard && !["published", "abandoned", "reviewed", "approved", "checking"].includes(draft.status) && validPosition && Boolean(assetId.trim() && role.trim() && aspectRatio.trim() && altText.trim());
 
   return <div className="mt-3">
     <Button size="sm" type="button" variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{t(open ? strings.pages.content.hideAssetReferences : strings.pages.content.manageAssetReferences)}</Button>

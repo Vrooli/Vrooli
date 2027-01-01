@@ -42,6 +42,11 @@ type Document struct {
 	// visible in a single round's accounting; a caller reading a standalone
 	// generate call's cost was reading a different request entirely.
 	Provenance DocumentProvenance `json:"document_provenance,omitempty"`
+	// RequestAccounting keeps every request the document actually consumed,
+	// including an outline call and repair replacements that are no longer the
+	// committed section candidate. Assembly aggregates this into Provenance so
+	// superseded work is still reported rather than silently discarded.
+	RequestAccounting []RequestAccounting `json:"request_accounting,omitempty"`
 	// Assets are the supplemental figures the document carries. A document is
 	// text and presentation, not text alone, and it owns its figures so a
 	// re-render reproduces them instead of asking the caller to hand them back.
@@ -102,6 +107,17 @@ type DocumentSummary struct {
 	// AssetCount is how many supplemental figures the document carries, so a
 	// listing shows a document with presentation, not text alone.
 	AssetCount int `json:"asset_count,omitempty"`
+}
+
+// RequestAccounting is the provenance of one provider request a document made.
+type RequestAccounting struct {
+	Kind         string   `json:"kind"`
+	CandidateID  string   `json:"candidate_id,omitempty"`
+	Providers    []string `json:"providers,omitempty"`
+	Models       []string `json:"models,omitempty"`
+	InputTokens  int      `json:"input_tokens,omitempty"`
+	OutputTokens int      `json:"output_tokens,omitempty"`
+	CostMicros   int64    `json:"cost_micros,omitempty"`
 }
 
 // DocumentProvenance aggregates what an assembled document actually consumed.

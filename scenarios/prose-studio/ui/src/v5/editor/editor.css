@@ -183,3 +183,78 @@
     justify-content: center;
   }
 }
+.v5 .edAside .edDraftLinks {
+  margin-top: 0;
+  min-width: 0;
+}
+.v5 .edAside .edDraftLinks > h3 {
+  margin: 0;
+}
+.v5 .edAside .edLinkList {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.v5 .edAside .edLinkItem {
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--outline);
+}
+.v5 .edAside .edLinkItem:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.v5 .edAside .edLinkMain {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 44px;
+  text-decoration: none;
+}
+.v5 .edAside .edLinkMain:hover .edLinkTitle,
+.v5 .edAside .edLinkMain:focus-visible .edLinkTitle {
+  text-decoration: underline;
+}
+.v5 .edAside .edLinkTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.v5 .edAside .edLinkHost {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+.v5 .edAside .edLinkUrlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.v5 .edAside .edLinkUrl {
+  flex: 1 1 150px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+.v5 .edAside .edLinkCopy {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: 10px;
+}

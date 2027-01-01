@@ -13,13 +13,13 @@ import { TestAppRouter } from "../app/routes";
 import { Providers } from "../app/providers";
 import { selectors } from "../consts/selectors";
 
-const mocks = vi.hoisted(() => ({ listDrafts: vi.fn() }));
-vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts } }));
+const mocks = vi.hoisted(() => ({ readBoard: vi.fn() }));
+vi.mock("../api/board", () => ({ readBoard: mocks.readBoard }));
 
 describe("AppShell accessibility", () => {
   beforeEach(async () => {
     await setLocale("en");
-    mocks.listDrafts.mockResolvedValue({ drafts: [] });
+    mocks.readBoard.mockResolvedValue({signals:{current_work:[]}});
   });
 
   afterEach(() => {

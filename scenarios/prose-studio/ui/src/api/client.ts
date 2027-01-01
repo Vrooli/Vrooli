@@ -42,6 +42,11 @@ export async function decodeApiError(res: Response): Promise<ApiError> {
   try {
     const json = (await res.json()) as JsonValue;
     envelope = fromJson(ErrorEnvelopeSchema, json, PROTO_READ_OPTIONS);
+    if (!envelope.message && json && typeof json === "object") {
+      const record = json as Record<string, JsonValue>;
+      const fallback = record.error ?? record.message;
+      if (typeof fallback === "string") envelope.message = fallback;
+    }
   } catch {
     envelope = create(ErrorEnvelopeSchema, {
       code: "internal",

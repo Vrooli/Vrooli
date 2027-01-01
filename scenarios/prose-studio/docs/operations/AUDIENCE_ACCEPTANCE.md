@@ -13,7 +13,7 @@ All data lives under `api/internal/prose/testdata/audience/`:
 | --- | --- |
 | `cases/NN-<id>.json` | One case per brief. Preserve the case `id`, `message`, `evidence`, audience and medium when editing checks. |
 | `samples.json` | One realistic accepted variant for every case. |
-| `frozen/aud8-<id>.json` | Frozen drafts from the first live audit. They record the expected decision and the reasons that must or must not appear. |
+| `frozen/<source>-<id>.json` | Frozen drafts from the first live audit (16 `aud8` files) and three `trial31` hardening corrections. They record the expected decision and the reasons that must or must not appear. |
 
 The Go tests stay modular: case loading in `audience_acceptance_test.go`,
 validation in `audience_validate_test.go`, and timing/speech rules in
@@ -38,31 +38,32 @@ tracked public repository file before any live call.
   spoken-pacing limits explicitly so generation receives the same contract.
 - Required behavior with accepted wording variants, scannable directory
   entries including bold labels, and per-case forbidden invented claims.
+  Forbidden-claim patterns can exempt a qualified source line with
+  `unlessLineContains`, so a statement about archive members is not rejected
+  as a claim about whole archives. Qualified privacy statements such as “no
+  personal Chrome cookies and tabs” stay valid, while unsupported absolute
+  data guarantees and direct “run is not stuck” assurances stay rejected.
 - Rejection of invented UI button labels, wrong CLI command spellings,
   unsupported prices/links/deadlines/testimonials and omitted real facts such
   as a timeout leaving the server request running.
 
 ## Offline checks and frozen replay
 
-Run the offline suite from the API directory:
+Run the offline suite from the repository root:
 
 ```sh
 cd scenarios/prose-studio/api
 go test -count=1 -run '^TestAudienceAcceptance' ./internal/prose
 ```
 
-Replay any saved live receipt, including the first audit, without making model
-calls:
+Replay any saved live receipt you supply, including the first audit, without making model calls. From `scenarios/prose-studio/api`, set `PROSE_AUDIENCE_REPLAY` to an explicit receipt path; there is no default path:
 
 ```sh
-PROSE_AUDIENCE_REPLAY=/tmp/prose5/live/aud8/audience-acceptance-2026-12-29T20-08-00-732321909Z.json \
+PROSE_AUDIENCE_REPLAY="/absolute/path/to/saved-audience-acceptance.json" \
   go test -count=1 -run '^TestAudienceAcceptanceReplay$' ./internal/prose
 ```
 
-Replay logs each previous and current decision and fails only when a previously
-accepted draft regresses. `TestAudienceAcceptanceFrozenRegressions` separately
-asserts the expected aud8 decisions, including that false-positive reasons are
-gone while genuine failures stay rejected.
+Replay logs each previous and current decision. A previously accepted draft that now has rejection reasons must match a frozen rejected hardening case, and a previously rejected draft that now has no reasons fails; otherwise replay fails. `TestAudienceAcceptanceFrozenRegressions` separately asserts all 19 frozen drafts, including the expected `aud8` and `trial31` decisions, false-positive reasons that must be gone and genuine failures that must stay rejected.
 
 ## Adding a regression
 

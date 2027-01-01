@@ -36,10 +36,7 @@ export function workspaceDialogs({
   visit,
   inboxProps,
   acc,
-  text,
-  update,
   posts,
-  close,
   accounts,
   reply,
   jump,
@@ -90,25 +87,14 @@ export function workspaceDialogs({
       case "handoff":
         return (
           <Handoff
-            media={topic.mediaURL}
             account={acc(topic)}
-            text={a === "reply" ? m.draft : text(p)}
-            uncertain={
-              !a && p.st === "Scheduled"
-                ? () => {
-                    update(
-                      p,
-                      { st: "Uncertain" },
-                      "Check publication before retrying",
-                    );
-                    done("Held for verification");
-                  }
-                : null
-            }
+            parent={topic.receipt}
+            text={a === "reply" ? m.draft : p.copy}
             existing={[...all.posts, ...all.msgs]
               .flatMap((x) => [x.receipt, x.sourceURL])
               .filter(Boolean)}
             mode={a}
+            message={a === "reply" ? m : null}
             submit={(receipt) => {
               if (a === "reply") {
                 patch(
@@ -118,6 +104,7 @@ export function workspaceDialogs({
                         ? {
                             ...x,
                             done: true,
+                            recordedAt: new Date().toISOString(),
                             sent: m.draft,
                             draft: "",
                             receipt,
@@ -150,31 +137,6 @@ export function workspaceDialogs({
               done("Receipt saved in Activity");
             }}
           />
-        );
-      case "missing":
-        return (
-          <>
-            <Hint warn>
-              Delayed posts can appear later. Keep this on hold until you’ve
-              checked the account history and the public profile.
-            </Hint>
-            <B cls="line" onClick={close}>
-              Keep on hold
-            </B>
-            <B
-              cls="primary"
-              onClick={() => {
-                update(
-                  p,
-                  { st: "Draft" },
-                  "Checked both sources · No post found",
-                );
-                done("Returned to drafts for a fresh review");
-              }}
-            >
-              Checked both · Return to drafts
-            </B>
-          </>
         );
       case "measure":
         return (
@@ -351,10 +313,9 @@ export function workspaceDialogs({
     edit: "Compose",
     reply: "Conversation",
     suggest: "Suggested reply",
-    handoff: "Manual handoff",
+    handoff: "Record public evidence",
     measure: "Add observation",
     search: "Search workspace",
-    missing: "Check publication",
     evidence: "How we count",
     change: "Campaign link",
     access: "Agent access",

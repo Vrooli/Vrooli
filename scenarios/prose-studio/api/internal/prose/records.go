@@ -124,7 +124,7 @@ func (merged *Style) mergeTargets(parent, current Style) error {
 	}
 	for k, v := range current.TargetDirections {
 		if old, ok := merged.TargetDirections[k]; ok && old != v {
-			return fmt.Errorf("%w: target %s has conflicting comparators %q and %q", ErrStyleResolutionConflict, k, old, v)
+			return fmt.Errorf("%w: versions %s@%d and %s@%d target %s has conflicting comparators %q and %q", ErrStyleResolutionConflict, parent.Key, parent.Version, current.Key, current.Version, k, old, v)
 		}
 		merged.TargetDirections[k] = v
 	}

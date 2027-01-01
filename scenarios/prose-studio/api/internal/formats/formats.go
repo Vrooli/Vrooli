@@ -289,11 +289,12 @@ func (d importedDocument) validateBody(filename string, reader bool) error {
 		return nil
 	}
 	hasMargins := d.Header != "" || d.Footer != ""
-	ext := strings.ToLower(filepath.Ext(filename))
-	if (ext == ".docx" || ext == ".doc") && (reader || !hasMargins) {
-		return fmt.Errorf("No body text in this Word document. Check the header and footer in editable import.")
-	}
-	if (ext == ".md" || ext == ".markdown" || ext == ".txt") && d.Text == "" {
+	switch strings.ToLower(filepath.Ext(filename)) {
+	case ".docx", ".doc":
+		if reader || !hasMargins {
+			return fmt.Errorf("No body text in this Word document. Check the header and footer in editable import.")
+		}
+	case ".md", ".markdown", ".txt":
 		return fmt.Errorf("This text file has no text.")
 	}
 	if !hasMargins {

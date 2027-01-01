@@ -224,6 +224,58 @@
           "architecture": {
             "primitive": "proto_mutation"
           }
+        },
+        {
+          "name": "candidate",
+          "description": "Inspect a private candidate and verify its stored bytes",
+          "positionals": [
+            {
+              "name": "asset-id",
+              "required": true,
+              "description": "Asset identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StudioService",
+            "method": "GetAssetCandidate"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "released",
+          "description": "Check a released reference and its current rights and content pins",
+          "positionals": [
+            {
+              "name": "asset-id",
+              "required": true,
+              "description": "Asset identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "StudioService",
+            "method": "GetReleasedAssetReference"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         }
       ]
     }
@@ -264,11 +316,6 @@
       "reason": "P0 Connect surface is live; the dedicated CLI renderer is introduced with the workbench integration."
     },
     {
-      "service": "StudioService",
-      "method": "GetReleasedAssetReference",
-      "reason": "P0 Connect surface is live; the dedicated CLI renderer is introduced with the workbench integration."
-    },
-    {
       "service": "SearchService",
       "method": "Search",
       "reason": "Federated Search Hub leaf; Asset Studio CLI does not duplicate the router's query surface."
@@ -287,6 +334,11 @@
       "service": "StudioService",
       "method": "IngestExternalAsset",
       "reason": "Machine-to-machine ingress: it carries raw image bytes with a producing scenario's provenance, so its caller is another scenario's release path rather than an operator at a terminal. A CLI wrapper would need a file argument and would invite hand-authored provenance, which is exactly the second authority on disclosure this RPC exists to avoid."
+    },
+    {
+      "service": "StudioService",
+      "method": "WithdrawRelease",
+      "reason": "Operator-only release withdrawal requires an explicit version and reason through the owner API."
     }
   ]
 }

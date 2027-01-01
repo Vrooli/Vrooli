@@ -81,3 +81,21 @@ test("a failed rating leaves only the rating to retry, and reloaded evidence can
   await api.resolve(cut, note);
   assert.ok(state.feedback.every((item) => item.done));
 });
+
+test("automatic and stale reviews cannot change the current preference",async()=>{
+  const state={status:"Preferred"};
+  const c1={id:"cut-1",reviews:[
+    {reviewer:"auto",decision:"preferred",rating:10,scale:10},
+    {reviewer:"operator",decision:"hold",current_operator_review:true},
+    {reviewer:"operator",decision:"preferred",rating:4,scale:5},
+  ]};
+  const api=runInNewContext(source+"\nfeedbackAPI",{
+    fetch:async()=>Response.json({findings:[]}),works:[{cuts:[c1]}],rec:()=>state,c:null,toast:assert.fail
+  });
+  await api.loadAll();
+  assert.equal(state.status,"On hold");
+  assert.equal(state.feedback.length,3);
+  c1.reviews[1]={reviewer:"operator",rating:4,scale:5,current_operator_review:true};
+  await api.loadAll();
+  assert.equal(state.status,"Needs review");
+});

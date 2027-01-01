@@ -21,8 +21,7 @@
   .viewport-controls select { width: 100%; height: 44px; font-size: 16px; }
   .viewport-controls .vp-btn { height: 44px; min-width: 44px; font-size: 14px; }
 }
-/* On a phone the size name needs the room. Reload stays available from the full preview. */
-@media (max-width: 640px) { .viewport-controls ~ [data-action="preview-reload"] { display: none; } }
+.vp-name, .vp-tall .compact-only { display: none; }
 /* The frame is the size of the chosen screen, not of the panel it is shown in. */
 #box > iframe,
 .preview-stage .preview-frame:not(.preview-frame-image) > iframe { max-width: none; }

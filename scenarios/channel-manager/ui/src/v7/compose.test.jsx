@@ -43,7 +43,7 @@ function compose(old) {
   return patch;
 }
 
-it("uses the selected saved revision and only approves after preview", async () => {
+it("saves the selected revision for review without approving publication", async () => {
   request
     .mockResolvedValueOnce({ items: [{ id: "d1", body: "Short excerpt" }] })
     .mockResolvedValueOnce({
@@ -57,12 +57,12 @@ it("uses the selected saved revision and only approves after preview", async () 
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
   expect(screen.getByText("The full update.")).toBeInTheDocument();
   expect(patch).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Approve & schedule"));
+  fireEvent.click(screen.getByText("Send to review"));
   expect(patch.mock.calls[0][0].posts[0]).toMatchObject({
     draftId: "d1",
     draftRevision: "r12",
     name: "The full update",
-    st: "Scheduled",
+    st: "Review",
   });
 });
 
@@ -184,7 +184,7 @@ it("carries the chosen account through the guided steps and blocks invalid sched
   expect(request).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Back to draft"));
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-  expect(screen.getByText("Approve & schedule")).toBeDisabled();
+  expect(screen.getByText("Send to review")).toBeDisabled();
   expect(screen.getByText("Send to review")).toBeDisabled();
   fireEvent.click(screen.getByText("Save draft"));
   expect(patch.mock.calls[0][0].posts[0]).toMatchObject({
@@ -521,7 +521,7 @@ it("keeps the operator in the draft when reconnecting a media owner from preview
   fireEvent.click(screen.getByText("Continue"));
   expect(screen.queryByText("Graphics Studio")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-  expect(screen.getByText("Approve & schedule")).toBeDisabled();
+  expect(screen.getByText("Send to review")).toBeDisabled();
   fireEvent.click(screen.getByText("Review Asset Studio"));
   expect(open).toHaveBeenCalledWith("integrate", "Asset Studio");
   fireEvent.click(screen.getByText("Edit post"));

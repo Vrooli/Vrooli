@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Bounded, resumable retry orchestration for the isolated novel acceptance sandbox.
 
-Opt-in only (PROSE_NOVEL_ORCHESTRATE=1) and restricted to the disposable
-sandbox /tmp/prose5/live/novel. It runs the existing run.sh, never uses
+Opt-in only (PROSE_NOVEL_ORCHESTRATE=1) and restricted to an explicit private
+disposable sandbox named by PROSE_NOVEL_SANDBOX. The sandbox must carry the
+shared guard marker, be owned by the current user, and contain no symlinks; an
+unrecognized prior state is refused. It runs the existing run.sh, never uses
 --limit, and retries at most two technically failed drafts per chapter piece.
 Before every retry it preserves the failed request and run payload privately.
 It never touches applied/available/discarded proposals, never bypasses a check
@@ -21,9 +23,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+from sandbox import SandboxError, ensure_sandbox
+
 ROOT = Path(__file__).resolve().parents[2]
 RUN = ROOT / "scripts" / "novel-acceptance" / "run.sh"
-SANDBOX = Path("/tmp/prose5/live/novel").resolve()
+SANDBOX: Path | None = None
 MAX_RETRIES_PER_PIECE = 2
 TECHNICAL_REASON = re.compile(
     r"redaction|placeholder|output_integrity|unsupplied_number|control token|"
@@ -262,16 +266,6 @@ def main():
     if os.environ.get("PROSE_NOVEL_ORCHESTRATE") != "1":
         print("set PROSE_NOVEL_ORCHESTRATE=1 to opt in", file=sys.stderr)
         sys.exit(2)
-    if not SANDBOX.is_dir():
-        print(f"sandbox {SANDBOX} does not exist", file=sys.stderr)
-        sys.exit(2)
-    raw_sandbox = os.environ.get("PROSE_NOVEL_SANDBOX", "")
-    if not raw_sandbox or Path(raw_sandbox).resolve() != SANDBOX:
-        print(
-            f"PROSE_NOVEL_SANDBOX must resolve to isolated sandbox {SANDBOX}",
-            file=sys.stderr,
-        )
-        sys.exit(2)
     gateway = os.environ.get("AI_GATEWAY_URL", "").strip()
     parsed = urlparse(gateway)
     if parsed.scheme != "http" or parsed.hostname not in (
@@ -286,6 +280,14 @@ def main():
         print("orchestration refuses PROSE_NOVEL_LIMIT; it finishes all chapters", file=sys.stderr)
         sys.exit(2)
     os.environ.pop("PROSE_NOVEL_LIMIT", None)
+    raw_sandbox = os.environ.get("PROSE_NOVEL_SANDBOX", "")
+    try:
+        sandbox = ensure_sandbox(raw_sandbox, create=True)
+    except SandboxError as error:
+        print(f"sandbox refused: {error}", file=sys.stderr)
+        sys.exit(2)
+    global SANDBOX
+    SANDBOX = sandbox
 
     (SANDBOX / "logs").mkdir(parents=True, exist_ok=True)
     os.chmod(SANDBOX / "logs", 0o700)

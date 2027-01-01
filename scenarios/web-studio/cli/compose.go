@@ -85,7 +85,7 @@ func composeInputs(args []string) error {
 	fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 	request := fs.String("request", "", "saved design brief ID")
 	motion := fs.String("motion", "", "motion direction (defaults to agent choice)")
-	ambition := fs.String("ambition", "", "creative ambition (standard or showpiece)")
+	ambition := fs.String("ambition", "", "creative ambition (standard, showpiece or first-principles)")
 	research := fs.String("research", "online", "research instructions for the designer (online, local or off)")
 	decisions := fs.String("decisions", "", "version 1 design decisions JSON file")
 	agent := fs.String("agent", "", "designer or agent")

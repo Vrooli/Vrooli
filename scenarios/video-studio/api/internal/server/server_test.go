@@ -120,6 +120,10 @@ func writeCatalogFixture(t *testing.T) (catalogPath, sourceRoot string) {
 	if err := os.WriteFile(partialFile, []byte("partial-bytes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	digest, size, err := library.HashFile(projectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
 	score := 9.5
 	reviewDate := "2026-11-27"
 	cat := importer.Catalog{
@@ -132,8 +136,8 @@ func writeCatalogFixture(t *testing.T) (catalogPath, sourceRoot string) {
 			ReviewDate: &reviewDate, OriginalPath: filepath.Join(sourceRoot, "original", "clip.mp4"),
 			ProjectPath: "docs/videos/demo/clip.mp4", ManifestPath: "/tmp/manifest.json",
 			Adopted: true, DurationSeconds: 12.5, Width: 1280, Height: 720, FPS: 30,
-			VideoCodec: "h264", AudioCodec: "aac", HasAudio: true, SizeBytes: 26,
-			Sha256: "deadbeef", Mtime: "2026-11-27T00:00:00Z", Thumbnail: "thumbnails/clip.jpg",
+			VideoCodec: "h264", AudioCodec: "aac", HasAudio: true, SizeBytes: size,
+			Sha256: digest, Mtime: "2026-11-27T00:00:00Z", Thumbnail: "thumbnails/clip.jpg",
 		}},
 		PartialMaterial: []importer.CatalogPartial{{
 			ID: "partial-run", Title: "Scene 1", Category: "demo", Lane: "explainers",
@@ -393,8 +397,8 @@ func TestReviewRegisterVerifyPromoteAndFormats(t *testing.T) {
 	}
 
 	// Register an external file location and verify it.
-	external := filepath.Join(t.TempDir(), "external.webm")
-	if err := os.WriteFile(external, []byte("external-file-payload"), 0o644); err != nil {
+	external := filepath.Join(t.TempDir(), "external.mp4")
+	if err := os.WriteFile(external, []byte("fake-mp4-payload-0123456789"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	resp, raw = env.req(t, http.MethodPost, "/api/v1/versions/clip-2026-11-27-master/locations", map[string]any{

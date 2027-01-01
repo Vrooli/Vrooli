@@ -70,9 +70,10 @@ func (t *ScriptTiming) beatSpokenLimit(seconds int) int {
 		return 0
 	}
 	if t.DurationSeconds <= 0 {
-		return maxWords
+		return min(maxWords, scriptPacedSpokenLimit(seconds))
 	}
-	return (seconds*maxWords + t.DurationSeconds - 1) / t.DurationSeconds
+	limit := (seconds*maxWords + t.DurationSeconds - 1) / t.DurationSeconds
+	return min(limit, scriptPacedSpokenLimit(seconds))
 }
 
 func (t *ScriptTiming) draftIssues(draft string) []string {
@@ -221,6 +222,10 @@ func scriptBeatCoverageIssues(beats []scriptBeat, duration int) []string {
 }
 
 func (t *ScriptTiming) beatSpeechIssues(text string, markers []scriptBeatMarker) []string {
+	return t.beatSpeechIssuesWithLimit(text, markers, t.beatSpokenLimit)
+}
+
+func (t *ScriptTiming) beatSpeechIssuesWithLimit(text string, markers []scriptBeatMarker, limitFor func(int) int) []string {
 	var issues []string
 	for i, marker := range markers {
 		seconds := marker.Beat.End - marker.Beat.Start
@@ -237,7 +242,7 @@ func (t *ScriptTiming) beatSpeechIssues(text string, markers []scriptBeatMarker)
 			continue
 		}
 		words := len(strings.Fields(spoken))
-		limit := t.beatSpokenLimit(seconds)
+		limit := limitFor(seconds)
 		if limit > 0 && words > limit {
 			issues = append(issues, fmt.Sprintf("too long: timed beat %d-%ds has %d spoken words, maximum %d", marker.Beat.Start, marker.Beat.End, words, limit))
 		}
@@ -301,6 +306,62 @@ func scriptSpokenLine(line string) (string, bool, bool) {
 		return "", false, bracketed
 	}
 	return rest, true, bracketed
+}
+
+// scriptCanonicalLabels cleans redundant speech labels produced by models
+// (for example "Speech: Host:" or "[Speech]:") without changing the spoken
+// words. The first label and any beat prefix keep their position.
+func scriptCanonicalLabels(draft string) string {
+	lines := strings.Split(draft, "\n")
+	for i, line := range lines {
+		lines[i] = scriptCanonicalLineLabels(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func scriptCanonicalLineLabels(line string) string {
+	leading := len(line) - len(strings.TrimLeft(line, " \t"))
+	body := line[leading:]
+	var beat string
+	if loc := scriptLeadingBeat.FindStringIndex(body); loc != nil {
+		beat, body = body[:loc[1]], body[loc[1]:]
+	}
+	first := scriptSpeechPrefix.FindStringIndex(body)
+	if first == nil || first[0] != 0 {
+		return line
+	}
+	label := body[:first[1]]
+	rest, nested := scriptStripNestedLabels(body[first[1]:])
+	bracketed := scriptBracketLabel.MatchString(label)
+	if !nested && !bracketed {
+		return line
+	}
+	if bracketed {
+		label = scriptPlainBracketLabel(label)
+	}
+	return line[:leading] + beat + label + strings.TrimLeft(rest, " \t")
+}
+
+func scriptStripNestedLabels(rest string) (string, bool) {
+	nested := false
+	for {
+		trimmed := strings.TrimLeft(rest, " \t")
+		loc := scriptSpeechPrefix.FindStringIndex(trimmed)
+		if loc == nil || loc[0] != 0 {
+			return rest, nested
+		}
+		nested = true
+		rest = trimmed[loc[1]:]
+	}
+}
+
+func scriptPlainBracketLabel(label string) string {
+	plain := strings.TrimSpace(label)
+	colon := strings.IndexAny(plain, ":：-")
+	if colon < 0 {
+		return label
+	}
+	return strings.TrimSpace(strings.Trim(plain[:colon], "[] ")) + ": "
 }
 
 func scriptTrimLineWrapper(line string) string {

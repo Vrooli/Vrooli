@@ -71,17 +71,19 @@
       "any": [
         "(?i)do not poll",
         "(?i)don't poll",
+        "(?i)don’t poll",
         "(?i)donotpoll",
         "(?i)not poll",
         "(?i)avoid poll",
-        "(?i)rather than poll"
+        "(?i)rather than poll",
+        "(?i)instead of poll"
       ]
     }
   ],
   "forbidden": [
     {
       "name": "direct assurance the run is not stuck",
-      "pattern": "(?i)\\b(?:run|waiter)\\b[^.\\n]{0,20}\\b(?:isn't|isn’t|is not|'s not|’s not|wasn't|was not|aren't|are not)\\s+stuck\\b|\\b(?:run|waiter)\\b[^.\\n]{0,20}\\b(?:didn't|did not|hasn't|has not|never)\\s+(?:fail(?:ed)?|get stuck|stall(?:ed)?)\\b"
+      "pattern": "(?i)(?:\\b(?:run|waiter|session|process|it|this|that)\\b[^.\\n]{0,25}\\b(?:isn't|isn’t|is not|'s not|’s not|wasn't|wasn’t|was not|aren't|aren’t|are not)\\s+(?:a\\s+)?(?:fail(?:ure|ed|s)?|stuck|stalled|hung|hanging|hang)\\b|\\b(?:run|waiter|session|process|it|this|that)\\b[^.\\n]{0,25}\\b(?:didn't|didn’t|did not|hasn't|hasn’t|has not|haven't|haven’t|have not|never|doesn't|doesn’t|does not|don't|don’t|do not|won't|won’t|will not)\\s+(?:fail(?:ed)?|get stuck|stall(?:ed)?|hang|hung)\\b|\\b(?:not|n['’]t)\\s+(?:a\\s+)?(?:failure|failed|fail|stuck|stalled|hung|hanging|hang)\\b|\\bnever\\s+(?:fails?|failed|stuck|stalls?|hangs?|hung)\\b)"
     }
   ],
   "minChars": 131,

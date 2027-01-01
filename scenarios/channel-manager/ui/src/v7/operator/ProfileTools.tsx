@@ -1,3 +1,4 @@
+import { ReleaseControls } from "../publication/ReleaseControls";
 import { useState } from "react";
 import { Activity, CheckCircle2 } from "lucide-react";
 import { date, display, input, type Ledger, type Profile, type Save } from "./ledger";
@@ -59,7 +60,7 @@ export function ProfileTools({ ledger, current, save }: { ledger: Ledger; curren
               a={a}
               release={releases.find((r) => r.action_id === a.id)}
               save={save}
-              canRun={!retired && !!automation?.enabled_kinds.includes(a.kind)}
+              canRun={!retired && !platform?.manual_handoff_only && current.purpose !== "personal" && !!automation?.enabled_kinds.includes(a.kind)}
             />
           ))}
           {!retired && (
@@ -182,7 +183,7 @@ export function ProfileTools({ ledger, current, save }: { ledger: Ledger; curren
               <summary>
                 {r.draft_id} · {r.status}
               </summary>
-              <p>{r.published_url}</p>
+              <ReleaseControls releaseId={r.id} lazy />
               <small>
                 {i18n.t(strings.operations.contentDeskDelivery)}{" "}
                 {r.delivery_status || i18n.t(strings.operations.awaitingPublication)}
@@ -246,10 +247,10 @@ export function ProfileTools({ ledger, current, save }: { ledger: Ledger; curren
                   {i18n.t(strings.operations.deviceControl)}{" "}
                   {automation?.profile_key || i18n.t(strings.operations.manual)}
                 </summary>
-                {platform?.manual_handoff_only ? (
+                {platform?.manual_handoff_only || current.purpose === "personal" || !kinds.length ? (
                   <p>{i18n.t(strings.operations.thisPlatformAllowsManualHandoffsOnly)}</p>
                 ) : !current.d009_acceptance_ref || current.automation_mode !== "operator-gated" ? (
-                  <p>{i18n.t(strings.operations.addTheOperatorApprovalReferenceInEdi)}</p>
+                  <p>{i18n.t(strings.operations.noVerifiedBrowser)}</p>
                 ) : (
                   <Commit
                     label={i18n.t(strings.operations.assignBrowser)}
@@ -274,13 +275,13 @@ export function ProfileTools({ ledger, current, save }: { ledger: Ledger; curren
                     </label>
                     <label>
                       {" "}
-                      {i18n.t(strings.operations.workflowReference)} <input required name="workflow" />
+                      {i18n.t(strings.operations.workflowReference)} <input required name="workflow" pattern=".+@[1-9][0-9]*" placeholder={i18n.t(strings.operations.pinnedWorkflow)} />
                     </label>
                     <label>
                       {" "}
                       {i18n.t(strings.operations.allowedAction)}{" "}
                       <select name="action">
-                        {platform?.action_kinds.map((k) => (
+                        {kinds.map((k) => (
                           <option key={k}>{k}</option>
                         ))}
                       </select>

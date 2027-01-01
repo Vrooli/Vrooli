@@ -96,6 +96,165 @@ func previousEnding(body string) string {
 	return string(ending)
 }
 
+const (
+	manuscriptOpeningMemoryCount = 6
+	manuscriptOpeningMemoryRunes = 240
+)
+
+// chapterOpening returns the first sentence of a chapter body, bounded for the
+// cross-chapter style memory. Truncation happens at a word boundary.
+func chapterOpening(body string) string {
+	paragraph := firstNonEmptyLine(body)
+	if paragraph == "" {
+		return ""
+	}
+	runes := []rune(paragraph)
+	end := openingEnd(runes)
+	opening := strings.TrimSpace(string(runes[:end]))
+	return manuscriptTruncateOpening(opening, manuscriptOpeningMemoryRunes)
+}
+
+func firstNonEmptyLine(body string) string {
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	for _, raw := range strings.Split(body, "\n") {
+		if line := strings.TrimSpace(raw); line != "" {
+			return line
+		}
+	}
+	return ""
+}
+
+func openingEnd(runes []rune) int {
+	for i := 0; i < len(runes); i++ {
+		if !isOpeningSentenceEnd(runes, i) {
+			continue
+		}
+		j := afterClosingPunctuation(runes, i+1)
+		if j == len(runes) || runes[j] == ' ' || runes[j] == '\t' {
+			return j
+		}
+	}
+	return len(runes)
+}
+
+func isOpeningSentenceEnd(runes []rune, i int) bool {
+	r := runes[i]
+	if !isTerminalPunctuation(r) {
+		return false
+	}
+	if r != '.' {
+		return true
+	}
+	if isDecimalPoint(runes, i) {
+		return false
+	}
+	return !manuscriptAbbreviation(runes, i)
+}
+
+func isTerminalPunctuation(r rune) bool {
+	return r == '.' || r == '!' || r == '?'
+}
+
+func isDecimalPoint(runes []rune, i int) bool {
+	if i <= 0 || i+1 >= len(runes) {
+		return false
+	}
+	return isDigit(runes[i-1]) && isDigit(runes[i+1])
+}
+
+func isDigit(r rune) bool {
+	return r >= '0' && r <= '9'
+}
+
+func afterClosingPunctuation(runes []rune, j int) int {
+	for j < len(runes) && isClosingQuoteOrParen(runes[j]) {
+		j++
+	}
+	return j
+}
+
+func isClosingQuoteOrParen(r rune) bool {
+	return r == '"' || r == '\'' || r == '”' || r == '’' || r == ')'
+}
+
+var manuscriptAbbreviations = map[string]bool{
+	"mr": true, "mrs": true, "ms": true, "dr": true, "st": true,
+	"jr": true, "sr": true, "vs": true, "etc": true,
+}
+
+func manuscriptAbbreviation(runes []rune, period int) bool {
+	start := abbreviationStart(runes, period)
+	token := strings.ToLower(strings.Trim(string(runes[start:period]), "."))
+	return manuscriptAbbreviations[token] || strings.Contains(token, ".") || isInitialWithLeadingDot(token, runes, start)
+}
+
+func abbreviationStart(runes []rune, period int) int {
+	start := period
+	for start > 0 && isAbbreviationRune(runes[start-1]) {
+		start--
+	}
+	return start
+}
+
+func isAbbreviationRune(r rune) bool {
+	return isASCIILetter(r) || r == '.'
+}
+
+func isASCIILetter(r rune) bool {
+	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+}
+
+func isInitialWithLeadingDot(token string, runes []rune, start int) bool {
+	return len(token) == 1 && start >= 2 && runes[start-1] == '.'
+}
+
+func manuscriptTruncateOpening(text string, limit int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	runes := []rune(text)
+	if limit <= 0 || len(runes) <= limit {
+		return text
+	}
+	cut := runes[:limit]
+	for i := len(cut) - 1; i > 0; i-- {
+		if cut[i] == ' ' || cut[i] == '\t' {
+			return strings.TrimSpace(string(cut[:i]))
+		}
+	}
+	return strings.TrimSpace(string(cut))
+}
+
+func (s *manuscriptSession) rememberOpening(body string) {
+	opening := chapterOpening(body)
+	if opening == "" {
+		return
+	}
+	s.openings = append(s.openings, opening)
+	if len(s.openings) > manuscriptOpeningMemoryCount {
+		s.openings = s.openings[len(s.openings)-manuscriptOpeningMemoryCount:]
+	}
+}
+
+func openingMemoryBlock(openings []string) string {
+	var lines []string
+	seen := map[string]bool{}
+	start := 0
+	if len(openings) > manuscriptOpeningMemoryCount {
+		start = len(openings) - manuscriptOpeningMemoryCount
+	}
+	for _, raw := range openings[start:] {
+		opening := manuscriptTruncateOpening(strings.ReplaceAll(raw, "\n", " "), manuscriptOpeningMemoryRunes)
+		if opening == "" || seen[opening] {
+			continue
+		}
+		seen[opening] = true
+		lines = append(lines, "- "+opening)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "Earlier chapter openings (style memory only; do not copy or continue them):\n" + strings.Join(lines, "\n") + "\n"
+}
+
 // The final piece carries only approved URLs used by the outline. Source
 // notes remain private in each version and never enter the handback payload.
 func (p manuscriptPlan) publicReferences() string {

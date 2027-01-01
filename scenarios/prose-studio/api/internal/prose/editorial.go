@@ -84,9 +84,10 @@ func readEditorial(ctx context.Context, db editorialStore, id string) (Editorial
 	var req EditorialRequest
 	var data, run []byte
 	var base string
-	err := db.QueryRowContext(ctx, `SELECT q.payload,v.text,coalesce(r.payload,'{}')
+	var p DeskPiece
+	err := db.QueryRowContext(ctx, `SELECT q.payload,v.text,coalesce(r.payload,'{}'),v.brief,v.source,v.format,v.situation
  FROM desk_requests q JOIN desk_versions v ON v.owner=q.owner AND v.id=q.base_id AND v.piece_id=q.piece_id
- LEFT JOIN studio_runs r ON r.id=q.run_id WHERE q.owner=? AND q.id=?`, deskOwner, id).Scan(&data, &base, &run)
+ LEFT JOIN studio_runs r ON r.id=q.run_id WHERE q.owner=? AND q.id=?`, deskOwner, id).Scan(&data, &base, &run, &p.Brief, &p.Source, &p.Format, &p.Situation)
 	if err != nil {
 		return req, err
 	}
@@ -106,6 +107,8 @@ func readEditorial(ctx context.Context, db editorialStore, id string) (Editorial
 			req.Candidates = r.Drafts
 			req.AuthorChecks = r.AuthorChecks
 		}
+	} else if len(req.AuthorChecks) == 0 {
+		req.AuthorChecks = deskCandidateChecks(p, req.Candidates)
 	}
 	return req, nil
 }
@@ -129,7 +132,7 @@ func (s *Studio) EditorialRequest(ctx context.Context, id string) (EditorialRequ
 }
 
 func (s *Studio) EditorialRequests(ctx context.Context, piece string) ([]EditorialRequest, error) {
-	rows, err := s.service.db.QueryContext(ctx, `SELECT json_remove(q.payload,'$.candidates','$.editedCandidate','$.selected'),coalesce(r.status,''),coalesce(r.payload->>'$.error','')
+	rows, err := s.service.db.QueryContext(ctx, `SELECT json_remove(q.payload,'$.candidates','$.editedCandidate','$.selected','$.authorChecks'),coalesce(r.status,''),coalesce(r.payload->>'$.error','')
  FROM desk_requests q LEFT JOIN studio_runs r ON r.id=q.run_id
  WHERE q.owner=? AND q.piece_id=? ORDER BY q.created_at DESC,q.rowid DESC`, deskOwner, piece)
 	if err != nil {
@@ -157,9 +160,9 @@ func (s *Studio) EditorialRequests(ctx context.Context, piece string) ([]Editori
 
 func writeEditorial(ctx context.Context, tx *sql.Tx, q EditorialRequest) error {
 	q.BaseText = ""
+	q.AuthorChecks = nil
 	if q.RunID != "" {
 		q.Candidates = nil
-		q.AuthorChecks = nil
 	}
 	data, err := json.Marshal(q)
 	if err != nil {
@@ -353,6 +356,7 @@ func freezeFeedback(ctx context.Context, tx *sql.Tx, id string, generation int, 
 		if _, err = proposalText(q, p.Text, *in.Candidate); err != nil {
 			return q, err
 		}
+		q.AuthorChecks = deskCandidateChecks(p, q.Candidates)
 	case !in.SaveOnly:
 		if err := queueFeedback(ctx, tx, id, run); err != nil {
 			return q, err

@@ -32,3 +32,23 @@ func TestPreviewFileRanges(t *testing.T) {
 		}
 	}
 }
+
+func TestScreeningResourcesKeepTheirMediaTypes(t *testing.T) {
+	dir := t.TempDir()
+	for file, want := range map[string]string{
+		"film.en.vtt": "text/vtt; charset=utf-8",
+		"book.PDF":    "application/pdf",
+		"voice.mp3":   "audio/mpeg",
+		"mix.m4a":     "audio/mp4",
+		"foley.wav":   "audio/wav",
+		"unknown.bin": "application/octet-stream",
+	} {
+		writeFixture(t, dir, file, "fixture")
+		r := httptest.NewRequest(http.MethodHead, "/preview/film/"+file, nil)
+		w := httptest.NewRecorder()
+		writeFileResponse(w, r, filepath.Join(dir, file))
+		if got := w.Header().Get("Content-Type"); w.Code != http.StatusOK || got != want {
+			t.Errorf("%s returned %d %s, want %s", file, w.Code, got, want)
+		}
+	}
+}

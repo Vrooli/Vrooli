@@ -108,7 +108,6 @@ func TestRetiredIdentityCannotEnqueueActions(t *testing.T) {
 	create := call(http.MethodPost, "/api/v1/channel-manager/identities", core.Identity{
 		ID: "retired-queue-trial", PlatformID: "x", Purpose: "persona-actor",
 		EnvironmentRef: "env", CredentialRef: "authority://retired-queue-trial",
-		Status: "active", Lifecycle: "active",
 	})
 	if create.Code != http.StatusCreated {
 		t.Fatalf("create identity: status=%d body=%s", create.Code, create.Body.String())

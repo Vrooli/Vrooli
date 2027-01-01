@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -161,6 +161,22 @@
       "path": "/vrooli.asset_studio.v1.studio.StudioService/ReleaseAsset",
       "method": "POST",
       "summary": "Release an asset",
+      "description": "",
+      "category": "studio"
+    },
+    {
+      "id": "studio_candidate",
+      "path": "/vrooli.asset_studio.v1.studio.StudioService/GetAssetCandidate",
+      "method": "POST",
+      "summary": "Read the exact private candidate and verified content digest",
+      "description": "",
+      "category": "studio"
+    },
+    {
+      "id": "studio_withdraw_release",
+      "path": "/vrooli.asset_studio.v1.studio.StudioService/WithdrawRelease",
+      "method": "POST",
+      "summary": "Withdraw a particular asset release",
       "description": "",
       "category": "studio"
     },

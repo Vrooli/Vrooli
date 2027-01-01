@@ -1,6 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { SearchInput } from "../../../../packages/react-component-library/dist/components/SearchInput/versions/1.2.5/SearchInput.js";
+import { story_devices } from "../../../../templates/video/craft/pipeline/style-dimensions.json";
+import { joins } from "../../../../templates/video/craft/reference/shots.json";
 let root;
 window.mountSearch = (target, query, update) => {
   root?.unmount();
@@ -37,5 +39,9 @@ window.showSettings = () => {
       }}
     />,
   );
+};
+window.filmIdeas = {
+  stories: story_devices,
+  joins: joins.filter((join) => join.needs === "any"),
 };
 window.startStudio();

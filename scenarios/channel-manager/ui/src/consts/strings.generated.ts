@@ -117,7 +117,6 @@ export const strings = {
     deviceControl: "operations.deviceControl",
     manual: "operations.manual",
     thisPlatformAllowsManualHandoffsOnly: "operations.thisPlatformAllowsManualHandoffsOnly",
-    addTheOperatorApprovalReferenceInEdi: "operations.addTheOperatorApprovalReferenceInEdi",
     assignBrowser: "operations.assignBrowser",
     assignmentSavedEachRunRequiresApprov: "operations.assignmentSavedEachRunRequiresApprov",
     thisReplacesTheAssignmentForThisProf: "operations.thisReplacesTheAssignmentForThisProf",
@@ -147,6 +146,14 @@ export const strings = {
     Profile: "operations.Profile",
     History: "operations.History",
     pending: "operations.pending",
+    publicationRequiresRelease: "operations.publicationRequiresRelease",
+    checkOriginalAttempt: "operations.checkOriginalAttempt",
+    checkExecution: "operations.checkExecution",
+    recoverReceipt: "operations.recoverReceipt",
+    runUnconfirmed: "operations.runUnconfirmed",
+    runRecovered: "operations.runRecovered",
+    noVerifiedBrowser: "operations.noVerifiedBrowser",
+    pinnedWorkflow: "operations.pinnedWorkflow",
   },
 } as const;
 

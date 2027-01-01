@@ -16,6 +16,7 @@ import {
   type Project as Collection,
   type PieceSummary,
 } from "../desk";
+import { DownloadProject } from "./DownloadProject";
 import { Jacket } from "./Jacket";
 import { design, motifs, palettes, readArtwork, shapes } from "./artwork";
 import { managePath, piecePath, statusLabels, useProject } from "./shared";
@@ -436,6 +437,7 @@ export function Project() {
                 </>
               )}
             </fieldset>
+            <DownloadProject project={project} />
           </div>
         </>
       )}

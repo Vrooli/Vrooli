@@ -1,0 +1,85 @@
+.v5 .awSection {
+  margin-top: 8px;
+}
+.v5 .awSection summary {
+  font:
+    600 20px/1.3 Lit,
+    serif;
+  letter-spacing: -0.02em;
+}
+.v5 .awBody {
+  max-width: 760px;
+  padding: 10px 0 16px;
+}
+.v5 .awIntro,
+.v5 .awPrivacy,
+.v5 .awStatus {
+  color: var(--muted);
+  font-size: 14px;
+}
+.v5 .awIntro,
+.v5 .awPrivacy {
+  margin: 0 0 12px;
+}
+.v5 .awChoices {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.v5 .awChoices legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.v5 .awChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.v5 .awCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.v5 .awCheck input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--red);
+}
+.v5 .awPreview {
+  font:
+    15px/1.6 Lit,
+    serif;
+}
+.v5 .awActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.v5 .awStatus {
+  margin: 0;
+}
+.v5 .awError {
+  margin: 0 0 10px;
+  color: var(--red);
+  font-weight: 550;
+}
+.v5 .awCompare {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #8883;
+}
+@media (max-width: 420px) {
+  .v5 .awCheck {
+    flex: 1 1 100%;
+  }
+  .v5 .awActions > button {
+    width: 100%;
+  }
+}

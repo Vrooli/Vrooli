@@ -3,7 +3,9 @@
 package contentdesk
 
 import (
+	core "channel-manager/internal/channelmanager"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -26,8 +28,9 @@ type URLResolver interface {
 	ResolveScenarioURLDefault(context.Context, string) (string, error)
 }
 type ReleaseOutcome struct {
-	ReceiptID, DraftID, Status, PlatformPostID, PublishedURL string
-	PublishedAt                                              time.Time
+	ReceiptID, DraftID, Status, PlatformPostID, PublishedURL                             string
+	PublishedAt, ObservedAt                                                              time.Time
+	DraftRevisionID, ObservationID, Source, PackageDigest, AttemptID, FirstCommentStatus string
 }
 type MetricSample struct {
 	ID, ReleaseID, DraftID, Metric string
@@ -44,17 +47,82 @@ type Client struct {
 }
 
 func NewClient() *Client {
-	return &Client{resolver: discovery.NewResolver(discovery.ResolverConfig{}), http: &http.Client{Timeout: timeout}}
+	return NewClientWithResolver(discovery.NewResolver(discovery.ResolverConfig{}))
+}
+func NewClientWithResolver(resolver URLResolver) *Client {
+	return &Client{resolver: resolver, http: &http.Client{Timeout: timeout}}
+}
+
+type ApprovalResolver interface {
+	ResolveApproved(context.Context, string, string, string, string) (core.ReleasePackage, error)
+}
+
+// Resolution is source-owned. A stale or replaced decision cannot be
+// reconstructed from caller-supplied text, attachment IDs or flags.
+func (c *Client) ResolveApproved(ctx context.Context, draft, revision, digest, decision string) (core.ReleasePackage, error) {
+	var p core.ReleasePackage
+	err := c.withBaseURL(ctx, func(ctx context.Context, base string) error {
+		client := artifactsconnect.NewArtifactsServiceClient(c.http, base)
+		result, err := client.ResolveApprovedRelease(ctx, connect.NewRequest(&artifactsv1.ResolveApprovedReleaseRequest{
+			DraftId: draft, DraftRevisionId: revision, PackageDigest: digest, DecisionId: decision,
+		}))
+		if err != nil {
+			return err
+		}
+		r := result.Msg
+		if r == nil || r.DraftId != draft || r.DraftRevisionId != revision || r.PackageDigest != digest || r.DecisionId != decision {
+			return errors.New("Content Desk returned a different decision")
+		}
+		approved, err := time.Parse(time.RFC3339Nano, r.ApprovedAt)
+		if err != nil {
+			return errors.New("invalid approval time")
+		}
+		expires, err := time.Parse(time.RFC3339Nano, r.ExpiresAt)
+		if err != nil {
+			return errors.New("invalid decision expiry")
+		}
+		p = core.ReleasePackage{
+			Origin: "content-desk", DraftID: draft, Revision: revision, Digest: digest, DecisionID: decision,
+			IdentityID: r.IdentityId, IdentityRevision: r.IdentityRevision, PlatformID: r.PlatformId, Destination: r.Destination,
+			Lane: r.Lane, Route: r.Route, Title: r.Title, Body: r.Body, DestinationURL: r.DestinationUrl,
+			FirstComment: r.FirstComment, Disclosure: r.Disclosure, DisclosureVisible: r.DisclosureVisible,
+			Visibility: r.Visibility, Format: r.FormatKind, ScheduledAt: r.ScheduledAt, Zone: r.TimeZone, ApprovedAt: approved, ExpiresAt: expires,
+			CampaignID: r.CampaignId, ProjectID: r.ProjectId, EditorialPackageID: r.EditorialPackageId, EditorialPackageDigest: r.EditorialPackageDigest, BrandVersion: r.BrandVersion,
+		}
+		p.Placement, err = core.Placement(p.DestinationURL, p.PlatformID)
+		if err != nil {
+			return err
+		}
+		for _, a := range r.Attachments {
+			if a == nil || a.DraftId != draft {
+				return errors.New("media belongs to a different draft")
+			}
+			p.Media = append(p.Media, core.Media{ID: a.AssetId, Role: a.Role, Language: a.Language, ProducingScenario: a.ProducingScenario, ProducerVersion: a.ProducerVersion, Version: a.ReleaseVersion, SHA256: a.ContentSha256, RightsRef: a.RightsRef, MediaType: a.MediaType, Alt: a.AltText, Disclosure: a.Disclosure, Bytes: a.ByteLength, Width: int(a.Width), Height: int(a.Height), AI: a.AiGenerated})
+		}
+		return nil
+	})
+	return p, err
 }
 
 func (c *Client) DeliverRelease(ctx context.Context, outcome ReleaseOutcome) error {
-	if outcome.ReceiptID == "" || outcome.DraftID == "" || outcome.PlatformPostID == "" || outcome.PublishedURL == "" || outcome.PublishedAt.IsZero() {
-		return fmt.Errorf("release delivery requires receipt, draft, post id, URL, and timestamp")
+	if outcome.ReceiptID == "" || outcome.DraftID == "" || outcome.PlatformPostID == "" || outcome.PublishedURL == "" || outcome.PublishedAt.IsZero() ||
+		outcome.DraftRevisionID == "" || outcome.ObservationID == "" || outcome.Source == "" || outcome.PackageDigest == "" || outcome.AttemptID == "" || outcome.ObservedAt.IsZero() {
+		return errors.New("delivery requires a revision-bound observation")
 	}
 	return c.withBaseURL(ctx, func(ctx context.Context, base string) error {
 		client := artifactsconnect.NewArtifactsServiceClient(c.http, base)
-		_, err := client.RecordReleaseOutcome(ctx, connect.NewRequest(&artifactsv1.RecordReleaseOutcomeRequest{ReceiptId: outcome.ReceiptID, DraftId: outcome.DraftID, Status: outcome.Status, PlatformPostId: outcome.PlatformPostID, PublishedUrl: outcome.PublishedURL, PublishedAt: outcome.PublishedAt.UTC().Format(time.RFC3339Nano)}))
-		return err
+		ack, err := client.RecordReleaseOutcomeV2(ctx, connect.NewRequest(&artifactsv1.RecordReleaseOutcomeRequest{
+			ReceiptId: outcome.ReceiptID, DraftId: outcome.DraftID, Status: outcome.Status, PlatformPostId: outcome.PlatformPostID, PublishedUrl: outcome.PublishedURL, PublishedAt: outcome.PublishedAt.UTC().Format(time.RFC3339Nano),
+			DraftRevisionId: outcome.DraftRevisionID, ObservationId: outcome.ObservationID, EvidenceSource: outcome.Source,
+			PackageDigest: outcome.PackageDigest, AttemptId: outcome.AttemptID, ObservedAt: outcome.ObservedAt.UTC().Format(time.RFC3339Nano), FirstCommentStatus: outcome.FirstCommentStatus,
+		}))
+		if err != nil {
+			return err
+		}
+		if ack == nil || ack.Msg == nil || ack.Msg.PublishRecordId == "" || ack.Msg.ReceiptId != outcome.ReceiptID || ack.Msg.DraftRevisionId != outcome.DraftRevisionID || ack.Msg.ObservationId != outcome.ObservationID {
+			return errors.New("Content Desk did not acknowledge the submitted observation and revision")
+		}
+		return nil
 	})
 }
 
@@ -76,23 +144,13 @@ func (c *Client) withBaseURL(ctx context.Context, call func(context.Context, str
 	if c == nil || c.resolver == nil || c.http == nil {
 		return fmt.Errorf("content desk integration is not configured")
 	}
-	var lastErr error
-	for attempt := 0; attempt < 2; attempt++ {
-		callCtx, cancel := context.WithTimeout(ctx, timeout)
-		base, err := c.resolver.ResolveScenarioURLDefault(callCtx, scenarioID)
-		if err == nil {
-			err = call(callCtx, strings.TrimRight(base, "/"))
-		}
-		cancel()
-		if err == nil {
-			return nil
-		}
-		lastErr = err
-		if connect.CodeOf(err) != connect.CodeUnavailable && connect.CodeOf(err) != connect.CodeDeadlineExceeded {
-			break
-		}
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	base, err := c.resolver.ResolveScenarioURLDefault(callCtx, scenarioID)
+	if err != nil {
+		return errors.New("Content Desk unavailable")
 	}
-	return fmt.Errorf("content desk delivery unavailable: %w", lastErr)
+	return call(callCtx, strings.TrimRight(base, "/"))
 }
 
 // Draft is the caption selection surface. The list is a short preview only.

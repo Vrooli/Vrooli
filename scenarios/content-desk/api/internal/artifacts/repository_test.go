@@ -187,6 +187,34 @@ func TestOneOffSimpleTextCreateIsCampaignFreeAndIdempotent(t *testing.T) {
 	}
 }
 
+// Seed a previously acknowledged, exact release. An approved lifecycle
+// state by itself is no longer sufficient evidence for accepting a callback.
+func submittedObservation(t *testing.T, repo Repository, outcome ReleaseOutcome) ReleaseOutcome {
+	t.Helper()
+	ctx := context.Background()
+	current, err := repo.GetCurrentRevision(ctx, outcome.DraftID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := ReleasePackage{Schema: "content-desk/release/v1", DraftID: outcome.DraftID, RevisionID: current.RevisionID, Body: current.Body}
+	id := uuid.NewString()
+	now := outcome.PublishedAt.Add(-time.Hour).UTC().Format(time.RFC3339Nano)
+	db := repo.(*sqliteRepository).db
+	if _, err = db.ExecContext(ctx, `INSERT INTO draft_approvals(draft_id,actor_kind,capacity,approved_at) VALUES(?,'operator','operator',?)`, outcome.DraftID, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `INSERT INTO draft_release_decisions(id,draft_id,revision_id,package_digest,package_json,actor,approved_at) VALUES(?,?,?,?,?,'operator',?)`, id, outcome.DraftID, current.RevisionID, pkg.Digest(), pkg.Canonical(), now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `INSERT INTO draft_release_submissions(decision_id,operation_key,receipt_id,created_at) VALUES(?,?,?,?)`, id, uuid.NewString(), outcome.ReceiptID, now); err != nil {
+		t.Fatal(err)
+	}
+	outcome.DraftRevisionID, outcome.PackageDigest = current.RevisionID, pkg.Digest()
+	outcome.AttemptID, outcome.ObservationID, outcome.EvidenceSource = uuid.NewString(), uuid.NewString(), "manual"
+	outcome.ObservedAt = outcome.PublishedAt.Add(time.Minute)
+	return outcome
+}
+
 // [REQ:CONTENTD-P1-006]
 func TestRecordReleaseOutcomeIsAtomicAndIdempotent(t *testing.T) {
 	ctx := context.Background()
@@ -199,6 +227,7 @@ func TestRecordReleaseOutcomeIsAtomicAndIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	outcome := ReleaseOutcome{ReceiptID: "receipt-1", DraftID: draft.ID, Status: "partial", PlatformPostID: "post-1", PublishedURL: "https://example.test/post-1", PublishedAt: time.Date(2026, 7, 29, 0, 0, 0, 0, time.UTC)}
+	outcome = submittedObservation(t, repo, outcome)
 	first, recordID, err := repo.RecordReleaseOutcome(ctx, outcome)
 	if err != nil {
 		t.Fatal(err)
@@ -207,8 +236,19 @@ func TestRecordReleaseOutcomeIsAtomicAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Status != DraftPublished || second.Status != DraftPublished || recordID == "" || recordID != repeatedID {
+	if first.Status != DraftApproved || second.Status != DraftApproved || recordID == "" || recordID != repeatedID {
 		t.Fatalf("outcomes = %#v/%#v record=%q/%q", first, second, recordID, repeatedID)
+	}
+	outcome.AttemptID = "different"
+	if _, _, err = repo.RecordReleaseOutcome(ctx, outcome); err == nil {
+		t.Fatal("accepted contradictory evidence")
+	}
+	outcome.Status = "published"
+	outcome.ObservationID = uuid.NewString()
+	outcome.EvidenceSource = "provider"
+	complete, completedID, err := repo.RecordReleaseOutcome(ctx, outcome)
+	if err != nil || complete.Status != DraftPublished || completedID != recordID {
+		t.Fatalf("complete release: %#v %s %v", complete, completedID, err)
 	}
 	var count int
 	if err := repo.(*sqliteRepository).db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ledger_publish_records WHERE import_key = 'channel-manager:receipt-1'`).Scan(&count); err != nil {
@@ -237,7 +277,7 @@ func TestRecordReleaseOutcomeReconcilesReceiptStoredOutOfBand(t *testing.T) {
 	if _, err = db.ExecContext(ctx, `INSERT INTO ledger_publish_records (id, import_key, draft_id, channel, audience, published_url, platform_post_id, source_kind, published_at, payload_json) VALUES ('out-of-band', 'channel-manager:receipt-ob', ?, 'x-twitter', '', 'https://example.test/ob', 'post-ob', 'channel-manager', '2026-07-29T00:00:00Z', '{}')`, draft.ID); err != nil {
 		t.Fatal(err)
 	}
-	recorded, recordID, err := repo.RecordReleaseOutcome(ctx, ReleaseOutcome{ReceiptID: "receipt-ob", DraftID: draft.ID, Status: "published", PlatformPostID: "post-ob", PublishedURL: "https://example.test/ob", PublishedAt: time.Date(2026, 7, 29, 0, 0, 0, 0, time.UTC)})
+	recorded, recordID, err := repo.RecordReleaseOutcome(ctx, submittedObservation(t, repo, ReleaseOutcome{ReceiptID: "receipt-ob", DraftID: draft.ID, Status: "published", PlatformPostID: "post-ob", PublishedURL: "https://example.test/ob", PublishedAt: time.Date(2026, 7, 29, 0, 0, 0, 0, time.UTC)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +310,7 @@ func TestRecordReleaseOutcomeRejectsReceiptForAnotherDraft(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := repo.RecordReleaseOutcome(ctx, ReleaseOutcome{ReceiptID: "receipt-mismatch", DraftID: "receipt-draft-a", Status: "published", PlatformPostID: "post-a", PublishedURL: "https://example.test/a", PublishedAt: time.Now().UTC()}); err != nil {
+	if _, _, err := repo.RecordReleaseOutcome(ctx, submittedObservation(t, repo, ReleaseOutcome{ReceiptID: "receipt-mismatch", DraftID: "receipt-draft-a", Status: "published", PlatformPostID: "post-a", PublishedURL: "https://example.test/a", PublishedAt: time.Now().UTC()})); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := repo.RecordReleaseOutcome(ctx, ReleaseOutcome{ReceiptID: "receipt-mismatch", DraftID: "receipt-draft-b", Status: "published", PlatformPostID: "post-b", PublishedURL: "https://example.test/b", PublishedAt: time.Now().UTC()}); err == nil {

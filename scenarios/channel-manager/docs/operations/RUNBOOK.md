@@ -23,6 +23,22 @@ Run `channel-manager channel overview` to identify the managed account and pendi
 
 Complete an action inside its window. A late action may fall into a different cadence period. Record observations with their actual time and source so subsequent comparisons have a consistent baseline.
 
+## Recover a release
+
+Open the original post in Planner or **Activity → Operator tools → Releases**. In the CLI, use `channel-manager release get --release-id "$RELEASE_ID" --json`. After a lost scheduling response, use `--idempotency-key` with the original key instead. Keep the returned preview private.
+
+| Next action | Safe response |
+| --- | --- |
+| `wait` | The approved handoff is still in the future. Inspect the saved zone and UTC offset. |
+| `begin` | The window is open. Recheck account, source approval and media. Only a person authorized for this exact post may begin. |
+| `review_new_window` | Cancel the unstarted local reservation. Choose a new time and obtain a new review. |
+| `reconcile` | A handoff may already have crossed the platform boundary. Inspect the existing post, drafts, schedules and account history. Do not resubmit, switch channel or perform a second manual send. A missing result leaves the hold in place. |
+| `check_report` | An operator supplied a post ID, public URL and publication time. Keep the report separate from independent verification. This installation has no live provider reader. |
+| `deliver` | Deliver the next pending observation to Content Desk. Each observation has its own acknowledgement. A delivery failure leaves the public fact intact. |
+| `inspect_legacy` | Preserve the original record. It lacks the new approval and attempt binding. Reconcile it with its source before making any new plan. |
+
+The operator can report an existing manual publication against its original attempt. Enter the actual publication time in UTC. For a requested first comment, record its result and evidence separately. A failed comment leaves a partial result. Never repeat the main post to repair the comment. A local cancellation is available only before handoff. It cannot recall remote work.
+
 ## Live browser-execution acceptance (operator-gated)
 
 Browser dispatch is available for synthetic validation, but it is **not** approved
@@ -39,25 +55,19 @@ item below has been completed by the accountable operator:
 - Create one browser session profile for that identity only and choose one declared
   profile key from `.vrooli/device-control/consumer-declaration.json`.
   Record the opaque browser profile ID and an operator-reviewed persisted browser workflow
-  UUID only in Channel Manager's runtime assignment. Do not reuse either reference
+  UUID with its numeric version as `workflow-id@version` only in Channel Manager’s runtime assignment. Do not reuse either reference
   for another identity. The declaration is scenario-owned configuration, while Device Control
   keeps the protected browser state in its own encrypted store.
 - Verify that the operator has the scoped credential-authority access required by the approved Device Control
   workflow. The workflow receives the queue ID as `ACTION_ID`. Channel Manager stores only the authority reference. Keep credentials, cookies and session contents out of its database, API responses and logs.
 - Queue one non-destructive, platform-approved test action through the normal
-  Channel Manager release path. Capture its action ID, browser execution ID, timestamps,
+  non-publication action queue. Capture its action ID, browser execution ID, timestamps,
   outcome URL or platform-post ID, and any artifacts in the action evidence. The
   execution-review endpoint returns only Device Control status and stable artifact identifiers. Independently verify the platform result before marking the action complete.
 
-If dispatch, the workflow, or the authority read fails, leave the action uncompleted and
-use the permanent manual executor. If a live action succeeds unexpectedly or its
-account/environment becomes suspect, pause the identity immediately; quarantine it
-when the warming gate requires that terminal outcome. Record the incident and the
-action/Device Control IDs in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md), preserve the
-evidence, and do not retry browser execution until the accountable operator records
-a new decision. A live acceptance is complete only when the release receipt and any
-first-comment outcome are reconciled in Content Desk and the relevant requirement
-evidence is updated truthfully.
+A timeout, disconnect or failed workflow may follow a remote effect. Leave the action on hold. Use **Recover receipt** or `channel-manager release recover-browser --action-id "$ACTION_ID"` to look up the original execution without submitting it again. A recovered execution ID proves only that Device Control knows this operation. Inspect the result before recording any completion. Keep the incident and original IDs in private operational records. Never substitute a manual action for a missing browser acknowledgement.
+
+The shipped browser path refuses publication and personal identities. The X descriptor also requires manual operation. The private workflow fixtures establish recovery behavior only. They give no platform approval.
 
 ## Common Incidents
 
@@ -71,7 +81,7 @@ evidence is updated truthfully.
 | An action cannot be queued | Read the refusal reason — it names phase, ceiling, or eligibility. | Refusals are correct behaviour, not errors. A phase-forbidden action means the program is not ready for it. | If a *valid* action is refused, the descriptor or the ceiling is wrong. |
 | Identity flagged and paused | `channel-manager channel overview` and `channel-manager channel timeline "<identity>"` for the evidence that raised it | **Operator decision. Never auto-resume.** Judge the measurement against the baseline; resolve or keep paused. | If flags fire constantly on healthy accounts, the decay thresholds are too tight — record it against the platform descriptor. |
 | Identity quarantined | The gate measurement that failed | **Do not resume.** Quarantine means abandon and rebuild with a tighter environment (D-007). | Repeated quarantines on one environment are evidence the attestation was wrong. |
-| Credential authority unreachable | Control-plane credential authority health | Browser and API execution fail terminally; manual execution is unaffected. | No action is ever marked complete on a credential failure. |
+| Credential authority unreachable | Control-plane credential authority health | Check any original attempt. Leave uncertain work on hold. | No action is ever marked complete on a credential failure. |
 | Descriptor edit not taking effect | Confirm the lifecycle was restarted against the intended immutable descriptor directory. | Stop, inspect the descriptor JSON, and restart through `make restart`; descriptors are read and validated at boot. | A descriptor validation failure blocks startup loudly; read the error. |
 
 ## Backup / Restore
@@ -86,10 +96,9 @@ is "almost none of them."
 | Baselines | None needed. | Recomputed from observations. | Rebuildable cache. |
 | Credentials | **Not here.** The credential authority owns them and has its own recovery-bundle story. | n/a | Backing up this database never backs up a credential — by design. |
 
-A restored database that has drifted behind the live accounts is worse than no
-restore: the queue will reschedule actions that were already performed, and cadence
-accounting will under-count. After any restore, reconcile the day's completed
-actions before resuming the queue.
+Restore to a separate private location first. Keep the original and the backup unchanged. Compare the complete workspace revision, account ledger, action IDs and `channel_release` rows. Verify SQLite integrity. Compare the latest known attempts and remote facts since the backup with each original owner. A stale backup may predate an accepted handoff. In that case, a local due state cannot authorize another attempt.
+
+The first current writer moves historical receipts into the release ledger inside its transaction. A read alone leaves the old document intact. A migrated installation refuses legacy overwrites. Restore the matching binary and database together. If there is no proof that the backup covers a possible effect, isolate the restored copy and escalate to the operator.
 
 ## Maintenance Tasks
 

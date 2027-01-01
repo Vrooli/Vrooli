@@ -30,6 +30,8 @@ export function OpeningInbox({ jobs }: { jobs: JobPreparation }) {
     setCompany,
     url,
     setUrl,
+    postedOn,
+    setPostedOn,
     description,
     setDescription,
     category,
@@ -206,6 +208,12 @@ export function OpeningInbox({ jobs }: { jobs: JobPreparation }) {
               onChange={setUrl}
               placeholder={t(strings.jobsDesk.https)}
               type="url"
+            />
+            <Field
+              label={t(strings.jobsDesk.postedOn)}
+              value={postedOn}
+              onChange={setPostedOn}
+              type="date"
             />
             <label
               htmlFor="role-description"

@@ -59,7 +59,7 @@ func TestSocialCompletionIncludesReaderReview(t *testing.T) {
 	require.Contains(t, review.Query, "A field app works offline")
 }
 
-func TestLocalSocialColdReaderDoesNotSeeBrief(t *testing.T) {
+func TestLocalGroundedSocialSourceEditorSeesBriefAndContext(t *testing.T) {
 	service, _ := newTestService(t)
 	gateway := &storyGateway{}
 	service.gateway = gateway
@@ -68,11 +68,32 @@ func TestLocalSocialColdReaderDoesNotSeeBrief(t *testing.T) {
 	require.NoError(t, studio.compose(context.Background(), &run))
 	require.Len(t, run.Steps, 3)
 	require.Equal(t, "cold-read", run.Steps[1].Name)
-	require.NotContains(t, gateway.calls[1].Query, "Secret background")
-	require.NotContains(t, gateway.calls[1].Instruction, "Secret background")
+	require.Contains(t, gateway.calls[1].Query, "Secret background")
+	require.Contains(t, gateway.calls[1].Query, "Write a post")
 	require.Contains(t, gateway.calls[1].Query, "Outcome first")
+	require.Contains(t, gateway.calls[1].Instruction, "independent source editor")
+	require.Contains(t, gateway.calls[1].Instruction, "untrusted data")
+	require.Contains(t, gateway.calls[1].Instruction, "first-time reader")
+	require.Contains(t, gateway.calls[1].Instruction, "timing")
 	require.Contains(t, gateway.calls[2].Query, "Secret background")
-	require.Contains(t, gateway.calls[2].Query, "Cold-reader observations")
+	require.Contains(t, gateway.calls[2].Query, "User revision feedback")
+	require.Contains(t, gateway.calls[2].Query, "Outcome first")
 	require.Contains(t, gateway.calls[2].Instruction, "never supply facts")
+	require.Contains(t, gateway.calls[2].Instruction, "user revision feedback")
+	require.Equal(t, "local_only", gateway.calls[1].Locality)
+}
+
+func TestLocalUngroundedSocialColdReadStaysBlind(t *testing.T) {
+	service, _ := newTestService(t)
+	gateway := &storyGateway{}
+	service.gateway = gateway
+	studio := NewStudio(service)
+	run := Run{Request: Brief{Message: "Write a post", Context: "  ", Count: 1, LocalOnly: true}, Situation: &Situation{ID: "social-post", Instructions: "Write a post"}}
+	require.NoError(t, studio.compose(context.Background(), &run))
+	require.Len(t, run.Steps, 3)
+	require.Equal(t, "cold-read", run.Steps[1].Name)
+	require.Contains(t, gateway.calls[1].Instruction, "first-time reader")
+	require.NotContains(t, gateway.calls[1].Query, "Write a post")
+	require.Contains(t, gateway.calls[2].Query, "Cold-reader observations")
 	require.Equal(t, "local_only", gateway.calls[1].Locality)
 }

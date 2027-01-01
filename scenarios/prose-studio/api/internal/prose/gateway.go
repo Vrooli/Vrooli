@@ -268,7 +268,7 @@ func (req GatewayRequest) gatewayCandidates(msg *inferencev1.RunResponse) ([]Gat
 		// carries sampling and output-cap facts only, and no resource policy
 		// declares a window. Undeclared is therefore the truth, and a constant
 		// invented here would be indistinguishable from a measured one.
-		candidate := GatewayCandidate{Text: text, Provider: provider, Model: model, CPUWorker: cpuWorker, HintOrdinal: ordinals[i]}
+		candidate := GatewayCandidate{Text: text, Provider: provider, Model: model, CPUWorker: cpuWorker, HintOrdinal: ordinals[i], ContextWindow: int(msg.GetSpendAuthorization().GetContextWindowTokens())}
 		if usage != nil {
 			candidate.InputTokens = int(usage.GetInputTokens())
 			candidate.OutputTokens = int(usage.GetOutputTokens())

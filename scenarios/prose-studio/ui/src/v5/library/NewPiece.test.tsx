@@ -34,6 +34,34 @@ it("preserves preamble, punctuation, blank lines and repeated headings", () => {
   ]);
 });
 
+it("splits level-two chapters under a single document title", () => {
+  expect(
+    sections(
+      "# The Load Rating\n\n## 1. Biennial\n\nOne.\n\n## 2. Load Limits\n\nTwo.\n",
+      "novel",
+    ),
+  ).toEqual([
+    { title: "1. Biennial", text: "\nOne.\n\n" },
+    { title: "2. Load Limits", text: "\nTwo.\n" },
+  ]);
+});
+
+it("keeps fenced headings inside chapters and preserves real preamble", () => {
+  const text =
+    "# Field Guide\n\nA real note.\n\n```md\n# Fake title\n## Fake one\n```\n\n## Opening\n\nBefore.\n\n~~~\n## Fake two\n~~~\n\nAfter.\n\n## Closing\n\nEnd.\n";
+  expect(sections(text, "fallback")).toEqual([
+    {
+      title: "fallback",
+      text: "\nA real note.\n\n```md\n# Fake title\n## Fake one\n```\n\n",
+    },
+    {
+      title: "Opening",
+      text: "\nBefore.\n\n~~~\n## Fake two\n~~~\n\nAfter.\n\n",
+    },
+    { title: "Closing", text: "\nEnd.\n" },
+  ]);
+});
+
 it("imports only public fields from a Desk file", () => {
   const copy = deskFile(
     JSON.stringify({
@@ -112,6 +140,38 @@ it("excludes deselected manuscript sections before creating a project", async ()
   expect(payload).not.toContain("Private notes");
 });
 
+it("labels splitting for general headings and splits chapters under a document title", async () => {
+  const router = open("/new");
+  fireEvent.change(await screen.findByLabelText(/Start writing or paste/), {
+    target: {
+      value:
+        "# The Load Rating\n\n## 1. Biennial\n\nOne.\n\n## 2. Load Limits\n\nTwo.\n",
+    },
+  });
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: i18n.t(strings.studioShelf.splitAtHeading1),
+    }),
+  );
+  expect(
+    screen.getByRole("checkbox", { name: "1. Biennial" }),
+  ).toBeChecked();
+  expect(
+    screen.getByRole("checkbox", { name: "2. Load Limits" }),
+  ).toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "2. Load Limits" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: i18n.t(strings.studioShelf.addonepiece),
+    }),
+  );
+  await waitFor(() => expect(router()).toBe("/pieces/second/write"));
+  const payload = requests.find((x) => x.init?.method === "POST")?.init?.body;
+  expect(payload).toContain("1. Biennial");
+  expect(payload).toContain("One.");
+  expect(payload).not.toContain("Load Limits");
+});
+
 it("rejects wrong, empty and oversized uploads before sending data", async () => {
   const send = vi.fn();
   vi.stubGlobal("fetch", send);
@@ -122,6 +182,10 @@ it("rejects wrong, empty and oversized uploads before sending data", async () =>
   await expect(readDraft(text("中文\n"))).resolves.toMatchObject({
     title: "notes",
     text: "中文\n",
+  });
+  await expect(readDraft(text("# Chapter Book\n\n## One\nText.\n"))).resolves.toMatchObject({
+    title: "Chapter Book",
+    text: "# Chapter Book\n\n## One\nText.\n",
   });
   await expect(readDraft(text("a\0b"))).rejects.toThrow(/UTF-8/);
   await expect(readDraft(text(" "))).rejects.toThrow(/UTF-8/);

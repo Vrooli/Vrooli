@@ -14,6 +14,14 @@
       kits().find((g) =>
         g.formats?.includes(registry.Formats.find((r) => r[0] === n)?.[1]),
       );
+  const exploration = {
+    Contrast:
+      "Build one film around a telling detail from the material. In the other, change whose experience we follow or how time unfolds. Let the choice shape the whole film.",
+    Refine:
+      "Keep the premise and medium. Vary one expressive choice that could change the viewer’s response, such as the distance from a face or the moment a sound drops out.",
+    Reinvent:
+      "Set aside the usual premise for this category. Invent two different ways to tell the story from the subject’s own materials, gestures or rhythms. Reach beyond familiar formats where the brief allows.",
+  };
   const fields = {
     Captions: ["Director’s choice", ...names("Captions"), "None"],
     Format: ["Director’s choice", "Documentary", "Custom", ...names("Formats")],
@@ -34,6 +42,7 @@
       "3 minutes",
     ],
     Direction: ["Adaptive", "Strict", "Open"],
+    Exploration: Object.keys(exploration),
     Research: ["Research first", "Provided sources only", "Skip discovery"],
     Compare: [
       "No comparison",
@@ -45,8 +54,12 @@
       "Editor model",
     ],
   };
+  const newSeed = () =>
+    1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
   const blank = () => ({
     ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v[0]])),
+    seed: newSeed(),
+    ideaSeed: "",
     skills: [],
     goal: "",
     refs: "",
@@ -54,7 +67,6 @@
   let b = blank(),
     tab = "Kits",
     q = "",
-    step = 0,
     metric = 0;
   try {
     Object.assign(b, JSON.parse(localStorage.vsBrief2));
@@ -128,6 +140,19 @@
       "Give two available editors identical source selects, instructions, tools and time. Log model IDs. Which cut makes the causal step clear without explanation?",
   };
   const readBrief = (k) => (b[k] || "").trim();
+  // Each block of stories advances the starting join, so every pairing is reachable.
+  function ideas(seed = b.ideaSeed) {
+    if (!seed || trials[b.Compare]) return [];
+    const { stories, joins } = window.filmIdeas;
+    const n = Number(seed) - 1;
+    const index = n % stories.length;
+    const story = stories[index];
+    const join = joins[(index + Math.floor(n / stories.length)) % joins.length];
+    return [
+      story.name + " — " + story.mechanism,
+      join.name + " — " + join.how,
+    ];
+  }
   function relevantVotes() {
     const selected = [
       game(b.Format)?.name,
@@ -150,9 +175,35 @@
       })),
     );
   const sourceList = () => sourceCuts().filter((c) => b["use" + c.id]);
+  // Preserve the selected bytes, including when the work list changes on reload.
+  const borrow = (cut) => {
+    b["use" + cut.id] = cut.version?.sha256 || true;
+  };
+  const selectedDigest = (cut) => {
+    const digest = b["use" + cut.id];
+    return typeof digest === "string" ? digest : "";
+  };
+  function guidance() {
+    const references = sourceList().map((cut) => ({
+      version_id: cut.id,
+      sha256: selectedDigest(cut),
+    }));
+    if (!references.length) return "";
+    return " --guidance '" + JSON.stringify({references}).replaceAll("'", "'\\''") + "'";
+  }
+  function cutHistory(cut) {
+    const hash = selectedDigest(cut);
+    if (!hash || hash !== cut.version?.sha256)
+      return "<small>Unverified version. Select this cut again to use its feedback.</small>";
+    const notes = rec(cut).feedback?.filter((item) => item.text) || [];
+    if (!notes.length) return "";
+    return `<details><summary>Review history · ${notes.length}</summary>${notes.map(
+      (item) => `<p><small>${esc(item.status)} · ${esc(item.type)}</small><br>${esc(item.text)}</p>`,
+    ).join("")}</details>`;
+  }
   window.vbAdd = (index) => {
     if (index === "") return;
-    b["use" + sourceCuts()[index].id] = true;
+    borrow(sourceCuts()[index]);
     refresh();
   };
   window.vbRemove = (index) => {
@@ -183,6 +234,13 @@
       f = registry.Formats.find((a) => a[0] === b.Format),
       test = trials[b.Compare],
       votes = relevantVotes();
+    const ambition = test
+      ? "Change only the selected comparison variable — " + b.Compare + "."
+      : [
+          b.Exploration + " — " + exploration[b.Exploration],
+          "Keep the audience, facts, delivery and explicit constraints fixed. Adapt or drop any suggestion that doesn’t fit.",
+          ...ideas().map((idea) => "Optional library idea — " + idea),
+        ].join("\n");
     const section = (title, ...lines) =>
       [title, ...lines.filter(Boolean)].join("\n");
     const parts = [
@@ -203,12 +261,12 @@
             "Name the intended viewer and what they already know."),
         "One-pass test — " +
           (readBrief("test") ||
-            "What changed, and what caused it? Identify the shot that answers both."),
+            "What should this viewer notice, feel or do after one viewing?"),
         b.Destination +
           " · " +
           b.Duration +
           (b.Duration === "Story-led"
-            ? " · Set the shortest runtime that preserves the decisive action."
+            ? " · Choose the runtime the story needs."
             : ""),
       ),
       test &&
@@ -219,17 +277,22 @@
         ),
       section(
         "DIRECTING NOTES",
+        ambition,
+        "\nPRODUCTION NOTES",
+        b.Destination + " · " + b.Duration,
         ...sourceList().map(
           (c) =>
             c.label +
             " · version " +
             c.id +
             (c.sha ? " · SHA-256 prefix " + c.sha : "") +
+            (!selectedDigest(c) || selectedDigest(c) !== c.version?.sha256
+              ? " · unverified selection" : "") +
             " — " +
             (readBrief("borrow" + c.id) ||
               "Inspect the cut and identify one useful choice to borrow."),
         ),
-        readBrief("refs") && "Materials and constraints — " + readBrief("refs"),
+        readBrief("refs") && "Treatment and constraints — " + readBrief("refs"),
         "Format — " +
           b.Format +
           (f
@@ -247,12 +310,12 @@
             : b.Captions === "None"
               ? " · Keep picture free of captions."
               : " · Choose after testing legibility over the busiest shot."),
-        "Honor the viewer outcome, delivery limits and explicit constraints. Own unspecified decisions and disclose assumptions.",
+        "Own unspecified choices. State assumptions.",
         b.Direction +
           " · " +
           {
             Strict:
-              "Lock each named choice. Surface incompatible requirements before rendering.",
+              "Follow the named choices. Flag conflicts before rendering. Drawn ideas remain optional.",
             Adaptive:
               "Test named choices in motion. Keep them unless a concrete failure warrants a documented adjustment.",
             Open: "Use selections as leads. Choose the strongest fit independently and explain departures.",
@@ -274,7 +337,7 @@
           []),
         {
           "Research first":
-            "Inspect two comparable professional films. Cite source, date and timecode. Identify one timing decision to borrow and one device to avoid.",
+            "Study outstanding work that solves a similar audience problem, including other genres when useful. Cite the source, date and exact moment that changed your choice. Test the idea against your own material.",
           "Provided sources only":
             "Use only supplied material for research. Identify unsupported claims and omit them.",
           "Skip discovery":
@@ -298,45 +361,41 @@
       ),
       section(
         "BUILD AND SCREEN",
-        "1. Read scenarios/video-studio/README.md and inspect video-studio --help. Start a fresh production. Record fixed choices, seeded decisions and planned resources separately.",
-        "Set TITLE, OBJECTIVE, AUDIENCE and TEST from the assignment. Resolve FORMAT from the catalog.",
+        "Set TITLE, OBJECTIVE, AUDIENCE and TEST from the assignment. Copy Directing notes into AMBITION and Production notes into NOTES. Use the selected FORMAT key or choose the closest key for filing after deciding the form.",
         workID
           ? "Use the existing work. Set WORK=" + workID
           : "Choose an unused slug WORK.",
         "video-studio formats list --json",
-        'video-studio productions create --id "$WORK" --title "$TITLE" --format "$FORMAT" --objective "$OBJECTIVE" --audience "$AUDIENCE" --success-metric "$TEST" --posture ' +
+        'video-studio productions create --id "$WORK" --title "$TITLE" --summary "$NOTES" --format "$FORMAT" --objective "$OBJECTIVE" --audience "$AUDIENCE" --success-metric "$TEST" --posture ' +
           b.Direction.toLowerCase() +
+          " --seed " +
+          (test ? b.seed : b.ideaSeed || b.seed) +
+          ' --ambition "$AMBITION"' +
           " --research " +
           ["first", "local", "none"][fields.Research.indexOf(b.Research)] +
+          guidance() +
           (g ? " --game " + g.name.toLowerCase() : "") +
           " --json",
         'video-studio quality prompt --production "$WORK"',
-        "Use the returned guidance for this assignment. Preserve the requested purpose and register each cut once.",
-        "2. " +
-          (test
-            ? "Use one board except for the tested variable."
-            : "Compare two complete routes to the same payoff. Change how the viewer discovers the decisive fact while holding audience, facts and runtime steady.") +
-          " Board each beat with time range, framing, subject movement, sound and the reason for the cut. Rehearse the hardest transition before committing assets.",
-        "3. Cut to visible action. Preserve continuity across edits. Keep a clean master, editable timeline, separate audio stems, timed layers with crop anchors and two cover options. Export for " +
-          b.Destination +
-          ".",
-        "4. Watch each actual export end to end at target size with sound and muted. Check opening comprehension, payoff, pacing, mix and sync, crop, text clearance and last frame. Log timecoded defects. Repair at source and replay. Distinguish your assessment from any real viewer responses.",
-        "5. Verify purpose and work ID before create-version. Supply --owner and --manifest with actual resources and revisions, models by task, prompts, source rights, deviations and output hashes. Inspect the registered versions and verify playback. Return review links, editable paths, test results, recommendation and remaining risks. Leave unobserved results unknown and human review pending.",
+        "Use the returned screening and registration instructions for each cut. Explicit constraints and delivery take priority over automatic style suggestions.",
+        test && "Use one board except for the tested variable.",
+        "Keep a clean master, editable timeline, audio stems where used and two cover options. Keep production labels outside the frame.",
+        "Predict the difference for this viewer. Compare both exports against the same one-pass test. Repair the weakest moment and replay. Separate your judgment from observed viewer responses.",
         'video-studio show "$WORK" --json',
         !workID && "Only after confirming absence, create the work once.",
         !workID &&
           'video-studio create-work --id "$WORK" --purpose ' +
             (test ? "supporting" : "concept") +
             ' --title "$TITLE" --format "$FORMAT" --json',
-        "For each cut set LABEL to a unique version label, FILE and MANIFEST to durable absolute paths, OWNER to the producer and RIGHTS to actual terms. Populate stream variables from ffprobe. Omit audio codec for silent footage.",
-        'ffprobe -v error -show_streams -show_format -of json "$FILE"',
-        'video-studio create-version "$WORK" --label "$LABEL" --status review --uri "file://$FILE" --owner "$OWNER" --manifest "$MANIFEST" --rights "$RIGHTS" --duration "$DURATION" --width "$WIDTH" --height "$HEIGHT" --fps "$FPS" --video-codec "$VIDEO_CODEC" --audio-codec "$AUDIO_CODEC" --json',
-        "Set CUT to the returned version ID.",
-        'video-studio quality sync --version-id "$CUT"',
-        'video-studio show "$WORK" --json',
+        "Use unique version labels and the requested purpose. Record actual choices, resources, rights and deviations in each manifest. Return playable review links, editable paths, recommendation and remaining risks.",
       ),
     ].filter(Boolean);
     return blocks ? parts : parts.join("\n\n");
+  }
+  function ideaPreview() {
+    return b.ideaSeed
+      ? `<small>Optional ideas · use either or invent your own</small>${ideas().map((line) => `<div>${esc(line)}</div>`).join("")}`
+      : "<small>Draw a story device and a transition, or leave both to the director.</small>";
   }
   function brief() {
     const g = game(b.Format),
@@ -347,7 +406,7 @@
       `<div class=vlfields>${keys
         .map(
           (k) =>
-            `<div><div class=muted id="label${k}">${k}</div>${menu(
+            `<div><div class=muted id="label${k}">${k === "Direction" ? "Follow selections" : k}</div>${menu(
               "vl" + k,
               fields[k],
               b[k],
@@ -370,20 +429,28 @@ ${input("viewer", "Who’s watching?", "Late-shift workers scrolling on the ride
 ${input("test", "What should they remember after one viewing?", "The driver gave up her own connection to make his.")}
 ${options("Destination", "Duration")}
 <div class=eyebrow>Direction</div>
+${trials[b.Compare] ? "" : `${options("Exploration", "Direction")}
+<small>${esc(exploration[b.Exploration])}</small>
+<div class="row vbideas">
+<label>Idea seed<input id=vbSeed type=text inputmode=numeric maxlength=6 placeholder="Optional" value="${esc(b.ideaSeed)}" oninput="VL.seed(this)"></label>
+<button id=vbRoll onclick="VL.roll()">${b.ideaSeed ? "Reroll" : "Draw ideas"}</button>
+<button id=vbClear class=ghost onclick="VL.roll(true)" ${b.ideaSeed ? "" : "hidden"}>Clear</button>
+</div>
+<div id=vbIdeas aria-live=polite>${ideaPreview()}</div>`}
 <div class=row>Production kit ${kits()
       .map((a, j) => btn(esc(a.name), `pick('Kits',${j})`, g === a))
       .join("")}</div>
 ${g ? `<div class="row vlmini"><span>${esc(g.description)}</span></div>` : ""}
-${options("Format", "Style", "Captions", "Direction")}
+${options("Format", "Style", "Captions", ...(trials[b.Compare] ? ["Direction"] : []))}
 <details ${sourceList().length ? "open" : ""}><summary>Borrow from existing cuts · ${sourceList().length}</summary>
 <div class="stack vbrefs"><input type=search aria-label="Find a reference" placeholder="Search all works…" oninput="vbSearch(this.value)"><select id=vbChoices aria-label="Add a reference" onchange="vbAdd(this.value)">${vbChoices()}</select>
 ${sourceList()
   .map(
     (c) =>
-      `<div class=stack><div class="row vlmini"><img src="${esc(c.img)}.jpg" alt=""><span>${esc(c.label)}</span><button onclick="vbRemove(${sourceCuts().findIndex((item) => item.id === c.id)})">Remove</button></div>${input("borrow" + c.id, "What should carry over?", "Keep the long opening hold. Lose the narration.")}</div>`,
+      `<div class=stack><div class="row vlmini"><img src="${esc(c.img)}.jpg" alt=""><span>${esc(c.label)}</span><button onclick="vbRemove(${sourceCuts().findIndex((item) => item.id === c.id)})">Remove</button></div>${cutHistory(c)}${input("borrow" + c.id, "What should carry over?", "Keep the long opening hold. Lose the narration.")}</div>`,
   )
   .join("")}</div></details>
-${input("refs", "References & constraints", "Link footage, specify what to borrow or avoid, and name anything that must stay fixed.", 3)}
+${input("refs", "Treatment, references & constraints", "Write your own treatment, link footage or specify what to borrow, change or keep fixed.", 3)}
 ${options("Research", "Compare")}
 ${trials[b.Compare] ? `<div class=vbtrial>Separate study · ${trials[b.Compare]}</div>` : "<small class=muted>Choosing a comparison changes this assignment to a library study.</small>"}
 <b>Additional skills</b><div class=row>${names("Skills")
@@ -524,7 +591,7 @@ ${votes.length ? `<small>${votes.length} library reviews included with notes</sm
           names("Formats").find((n) => game(n) === kits()[j]);
       else if (k === "Studies") {
         const clip = works[i].cuts[cut];
-        b["use" + clip.id] = true;
+        borrow(clip);
         b.Compare = "Opening shot";
       } else if (k === "Captions") {
         b.Captions = names(k)[j];
@@ -539,6 +606,25 @@ ${votes.length ? `<small>${votes.length} library reviews included with notes</sm
       b[k] = v;
       persist();
       $("vlprompt").textContent = prompt();
+    },
+    seed(input) {
+      input.value = input.value
+        .replace(/[^0-9]/g, "")
+        .replace(/^0+/, "")
+        .slice(0, 6);
+      this.input("ideaSeed", input.value);
+      $("vbRoll").textContent = b.ideaSeed ? "Reroll" : "Draw ideas";
+      $("vbClear").hidden = !b.ideaSeed;
+      $("vbIdeas").innerHTML = ideaPreview();
+    },
+    roll(clear = false) {
+      const input = $("vbSeed");
+      let next = newSeed();
+      if (b.ideaSeed && ideas(next)[0] === ideas()[0])
+        next += next === 999999 ? -1 : 1;
+      input.value = clear ? "" : String(next);
+      this.seed(input);
+      if (clear) input.focus();
     },
     skill(j) {
       let n = names("Skills")[j];

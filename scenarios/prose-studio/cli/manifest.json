@@ -688,7 +688,7 @@
         },
         {
           "name": "manuscript",
-          "description": "Draft or resume an ordered manuscript locally, or audit a copy for continuity. See docs/operations/MANUSCRIPT.md.",
+          "description": "Draft or resume an ordered manuscript locally, recover accepted partial prose from a failed run, or audit a copy for continuity. See docs/operations/MANUSCRIPT.md.",
           "flags": [
             {
               "name": "copy",
@@ -736,8 +736,13 @@
               "local_only": true
             },
             {
+              "name": "recover",
+              "description": "Recover accepted partial prose from one failed run into a new private file without retrying or accepting",
+              "local_only": true
+            },
+            {
               "name": "out",
-              "description": "Write completed Markdown to a new private file",
+              "description": "Write completed Markdown or recovered partial prose to a new private file",
               "local_only": true
             }
           ],

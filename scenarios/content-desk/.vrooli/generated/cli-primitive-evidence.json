@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "content-desk",
   "generator": "v1.0.0",
-  "manifest_hash": "465bf56a459e01da25c1a37b1051236c1d2f32c2e3ae6317d276370174f42268",
+  "manifest_hash": "d5f727f2e0aac28c4bdba9f861cddeb1a1e5f097b60f04ed264d71ac0201dbae",
   "commands": [
     {
       "path": "artifacts create",
@@ -23,10 +23,42 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "artifacts decide-return",
+      "group": "artifacts",
+      "command": "decide-return",
+      "binding": "ArtifactsService.DecideStudioReturn",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "artifacts list",
       "group": "artifacts",
       "command": "list",
       "binding": "ArtifactsService.ListDrafts",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "artifacts readiness",
+      "group": "artifacts",
+      "command": "readiness",
+      "binding": "ArtifactsService.GetReleaseReadiness",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "artifacts record-return",
+      "group": "artifacts",
+      "command": "record-return",
+      "binding": "ArtifactsService.RecordStudioReturn",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "artifacts returns",
+      "group": "artifacts",
+      "command": "returns",
+      "binding": "ArtifactsService.ListStudioReturns",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -39,12 +71,28 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "artifacts revision",
+      "group": "artifacts",
+      "command": "revision",
+      "binding": "ArtifactsService.GetDraftRevision",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "artifacts submit-release",
       "group": "artifacts",
       "command": "submit-release",
       "binding": "ArtifactsService.SubmitReleaseDraft",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "artifacts targets",
+      "group": "artifacts",
+      "command": "targets",
+      "binding": "ArtifactsService.ListReleaseTargets",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "artifacts transition",

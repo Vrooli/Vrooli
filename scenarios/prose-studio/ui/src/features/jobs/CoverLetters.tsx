@@ -1,3 +1,4 @@
+import { PacketCheck } from "./PacketCheck";
 import { strings } from "../../consts/strings";
 import { ApplicationLinks } from "../material/ApplicationLinks";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -182,6 +183,7 @@ export function CoverLetters({ jobs }: { jobs: JobPreparation }) {
                 <p className="whitespace-pre-wrap text-sm leading-6">
                   {letter.content}
                 </p>
+                <PacketCheck letter={letter} resumes={jobs.resumes} />
                 <ApplicationLinks id={letter.id} draft="cover-letter" />
                 <p className="mt-3 text-xs text-app-muted-foreground">
                   {t(strings.jobsDesk.evidenceAttached)}{" "}

@@ -12,11 +12,16 @@
       "required": false,
       "description": "Prior snapshot as {\"campaigns\": {id: status}, \"drafts\": {id: status}, \"captured_at\": rfc3339}. Omitted means no comparison is possible and changes_status reads no_baseline.",
       "default": {}
+    },
+    "draft_id": {
+      "type": "string",
+      "required": false,
+      "description": "Optional exact draft for a redacted release check. Private work remains excluded from production counts."
     }
   },
   "assumptions": [
     "Content Desk is the team's single declared address for campaign, draft and capability state.",
-    "The lifecycle status is the sole source of the next action; the program derives it and never invents work.",
+    "The draft lifecycle describes editorial progress. Only the exact owner readiness read can identify outstanding release evidence.",
     "The caller retains the returned snapshot in its own continuity record and supplies it as the next run's baseline."
   ],
   "invariants": [
@@ -29,7 +34,8 @@
     "Campaign and draft scope filters precede the 80-row materialization cap. Exceeding the cap after filtering sets partial.",
     "The envelope is printed exactly once, on every path.",
     "Only production campaigns and their drafts plus explicit standalone one-offs enter work counts. Missing scope or linkage degrades the board and suppresses comparison.",
-    "Outreach is separate from draft work. An unavailable summary yields partial and null outreach. Prepared counts never confer approval or send authority."
+    "Outreach is separate from draft work. An unavailable summary yields partial and null outreach. Prepared counts never confer approval or send authority.",
+    "A scoped readiness read omits draft copy, media paths, account identifiers and private feedback. No action or external grant is produced."
   ],
   "bindings": [
     {
@@ -58,6 +64,12 @@
       "effect": "read",
       "optional": true,
       "note": "Read aggregate outreach status and owner actions without lead identities."
+    },
+    {
+      "id": "content-desk/artifacts/readiness",
+      "effect": "read",
+      "optional": true,
+      "note": "Fetch only when the caller has supplied a draft id. Record unavailable or mismatched source without inferring readiness."
     }
   ],
   "verbs": [
@@ -111,7 +123,8 @@
       "excluded_draft_count": "All drafts excluded from production totals.",
       "outreach_read_status": "read or unavailable.",
       "outreach": "Aggregate outreach counts, store status, approval boundary and owner next actions, or null when unavailable.",
-      "blockers": "Up to 16 actions for campaign, draft and offer readiness gaps."
+      "blockers": "Up to 16 actions for campaign, draft and offer readiness gaps.",
+      "release_readiness": "Optional scoped release evidence with exact revision, owner reason codes, observation times and one private next action. Null when none requested or unavailable."
     },
     "errors": {
       "classes": [
@@ -131,7 +144,8 @@
         "capabilities_unavailable",
         "offer_readiness_unavailable",
         "outreach_unavailable",
-        "unknown_work_scope"
+        "unknown_work_scope",
+        "release_readiness_unavailable"
       ]
     },
     "evidence": "The binding ids read for this run."

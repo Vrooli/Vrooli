@@ -28,7 +28,7 @@ In **Settings → Integrations**, enable the apps you plan to use. In the compos
 - **Asset Studio** lets you search descriptions or verify a release ID. Check the description and disclosure before attaching. The post stores a reference. Keep the original file available for manual posting. If the asset changes or verification fails, resolve the release again before scheduling.
 - **Add media from a link** works independently. Previewing or displaying the file contacts its host from the browser. Avoid private, expiring or credential-bearing URLs.
 
-Choose **Preview** to check the caption and destination. **Approve & schedule** sets a reminder in your selected time zone. The operator still publishes and records the receipt.
+External link previews cannot enter an executable package. Use **Review handoff** to check the rendered caption, exact released media and destination. **Approve & schedule** reserves the confirmed slot. The operator still publishes and records the receipt.
 
 ## Vrooli Resources
 

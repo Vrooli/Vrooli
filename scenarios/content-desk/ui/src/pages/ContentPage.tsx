@@ -13,13 +13,15 @@ import { relationshipsClient } from "../api/relationships";
 import { getMarketingWorkIntentSnapshot, type MarketingWorkIntent } from "../api/workIntents";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { CollectionComparison } from "./CollectionComparison";
+import { StudioReturns } from "./StudioReturns";
 import { DraftAssetAttachments } from "./DraftAssetAttachments";
 
 type StatusFilter = "all" | "active" | "approved" | "published" | "abandoned";
 const STATUS_OPTIONS: readonly StatusFilter[] = ["all", "active", "approved", "published", "abandoned"];
 
 function searchableText(draft: Draft): string {
-  return [draft.id, draft.status, draft.postTypeId, draft.campaignId, draft.projectId, draft.channel, draft.format, draft.body].join(" ").toLocaleLowerCase();
+  return [draft.id, draft.creative?.title, draft.creative?.sourceWorkId, draft.status, draft.postTypeId, draft.campaignId, draft.projectId, draft.channel, draft.format, draft.body].join(" ").toLocaleLowerCase();
 }
 
 function matchesStatus(draft: Draft, filter: StatusFilter): boolean {
@@ -48,6 +50,7 @@ export function ContentPage() {
   const [selectedRevision, setSelectedRevision] = useState<{ draftId: string; revisionId: string; body: string } | null>(null);
   const [collectionBusy, setCollectionBusy] = useState(false);
   const [projectError, setProjectError] = useState(false);
+  const [collectionsLoaded, setCollectionsLoaded] = useState(false);
   const [collectionsError, setCollectionsError] = useState(false);
   const workIntentID = searchParams.get("workIntentId")?.trim() ?? "";
   const [workIntent, setWorkIntent] = useState<MarketingWorkIntent | null>(null);
@@ -117,6 +120,8 @@ export function ContentPage() {
         setCollectionItems(memberships.flatMap((items) => items.map(({ collectionId, draftId, revisionId }) => ({ collectionId, draftId, revisionId }))));
       } catch {
         setCollectionsError(true);
+      } finally {
+        setCollectionsLoaded(true);
       }
     }).catch(() => setProjectError(true));
   }, []);
@@ -213,6 +218,23 @@ export function ContentPage() {
       .map((id) => ({ id, name: names.get(id) ?? id }));
   }, [drafts, projects]);
 
+  const compareID = searchParams.get("compare");
+  if (compareID && !workIntentID) {
+    const collection = collections.find(item => item.id === compareID);
+    if (!collectionsLoaded && !projectError) return <p role="status">{t(strings.pages.content.loadingAssets)}</p>;
+    if (!collection || collectionsError) return <p role="alert">{t(strings.pages.content.collectionsUnavailable)}</p>;
+    return <CollectionComparison key={collection.id} collection={collection} pins={collectionItems} />;
+  }
+  const focusID = searchParams.get("draft");
+  if (focusID && !workIntentID) {
+    const focused = drafts.find(item => item.id === focusID);
+    if (state === "ready" && focused) return <StudioReturns key={focused.id} draft={focused} project={projects.find(item => item.id === focused.projectId)?.name || focused.scenarioName || focused.projectId} onChange={() => void refresh()} />;
+    return <section className="p-4">
+      <Button variant="secondary" onClick={() => navigate("/content")}>{t(strings.pages.studio.back)}</Button>
+      <p role="status">{state === "loading" ? t(strings.pages.content.loadingAssets) : error || t(strings.pages.content.noMatchTitle)}</p>
+    </section>;
+  }
+
   return <section className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8" data-experience-surface="content" data-testid="page-content">
     <header>
       <p className="text-sm font-semibold uppercase tracking-[0.1em] text-app-primary">{t(strings.pages.content.eyebrow)}</p>
@@ -250,7 +272,11 @@ export function ContentPage() {
           {projectError ? <p role="status" className="mt-2 text-xs text-app-muted-foreground">{t(strings.pages.content.projectScopeUnavailable)}</p> : null}
           {collectionsError ? <p role="status" className="mt-2 text-xs text-app-muted-foreground">{t(strings.pages.content.collectionsUnavailable)}</p> : null}
           {collectionMessage ? <p role="status" aria-live="polite" className="mt-2 text-sm text-app-muted-foreground">{collectionMessage}</p> : null}
-          <ul className="mt-3 flex flex-wrap gap-2">{collections.map((collection) => <li key={collection.id} className="rounded-full border border-app-border px-3 py-1 text-xs">{collection.name} · {collectionItems.filter((item) => item.collectionId === collection.id).length}</li>)}</ul>
+          <ul className="mt-3 flex flex-wrap gap-2">{collections.map((collection) => <li key={collection.id} className="flex flex-wrap items-center gap-2 rounded-control border border-app-border px-3 py-1 text-xs">
+            {collection.name} · {collectionItems.filter((item) => item.collectionId === collection.id).length}
+            {collectionItems.some(item => item.collectionId === collection.id) ?
+              <Button size="sm" variant="secondary" onClick={() => navigate("/content?compare=" + encodeURIComponent(collection.id))}>{t(strings.pages.comparison.title)}</Button> : null}
+          </li>)}</ul>
         </section>
         <div className="grid gap-3">
           <label className="grid gap-1 text-sm font-medium">
@@ -281,7 +307,7 @@ export function ContentPage() {
           {filteredDrafts.map((draft) => <li key={draft.id}>
             <article className="h-full rounded-panel border border-app-border bg-app-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0"><h3 className="break-all font-medium">{draft.id}</h3><p className="mt-1 text-sm text-app-muted-foreground">{draft.status} · {draft.postTypeId || t(strings.pages.content.unspecifiedType)} · {draft.campaignId || t(strings.pages.content.noCampaign)} · {draft.projectId === "unassigned" || !draft.projectId ? t(strings.pages.content.unassigned) : draft.projectId}</p></div>
+                <div className="min-w-0"><h3 className="[overflow-wrap:anywhere] font-medium">{draft.creative?.title || draft.id}</h3><p className="mt-1 text-sm text-app-muted-foreground">{draft.status} · {draft.postTypeId || t(strings.pages.content.unspecifiedType)} · {draft.campaignId || t(strings.pages.content.noCampaign)} · {draft.projectId === "unassigned" || !draft.projectId ? t(strings.pages.content.unassigned) : draft.projectId}</p></div>
                 <Button variant="secondary" onClick={() => {
                   const returnTo = `/content${searchParams.size ? `?${searchParams.toString()}` : ""}`;
                   const query = new URLSearchParams({ draft: draft.id, return: returnTo });
@@ -290,6 +316,7 @@ export function ContentPage() {
               </div>
               <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{draft.body || t(strings.pages.content.emptyBody)}</p>
               <p className="mt-3 text-xs text-app-muted-foreground">{[draft.channel, draft.format].filter(Boolean).join(" · ")}</p>
+              <Button className="mt-3" size="sm" variant="secondary" onClick={() => navigate("/content?draft=" + encodeURIComponent(draft.id))}>{t(strings.pages.studio.compare)}</Button>
               <DraftAssetAttachments draft={draft} />
               {draft.projectId && draft.projectId !== "unassigned" ? <div className="mt-3 flex flex-wrap items-end gap-2">
                 <label className="grid min-w-48 gap-1 text-xs"><span>{t(strings.pages.content.pinRevision)}</span><Select aria-label={t(strings.pages.content.pinRevisionFor, { id: draft.id })} value={selectedCollections[draft.id] ?? ""} onChange={(event) => setSelectedCollections((current) => ({ ...current, [draft.id]: event.target.value }))} options={[{ value: "", label: t(strings.pages.content.chooseCollection) }, ...collections.filter((collection) => collection.projectId === draft.projectId).map((collection) => ({ value: collection.id, label: collection.name }))]} /></label>

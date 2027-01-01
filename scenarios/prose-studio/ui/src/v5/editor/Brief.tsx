@@ -1,3 +1,4 @@
+import { AnotherWriter } from "./AnotherWriter";
 import { PublicSources } from "./PublicSources";
 import { OriginalEvidence } from "./Sources";
 import { useTranslation } from "../../i18n";
@@ -122,6 +123,7 @@ export default function Brief({ w, plan }: { w: Workspace; plan: boolean }) {
           </Link>
         </section>
       </div>
+      {!plan && <AnotherWriter w={w} />}
     </section>
   );
 }

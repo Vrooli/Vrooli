@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { publisher } from "../../api/channelManager";
+import { ReleaseControls } from "../publication/ReleaseControls";
 import { date, display, input, type Action, type Release, type Save } from "./ledger";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -15,6 +18,8 @@ export function ActionCard({
   save: Save;
   canRun: boolean;
 }) {
+  const [inspecting, setInspecting] = useState(false);
+  const [review, setReview] = useState("");
   const root = "/actions/" + encodeURIComponent(a.id);
   const due = Date.parse(a.window) <= Date.now();
   return (
@@ -34,20 +39,42 @@ export function ActionCard({
           {i18n.t(strings.operations.CheckItsResultBeforeRecordingComplet)}{" "}
         </small>
       )}
-      {!due ? (
+      {release ? (
+        <ReleaseControls releaseId={release.id} lazy />
+      ) : a.kind === "publish" ? (
+        <p>{i18n.t(strings.operations.publicationRequiresRelease)}</p>
+      ) : inspecting || (a.status === "executing" && !a.execution_id) ? (
+        <>
+          <p>{i18n.t(strings.operations.checkOriginalAttempt)}</p>
+          <button type="button" className="btn line" onClick={() => {
+            void publisher.getBrowserExecutionReview({actionId:a.id}).then(
+              r => setReview(r.executionId + " · " + display(r.status)),
+              () => setReview(i18n.t(strings.operations.runUnconfirmed)),
+            );
+          }}>{i18n.t(strings.operations.checkExecution)}</button>
+          <button type="button" className="btn line" onClick={() => {
+            void publisher.recoverBrowserAction({actionId:a.id}).then(
+              r => setReview(i18n.t(strings.operations.runRecovered,{id:r.executionId})),
+              () => setReview(i18n.t(strings.operations.runUnconfirmed)),
+            );
+          }}>{i18n.t(strings.operations.recoverReceipt)}</button>
+          {review && <p role="status">{review}</p>}
+        </>
+      ) : !due ? (
         <p>{i18n.t(strings.operations.thisActionIsScheduledForLaterRefresh)}</p>
       ) : (
         <>
           {canRun && !a.execution_id && (
             <Commit
               label={i18n.t(strings.operations.startBrowserAction)}
-              submit={() =>
-                save(
+              submit={async () => {
+                setInspecting(true);
+                await save(
                   root + "/dispatch-browser",
                   {},
                   i18n.t(strings.operations.browserExecutionRequestedVerifyTheOu),
-                )
-              }
+                );
+              }}
             >
               <label className="op-check">
                 <input type="checkbox" required />
@@ -56,41 +83,6 @@ export function ActionCard({
               </label>
             </Commit>
           )}
-          {release ? (
-            <Commit
-              label={i18n.t(strings.operations.recordRelease)}
-              submit={(d) =>
-                save(
-                  root + "/complete-release",
-                  Object.fromEntries(d),
-                  i18n.t(strings.operations.releaseRecorded),
-                )
-              }
-            >
-              <label>
-                {" "}
-                {i18n.t(strings.operations.platformPostID)} <input required name="platform_post_id" />
-              </label>
-              <label>
-                {" "}
-                {i18n.t(strings.operations.publishedAddress)}{" "}
-                <input required type="url" pattern="https://.+" name="published_url" />
-              </label>
-              <label>
-                {" "}
-                {i18n.t(strings.operations.firstComment)}{" "}
-                <select name="first_comment_status">
-                  <option value="not_requested">{i18n.t(strings.operations.notRequested)}</option>
-                  <option value="posted">{i18n.t(strings.operations.posted)}</option>
-                  <option value="failed">{i18n.t(strings.operations.failed)}</option>
-                </select>
-              </label>
-              <label>
-                {" "}
-                {i18n.t(strings.operations.commentEvidence)} <input name="first_comment_evidence" />
-              </label>
-            </Commit>
-          ) : (
             <Commit
               testId={selectors.operator.completeButton}
               label={i18n.t(strings.operations.recordCompletion)}
@@ -108,7 +100,6 @@ export function ActionCard({
                 <input required name="evidence" data-testid={selectors.operator.evidenceInput} />
               </label>
             </Commit>
-          )}
         </>
       )}
     </details>

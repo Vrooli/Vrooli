@@ -45,6 +45,78 @@
       }
     },
     {
+      "id": "channel_manager_activate_identity",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ActivateIdentity",
+      "method": "POST",
+      "summary": "Attest or disconnect a manual publisher as the owner",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_submit_release_v2",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/SubmitReleaseV2",
+      "method": "POST",
+      "summary": "Reserve an exact approved Content Desk release",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_get_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetRelease",
+      "method": "POST",
+      "summary": "Inspect the original release, attempt and next safe action",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_prepare_workspace_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/PrepareWorkspaceRelease",
+      "method": "POST",
+      "summary": "Preview the exact workspace release",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_admit_workspace_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/AdmitWorkspaceRelease",
+      "method": "POST",
+      "summary": "Approve and reserve the exact preview as the owner",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_begin_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/BeginRelease",
+      "method": "POST",
+      "summary": "Commit the one authorized handoff",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_cancel_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/CancelRelease",
+      "method": "POST",
+      "summary": "Cancel an unstarted local reservation",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_reconcile_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ReconcileRelease",
+      "method": "POST",
+      "summary": "Verify the original attempt by read-only lookup",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_report_publication",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ReportPublication",
+      "method": "POST",
+      "summary": "Record an owner report without claiming independent verification",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
       "id": "channel_manager_provider_release_snapshot",
       "path": "/api/v1/channel-manager/provider-releases",
       "method": "GET",
@@ -145,12 +217,72 @@
       "category": "channel-manager"
     },
     {
+      "id": "channel_manager_recover_browser_action",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/RecoverBrowserAction",
+      "method": "POST",
+      "summary": "Recover the original browser execution by key without dispatch",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
       "id": "channel_manager_browser_execution_review",
       "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetBrowserExecutionReview",
       "method": "POST",
       "summary": "Review bounded browser execution status and artifact references",
       "description": "",
       "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_planner_preview",
+      "path": "/api/v1/workspace/planner",
+      "method": "GET",
+      "summary": "Preview publishing reminders for Personal Planner",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Preview the saved campaign schedule before sharing it.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_planner_sync",
+      "path": "/api/v1/workspace/planner",
+      "method": "POST",
+      "summary": "Copy publishing reminders to Personal Planner",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Use the reviewed campaign revision to update private reminders.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
     },
     {
       "id": "channel_manager_workspace_read",

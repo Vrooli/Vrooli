@@ -120,3 +120,74 @@ CREATE TABLE IF NOT EXISTS draft_body_operations (
   fingerprint TEXT NOT NULL,
   revision_id TEXT NOT NULL REFERENCES draft_revisions(id)
 );
+
+-- Draft attachments are the editable slot projection. Never infer provenance
+-- for a migrated, unpinned attachment. Before/after snapshots contain metadata
+-- only and permit comparison even after a later replacement in the same slot.
+CREATE TABLE IF NOT EXISTS draft_attachment_pins (
+  attachment_id TEXT PRIMARY KEY REFERENCES draft_attachments(id),
+  pin_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS draft_revision_context (
+  revision_id TEXT PRIMARY KEY REFERENCES draft_revisions(id),
+  attachments_json TEXT NOT NULL,
+  creative_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS draft_studio_returns (
+  id TEXT PRIMARY KEY,
+  draft_id TEXT NOT NULL REFERENCES drafts(id),
+  base_revision_id TEXT NOT NULL REFERENCES draft_revisions(id),
+  candidate_json TEXT NOT NULL,
+  operation_key TEXT NOT NULL UNIQUE,
+  fingerprint TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS draft_studio_returns_idx ON draft_studio_returns(draft_id,created_at);
+CREATE TABLE IF NOT EXISTS draft_studio_decisions (
+  return_id TEXT PRIMARY KEY REFERENCES draft_studio_returns(id),
+  disposition TEXT NOT NULL CHECK (disposition IN ('adopted','declined')),
+  revision_id TEXT REFERENCES draft_revisions(id),
+  correction TEXT NOT NULL,
+  operation_key TEXT NOT NULL UNIQUE,
+  fingerprint TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- A cut and its selected thumbnail and captions share one operation and
+-- one successor. A retry resolves via the principal take's operation key.
+CREATE TABLE IF NOT EXISTS draft_studio_companions (
+  return_id TEXT PRIMARY KEY REFERENCES draft_studio_returns(id),
+  principal_id TEXT NOT NULL REFERENCES draft_studio_decisions(return_id),
+  CHECK (return_id <> principal_id)
+);
+
+-- An editorial decision is reusable only as evidence of reviewed wording.
+-- Each destination decision instead refers to one immutable, versioned payload.
+CREATE TABLE IF NOT EXISTS draft_release_decisions (
+  id TEXT PRIMARY KEY,
+  draft_id TEXT NOT NULL REFERENCES drafts(id),
+  revision_id TEXT NOT NULL REFERENCES draft_revisions(id),
+  package_digest TEXT NOT NULL,
+  package_json TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  approved_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS draft_release_decisions_idx ON draft_release_decisions(draft_id,approved_at);
+CREATE TABLE IF NOT EXISTS draft_release_observations (
+  observation_id TEXT PRIMARY KEY,
+  receipt_id TEXT NOT NULL,
+  decision_id TEXT NOT NULL REFERENCES draft_release_decisions(id),
+  record_id TEXT NOT NULL,
+  evidence_json TEXT NOT NULL,
+  observed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS draft_release_observations_idx ON draft_release_observations(receipt_id);
+
+-- Save the explicit request key before calling Channel Manager. An ambiguous
+-- response is retried only by the caller, with that exact key and decision.
+CREATE TABLE IF NOT EXISTS draft_release_submissions (
+  decision_id TEXT PRIMARY KEY REFERENCES draft_release_decisions(id),
+  operation_key TEXT NOT NULL UNIQUE,
+  receipt_id TEXT UNIQUE,
+  created_at TEXT NOT NULL
+);

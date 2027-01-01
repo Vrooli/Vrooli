@@ -35,6 +35,8 @@ const formats: Record<string, string> = {
   essay: "mag",
   "technical-article": "mag",
   "research-essay": "mag",
+  "decision-memo": "file",
+  "decision memo": "file",
   "social-post": "field",
   "social post": "field",
   "launch-video": "script",

@@ -37,14 +37,14 @@ func (s *Studio) DeskWrite(ctx context.Context, m DeskMutation) (any, error) {
 	}
 	result, err := s.mutateDesk(ctx, tx, m)
 	if err != nil {
-		return result, err
+		return decorateDeskResult(result), err
 	}
 	if m.Key != "" {
 		if err = m.record(ctx, tx, digest, result); err != nil {
 			return nil, err
 		}
 	}
-	return result, tx.Commit()
+	return decorateDeskResult(result), tx.Commit()
 }
 
 func (m DeskMutation) digest() (string, error) {
@@ -69,13 +69,15 @@ func (m DeskMutation) replay(ctx context.Context, tx *sql.Tx, digest string) (an
 		}
 		// Autosave receipts omit the working manuscript. Its exact text
 		// is already authenticated by the payload digest above.
-		if edit, ok := m.Input.(*DeskEdit); ok && edit.Text != nil {
+		if m.returnsPiece() {
 			var saved DeskPiece
 			if err = json.Unmarshal(result, &saved); err != nil {
 				return nil, err
 			}
-			saved.Text = *edit.Text
-			return saved, nil
+			if edit, ok := m.Input.(*DeskEdit); ok && edit.Text != nil {
+				saved.Text = *edit.Text
+			}
+			return decorateDeskResult(saved), nil
 		}
 		return json.RawMessage(result), nil
 	}
@@ -84,6 +86,22 @@ func (m DeskMutation) replay(ctx context.Context, tx *sql.Tx, digest string) (an
 		return nil, nil
 	}
 	return nil, err
+}
+
+func (m DeskMutation) returnsPiece() bool {
+	switch m.Input.(type) {
+	case *DeskEdit, *DeskNewPiece, *DeskSnapshot, *DeskRestore, *DeskAnnotation, *DeskResolution:
+		return true
+	}
+	return false
+}
+
+func decorateDeskResult(result any) any {
+	if p, ok := result.(DeskPiece); ok {
+		p.CurrentChecks = currentDeskAuthorChecks(p)
+		return p
+	}
+	return result
 }
 
 func (m DeskMutation) record(ctx context.Context, tx *sql.Tx, digest string, result any) error {

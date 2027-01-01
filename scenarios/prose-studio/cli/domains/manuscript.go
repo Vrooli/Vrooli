@@ -14,9 +14,9 @@ import (
 )
 
 type manuscriptOptions struct {
-	plan, key, retry, out, repair, body string
-	limit                               int
-	timeout                             time.Duration
+	plan, key, retry, out, repair, body, recover string
+	limit                                        int
+	timeout                                      time.Duration
 }
 
 type manuscriptSession struct {
@@ -26,6 +26,7 @@ type manuscriptSession struct {
 	events   *json.Encoder
 	seen     map[string]bool
 	previous string
+	openings []string
 }
 
 type chapterRef struct {
@@ -57,6 +58,9 @@ func manuscriptCommand(client deskClient, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if opt.recover != "" {
+		return recoverManuscriptPartial(client, opt.recover, opt.out, out)
+	}
 	if err = opt.loadRepair(); err != nil {
 		return err
 	}
@@ -74,6 +78,20 @@ func isManuscriptHelp(args []string) bool {
 
 func parseManuscriptOptions(args []string, out io.Writer) (manuscriptOptions, error) {
 	var opt manuscriptOptions
+	fs := newManuscriptFlagSet(&opt, out)
+	if err := fs.Parse(args); err != nil {
+		return opt, err
+	}
+	if flagWasSet(fs, "recover") {
+		return opt, applyRecoverOptions(fs, &opt)
+	}
+	if !validManuscriptUsage(fs, opt) {
+		return opt, errors.New("use write manuscript --plan FILE --key ID (1–120 bytes) [--limit N] [--timeout 15m] [--retry REQUEST] [--out FILE] or --recover RUN_ID --out NEW_FILE")
+	}
+	return opt, nil
+}
+
+func newManuscriptFlagSet(opt *manuscriptOptions, out io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet("write manuscript", flag.ContinueOnError)
 	fs.SetOutput(out)
 	fs.StringVar(&opt.plan, "plan", "", "private JSON plan")
@@ -82,15 +100,45 @@ func parseManuscriptOptions(args []string, out io.Writer) (manuscriptOptions, er
 	fs.StringVar(&opt.retry, "retry", "", "paused request identifier")
 	fs.StringVar(&opt.repair, "repair", "", "apply a corrected chapter to this request")
 	fs.StringVar(&opt.body, "body", "", "path to the complete corrected text")
+	fs.StringVar(&opt.recover, "recover", "", "recover accepted partial prose from a failed run into a new file")
 	fs.IntVar(&opt.limit, "limit", 0, "new chapters this invocation")
 	fs.DurationVar(&opt.timeout, "timeout", 15*time.Minute, "wait per chapter")
-	if err := fs.Parse(args); err != nil {
-		return opt, err
+	return fs
+}
+
+func flagWasSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			set = true
+		}
+	})
+	return set
+}
+
+func inapplicableRecoverFlag(fs *flag.FlagSet) string {
+	var bad string
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name != "recover" && f.Name != "out" {
+			bad = f.Name
+		}
+	})
+	return bad
+}
+
+func applyRecoverOptions(fs *flag.FlagSet, opt *manuscriptOptions) error {
+	if fs.NArg() != 0 || !validDeskID(opt.recover) || !completeFields(opt.out) {
+		return errors.New("use write manuscript --recover RUN_ID --out NEW_FILE")
 	}
-	if fs.NArg() != 0 || !completeFields(opt.plan, opt.key) || len(opt.key) > 120 || opt.limit < 0 || opt.timeout <= 0 {
-		return opt, errors.New("use write manuscript --plan FILE --key ID (1–120 bytes) [--limit N] [--timeout 15m] [--retry REQUEST] [--out FILE]")
+	if bad := inapplicableRecoverFlag(fs); bad != "" {
+		return fmt.Errorf("--%s does not apply to --recover", bad)
 	}
-	return opt, nil
+	opt.recover = strings.TrimSpace(opt.recover)
+	return nil
+}
+
+func validManuscriptUsage(fs *flag.FlagSet, opt manuscriptOptions) bool {
+	return fs.NArg() == 0 && completeFields(opt.plan, opt.key) && len(opt.key) <= 120 && opt.limit >= 0 && opt.timeout > 0
 }
 
 func (s *manuscriptSession) call(path string, body any, key string, generation int, result any) error {
@@ -274,6 +322,98 @@ func (s *manuscriptSession) validateTarget(project outlineState) error {
 		}
 	}
 	return errors.New("request does not belong to this manuscript")
+}
+
+type manuscriptRecoveryRun struct {
+	ID            string   `json:"id"`
+	Status        string   `json:"status"`
+	AcceptedProse string   `json:"acceptedProse"`
+	Drafts        []string `json:"drafts"`
+}
+
+func manuscriptRecoveryCommand(runID string) string {
+	return "prose-studio write manuscript --recover " + runID + " --out NEW_FILE"
+}
+
+func recoverManuscriptPartial(client deskClient, runID, outPath string, out io.Writer) error {
+	runID = strings.TrimSpace(runID)
+	if !validDeskID(runID) {
+		return errors.New("invalid run ID; use write manuscript --recover RUN_ID --out NEW_FILE")
+	}
+	run, err := fetchRecoveryRun(client, runID)
+	if err != nil {
+		return err
+	}
+	prose, err := recoverableProse(run, runID)
+	if err != nil {
+		return err
+	}
+	body := partialRecoveryDocument(runID, prose)
+	if err = writeNewManuscript(outPath, body); err != nil {
+		return fmt.Errorf("write recovery file: %w", err)
+	}
+	return json.NewEncoder(out).Encode(map[string]any{
+		"event":    "recovered",
+		"runId":    runID,
+		"out":      outPath,
+		"bytes":    len(body),
+		"words":    len(strings.Fields(prose)),
+		"partial":  true,
+		"complete": false,
+		"notice":   "Partial accepted scene beats only; not a complete chapter; not accepted or published.",
+	})
+}
+
+func fetchRecoveryRun(client deskClient, runID string) (manuscriptRecoveryRun, error) {
+	var run manuscriptRecoveryRun
+	data, err := client.RequestWithHeaders("GET", studioPath+"/runs/"+runID, nil, nil, nil)
+	if err != nil {
+		return run, fmt.Errorf("GET runs/%s: %w", runID, err)
+	}
+	if err = json.Unmarshal(data, &run); err != nil {
+		return run, errors.New("invalid run response")
+	}
+	if run.ID == "" || run.Status == "" {
+		return run, errors.New("invalid run response")
+	}
+	if run.ID != runID {
+		return run, errors.New("invalid run response: run ID does not match")
+	}
+	return run, nil
+}
+
+func recoverableProse(run manuscriptRecoveryRun, runID string) (string, error) {
+	switch run.Status {
+	case "failed":
+	case "queued", "running", "done":
+		return "", fmt.Errorf("run %s is %s; only a failed staged chapter preserves recoverable partial prose", runID, run.Status)
+	default:
+		return "", errors.New("invalid run response")
+	}
+	if len(run.Drafts) != 0 {
+		return "", fmt.Errorf("run %s has completed draft text; refusing partial recovery", runID)
+	}
+	prose := strings.TrimSpace(run.AcceptedProse)
+	if prose == "" {
+		return "", fmt.Errorf("run %s has no accepted partial prose to recover", runID)
+	}
+	if !utf8.ValidString(prose) {
+		return "", errors.New("invalid run response: accepted partial prose is not UTF-8")
+	}
+	return prose, nil
+}
+
+func partialRecoveryDocument(runID, prose string) string {
+	var body strings.Builder
+	body.WriteString("# Recovery copy — partial accepted scene beats (not a complete chapter)\n\n")
+	fmt.Fprintf(&body, "Recovered from failed writing run %s.\n\n", runID)
+	body.WriteString("This file is recovery material only. It contains accepted prose from earlier scene beats of a failed staged chapter request. It is partial, not a complete chapter, and was not accepted or published as a draft.\n\n")
+	body.WriteString("---\n\n")
+	body.WriteString(prose)
+	if !strings.HasSuffix(prose, "\n") {
+		body.WriteString("\n")
+	}
+	return body.String()
 }
 
 func (p manuscriptPlan) bodyWords(index int, body string) int {

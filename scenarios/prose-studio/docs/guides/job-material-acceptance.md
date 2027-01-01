@@ -25,7 +25,36 @@ The same checks are callable in-process through `jobs.Evaluate`.
 never blocks; it is a prompt to look. The report's `verdict` is `fail` if any
 blocking check failed, `review` if only warnings remain, and `pass` otherwise.
 
+## The detector calibration
+
+`ai-detection` is only decisive when a **fitted** calibration is in place. Prose
+Studio scores with the fitted calibration shipped beside the detector binary
+(`packages/prosedetect/calibrations/fitted-repocorpus.json`), which the on-host
+detector adapter selects automatically; `PROSEDETECT_CALIBRATION` overrides it.
+The shipped prior is the fallback when no fitted calibration is found, and an
+uncalibrated reading never passes or blocks a material.
+
+The calibration is data, not code: a better one is a new file with a new
+revision. It records its own corpus, its threshold rule, and the measured
+operating point (AUROC, recall, false-positive rate) in `provenance` and `notes`.
+Refit it with `resources/model-forge/tools/fit_detector.py` when the corpus or
+the generators change; see the model-forge
+[detection guide](../../../../resources/model-forge/docs/DETECTION.md).
+
+**Read the result as a style signal, not a verdict on authorship.** A `mixed` or
+`ai` reading on a cover letter is a prompt to revise toward the writer's own
+voice, not proof a person did not write it. The cover-letter genre sits high in
+this feature space, so a letter reading is a weaker signal than a résumé reading;
+the calibration records that limit.
+
 ## Source tracking
+
+Use **Evidence bank** to enter the exact result and its source together.
+For example, record the metric, period and denominator in the fact, then
+name the report and page in **Source (optional)**. The picker shows that
+source when attaching the fact to a résumé or letter. The paired review
+shows it with each matched claim. The source is a reference for human
+verification. Prose Studio does not fetch the report or verify its contents.
 
 A saved fact may carry a `source` string recording where the verified claim came
 from (a prior résumé line, performance review, portfolio link, and so on). The
@@ -42,6 +71,20 @@ acceptance report carries that provenance forward:
   calibration produced the AI-text reading.
 
 ## Validating a paired packet
+
+When saving a posting, enter the employer’s publication date if available.
+Opening creation and updates accept an optional `posted_on` date in
+`YYYY-MM-DD` format. The review uses an explicit RFC3339 `postedAt`
+override first, then the saved publication date, then the capture date.
+The last case only establishes when the job was saved. Future dates
+trigger a warning. Verify the opening directly before applying.
+
+In **Job readiness**, open **Cover letters** and find the saved letter.
+Select a résumé for the same opening or your saved baseline, then choose
+**Check both documents**. Each document has its own findings. Review
+unsupported claims against the facts linked to that document. Changing
+the selected résumé clears the previous result. Run the check again after
+changing a draft or its evidence. This action sends nothing to an employer.
 
 `POST /api/v1/jobs/packet/acceptance` validates a saved résumé and cover letter
 that belong to the same opening:

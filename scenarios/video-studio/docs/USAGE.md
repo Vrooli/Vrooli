@@ -14,7 +14,9 @@ The UI is served by the scenario at `UI_PORT`; the Go API is at `API_PORT`. The 
 
 **Works** shows production concepts. Search by title, format, work or version ID, owner, deliverable ID or checksum. Filter by verdict or sort by status, title, duration or number of cuts. The newest registered cut opens first. Copy its URL to return to that exact version.
 
-**New work** assembles a brief with the selected direction, research posture, references, styles and skills. Create work saves the prompt in the catalog. Expand the commission under **Awaiting first cut** to copy the instructions for a production agent. Creation does not run a renderer or publish anything. An unfinished brief stays in the current browser.
+In **New work**, describe the viewer and what should stay with them. **Exploration** lets the director refine a premise, contrast perspectives or reinvent the form. **Follow selections** sets how closely to follow your choices. Write a treatment directly or choose **Draw ideas** for an optional story device and transition. Reroll leaves your choices intact. Enter the same seed to replay a draw with the current library or clear it to leave the ideas to the director. Comparison studies vary only the chosen variable.
+
+**Create work** saves the exact prompt under **Awaiting first cut**. Copy it for the production agent. The command carries the notes, seed and creative direction through to `quality prompt`. Unfinished drafts stay in the browser. Creation never renders or publishes.
 
 **Library** separates reviewable studies from commissions. Use **Plan batch** to prepare an agent handoff. Poster ratings concern the still composition. Caption comparisons use the same footage for both treatments. Replacing or withdrawing a review changes the current preference. **Quality** opens on Reviews, followed by Attribution, Picture, Sound and Library. Filter for productions before drawing conclusions about production quality. An unavailable measurement stays unknown.
 
@@ -33,6 +35,8 @@ The API streams registered local locations with HTTP range support:
 
 - `GET /api/v1/versions/{version-id}/content` — preferred playable location for a version
 - `GET /api/v1/locations/{location-id}/content` — exact location (`?download=1` adds attachment header)
+
+A verified location must match the selected media. A changed master requires a new version. Registering another copy of an existing master belongs under `register-location`. A digest conflict returns HTTP 409. Rechecking a replaced file marks the location unavailable and preserves the original version hash. A valid alternate copy can still play.
 
 `asset://` locations resolve through Asset Studio's Range-capable `/api/v1/assets/{id}/content` edge when `ASSET_STUDIO_API_URL` is configured; without it (and for `remote://`) they remain metadata references and streaming returns `409 non_local_reference` because the owning provider holds the bytes.
 
@@ -53,7 +57,7 @@ video-studio register-location <version-id> \
   --label review-master --rights own-work --retention reclaimable
 ```
 
-Registration verifies the file by default. Use `--no-verify` for slow or unavailable files.
+Registration verifies the file by default. Explicit verification fails with HTTP 409 for changed media and HTTP 422 for unavailable files and reference-only URLs. The CLI exits unsuccessfully in all three cases. Register a changed master as a new cut. Use `--no-verify` for slow or unavailable files.
 
 Register a managed storage location directly:
 
@@ -185,7 +189,11 @@ video-studio productions update <production-id> --posture adaptive \
   --guidance guidance.json
 ```
 
+An automatic card remains optional across stage changes. `productions directions` saves alternatives for inspection. Use `productions select-direction <id> <index>` to include a chosen direction in the production assignment. When redrawing or proposing alternatives, omitting pins carries the existing pins forward. Supplying a new set replaces them. Use `productions directions <id> --pins '{}'` to try unpinned options.
+
 `strict` follows the selected recipe closely; `adaptive` (default for new productions) starts from it and replaces steps when evidence shows something better; `open` treats skills, formats and style cards as reference material while keeping the hard invariants in `config/quality.json` (rights, truth/claims, disclosure, technical floors, exact-version evidence and operator review authority). Deliberate departures belong in `guidance.deviations` with the stronger alternative and why. The production modal in the UI shows the active directive, skills, deviations and ambition and lets you change posture before the next revision. Historical productions without recorded guidance appear as `unrecorded` with unknowns in their snapshots.
+
+**Borrow a cut.** Choose the version under **New work → Borrow from existing cuts** and read its review history. The generated production command carries the version ID and full SHA-256 in `guidance.references`. The CLI accepts either a JSON object or a file for `--guidance`. Plain reference strings still work. The production prompt reads the latest comments, preference and open caution on a matching version. If a selection predates digest capture, select it again before borrowing its feedback. The source remains independent of the new work's ratings and release decision.
 
 Research is independent of creative freedom. New productions default to research first. Use `--research first|local|none` on `productions create` or `productions update` to save the choice in `guidance.research`. The same flag on `quality prompt` previews a one-time override. Without a saved choice the prompt uses `default_research` from `config/quality.json`. Historical snapshots retain unknowns. This setting directs the agent. It does not run searches or attest to completed research. Save sources, timecodes and decisions under `guidance.references` before capturing the version.
 
@@ -288,7 +296,9 @@ video-studio kits list
 video-studio kits show ui-launch-film
 ```
 
-The UI routes to public kit pages at `/kits/<format-key>` (proxied by the UI server). They list the format record, hook mechanics, variant axes, proof films and measured outcomes. A kit stays `pending` until a work/version tied to that `format_key` has an exact-version operator review with rating ≥ 9.5 and decision `publish_as_is` or `publishable`; derived format proof status is `proven` when that exists and `incubating` otherwise (`formats pick --proof proven` filters to proven records). Performance outcomes live on variants as measured records and aggregate at `GET /api/v1/outcomes`; nothing is fabricated.
+The UI routes to kit pages at `/kits/<format-key>`. A project film counts once when the latest operator rating or decision includes both a score of at least 9.5/10 and `publish_as_is` or `publishable`. Flagships require 10/10 and `publish_as_is`. A later hold or an open blocking finding removes that proof. Comments remain attached. Samples and supporting studies stay out of production proof. These editorial records grant no authority to publish. A review must reference a cut of this production. Use the work ID as the production ID or link a separately named version by both `master.version_id` and `master.sha256` in the master artifact.
+
+For `video-studio outcomes`, a produced or published variant needs a `measured_at` date or RFC 3339 instant and at least one reported measurement. Use a nonnegative whole count such as `views`, `clicks`, `signups` or a `*_count`, a zero-to-one `*_rate`, or named numeric entries under `metrics`. Retain source, observation window, denominator and version with the report. The readout excludes future dates and planning notes. These self-reports remain distinct from verified channel receipts and revenue.
 
 ## Technology adapters
 
@@ -322,3 +332,5 @@ Open a kit, format, skill or study by title. Kit and study videos open on the ov
 The References tab links research examples and stores additions per item. Research-first commissions include target links and observation notes. The other research modes omit these links. Format and kit guides read from the checkout at request time through `GET /api/v1/library`. The built-in associations live in `api/internal/server/targets.json`. Added links persist under `refs:<collection>/<name or study version ID>` in the revisioned workspace. A renamed item needs a reference migration.
 
 Use `video-studio library-targets --json` for the combined reference list and `video-studio library-reviews --json` for sample feedback. A comparison of two cuts can use different targets. Pass the exact version ID to the batch planner to isolate one.
+
+Library ratings follow the current operator review on each cut. A hold supersedes a prior score. A comment leaves it unchanged. The library sorts comparable scores on a ten-point scale and keeps zero distinct from a missing score. `list --json` and `search --json` preserve the original reviewer, scale and event history. Look for `current_operator_review` and `operator_score` on a review. When sorted by rating the text list shows the cut that determined its position. An editorial preference never grants permission to publish.

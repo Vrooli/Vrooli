@@ -2,10 +2,13 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@vrooli/api-base/testing";
+import { strings } from "../consts/strings";
 import { DashboardPage, editorShapeForPostType } from "./DashboardPage";
 
 const mocks = vi.hoisted(() => ({
   listDrafts: vi.fn(),
+  getReleaseReadiness: vi.fn(),
+  listReleaseTargets: vi.fn(),
   approveDraft: vi.fn(),
 	getDraftCurrentRevision: vi.fn(),
 	updateDraftBody: vi.fn(),
@@ -28,7 +31,7 @@ const mocks = vi.hoisted(() => ({
 	resolveRemediation: vi.fn(),
 }));
 
-vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts, approveDraft: mocks.approveDraft, getDraftCurrentRevision: mocks.getDraftCurrentRevision, updateDraftBody: mocks.updateDraftBody, submitReleaseDraft: mocks.submitReleaseDraft, attachReleasedAsset: mocks.attachReleasedAsset, listDraftAttachments: mocks.listDraftAttachments, commissionAgentWork: mocks.commissionAgentWork } }));
+vi.mock("../api/artifacts", () => ({ artifactsClient: { getReleaseReadiness: mocks.getReleaseReadiness, listReleaseTargets: mocks.listReleaseTargets, listDrafts: mocks.listDrafts, approveDraft: mocks.approveDraft, getDraftCurrentRevision: mocks.getDraftCurrentRevision, updateDraftBody: mocks.updateDraftBody, submitReleaseDraft: mocks.submitReleaseDraft, attachReleasedAsset: mocks.attachReleasedAsset, listDraftAttachments: mocks.listDraftAttachments, commissionAgentWork: mocks.commissionAgentWork } }));
 vi.mock("../api/claims", () => ({ claimsClient: { listClaims: mocks.listClaims, listDraftClaims: mocks.listDraftClaims, citeClaim: mocks.citeClaim, verifyClaim: mocks.verifyClaim, getClaimCoverage: mocks.getClaimCoverage, listClaimProposals: mocks.listClaimProposals, extractClaimProposals: mocks.extractClaimProposals, decideClaimProposal: mocks.decideClaimProposal } }));
 vi.mock("../api/review", () => ({ reviewClient: { listReviewRuns: mocks.listReviewRuns } }));
 vi.mock("../api/ledger", () => ({ ledgerClient: { listPublishRecords: mocks.listPublishRecords, listRemediations: mocks.listRemediations, createRemediation: mocks.createRemediation, resolveRemediation: mocks.resolveRemediation } }));
@@ -116,33 +119,48 @@ describe("DashboardPage", () => {
     await waitFor(() => expect(mocks.approveDraft).toHaveBeenCalledWith({ id: "draft-approve", expectedRevisionId: "rev-1", expectedBody: "Ready", identityId: "", lane: "" }));
   });
 
-  it("[CONTENTD-P1-005] sends a targeted approval through the eligibility gate", async () => {
-		mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-target", status: "reviewed", campaignId: "campaign-1", body: "Ready" }] });
-		mocks.getDraftCurrentRevision.mockResolvedValue({ currentRevision: { revisionId: "rev-target", body: "Ready" } });
-		mocks.listReviewRuns.mockResolvedValue({ reviewRuns: [{ id: "review-target", draftId: "draft-target", outcome: "passed" }] });
-		renderWithProviders(<DashboardPage />);
-		fireEvent.click(screen.getByRole("button", { name: "Refresh desk" }));
-		await screen.findByText("draft-target");
-		fireEvent.change(screen.getByLabelText("Approval target identity"), { target: { value: "identity-1" } });
-		fireEvent.change(screen.getByLabelText("Approval target lane"), { target: { value: "main" } });
-		fireEvent.click(screen.getByRole("button", { name: "Approve draft" }));
-		await waitFor(() => expect(mocks.approveDraft).toHaveBeenCalledWith({ id: "draft-target", expectedRevisionId: "rev-target", expectedBody: "Ready", identityId: "identity-1", lane: "main" }));
-	});
+  it("[CONTENTD-P1-005] requires a fresh account check, exact wording and destination preview before approval", async () => {
+    const draft = { id: "draft-target", status: "reviewed", campaignId: "campaign-1", body: "Ready" };
+    const preview = { draftId: draft.id, campaignId: draft.campaignId, draftRevisionId: "revision", title: "", body: "Ready", attachments: [], editorialPackageId: "wording" };
+    const state = { workScope: "production", execution: "not_requested", reasons: [], preview };
+    const target = { identityId: "publisher", label: "Studio", destination: "owned", lane: "launch", route: "manual", eligibility: "eligible" };
+    const exact = { ...preview, ...target, packageDigest: "exact", visibility: "public" };
+    mocks.listDrafts.mockResolvedValue({ drafts: [draft] });
+    mocks.getReleaseReadiness.mockResolvedValueOnce(state).mockResolvedValueOnce({ ...state, decision: "needs_decision", preview: exact })
+      .mockResolvedValueOnce({ ...state, decision: "ready_for_handoff", preview: { ...exact, decisionId: "decision" } });
+    mocks.listReleaseTargets.mockResolvedValue({ targets: [target] });
+    mocks.approveDraft.mockResolvedValue({ decisionId: "decision", packageDigest: "exact" });
+    renderWithProviders(<DashboardPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh desk" }));
+    fireEvent.click(await screen.findByRole("button", { name: strings.pages.placement.inspect }));
+    fireEvent.change(await screen.findByLabelText(strings.pages.placement.account), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(strings.pages.placement.start), { target: { value: "2050-01-10T08:00" } });
+    fireEvent.change(screen.getByLabelText(strings.pages.placement.end), { target: { value: "2050-01-10T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.placement.preview }));
+    expect(await screen.findByRole("button", { name: strings.pages.placement.approve })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.placement.expand }));
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.placement.approve }));
+    await waitFor(() => expect(mocks.approveDraft).toHaveBeenCalledWith({ id: draft.id, expectedRevisionId: "revision", expectedBody: "Ready", expectedPackageDigest: "exact",
+      intent: expect.objectContaining({ identityId: "publisher", lane: "launch", destination: "owned", editorialPackageId: "wording", scheduledAt: "2050-01-10T08:00:00Z" }) }));
+    expect(mocks.submitReleaseDraft).not.toHaveBeenCalled();
+  });
 
-  it("[CONTENTD-P1-006] submits an approved draft to Channel Manager without calling it published", async () => {
-		mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-release", status: "approved", campaignId: "campaign-1", body: "Ready" }] });
-		renderWithProviders(<DashboardPage />);
-		fireEvent.click(screen.getByRole("button", { name: "Refresh desk" }));
-		await screen.findByText("draft-release");
-		fireEvent.change(screen.getByLabelText("Channel Manager identity"), { target: { value: "identity-1" } });
-		fireEvent.change(screen.getByLabelText("Channel Manager lane"), { target: { value: "main" } });
-		fireEvent.change(screen.getByLabelText("Release idempotency key"), { target: { value: "release-key" } });
-		fireEvent.click(screen.getByRole("button", { name: "Submit release" }));
-		await waitFor(() => expect(mocks.submitReleaseDraft).toHaveBeenCalledWith({ id: "draft-release", identityId: "identity-1", lane: "main", idempotencyKey: "release-key", disclosureVisible: false }));
-		expect(await screen.findByText(/Publication is recorded only after its outcome returns/i)).toBeInTheDocument();
-	});
+  it("[CONTENTD-P1-006] replays the original submission after a lost acknowledgement", async () => {
+    const draft = { id: "draft-release", status: "approved", campaignId: "campaign-1", body: "Ready" };
+    const preview = { draftId: draft.id, campaignId: draft.campaignId, draftRevisionId: "revision", title: "", body: "Ready", attachments: [], packageDigest: "exact", identityId: "publisher", decisionId: "decision" };
+    const state = { workScope: "production", execution: "unconfirmed", reasons: [], preview, handoffKey: "original-key", receiptRevisionId: "revision", receiptPackageDigest: "exact" };
+    mocks.listDrafts.mockResolvedValue({ drafts: [draft] });
+    mocks.getReleaseReadiness.mockResolvedValueOnce(state).mockResolvedValueOnce({ ...state, execution: "submitted" });
+    renderWithProviders(<DashboardPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh desk" }));
+    fireEvent.click(await screen.findByRole("button", { name: strings.pages.placement.inspect }));
+    fireEvent.click(await screen.findByRole("button", { name: strings.pages.placement.expand }));
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.placement.retry }));
+    await waitFor(() => expect(mocks.submitReleaseDraft).toHaveBeenCalledWith({ id: draft.id, draftRevisionId: "revision", decisionId: "decision", packageDigest: "exact", idempotencyKey: "original-key" }));
+    expect(await screen.findByText(strings.pages.placement.receipt)).toBeInTheDocument();
+  });
 
-	it("[CONTENTD-P1-013] records and resolves a contamination remediation", async () => {
+  it("[CONTENTD-P1-013] records and resolves a contamination remediation", async () => {
 		mocks.listRemediations.mockResolvedValue({ remediations: [{ id: "remediation-open", publishRecordId: "publish-1", kind: "retract", note: "stale claim", status: "open" }] });
 		renderWithProviders(<DashboardPage />);
 		fireEvent.click(screen.getByRole("button", { name: "Refresh desk" }));
@@ -192,10 +210,12 @@ describe("DashboardPage", () => {
 		renderWithProviders(<DashboardPage />);
 		fireEvent.click(screen.getByRole("button", { name: "Refresh desk" }));
 		await screen.findByText("draft-asset");
-		fireEvent.change(screen.getByLabelText("Released asset id"), { target: { value: "asset-1" } });
-		fireEvent.change(screen.getByLabelText("Attachment alt text"), { target: { value: "A descriptive image" } });
-		fireEvent.click(screen.getByRole("button", { name: "Attach released asset" }));
-		await waitFor(() => expect(mocks.attachReleasedAsset).toHaveBeenCalledWith({ draftId: "draft-asset", assetId: "asset-1", role: "hero", aspectRatio: "16:9", altText: "A descriptive image", position: 0 }));
+		mocks.getDraftCurrentRevision.mockResolvedValueOnce({ currentRevision: { revisionId: "rev-asset", bodySha256: "hash", body: "Image draft" } });
+    fireEvent.click(screen.getByRole("button", {name:strings.pages.content.manageAssetReferences}));
+    fireEvent.change(await screen.findByLabelText(strings.pages.content.assetId), { target: { value: "asset-1" } });
+		fireEvent.change(screen.getByLabelText(strings.pages.content.assetAltText), { target: { value: "A descriptive image" } });
+		fireEvent.click(screen.getByRole("button", { name: strings.pages.content.attachReleasedAsset }));
+		await waitFor(() => expect(mocks.attachReleasedAsset).toHaveBeenCalledWith({ guard: { draftId: "draft-asset", revisionId: "rev-asset", bodySha256: "hash", idempotencyKey: expect.any(String) }, draftId: "draft-asset", assetId: "asset-1", role: "hero", aspectRatio: "16:9", altText: "A descriptive image", position: 0 }));
 	});
 
   // [REQ:CONTENTD-P1-010]

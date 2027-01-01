@@ -47,6 +47,8 @@ func containsValue(list []string, want string) bool {
 	return false
 }
 
+const defaultGuidanceNote = "Recorded with the data-driven guidance posture and skill launchpads; departures and stronger alternatives belong in deviations."
+
 func copyMap(src map[string]any) map[string]any {
 	out := map[string]any{}
 	for k, v := range src {
@@ -148,7 +150,7 @@ func (s *Service) BuildGuidance(ctx context.Context, existing, incoming map[stri
 	}
 	merged["recorded"] = true
 	if strings.TrimSpace(stringFrom(merged["note"])) == "" {
-		merged["note"] = "Recorded with the data-driven guidance posture and skill launchpads; departures and stronger alternatives belong in deviations."
+		merged["note"] = defaultGuidanceNote
 	}
 	if strings.TrimSpace(stringFrom(merged["ambition"])) == "" {
 		if existingAmbition := strings.TrimSpace(stringFrom(existing["ambition"])); existingAmbition != "" {
@@ -1422,8 +1424,7 @@ func (s *Service) Trust(ctx context.Context) (map[string]any, error) {
 	}
 	openFindings := []map[string]any{}
 	for _, finding := range findings {
-		status := stringFrom(finding["status"])
-		if status != "fixed" && status != "verified" && status != "accepted" && status != "wontfix" && status != "duplicate" {
+		if !isClosedFinding(stringFrom(finding["status"])) {
 			openFindings = append(openFindings, finding)
 		}
 	}
@@ -1478,7 +1479,14 @@ func (s *Service) Trust(ctx context.Context) (map[string]any, error) {
 		return b
 	}
 	totals := map[string]any{"versions": len(snapshots), "findings": len(findings), "open_findings": len(openFindings), "blockers": 0, "rated_versions": 0, "approved_versions": 0}
-	openFlags, _ := s.ListFlags(ctx, "", "", "", "")
+	verdicts, err := s.store.Verdicts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	openFlags, err := s.ListFlags(ctx, "", "", "", "")
+	if err != nil {
+		return nil, err
+	}
 	flagsOpen := 0
 	for _, flag := range openFlags {
 		status := stringFrom(flag["status"])
@@ -1499,32 +1507,9 @@ func (s *Service) Trust(ctx context.Context) (map[string]any, error) {
 		evidence := mapFrom(snapshot["evidence"])
 		audit := mapFrom(evidence["audit"])
 		passed := boolFromMap(audit, "passed")
-		ratings := listFrom(evidence["ratings"])
-		anyRating := false
-		approved := false
-		for _, raw := range ratings {
-			row := mapFrom(raw)
-			if reviewer := stringFrom(row["reviewer"]); reviewer != "operator" && reviewer != "catalog-import" {
-				continue
-			}
-			rating, ok := floatFrom(row["rating"])
-			if !ok {
-				continue
-			}
-			scale, _ := floatFrom(row["scale"])
-			if scale <= 0 {
-				scale = 10
-			}
-			normalized := rating
-			if scale != 10 {
-				normalized = rating / scale * 10
-			}
-			anyRating = true
-			decision := stringFrom(row["decision"])
-			if normalized >= 9.5 && containsValue([]string{"publish_as_is", "publishable", "approve", "approved"}, decision) {
-				approved = true
-			}
-		}
+		verdict := verdicts[versionID]
+		anyRating := verdict.Score() != nil
+		approved := verdict.Approved()
 		example := map[string]any{
 			"version_id": versionID, "title": version["title"], "work_id": version["work_id"],
 			"version_label": version["version_label"], "status": version["status"],

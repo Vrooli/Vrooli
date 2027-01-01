@@ -116,6 +116,45 @@ func TestTimedScriptReviewRejectsTooManySpokenWordsInBeat(t *testing.T) {
 	require.Empty(t, timing.reviewIssues([]string{within}))
 }
 
+func TestTimedScriptFinalEnforcementRejectsPerBeatOverrun(t *testing.T) {
+	message := "Write a 20-second product film script for Web Console's file editor. Keep the whole script within 160 total words. Keep any spoken narration within 2.7 words per second overall (at most 54 spoken words) and within each timed beat (round partial seconds up)."
+	timing := scriptTiming(message, 0)
+	require.NotNil(t, timing)
+	draft := "[0:00-0:05]\nSpeech: Host: Edit writable UTF-8 files.\n[0:05-0:10]\nVisual: Save the file.\n[0:10-0:15]\nVisual: Reload from disk.\n[0:15-0:20]\nSpeech: Host: The editor stays hidden for read-only files, archive members, SVGs, binary formats, and oversized files."
+	r := Run{
+		Request:      Brief{Message: message},
+		Situation:    &Situation{ID: "launch-video", TimedScript: true},
+		ScriptTiming: timing,
+		Drafts:       []string{draft},
+	}
+	err := r.enforceScriptTiming()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "timed beat 15-20s has 15 spoken words, maximum 14")
+	require.NotContains(t, r.Drafts[0], "Speech: Host:", "final output avoids nested speech labels")
+	require.Contains(t, r.Drafts[0], "Speech: The editor stays hidden", "spoken facts remain intact")
+}
+
+func TestTimedScriptFinalEnforcementCleansLabelsAndAcceptsWithinBudget(t *testing.T) {
+	message := "Write a 20-second vertical creator-style script with a synthetic host and on-screen captions."
+	timing := scriptTiming(message, 0)
+	require.NotNil(t, timing)
+	draft := "[0:00-0:05]\nSpeech: Host: Open writable files.\n[0:05-0:10]\nVisual: Save the file.\n[0:10-0:15]\n[Speech]: Cancel keeps the draft open.\n[0:15-0:20]\nHost: Reload from disk when content changes."
+	r := Run{Request: Brief{Message: message}, Situation: &Situation{ID: "ai-ugc", TimedScript: true}, ScriptTiming: timing, Drafts: []string{draft}}
+	require.NoError(t, r.enforceScriptTiming())
+	require.Contains(t, r.Drafts[0], "Speech: Open writable files.")
+	require.Contains(t, r.Drafts[0], "Speech: Cancel keeps the draft open.")
+	require.NotContains(t, r.Drafts[0], "[Speech]:")
+}
+
+func TestTimedScriptProductionNeverLooserThanAcceptancePace(t *testing.T) {
+	message := "Write a 15-second vertical creator-style script with a synthetic host. Keep any spoken narration within 2.7 words per second overall and within each timed beat."
+	timing := scriptTiming(message, 300)
+	require.NotNil(t, timing)
+	require.LessOrEqual(t, timing.SpokenMax, 41, "overall spoken budget matches the 2.7 words/second ceiling")
+	require.LessOrEqual(t, timing.beatSpokenLimit(5), 14, "per-beat spoken budget matches the rounded-up ceiling")
+	require.Equal(t, 14, timing.beatSpokenLimit(5))
+}
+
 func TestTimedScriptPreservesUntimedAndAudioOnlyFlows(t *testing.T) {
 	require.Nil(t, scriptTiming("Write a vertical creator-style script with captions.", 0))
 	untimed := Run{Request: Brief{Message: "Write a vertical creator-style script with captions."}}

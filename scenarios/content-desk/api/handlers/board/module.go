@@ -46,7 +46,11 @@ func readHandler(runner programruntime.Runner) http.HandlerFunc {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), readTimeout)
 		defer cancel()
-		result, err := runner.RunDeclared(ctx, ProgramName, nil)
+		var inputs map[string]any
+		if id := r.URL.Query().Get("draft_id"); id != "" {
+			inputs = map[string]any{"draft_id": id}
+		}
+		result, err := runner.RunDeclared(ctx, ProgramName, inputs)
 		if err != nil {
 			httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, "board read unavailable: "+err.Error())
 			return

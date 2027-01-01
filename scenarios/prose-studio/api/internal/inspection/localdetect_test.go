@@ -79,6 +79,64 @@ func TestLocalDetectRejectsUnavailableCalibration(t *testing.T) {
 	}
 }
 
+// writeShippedCalibration lays a fitted calibration in the directory beside a
+// stub binary, which is where calibrationPath looks when no override is set.
+func writeShippedCalibration(t *testing.T, binary string) string {
+	t.Helper()
+	dir := filepath.Join(filepath.Dir(binary), "calibrations")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, ShippedCalibrationFile)
+	if err := os.WriteFile(path, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// assertCalibrationArgBinary writes a stub that fails unless it is invoked with
+// --calibration <want>, proving which calibration the adapter chose.
+func assertCalibrationArgBinary(t *testing.T, wantEnv string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "prosedetect")
+	script := "#!/bin/sh\n" +
+		`[ "$1" = "score" ] && [ "$2" = "--calibration" ] && [ "$3" = "$` + wantEnv + `" ] || exit 7` + "\n" +
+		"cat >/dev/null\n" +
+		`printf '%s\n' '{"ai_likelihood":0.2,"band":"human","confident":true,"reliability":"fitted"}'` + "\n"
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLocalDetectUsesCalibrationShippedBesideTheBinary(t *testing.T) {
+	path := assertCalibrationArgBinary(t, "PROSEDETECT_TEST_CALIBRATION")
+	shipped := writeShippedCalibration(t, path)
+	t.Setenv("PROSEDETECT_BIN", path)
+	t.Setenv("PROSEDETECT_CALIBRATION", "") // no override: the shipped file is used
+	t.Setenv("PROSEDETECT_TEST_CALIBRATION", shipped)
+	got := LocalDetect(context.Background(), "some prose long enough to score")
+	if got.Status != "complete" {
+		t.Fatalf("shipped calibration was not used, got %#v", got)
+	}
+}
+
+func TestLocalDetectExplicitCalibrationBeatsTheShippedOne(t *testing.T) {
+	path := assertCalibrationArgBinary(t, "PROSEDETECT_TEST_CALIBRATION")
+	writeShippedCalibration(t, path) // present, but the override must win
+	explicit := filepath.Join(t.TempDir(), "explicit.json")
+	if err := os.WriteFile(explicit, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PROSEDETECT_BIN", path)
+	t.Setenv("PROSEDETECT_CALIBRATION", explicit)
+	t.Setenv("PROSEDETECT_TEST_CALIBRATION", explicit)
+	got := LocalDetect(context.Background(), "some prose long enough to score")
+	if got.Status != "complete" {
+		t.Fatalf("explicit calibration did not win, got %#v", got)
+	}
+}
+
 func TestAnalyzeRunsLocalDetectorWithoutConsent(t *testing.T) {
 	t.Setenv("PROSEDETECT_BIN", stubBinary(t, `{"ai_likelihood":0.2,"band":"human","confident":true,"reliability":"prior"}`))
 	mux := http.NewServeMux()

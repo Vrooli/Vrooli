@@ -52,24 +52,53 @@
     {
       "name": "atomic save preserves file mode",
       "any": [
-        "(?i)\\batomic\\b[^.\\n]{0,80}(?:file mode|permissions?)",
-        "(?i)(?:file mode|permissions?)[^.\\n]{0,60}\\batomic\\b"
+        "(?i)\\batomic(?:ally)?\\b[^.\\n]{0,80}(?:file mode|permissions?)",
+        "(?i)(?:file mode|permissions?)[^.\\n]{0,60}\\batomic(?:ally)?\\b"
       ]
     },
     {
       "name": "editor hidden for read-only files",
       "any": [
-        "(?i)editor[^.\\n]{0,80}hidden",
-        "(?i)hidden[^.\\n]{0,60}editor"
+        "(?i)\\b(?:editor|edit(?:ing)?)\\b[^.\\n]{0,100}\\b(?:hidden|unavailable|not (?:shown|available)|disabled|omitted)\\b[^.\\n]{0,100}\\bread[- ]only\\b",
+        "(?i)\\bread[- ]only\\b[^.\\n]{0,100}\\b(?:editor|edit(?:ing)?)\\b[^.\\n]{0,100}\\b(?:hidden|unavailable|not (?:shown|available)|disabled|omitted)\\b",
+        "(?i)\\b(?:hidden|unavailable|not (?:shown|available)|disabled|omitted)\\b[^.\\n]{0,80}\\bread[- ]only\\b[^.\\n]{0,60}\\b(?:files?|text)\\b",
+        "(?i)\\bread[- ]only\\b[^.\\n]{0,60}\\b(?:hidden|unavailable|not (?:shown|available)|disabled|omitted)\\b",
+        "(?i)\\b(?:hide|hides|hiding|hidden|omit|omits|omitted|disable|disables|disabled)\\b[^.\\n]{0,60}\\bread[- ]only\\b"
       ]
     },
     {
-      "name": "hidden for archive, binary, SVG or oversized files",
+      "name": "hidden for archive members",
       "any": [
-        "(?i)\\barchive\\b",
-        "(?i)\\bbinary\\b",
-        "(?i)\\bSVG\\b",
-        "(?i)\\boversized\\b"
+        "(?i)\\barchive members?\\b",
+        "(?i)\\bmembers? (?:of|inside|within|from) (?:an? )?archives?\\b",
+        "(?i)\\b(?:inside|within|from|in) (?:an? )?archives?\\b",
+        "(?i)\\barchives?\\b"
+      ]
+    },
+    {
+      "name": "hidden for binary formats",
+      "any": [
+        "(?i)\\bbinar(?:y|ies)\\b"
+      ]
+    },
+    {
+      "name": "hidden for SVG files",
+      "any": [
+        "(?i)\\bSVGs?\\b"
+      ]
+    },
+    {
+      "name": "hidden for oversized files",
+      "any": [
+        "(?i)\\boversized\\b",
+        "(?i)\\btoo large\\b",
+        "(?i)\\blarge files?\\b"
+      ]
+    },
+    {
+      "name": "hidden for directories",
+      "any": [
+        "(?i)\\bdirector(?:y|ies)\\b"
       ]
     },
     {
@@ -87,6 +116,18 @@
     }
   ],
   "forbidden": [
+    {
+      "name": "invented UI button label",
+      "pattern": "(?i)\\bbutton\\b[^.\\n]{0,40}\\b(?:says|reads|labeled|labelled)\\b|['\"][^'\"\\n]{2,30}['\"]\\s+button\\b|\\b(?:try it now|get started|sign up|start free|try free|buy now|learn more|book a demo|start now)\\b[^.\\n]{0,15}\\bbutton\\b|\\bbutton\\b[^.\\n]{0,15}\\b(?:try it now|get started|sign up|start free|try free|buy now|learn more|book a demo|start now)\\b"
+    },
+    {
+      "name": "voice calls archive members archives",
+      "pattern": "(?im)^[^\\n]*(?:\\bspeech\\b|\\bspoken\\b|\\bvoice(?:over)?\\b|\\bvoice[- ]over\\b|\\baudio\\b|\\bnarrat(?:or|ion)\\b|\\bhost\\b)[^\\n]*\\barchives\\b[^\\n]*$",
+      "unlessLineContains": [
+        "archive member",
+        "members of archive"
+      ]
+    },
     {
       "name": "stray artifact footer",
       "pattern": "(?im)^[ \\t]*[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)+[ \\t]*$"

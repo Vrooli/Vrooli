@@ -427,7 +427,7 @@ func usedFactsCheck(content string, facts []Fact) (Check, []ClaimSource) {
 	}
 	if len(unsupported) == 0 {
 		check.Status = StatusPass
-		check.Detail = fmt.Sprintf("All %d claim-like sentence(s) are supported by at least one linked fact.", len(claims))
+		check.Detail = fmt.Sprintf("Claims matched to linked facts: %d.", len(claims))
 		return check, sources
 	}
 	check.Status = StatusFail
@@ -490,7 +490,9 @@ func oneCompanyCheck(kind, content, company string, otherCompanies []string) Che
 func stalePostingCheck(postedAt, capturedAt, now time.Time) Check {
 	check := Check{ID: "stale-posting", Label: "Stale-posting filter"}
 	when := postedAt
+	source := "posted"
 	if when.IsZero() {
+		source = "saved"
 		when = capturedAt
 	}
 	if when.IsZero() {
@@ -500,12 +502,12 @@ func stalePostingCheck(postedAt, capturedAt, now time.Time) Check {
 	}
 	age := now.Sub(when)
 	if age < 0 {
-		check.Status = StatusPass
-		check.Detail = fmt.Sprintf("Posting date %s is in the future relative to now; treat as fresh.", when.UTC().Format(time.RFC3339))
+		check.Status = StatusWarn
+		check.Detail = fmt.Sprintf("The %s date %s is in the future. Verify the listing date.", source, when.UTC().Format(time.DateOnly))
 		return check
 	}
 	days := int(age.Hours() / 24)
-	check.Evidence = []string{fmt.Sprintf("captured/posted %s (%d days ago)", when.UTC().Format(time.RFC3339), days)}
+	check.Evidence = []string{fmt.Sprintf("%s %s (%d days ago)", source, when.UTC().Format(time.RFC3339), days)}
 	if days > StalePostingDays {
 		check.Status = StatusFail
 		check.Blocking = true
@@ -514,6 +516,9 @@ func stalePostingCheck(postedAt, capturedAt, now time.Time) Check {
 	}
 	check.Status = StatusPass
 	check.Detail = fmt.Sprintf("Posting is within the %d-day freshness window.", StalePostingDays)
+	if source == "saved" {
+		check.Detail = "Saved recently. The employer’s posting date is unknown."
+	}
 	return check
 }
 
@@ -574,6 +579,12 @@ func (s *Service) Acceptance(ctx context.Context, req AcceptanceRequest) (Accept
 		}
 		in.JobDescription = opening.Description
 		in.CapturedAt = capturedAt
+		if opening.PostedOn != "" {
+			in.PostedAt, err = time.Parse(time.DateOnly, opening.PostedOn)
+			if err != nil {
+				return AcceptanceReport{}, fmt.Errorf("%w: invalid saved posting date", ErrInvalid)
+			}
+		}
 	}
 	otherCompanies, err := s.otherCompanies(ctx, in.Company)
 	if err != nil {

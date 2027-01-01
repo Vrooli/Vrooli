@@ -1,0 +1,21 @@
+.cm-release {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line, #858e9c55);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cm-release > :is(p, h3, h4, form) { margin: 0; }
+.cm-release :is(form, label, fieldset) { display: grid; gap: 8px; min-width: 0; }
+.cm-release label { font-size: 14px; }
+.cm-release :is(input, select) { min-width: 0; width: 100%; }
+.cm-release .cm-copy { white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
+.cm-release [role=alert] { border-left: 3px solid #da7139; padding-left: 12px; }
+.cm-release .actions { flex-wrap: wrap; }
+.cm-release .btn { white-space: normal; height: auto; min-height: 40px; }
+.cm-release details { padding: 8px 0; }
+.cm-release summary { cursor: pointer; }
+.cm-release .cm-proof { display: grid; gap: 6px; margin-top: 8px; }
+.cm-release .cm-proof code { font-size: 12px; }

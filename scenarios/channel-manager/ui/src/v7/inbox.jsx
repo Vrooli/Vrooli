@@ -185,7 +185,7 @@ export function Conversation({
       fromReply: true,
     });
   }
-  const blocked = s.paused || a.mode !== "Ready";
+  const blocked = s.paused || a.mode !== "Ready" || m.visibility !== "public" || !m.sourceId;
   return (
     <div className="thread">
       <h2>Thread with {m.n}</h2>
@@ -204,6 +204,7 @@ export function Conversation({
         <div>
           <strong>{m.n}</strong>
           <small>Imported · {ageOf(m)}</small>
+          {m.sourceId && <small>{m.origin === "operator_reviewed_reading" ? "Reviewed reading" : "Manual import"} · Partial coverage</small>}
           <p>{m.q}</p>
           {m.sourceURL && cleanDestination(m.sourceURL) && (
             <a
@@ -223,7 +224,12 @@ export function Conversation({
           <small>Reply recorded · {m.receipt}</small>
         </div>
       )}
-      {m.sent ? null : m.done ? (
+      {m.sent ? null : m.handoffAt ? (
+        <>
+          <Hint warn>A reply was prepared for handoff. Check the original conversation before doing anything else. Do not reply twice.</Hint>
+          <B cls="line" onClick={() => open("handoff", m.id, "reply")}>Record existing reply</B>
+        </>
+      ) : m.done ? (
         <B
           cls="line"
           onClick={() => change({ done: false }, "Conversation reopened")}
@@ -248,7 +254,7 @@ export function Conversation({
           />
           <small>Public comment · {a.p}</small>
           {blocked && (
-            <Hint warn>Resume handoffs before recording a public reply.</Hint>
+            <Hint warn>{!m.sourceId || m.visibility !== "public" ? "The source is unconfirmed. Keep this reply private." : "Resume handoffs before recording a public reply."}</Hint>
           )}
           <div className="actions">
             <B

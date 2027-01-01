@@ -84,6 +84,11 @@ func novelStageBeatProblemForBeat(assembled, text string, contract novelContract
 	if plan.previousEnding != "" && novelRepeatedSpanAgainst(spliceNovelAddition(assembled, text, ""), plan.previousEnding) {
 		return "repeated a 24-word passage from the previous chapter ending"
 	}
+	if beat.index == 0 {
+		if reason := novelOpeningStockProblem(text, plan); reason != "" {
+			return reason
+		}
+	}
 	if reason := novelStageBeatProblem(assembled, text, contract, beat.final, low, high, required); reason != "" {
 		return reason
 	}

@@ -4,6 +4,7 @@ package review
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -35,26 +36,35 @@ func (s artifactRevisionSource) CurrentRevision(ctx context.Context, draftID str
 
 func (s artifactRevisionSource) CurrentEditorialSnapshotTx(ctx context.Context, tx *sql.Tx, draftID string) (internalreview.EditorialSnapshot, error) {
 	var snap internalreview.EditorialSnapshot
-	var latestBody string
+	var latestBody, creativeJSON string
 	var actorKind, capacity, revisionCreatedAt string
-	err := tx.QueryRowContext(ctx, `SELECT d.id,d.body,COALESCE(r.id,''),COALESCE(r.body,''),COALESCE(sl.channel,''),COALESCE(sl.format,''),d.campaign_id,COALESCE(pr.project_id,''),d.post_type_id,d.lane,d.sku,d.scenario_name,COALESCE(r.actor_kind,''),COALESCE(r.capacity,''),COALESCE(r.created_at,'') FROM drafts d LEFT JOIN draft_slots sl ON sl.draft_id=d.id LEFT JOIN draft_project_refs pr ON pr.draft_id=d.id LEFT JOIN draft_revisions r ON r.id=(SELECT id FROM draft_revisions WHERE draft_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) WHERE d.id=?`, draftID).Scan(&snap.DraftID, &snap.Body, &snap.RevisionID, &latestBody, &snap.Context.Channel, &snap.Context.Format, &snap.Context.CampaignID, &snap.Context.ProjectID, &snap.Context.PostTypeID, &snap.Context.Lane, &snap.Context.SKU, &snap.Context.ScenarioName, &actorKind, &capacity, &revisionCreatedAt)
+	err := tx.QueryRowContext(ctx, `SELECT d.id,d.body,COALESCE(r.id,''),COALESCE(r.body,''),COALESCE(sl.channel,''),COALESCE(sl.format,''),d.campaign_id,COALESCE(pr.project_id,''),d.post_type_id,d.lane,d.sku,d.scenario_name,COALESCE(r.actor_kind,''),COALESCE(r.capacity,''),COALESCE(r.created_at,''), COALESCE(c.creative_json,'{}')
+ FROM drafts d LEFT JOIN draft_slots sl ON sl.draft_id=d.id LEFT JOIN draft_project_refs pr ON pr.draft_id=d.id LEFT JOIN draft_revisions r ON r.id=(SELECT id FROM draft_revisions WHERE draft_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) LEFT JOIN draft_revision_context c ON c.revision_id=r.id WHERE d.id=?`, draftID).Scan(&snap.DraftID, &snap.Body, &snap.RevisionID, &latestBody, &snap.Context.Channel, &snap.Context.Format, &snap.Context.CampaignID, &snap.Context.ProjectID, &snap.Context.PostTypeID, &snap.Context.Lane, &snap.Context.SKU, &snap.Context.ScenarioName, &actorKind, &capacity, &revisionCreatedAt, &creativeJSON)
 	if err != nil {
 		return internalreview.EditorialSnapshot{}, err
 	}
+	var creative internalartifacts.CreativeContext
+	if err = json.Unmarshal([]byte(creativeJSON), &creative); err != nil {
+		return internalreview.EditorialSnapshot{}, err
+	}
+	snap.Context.Title, snap.Context.DestinationURL, snap.Context.SourceWorkID = creative.Title, creative.DestinationURL, creative.SourceWorkID
+	snap.Context.Disclosure, snap.Context.BrandID, snap.Context.BrandVersion = creative.Disclosure, creative.BrandID, creative.BrandVersion
 	if latestBody != snap.Body {
 		snap.RevisionID = ""
 	}
 	if snap.RevisionID != "" {
 		snap.RevisionProvenance = &internalreview.RevisionProvenance{ActorKind: actorKind, Capacity: capacity, CreatedAt: revisionCreatedAt}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id,asset_id,role,aspect_ratio,alt_text,position FROM draft_attachments WHERE draft_id=? ORDER BY position,id`, draftID)
+	rows, err := tx.QueryContext(ctx, `SELECT id,asset_id,role,aspect_ratio,alt_text,position,
+ COALESCE(json_extract(p.pin_json,'$.ReleaseVersion'),''),COALESCE(json_extract(p.pin_json,'$.ContentSHA256'),'')
+ FROM draft_attachments a LEFT JOIN draft_attachment_pins p ON a.id=p.attachment_id WHERE a.draft_id=? ORDER BY position,id`, draftID)
 	if err != nil {
 		return internalreview.EditorialSnapshot{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var a internalreview.EditorialAttachment
-		if err := rows.Scan(&a.ID, &a.AssetID, &a.Role, &a.AspectRatio, &a.AltText, &a.Position); err != nil {
+		if err := rows.Scan(&a.ID, &a.AssetID, &a.Role, &a.AspectRatio, &a.AltText, &a.Position, &a.ReleaseVersion, &a.ContentSHA256); err != nil {
 			return internalreview.EditorialSnapshot{}, err
 		}
 		snap.Context.Attachments = append(snap.Context.Attachments, a)

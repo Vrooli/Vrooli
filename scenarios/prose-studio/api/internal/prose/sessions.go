@@ -101,11 +101,6 @@ func (s *Service) TransformCandidate(ctx context.Context, candidateID, operation
 	if err := s.saveJSON(ctx, "prose_candidates", derived.ID, derived); err != nil {
 		return Candidate{}, err
 	}
-	var round Round
-	if err := s.loadJSON(ctx, "prose_rounds", source.RoundID, &round); err == nil {
-		round.CandidateIDs = append(round.CandidateIDs, derived.ID)
-		_ = s.saveJSON(ctx, "prose_rounds", round.ID, round)
-	}
 	return derived, nil
 }
 

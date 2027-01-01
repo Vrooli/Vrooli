@@ -81,5 +81,39 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				return cliapp.MutationReport{Result: []string{fmt.Sprintf("Recorded advisory conformance score %.3f for %s.", a.GetScore(), a.GetAssetId())}, Changes: []string{"source=" + a.GetSource()}}
 			},
 		)),
+		(cliapp.Command{Name: "candidate", Description: "Inspect a private candidate and verify its stored bytes", Architecture: cliapp.CommandArchitecture{Primitive: cliapp.PrimitiveProtoList}, Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "asset-id", Required: true, Description: "Asset identifier"}}}}).WithPrimitive(cliapp.ProtoList(
+			func(ctx cliapp.OperationContext) (*studiov1.GetAssetCandidateResponse, error) {
+				resp, err := client.GetAssetCandidate(context.Background(), connect.NewRequest(&studiov1.GetAssetCandidateRequest{AssetId: ctx.Positional("asset-id")}))
+				if err != nil {
+					return nil, cliapp.WrapAPIError("inspect candidate asset", err, nil)
+				}
+				return resp.Msg, nil
+			},
+			func(_ cliapp.OperationContext, msg *studiov1.GetAssetCandidateResponse) cliapp.ListReport {
+				return assetReport(msg.GetAsset())
+			},
+		)),
+		(cliapp.Command{Name: "released", Description: "Check a released reference and its current rights and content pins", Architecture: cliapp.CommandArchitecture{Primitive: cliapp.PrimitiveProtoList}, Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "asset-id", Required: true, Description: "Asset identifier"}}}}).WithPrimitive(cliapp.ProtoList(
+			func(ctx cliapp.OperationContext) (*studiov1.GetReleasedAssetReferenceResponse, error) {
+				resp, err := client.GetReleasedAssetReference(context.Background(), connect.NewRequest(&studiov1.GetReleasedAssetReferenceRequest{AssetId: ctx.Positional("asset-id")}))
+				if err != nil {
+					return nil, cliapp.WrapAPIError("inspect released asset", err, nil)
+				}
+				return resp.Msg, nil
+			},
+			func(_ cliapp.OperationContext, msg *studiov1.GetReleasedAssetReferenceResponse) cliapp.ListReport {
+				return assetReport(msg.GetAsset())
+			},
+		)),
 	}}
+}
+
+func assetReport(a *studiov1.AssetReference) cliapp.ListReport {
+	return cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Asset %s · %s", a.GetId(), a.GetStatus())},
+		ResultsHeading: "Verified media",
+		Results: []string{fmt.Sprintf("%s · %dx%d · %d bytes", a.GetMediaType(), a.GetWidth(), a.GetHeight(), a.GetByteLength()),
+			"SHA-256 " + a.GetContentSha256(), "Producer " + a.GetProducingScenario() + " " + a.GetProducerVersion(),
+			"Release " + a.GetReleaseVersion(), "Rights " + a.GetRightsRef()},
+	}
 }

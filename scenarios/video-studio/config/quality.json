@@ -258,7 +258,7 @@
       "summary": "Follow the selected skills, format, approach and tool recipes closely, working around friction without changing the route.",
       "use_when": "Lower-powered agents, reproducibility checks, or a route already proven on this brief.",
       "directive": "Follow the selected format, approach, capability plan and ordered skill recipes closely. Work around operational friction to reach the destination; do not substitute the approach or drop recorded steps without saying so. Record every unavoidable deviation, and still meet the hard invariants and stage gates.",
-      "prompt_template": "Use the selected video format, approach, style card and capability skills as the required recipe. Execute that recipe closely, working around tool friction rather than replacing the approach. The deliverable is still an exceptional film: do not use 'strict' as permission to ship something dull or broken. Keep all hard invariants and record every unavoidable deviation.",
+      "prompt_template": "Follow the explicitly selected format, approach, direction, pins and capability steps closely. Leave unused suggestions optional. Preserve the brief through operational friction and record unavoidable deviations. Meet the evidence and release requirements.",
       "allow_approach_override": false
     },
     "adaptive": {

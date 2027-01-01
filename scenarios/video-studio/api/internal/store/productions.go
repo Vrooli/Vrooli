@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 type StageCheck struct {
@@ -137,6 +138,22 @@ type Production struct {
 	UpdatedAt     string              `json:"updated_at"`
 	Stages        []ProductionStage   `json:"stages,omitempty"`
 	Variants      []ProductionVariant `json:"variants,omitempty"`
+}
+
+// AutomaticStyle marks a draw until the producer selects a direction.
+// Passing a stage says nothing about acceptance of individual suggestions.
+func (p *Production) AutomaticStyle() bool {
+	return p.StyleCard["draw_seed"] != nil && p.Plan["selected_direction"] == nil
+}
+
+// ChosenHook distinguishes a requested opening from a generated one retained
+// on the production for replay and display.
+func (p *Production) ChosenHook() string {
+	pins, _ := p.StyleCard["pins"].(map[string]any)
+	if p.AutomaticStyle() && p.StyleCard["hook_archetype"] == p.HookArchetype && pins["hook_archetype"] == nil {
+		return ""
+	}
+	return p.HookArchetype
 }
 
 type ProductionStage struct {
@@ -496,10 +513,52 @@ func (s *Store) ListStyleDimensions(ctx context.Context, kind string) ([]StyleDi
 	return out, rows.Err()
 }
 
+// A planning note, target, review or future date is not a reported result.
+// Keep original payloads on their variants, including unsupported measurements.
+func reportedMeasurement(outcome map[string]any, now time.Time) bool {
+	when, _ := outcome["measured_at"].(string)
+	date, err := time.Parse(time.RFC3339, when)
+	if err != nil {
+		date, err = time.Parse(time.DateOnly, when)
+	}
+	if err != nil || date.After(now) {
+		return false
+	}
+	seen := false
+	for key, raw := range outcome {
+		switch {
+		case strings.HasSuffix(key, "_rate"):
+			v, ok := raw.(float64)
+			if !ok || v < 0 || v > 1 {
+				return false
+			}
+		case strings.HasSuffix(key, "_count") || key == "views" || key == "clicks" || key == "impressions" || key == "signups" || key == "activations" || key == "purchases":
+			v, ok := raw.(float64)
+			if !ok || v < 0 || v != float64(int64(v)) {
+				return false
+			}
+		case key == "metrics":
+			metrics, _ := raw.(map[string]any)
+			for name, value := range metrics {
+				if _, ok := value.(float64); !ok || strings.TrimSpace(name) == "" {
+					return false
+				}
+			}
+			if len(metrics) == 0 {
+				continue
+			}
+		default:
+			continue
+		}
+		seen = true
+	}
+	return seen
+}
+
 func (s *Store) ListOutcomes(ctx context.Context, formatKey, campaign string) ([]OutcomeRecord, error) {
 	query := `SELECT p.id,p.title,p.campaign,p.format_key,v.id,v.axis,v.value,v.status,v.outcome_json,v.updated_at
 		FROM production_variants v JOIN productions p ON p.id = v.production_id
-		WHERE v.outcome_json IS NOT NULL AND v.outcome_json NOT IN ('', '{}', 'null')`
+		WHERE v.status IN ('produced','published') AND v.outcome_json IS NOT NULL AND v.outcome_json NOT IN ('', '{}', 'null')`
 	args := []any{}
 	if strings.TrimSpace(formatKey) != "" {
 		query += ` AND p.format_key = ?`
@@ -523,7 +582,7 @@ func (s *Store) ListOutcomes(ctx context.Context, formatKey, campaign string) ([
 			return nil, err
 		}
 		o.Outcome = unmarshalMap(outcome)
-		if len(o.Outcome) == 0 {
+		if !reportedMeasurement(o.Outcome, time.Now()) {
 			continue
 		}
 		out = append(out, o)
@@ -745,6 +804,27 @@ func (s *Store) CreateProduction(ctx context.Context, p Production) (Production,
 		return Production{}, err
 	}
 	return s.GetProduction(ctx, p.ID)
+}
+
+// ProductionOwner resolves a work or a legacy cut ID directly. A master may
+// identify a separately named work by version and digest. A mere mention in a
+// reference, script, review or other artifact never transfers credit.
+func (s *Store) ProductionOwner(ctx context.Context, workID, versionID, digest string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM productions WHERE id IN (?,?) ORDER BY id=? DESC LIMIT 1`, workID, versionID, workID).Scan(&id)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return id, err
+	}
+	if digest == "" {
+		return "", nil
+	}
+	err = s.db.QueryRowContext(ctx, `SELECT min(production_id) FROM production_stages
+		WHERE stage='master' AND json_extract(artifact_json,'$.master.version_id')=?
+		AND json_extract(artifact_json,'$.master.sha256')=? COLLATE NOCASE HAVING count(*)=1`, versionID, digest).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
 }
 
 func (s *Store) GetProduction(ctx context.Context, id string) (Production, error) {
@@ -1216,4 +1296,54 @@ func (s *Store) ListCampaignStyleCards(ctx context.Context, campaign, excludeID 
 		out = append(out, unmarshalMap(raw))
 	}
 	return out, nil
+}
+
+// RecentCuts uses the same ownership as quality snapshots. Include direct
+// work matches and the two legacy bindings, never a borrowed reference or
+// a comparison baseline. Limit before loading locations and reviews.
+func (s *Store) RecentCuts(ctx context.Context, p *Production, limit int) ([]Version, error) {
+	var master string
+	for _, stage := range p.Stages {
+		if stage.Stage == "master" {
+			ref, _ := stage.Artifact["master"].(map[string]any)
+			master, _ = ref["version_id"].(string)
+		}
+	}
+	rows, err := s.db.QueryContext(ctx, versionSelect+` WHERE work_id=? OR id IN (?,?)
+   ORDER BY created_at DESC, id LIMIT ?`, p.ID, p.ID, master, limit+2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var candidates []Version
+	for rows.Next() {
+		v, err := scanVersion(rows)
+		if err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var cuts []Version
+	for _, v := range candidates {
+		if v.WorkID != p.ID {
+			owner, err := s.ProductionOwner(ctx, v.WorkID, v.ID, v.Sha256)
+			if err != nil {
+				return nil, err
+			}
+			if owner != p.ID {
+				continue
+			}
+		}
+		if err := s.hydrateVersion(ctx, &v); err != nil {
+			return nil, err
+		}
+		cuts = append(cuts, v)
+		if len(cuts) >= limit {
+			break
+		}
+	}
+	return cuts, nil
 }

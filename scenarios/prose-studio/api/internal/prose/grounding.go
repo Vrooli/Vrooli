@@ -41,10 +41,10 @@ func UnsupportedGroundingCount(findings []GroundingFinding) int {
 }
 
 func (r *Run) attributionSources() []ResearchCitation {
-	if r.Evidence != nil {
+	if r.Evidence != nil && len(r.Evidence.Citations) > 0 {
 		return r.Evidence.Citations
 	}
-	if r.Situation == nil || r.Situation.ID != "research-essay" {
+	if r.Request.Passage != nil || r.fictionChapter() {
 		return nil
 	}
 	var refs []ResearchCitation

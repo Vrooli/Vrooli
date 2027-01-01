@@ -19,6 +19,9 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   const ICONS = {
+    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    expand: '<path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>',
+    contract: '<path d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -932,7 +935,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
   }
   function updateCanvasToolUI() {
     const overlay = $('#canvasOverlay');
-    if (overlay) overlay.classList.toggle('is-drawing', state.drawTool !== 'select');
+    if (overlay) overlay.classList.toggle('is-drawing', state.drawTool !== 'select' && ['feedback', 'decision'].includes(state.versionTab));
     const stage = $('#previewStage');
     if (stage) stage.dataset.tool = state.drawTool;
     $$('.tool-dock [data-tool]').forEach(btn => {
@@ -1687,17 +1690,29 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       <button class="tool-btn" type="button" data-action="clear-draft-markups" title="Clear draft annotations">${icon('close')}</button>
     </div>`;
   }
+  const compactReview = matchMedia('(max-width: 1024px)');
+  function reviewOptions() {
+    // The same actions stay inline on a desktop and use native light-dismiss menus on a phone.
+    for (const menu of $$('.review-options')) menu.toggleAttribute('popover', compactReview.matches);
+  }
+  compactReview.addEventListener('change', reviewOptions);
+
   function previewCanvasHtml(w, v) {
     const preset = state.preset;
     const image = isImageVersion(v);
     const path = v.preview || 'No entry path';
     const canShow = Boolean(v.preview);
-    const openHref = canShow ? (image ? v.preview : `preview-view.html?path=${encodeURIComponent(v.preview)}&title=${encodeURIComponent(`${w.title} ${v.label}`)}&screen=${state.viewport.screen}`) : '';
-    const toolsHtml = `${!image ? viewportControlsHtml(state.viewport, !canShow) : `<div class="seg" role="group" aria-label="Preview viewport width">
+    const size = `&screen=${state.viewport.screen}${state.viewport.tall ? '&tall=1' : ''}`;
+    const openHref = canShow ? (image ? v.preview : `preview-view.html?path=${encodeURIComponent(v.preview)}&title=${encodeURIComponent(`${w.title} ${v.label}`)}${size}`) : '';
+    const open = canShow ? `<a class="icon-btn" href="${esc(openHref)}" target="_blank" rel="noopener" aria-label="Open preview in new tab" title="Open ${image ? 'image' : 'preview'} in new tab">${icon('external')}<span class="compact-only">Open in new tab</span></a>` : '';
+    const options = `
+      <button type="button" class="vp-btn compact-only" data-viewport="width">Fit width</button>
+      <button type="button" class="vp-btn compact-only" data-viewport="panel">Fit entire screen</button>
+      <button class="icon-btn" type="button" data-action="preview-reload" aria-label="Reload preview" title="Reload preview" ${canShow ? '' : 'disabled'}>${icon('refresh')}<span class="compact-only">Reload preview</span></button>
+      ${open}`;
+    const toolsHtml = !image ? viewportControlsHtml(state.viewport, !canShow, options) : `<div class="seg" role="group" aria-label="Preview viewport width">
         ${[['fit', 'Fit'], ['390', '390'], ['768', '768'], ['1280', '1280']].map(([val, label]) => `<button type="button" class="${preset === val ? 'active' : ''}" data-action="set-preset" data-preset="${val}" ${canShow ? '' : 'disabled'}>${label}</button>`).join('')}
-      </div>`}
-      ${image ? '' : `<button class="icon-btn" type="button" data-action="preview-reload" aria-label="Reload preview" title="Reload preview" ${canShow ? '' : 'disabled'}>${icon('refresh')}</button>`}
-      ${canShow ? `<a class="icon-btn" href="${esc(openHref)}" target="_blank" rel="noopener" aria-label="Open preview in new tab" title="Open ${image ? 'image' : 'preview'} in new tab">${icon('external')}</a>` : `<span class="icon-btn" aria-hidden="true" style="opacity:.35">${icon('external')}</span>`}`;
+      </div>${open}`;
     const stageInner = `${canShow && !image ? '<div class="preview-loader active" id="previewLoader" aria-hidden="true"></div>' : ''}
         <div class="preview-inner ${image ? 'preview-inner-image' : ''}">
           ${canShow
@@ -1716,7 +1731,10 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
           <span class="preview-label">${image ? 'Image' : 'Preview'}</span>
           <span class="preview-path mono">${esc(path)}</span>
         </div>
+        <button type="button" class="compact-only btn btn-ghost" data-action="set-mobile-pane" data-pane="detail" aria-label="Back to details">${icon('arrowLeft')}<span>Details</span></button>
         <div class="preview-tools">${toolsHtml}</div>
+        ${canShow ? `<button type="button" class="compact-only btn btn-ghost" data-action="toggle-focus" aria-label="Focus preview" aria-pressed="false">${icon('expand')}${icon('contract')}<span>Focus</span></button>` : ''}
+        ${!image && canShow ? `<button type="button" class="compact-only icon-btn" popovertarget="previewOptions" aria-label="Preview options">${icon('more')}</button>` : ''}
       </div>
       ${!image && v.preview && shellRegions(v).includes('topbar') ? shellFrameHtml(w,v,'topbar') : ''}
       <div class="canvas-stage preview-stage" id="previewStage" data-preset="${esc(preset)}" data-tool="${esc(state.drawTool)}">${stageInner}</div>
@@ -1730,13 +1748,22 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
           <div class="vhead-title">
             <a class="icon-btn" href="${state.reviewOrigin || '#/works'}" aria-label="Back to works">${icon('arrowLeft')}</a>
             <h1 title="${esc(w.title)}">${esc(w.title)}</h1>
-            <button class="icon-btn" data-action="work-info" aria-label="Work information" title="Work information">${icon('info')}</button>
-            <span id="vhead-status">${statusChip(w,true)}</span>
+            <button class="compact-only current-version" type="button" data-action="find-version" aria-label="Choose version, currently ${esc(v.label)}">
+              <span>${esc(v.label)}</span>${icon('chevronDown')}
+            </button>
           </div>
-          <div class="vhead-actions">
-            <a class="btn btn-sm" href="#/commission/${esc(w.id)}/${esc(v.label)}">Request version</a>
-            ${w.versions.length > 1 ? `<a class="btn btn-sm" href="#/work/${esc(w.id)}/compare/${esc(v.label)}">${icon('compare')} Compare</a>` : ''}
-            ${nextAction(w,v)}
+          <button class="compact-only icon-btn" type="button" popovertarget="workOptions" aria-label="Work options">${icon('more')}</button>
+          <button class="compact-only btn btn-primary" type="button" data-action="set-mobile-pane" data-pane="preview">${icon('monitor')}Preview</button>
+          <div class="review-options" id="workOptions" aria-label="Work options">
+            <button class="icon-btn" data-action="work-info" aria-label="Work information" title="Work information">${icon('info')}<span class="compact-only">Work information</span></button>
+            <span id="vhead-status">${statusChip(w,true)}</span>
+            <div class="vhead-actions">
+              <a class="btn btn-sm" href="#/commission/${esc(w.id)}/${esc(v.label)}">Request version</a>
+              ${w.versions.length > 1 ? `<a class="btn btn-sm" href="#/work/${esc(w.id)}/compare/${esc(v.label)}">${icon('compare')} Compare</a>` : ''}
+              ${nextAction(w,v)}
+            </div>
+            <button class="compact-only btn btn-ghost" type="button" data-action="open-sidebar">${icon('menu')}Studio navigation</button>
+            <button class="compact-only btn btn-ghost" type="button" data-action="open-palette">${icon('search')}Search works</button>
           </div>
         </div>
         <div class="vhead-main">
@@ -1749,12 +1776,6 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
             </div>
             ${w.versions.length > 1 ? `<button type="button" class="btn btn-sm" data-action="find-version">${icon('search')} All ${w.versions.length} versions</button>` : ''}
             ${detailTabsHtml(w, v)}
-          </div>
-        </div>
-        <div class="vhead-tabs">
-          <div class="seg pane-switch" role="group" aria-label="Workspace pane">
-            <button type="button" class="${state.mobilePane === 'detail' ? 'active' : ''}" data-action="set-mobile-pane" data-pane="detail">Details</button>
-            <button type="button" class="${state.mobilePane === 'preview' ? 'active' : ''}" data-action="set-mobile-pane" data-pane="preview">Preview</button>
           </div>
         </div>
       </header>`;
@@ -1787,7 +1808,10 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     if (decision && state.versionTab === 'feedback') state.versionTab = 'decision';
     if (!decision && state.versionTab === 'decision') state.versionTab = 'feedback';
     const header = versionHeaderHtml(w, v);
-    if (header !== oldHeader) $('.vhead').outerHTML = header;
+    if (header !== oldHeader) {
+      $('.vhead').outerHTML = header;
+      reviewOptions();
+    }
     const body = detailBodyHtml(w, v);
     if (body === oldBody) return;
     if (composer && oldComposer === composerHtml(w, v, decision)) {
@@ -1893,6 +1917,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     const stage = frame.closest('.preview-stage');
     const loader = stage ? stage.querySelector('#previewLoader') : null;
     if (loader) loader.classList.add('active');
+    stage?.querySelector('.preview-error')?.remove();
     const finish = () => {
       if (loader) loader.classList.remove('active');
       if (frame.id === 'previewFrame') syncPreviewViewportReadout();
@@ -1909,8 +1934,13 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     } catch (error) {
       console.warn('[preview] failed to load', path, error);
       finish();
-      const foot = frame.closest('.canvas-panel') ? frame.closest('.canvas-panel').querySelector('.preview-foot span') : null;
-      if (foot) foot.textContent = 'Preview could not be loaded';
+      if (stage && frame.id === 'previewFrame') {
+        stage.insertAdjacentHTML('afterbegin', `<div role="alert" class="preview-empty preview-error">
+          <b>Preview could not be loaded</b>
+          <button class="btn" type="button" data-action="preview-reload">${icon('refresh')} Try again</button>
+        </div>`);
+        stage.scrollTo(0, 0);
+      }
     }
   }
   function mountComparePreviews(root = document) {
@@ -1955,6 +1985,10 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       #region [data-ws-region]{box-sizing:border-box; font-family:var(--ws-font); color:var(--ws-ink); background:var(--ws-surface); border-color:var(--ws-line);}
       #region [data-ws-region="sidebar"]{width:100%;min-height:100vh;max-height:none;overflow:visible;border:0;}
       #region [data-ws-region="topbar"]{padding:8px 12px;gap:8px;height:auto;}
+      /* A sticky hover after a touch must not look like a second selection. */
+      @media (hover:none) {
+        #region [data-ws-region="topbar"] button[aria-pressed="false"]:hover{color:var(--ws-ink);background:var(--ws-surface);}
+      }
       #region .notes :where(*:not(img,svg,path)) {color:inherit; font-family:inherit; border-color:var(--ws-line); background-color:transparent;}
       #region .notes :is(small,.muted,.cap,.kicker,summary){color:var(--ws-muted) !important;}
       #region .notes :is(a,.rlabel){color:var(--ws-accent);}
@@ -2014,8 +2048,15 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
   }
   function setPreviewViewport(name, value) {
     if (!previewViewport?.control(name, value)) return;
+    if (!['screen', 'tall'].includes(name)) return;
     const open = $('.preview-tools a[href^="preview-view.html"]');
-    if (open) open.href = open.getAttribute('href').replace(/&screen=\w+/, `&screen=${state.viewport.screen}`);
+    if (open) {
+      const link = new URL(open.href);
+      link.searchParams.set('screen', state.viewport.screen);
+      if (state.viewport.tall) link.searchParams.set('tall', '1');
+      else link.searchParams.delete('tall');
+      open.setAttribute('href', 'preview-view.html' + link.search);
+    }
     store.set('web-studio.preview.screen.v1', `${state.viewport.screen}${state.viewport.tall ? ':tall' : ''}`);
   }
   function setupResize() {
@@ -2649,6 +2690,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         state.versionTab = decision ? 'decision' : image ? 'feedback' : hasShell(v) && railRegions(v).length ? 'shell' : 'results';
       }
       if (parts[3] === 'input') state.versionTab = 'input';
+      if (parts[3] === 'preview') state.mobilePane = 'preview';
     } else if (state.route === 'reviews') {
       state.findingOpen = null;
     }
@@ -2790,6 +2832,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       mountComparePreviews();
     }
     if (state.route === 'version') {
+      reviewOptions();
       setupResize();
       afterDetailRender();
       updateCaptureStrip();
@@ -2807,7 +2850,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
   /* ---------- modal / palette / toast ---------- */
   const modalRoot = $('#modal-root');
   function openModal(spec) { state.modal = spec; renderModal(); }
-  function closeModal(rerender = true) {
+  function closeModal(rerender = state.modal?.type !== 'work-info') {
     if (!state.modal && modalRoot.hidden) return;
     state.modal = null;
     if (modalRoot) { modalRoot.hidden = true; modalRoot.innerHTML = ''; }
@@ -3626,11 +3669,18 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
         }
         break;
       }
+      case 'toggle-focus': {
+        const active = $('.canvas-panel').classList.toggle('preview-focused');
+        el.setAttribute('aria-pressed', String(active));
+        el.setAttribute('aria-label', active ? 'Exit focus' : 'Focus preview');
+        $('span', el).textContent = active ? 'Exit' : 'Focus';
+        break;
+      }
       case 'set-mobile-pane': {
         state.mobilePane = el.dataset.pane;
         const ws = $('#versionWs');
         if (ws) ws.dataset.mobilePane = state.mobilePane;
-        $$('.pane-switch button').forEach(b => b.classList.toggle('active', b === el));
+        $('[data-pane="' + (state.mobilePane === 'detail' ? 'preview' : 'detail') + '"]')?.focus({preventScroll:true});
         setTimeout(() => { syncPreviewViewportReadout(); renderCanvasOverlay(); }, 30);
         break;
       }
@@ -3679,6 +3729,7 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
     if (pre) pre.textContent = prettyFeedback(w, v);
   }
   document.addEventListener('click', (e) => {
+    e.target.closest('button, a')?.closest('.review-options[popover]')?.hidePopover();
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl) return;
     const action = actionEl.dataset.action;
@@ -3768,8 +3819,13 @@ import { versionRows, decisionSummary, primaryVersion, quickVersions, traceFor, 
       return;
     }
     if (e.key === 'Escape') {
+      if ($('.review-options:popover-open')) return;
       if (state.palette.open) { closePalette(); return; }
       if (state.modal) { closeModal(); return; }
+      if (compactReview.matches && $('.preview-focused') && state.mobilePane === 'preview') {
+        $('[data-action="toggle-focus"]').click();
+        return;
+      }
       document.body.classList.remove('sidebar-open');
       return;
     }

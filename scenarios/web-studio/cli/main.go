@@ -133,7 +133,7 @@ Usage:
   web-studio inputs confirm <folder> <label> --uses FILE [--model PROVIDER/MODEL] [--execution RUN_ID]
     --plan and --uses take JSON arrays of {kind,resourceId,revision,reason}. Confirm replaces the full used list before sync.
     Rate with {versionId,kind,resourceId,revision,context,source,note} plus supported 1-5 ratings (fidelity, execution, effectiveness, reliability).
-  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--ambition standard|showpiece] [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--plan FILE] [--agent NAME] [--posture adaptive] [--from work|work--label]
+  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--ambition standard|showpiece|first-principles] [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--plan FILE] [--agent NAME] [--posture adaptive] [--from work|work--label]
     Research defaults to online. Compose writes instructions for the designer without conducting research.
     Decisions JSON accepts {"version":1,"fields":[{"id":"density","label":"Density","group":"Layout","value":"compact","origin":"user"}]}.
     Values may be any JSON. Each field may include guidance and source strings.

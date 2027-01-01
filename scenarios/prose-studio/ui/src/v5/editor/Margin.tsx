@@ -1,4 +1,4 @@
-import { OriginalEvidence, SourceText } from "./Sources";
+import { LinksInDraft, OriginalEvidence, SourceText } from "./Sources";
 import { DraftVoice } from "../training/DraftVoice";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
@@ -28,11 +28,20 @@ export function Margin({ w, tab, project, selection }: Props) {
     enabled: tab === "Voice" && !!p.voice,
   });
   const ambiguous = !!line && !unique(p.text, line);
+  const persisted = w.saved;
+  const currentChecks = persisted.currentChecks?.length
+    ? [{ text: persisted.text, checks: persisted.currentChecks }]
+    : undefined;
   return (
     <div id="marginbody">
       {tab === "Checks" ? (
         <>
-          <AuthorChecks text={p.text} runId={p.runId} />
+          <AuthorChecks
+            text={p.text}
+            savedChecks={currentChecks}
+            savedText={persisted.text}
+            runId={p.runId}
+          />
           <Link className="pfLink" to={path(p.id, "proof")}>
             <span>
               {t(strings.studioEditor.proofThisPiece)}
@@ -100,13 +109,15 @@ export function Margin({ w, tab, project, selection }: Props) {
         </>
       ) : tab === "Sources" ? (
         <>
+          <LinksInDraft text={p.text} />
+          <hr />
           <span className="tag">{t(strings.studioEditor.privateMaterial)}</span>
           <div className="quote">
             <SourceText
               text={p.source || t(strings.studioEditor.noMaterialAttached)}
             />
-            <OriginalEvidence runId={p.runId} />
           </div>
+          <OriginalEvidence runId={p.runId} />
           <hr />
           <Link className="outline" to={path(p.id, "brief")}>
             {t(strings.studioEditor.editSources)}

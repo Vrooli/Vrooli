@@ -213,3 +213,115 @@ func TestTechnicalArticleUnescapesParagraphsWithoutTouchingCode(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, fenced, preserved)
 }
+
+func TestFidelityIssuesRequireBriefTechnicalTermsSupportedBySources(t *testing.T) {
+	r := Run{
+		Request: Brief{
+			Message: "Write a 15-second vertical script with timed beats. Explain that passwords, OAuth consent and account decisions stay with the user.",
+			Context: "Only that tab is shared. Complete passwords, OAuth consent and account decisions yourself.",
+		},
+		Situation:    &Situation{ID: "ai-ugc", TimedScript: true},
+		ScriptTiming: scriptTiming("Write a 15-second vertical script with timed beats.", 0),
+		Drafts: []string{
+			"15-second vertical script\n\n[0:00-0:05] Host: Only that tab is shared.\n[0:05-0:15] Host: Passwords and account decisions stay with you.",
+		},
+	}
+	issues := strings.Join(r.fidelityIssues(), "\n")
+	require.Contains(t, issues, "OAuth consent")
+	require.NotContains(t, issues, "passwords and account decisions", "terms absent from the unmolded brief are not invented requirements")
+
+	r.Drafts = []string{
+		"15-second vertical script\n\n[0:00-0:05] Host: Only that tab is shared.\n[0:05-0:10] Host: Passwords and OAuth consent stay with you.\n[0:10-0:15] Host: Account decisions stay with you.",
+	}
+	require.Empty(t, r.fidelityIssues(), "%v", r.fidelityIssues())
+
+	unsupported := Run{
+		Request: Brief{Message: "Write a note about OAuth.", Context: "The note is short."},
+		Drafts:  []string{"A short note."},
+	}
+	require.Empty(t, unsupported.requiredTechnicalTerms(), "brieft terms need supporting source text")
+}
+
+func TestFidelityIssuesDeriveTechnicalTermsWithoutCaseVocabulary(t *testing.T) {
+	r := Run{
+		Request: Brief{
+			Message: "Explain that WebAuthn keys and 2FA protect the account.",
+			Context: "WebAuthn keys and 2FA protect the account.",
+		},
+		Drafts: []string{"Explain that WebAuthn keys protect the account."},
+	}
+	issues := strings.Join(r.fidelityIssues(), "\n")
+	require.Contains(t, issues, "2FA")
+	require.NotContains(t, issues, "2FA protect", "technical terms do not absorb following verbs")
+
+	r.Drafts = []string{"Explain that WebAuthn keys and 2FA protect the account."}
+	require.Empty(t, r.fidelityIssues(), "%v", r.fidelityIssues())
+}
+
+func TestFidelityIssuesMatchTechnicalTermsAcrossPossessivesAndWhitespace(t *testing.T) {
+	r := Run{
+		Request: Brief{
+			Message: "Describe Prose Studio's suggest changes flow with Web Console.",
+			Context: "Prose Studio offers suggest changes and Web Console shows the flow.",
+		},
+		Drafts: []string{"Prose Studio suggests changes in\nWeb Console."},
+	}
+	require.Empty(t, r.missingTechnicalTerms(), "%v", r.requiredTechnicalTerms())
+}
+
+func TestTimedScriptReviewGuardsTechnicalTermsAndInventedVisuals(t *testing.T) {
+	r := Run{
+		Request:      Brief{Message: "Write a 15-second vertical script with timed beats."},
+		Situation:    &Situation{ID: "ai-ugc", TimedScript: true},
+		ScriptTiming: scriptTiming("Write a 15-second vertical script with timed beats.", 0),
+	}
+	instructions := r.scriptInstructions()
+	review, _ := r.reviewInstruction(instructions, "brief")
+	require.Contains(t, review, "important technical term")
+	require.Contains(t, review, "invented screen recordings")
+	require.Contains(t, review, "timed scripts")
+	revised := r.revisionInstructions(instructions, nil, "input")
+	require.Contains(t, revised, "never invent screen recordings")
+	require.Contains(t, revised, "important technical term")
+	brief, _ := r.briefPrompt()
+	require.Contains(t, brief, "important technical term")
+	require.Contains(t, brief, "never invent screen recordings")
+}
+
+func TestAudienceBrowserApprovalDraftFlagsMissingOAuthConsent(t *testing.T) {
+	cases := audienceCasesByID(audienceAcceptanceCases())
+	c, ok := cases["ai-ugc-web-console-browser-approval"]
+	require.True(t, ok)
+	r := Run{
+		Request:      Brief{Message: c.Message, Context: audienceCaseContext(c)},
+		Situation:    &Situation{ID: c.Situation, TimedScript: true},
+		ScriptTiming: scriptTiming(c.Message, 0),
+		Drafts: []string{
+			"15-second vertical creator-style script with synthetic host and on-screen captions.\n\n[0:00-0:05] Visual: Screen recording shows the user clicking \"Approve one tab\" when prompted by the system.\n[0:05-0:10] Host: Only that tab is shared; passwords and account decisions stay with you.\n[0:10-0:15] Host: Share one tab, not your session.",
+		},
+	}
+	issues := strings.Join(r.fidelityIssues(), "\n")
+	require.Contains(t, issues, "OAuth consent")
+}
+
+func TestTechnicalTermReviewReachesBoundedRevision(t *testing.T) {
+	service, _ := newTestService(t)
+	g := &fidelityGateway{replies: []string{"15-second vertical script\n\n[0:00-0:05] Host: Only that tab is shared.\n[0:05-0:15] Host: Passwords, OAuth consent and account decisions stay with you."}}
+	service.gateway = g
+	s := NewStudio(service)
+	r := Run{
+		Request: Brief{
+			Message:   "Write a 15-second vertical script with timed beats. Explain that passwords, OAuth consent and account decisions stay with the user.",
+			Context:   "Only that tab is shared. Complete passwords, OAuth consent and account decisions yourself.",
+			LocalOnly: true,
+		},
+		Situation:    &Situation{ID: "ai-ugc", TimedScript: true},
+		ScriptTiming: scriptTiming("Write a 15-second vertical script with timed beats.", 0),
+		Drafts:       []string{"15-second vertical script\n\n[0:00-0:05] Host: Only that tab is shared.\n[0:05-0:15] Host: Passwords and account decisions stay with you."},
+	}
+	prompt := writingPrompt{role: "write.default", instructions: "Write the timed script.", input: "brief and source"}
+	require.NoError(t, s.reviewDrafts(t.Context(), &r, &prompt))
+	require.NotEmpty(t, g.calls)
+	require.Contains(t, g.calls[len(g.calls)-1].Instruction, "OAuth consent")
+	require.Contains(t, g.calls[len(g.calls)-1].Instruction, "invent screen recordings")
+}

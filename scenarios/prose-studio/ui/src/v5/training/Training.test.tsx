@@ -141,8 +141,8 @@ it("shows identical readings once and offers only tie or reject", async () => {
       ],
     },
   });
-  await screen.findByText("Keep the date");
-  expect(screen.getAllByText("In April.")).toHaveLength(1);
+  await screen.findByText(/Keep the date/);
+  expect(screen.getAllByText(/In April\./)).toHaveLength(1);
   expect(screen.getByText(t.bothReadings)).toBeVisible();
   expect(screen.getByText(t.identicalReadingsNote)).toBeVisible();
   expect(screen.queryByRole("button", { name: t.preferA })).toBeNull();
@@ -174,7 +174,7 @@ it("keeps an existing vote for identical readings without resubmitting", async (
       ],
     },
   });
-  await screen.findByText("Keep the date");
+  await screen.findByText(/Keep the date/);
   expect(screen.getByText(t.bothReadings)).toBeVisible();
   expect(screen.getByText(new RegExp(t.decisionRecorded))).toHaveTextContent(
     "reject",

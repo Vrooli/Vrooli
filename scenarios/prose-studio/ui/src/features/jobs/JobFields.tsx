@@ -73,6 +73,11 @@ export function FactPicker({
                 <>
                   <span>
                     <strong>{fact.label}</strong>
+                    {fact.source && (
+                      <span className="block text-xs [overflow-wrap:anywhere]">
+                        {fact.source}
+                      </span>
+                    )}
                     <span className="block text-xs text-app-muted-foreground">
                       {fact.content.slice(0, 115)}
                       {fact.content.length > 115 ? "…" : ""}

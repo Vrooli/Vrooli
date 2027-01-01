@@ -99,3 +99,45 @@ func TestEmailFidelityReviewIsBoundedAndKeepsPoints(t *testing.T) {
 	require.Contains(t, g.calls[1].Instruction, "timeout leaves the server request running")
 	require.Equal(t, "local_only", g.calls[0].Locality)
 }
+
+func TestEmailEvidencePrioritizesExplicitBriefOverContextNoise(t *testing.T) {
+	r := Run{
+		Request: Brief{
+			Message: "Write a reply from Vrooli support to a visitor asking why the free download button sends them to sign-in. In at most 100 words including a subject, acknowledge what both screens say, identify what we could and could not verify, and give a signed-out option. Do not guess at account or purchase requirements.",
+			Context: "We followed the Free card's Download link while signed out. The destination was https://vrooli.com/download with Aquila selected.\n" +
+				"We could also view a public guided example without an account at https://vrooli.com/apps/aquila. No authenticated install was tested.\n" +
+				"Free. No account needed.\n" +
+				"Sign in to download\n" +
+				"Delete the old avatars\nKeep a copy first\nAdd credits any time\nThey never expire.\n" +
+				"Get Aquila Plus\n$10 a month\n7,000 AI credits a month\nCancel anytime",
+		},
+		Situation: &Situation{ID: "email"},
+	}
+	points := r.emailEvidencePoints()
+	var texts []string
+	for _, point := range points {
+		texts = append(texts, point.Text)
+	}
+	joined := strings.Join(texts, "\n")
+	require.Contains(t, joined, "No account needed")
+	require.Contains(t, joined, "Sign in to download")
+	require.Contains(t, joined, "public guided example without an account")
+	for _, unrelated := range []string{"avatars", "Keep a copy", "Add credits", "credits", "Aquila Plus", "$10", "Cancel anytime"} {
+		require.NotContains(t, joined, unrelated)
+	}
+
+	guidance := r.emailFidelityGuidance(true)
+	require.Contains(t, guidance, "No account needed")
+	require.Contains(t, guidance, "Sign in to download")
+	require.NotContains(t, guidance, "Add credits")
+	require.NotContains(t, guidance, "$10")
+
+	r.Drafts = []string{"Subject: Your question\n\nHello,\n\nThe Free card says no account is needed. You can view a public guided example without an account instead."}
+	missing := r.missingEmailPoints()
+	var missingTexts []string
+	for _, point := range missing {
+		missingTexts = append(missingTexts, point.Text)
+	}
+	require.Contains(t, strings.Join(missingTexts, "\n"), "Sign in to download")
+	require.NotContains(t, strings.Join(missingTexts, "\n"), "credits")
+}

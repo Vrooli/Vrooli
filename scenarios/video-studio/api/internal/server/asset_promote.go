@@ -72,6 +72,15 @@ func (s *Server) handlePromoteToAsset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "source_empty", "source location has no bytes")
 		return
 	}
+	sha, size, err := library.HashReader(bytes.NewReader(data))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "hash_failed", err.Error())
+		return
+	}
+	if err := s.store.ApplyVerifiedMediaChecksum(ctx, loc.MediaID, sha, size); err != nil {
+		writeMediaError(w, http.StatusInternalServerError, "media_verification_failed", err)
+		return
+	}
 	var versionID, mediaRole, mediaMime string
 	var mediaWidth, mediaHeight int
 	err = s.store.DB().QueryRowContext(ctx, `SELECT version_id, role, width, height, mime_type FROM media WHERE id=?`, loc.MediaID).
@@ -203,11 +212,6 @@ func (s *Server) handlePromoteToAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.Unmarshal(respRaw, &ingested); err != nil || ingested.Asset.ID == "" {
 		writeError(w, http.StatusBadGateway, "asset_ingest_response_invalid", "Asset Studio did not return an asset id")
-		return
-	}
-	sha, size, err := library.HashReader(bytes.NewReader(data))
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "hash_failed", err.Error())
 		return
 	}
 	available := true

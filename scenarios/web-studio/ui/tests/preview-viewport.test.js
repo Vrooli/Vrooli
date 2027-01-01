@@ -15,6 +15,17 @@ it('fits by height when the panel is wide and short', () => {
   expect(view.scale).toBeCloseTo(.5);
 });
 
+it('fits desktop to width on a rotated phone without changing its layout height', () => {
+  const room = { screen: screenById('desktop'), tall: false, stageWidth: 800, stageHeight: 283, compact: true };
+  const view = measureViewport({ ...room, zoom: 'fit' });
+  expect([view.width, view.height]).toEqual([1440, 900]);
+  expect(view.width * view.scale).toBeCloseTo(800);
+  expect(view.height * view.scale).toBeCloseTo(500);
+  expect(measureViewport({ ...room, zoom: 'panel' }).scale).toBeCloseTo(283 / 900);
+  expect(measureViewport({ ...room, zoom: 1.25 }).scale).toBe(1.25);
+  expect(measureViewport({ ...room, compact: false, zoom: 'fit' }).scale).toBeCloseTo(283 / 900);
+});
+
 it('fills the panel in tall view without changing the page width', () => {
   const view = measureViewport({ screen: screenById('desktop'), zoom: 'fit', tall: true, ...phone });
   expect(view.width).toBe(1440);

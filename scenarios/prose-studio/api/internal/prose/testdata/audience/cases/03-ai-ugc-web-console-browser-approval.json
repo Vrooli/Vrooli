@@ -66,7 +66,9 @@
       "any": [
         "(?i)only[^.\\n]{0,50}(?:that|this|one|selected|single)[^.\\n]{0,20}tab",
         "(?i)(?:that|one) tab only",
-        "(?i)only[^.\\n]{0,30}tab[^.\\n]{0,20}shar"
+        "(?i)only[^.\\n]{0,30}tab[^.\\n]{0,20}shar",
+        "(?i)\\bonly\\s+(?:the\\s+)?(?:shared|approved)\\s+tab\\b",
+        "(?is)(?:share\\s+this\\s+tab|shared\\s+tab|(?:approved|selected|that|this)\\s+tab)[\\s\\S]{0,80}?\\bonly\\s+it\\s+(?:is|remains)\\s+(?:visible|shared)\\b"
       ]
     },
     {

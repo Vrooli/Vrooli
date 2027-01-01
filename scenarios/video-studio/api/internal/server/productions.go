@@ -7,6 +7,7 @@ import (
 	"html"
 	"math/rand"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -992,33 +993,19 @@ func (s *Server) runStageCheck(ctx context.Context, chk store.StageCheck, contex
 		if !containsString(allowed, decision) {
 			issues = append(issues, fmt.Sprintf("decision %q is not in %s", decision, strings.Join(allowed, ", ")))
 		}
-		version, err := s.store.GetVersion(ctx, versionID)
+		verdicts, err := s.store.Verdicts(ctx)
 		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				issues = append(issues, fmt.Sprintf("version %q is not in the library", versionID))
-			} else {
-				result.Message = "could not read version " + versionID
-				result.Details = []string{err.Error()}
-				return result
-			}
-		} else {
-			matched := false
-			for _, rev := range version.Reviews {
-				if rev.Rating == nil {
-					continue
-				}
-				diff := *rev.Rating - rating
-				if diff < 0 {
-					diff = -diff
-				}
-				if diff <= 0.001 && rev.Decision == decision {
-					matched = true
-					break
-				}
-			}
-			if !matched {
-				issues = append(issues, fmt.Sprintf("version %q has no matching exact-version review for rating %.2f / %s", versionID, rating, decision))
-			}
+			result.Message = "could not read operator reviews"
+			result.Details = []string{err.Error()}
+			return result
+		}
+		current := verdicts[versionID]
+		owner, err := s.store.ProductionOwner(ctx, current.WorkID, versionID, current.Digest)
+		if err != nil || owner != p.ID {
+			issues = append(issues, fmt.Sprintf("version %q is not a master of this production", versionID))
+		}
+		if n := current.Score(); n == nil || *n-rating > 0.001 || rating-*n > 0.001 || current.Decision != decision || current.Blocked {
+			issues = append(issues, fmt.Sprintf("version %q has no matching exact-version review for rating %.2f / %s", versionID, rating, decision))
 		}
 		result.OK = len(issues) == 0
 		if !result.OK {
@@ -1233,6 +1220,29 @@ func (s *Server) handleGetProduction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, p)
 }
 
+// Omission keeps previous pins. An explicit map, including an empty one,
+// replaces them. A prior random hook must not silently turn into a pin.
+func redrawPins(p *store.Production, pins map[string]any) map[string]any {
+	if pins != nil {
+		return pins
+	}
+	out := map[string]any{}
+	previous, _ := p.StyleCard["pins"].(map[string]any)
+	for k, v := range previous {
+		out[k] = v
+	}
+	if hook := p.ChosenHook(); hook != "" && (p.AutomaticStyle() || previous["hook_archetype"] != nil) {
+		out["hook_archetype"] = hook
+	}
+	return out
+}
+
+func replaceStyle(p *store.Production, card map[string]any) {
+	p.StyleCard = card
+	delete(p.Plan, "selected_direction")
+	delete(p.Plan, "selected_direction_role")
+}
+
 func (s *Server) handleUpdateProduction(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	current, err := s.store.GetProduction(ctx, r.PathValue("id"))
@@ -1334,11 +1344,8 @@ func (s *Server) handleUpdateProduction(w http.ResponseWriter, r *http.Request) 
 	if body.StyleCard != nil {
 		current.StyleCard = body.StyleCard
 	} else if (body.FormatKey != nil && *body.FormatKey != "") || body.Pins != nil {
-		pins := body.Pins
-		if pins == nil {
-			pins = map[string]any{}
-		}
-		if current.HookArchetype != "" && pins["hook_archetype"] == nil {
+		pins := redrawPins(&current, body.Pins)
+		if body.HookArchetype != nil {
 			pins["hook_archetype"] = current.HookArchetype
 		}
 		card, err := s.pickStyleCard(ctx, current.Category, current.FormatKey, current.Seed, pins, current.Campaign, current.ID)
@@ -1346,7 +1353,7 @@ func (s *Server) handleUpdateProduction(w http.ResponseWriter, r *http.Request) 
 			writeError(w, http.StatusUnprocessableEntity, "style_pick_failed", err.Error())
 			return
 		}
-		current.StyleCard = card
+		replaceStyle(&current, card)
 		if body.FormatKey == nil || *body.FormatKey == "" {
 			current.FormatKey = mapString(card, "format")
 		}
@@ -1386,15 +1393,9 @@ func (s *Server) handlePickProductionFormat(w http.ResponseWriter, r *http.Reque
 	if body.Seed == 0 {
 		body.Seed = current.Seed
 	}
-	pins := body.Pins
-	if pins == nil {
-		pins = map[string]any{}
-	}
+	pins := redrawPins(&current, body.Pins)
 	if body.FormatKey != "" {
 		pins["format"] = body.FormatKey
-	}
-	if current.HookArchetype != "" && pins["hook_archetype"] == nil {
-		pins["hook_archetype"] = current.HookArchetype
 	}
 	category := body.Category
 	if category == "" {
@@ -1406,7 +1407,7 @@ func (s *Server) handlePickProductionFormat(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	current.Seed = body.Seed
-	current.StyleCard = card
+	replaceStyle(&current, card)
 	current.FormatKey = mapString(card, "format")
 	if mapString(card, "hook_archetype") != "" {
 		current.HookArchetype = mapString(card, "hook_archetype")
@@ -1512,13 +1513,10 @@ func (s *Server) handleGenerateDirections(w http.ResponseWriter, r *http.Request
 	// not pin one: the three flagship options should be different films, not
 	// three recolours of the same format. Pass format_key (or pins.format) to
 	// keep one format and vary only the orthogonal style dimensions.
+	pins := redrawPins(&current, body.Pins)
 	formatKey := body.FormatKey
 	if formatKey == "" {
-		formatKey = mapString(body.Pins, "format")
-	}
-	pins := map[string]any{}
-	for k, v := range body.Pins {
-		pins[k] = v
+		formatKey = mapString(pins, "format")
 	}
 	if formatKey != "" {
 		pins["format"] = formatKey
@@ -1607,14 +1605,6 @@ func (s *Server) handleGenerateDirections(w http.ResponseWriter, r *http.Request
 	current.Plan["directions"] = flat
 	current.Plan["directions_seed"] = seed
 	current.Plan["directions_count"] = count
-	if strings.TrimSpace(current.FormatKey) == "" || len(current.StyleCard) == 0 {
-		chosen := directions[0]
-		current.StyleCard = chosen
-		current.FormatKey = mapString(chosen, "format")
-		current.Category = mapString(chosen, "category")
-		current.HookArchetype = mapString(chosen, "hook_archetype")
-		current.Plan["selected_direction"] = 0
-	}
 	updated, err := s.store.UpdateProduction(ctx, current)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "update_failed", err.Error())
@@ -1916,30 +1906,38 @@ type kitSummary struct {
 	OutcomeCount  int      `json:"outcome_count"`
 }
 
-func (s *Server) collectProof(ctx context.Context, formatKey string, limit int) []map[string]any {
-	if limit <= 0 {
-		limit = 100
-	}
-	works, _, _ := s.store.ListWorks(ctx, store.ListFilter{Scope: "all", FormatKey: formatKey, Limit: limit})
-	proof := []map[string]any{}
-	for _, w := range works {
-		for _, v := range w.Versions {
-			for _, r := range v.Reviews {
-				if r.Rating != nil && *r.Rating >= 9.5 && (r.Decision == "publish_as_is" || r.Decision == "publishable") {
-					proof = append(proof, map[string]any{
-						"work_id": w.ID, "title": w.Title, "version_id": v.ID, "rating": r.Rating,
-						"decision": r.Decision, "feedback": r.Feedback, "reviewed_at": r.ReviewedAt,
-					})
-				}
-			}
-		}
-	}
-	return proof
-}
+// Read the whole slate in one query. An exercise and a production are
+// different populations. The showcase page owns evidence for exercises.
+type proofByFormat map[string][]map[string]any
 
-func (s *Server) formatProof(ctx context.Context, formatKey string) (int, string) {
-	count := len(s.collectProof(ctx, formatKey, 100))
-	if count > 0 {
+func (s *Server) formatEvidence(ctx context.Context) (proofByFormat, error) {
+	verdicts, err := s.store.Verdicts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	proof := proofByFormat{}
+	for _, v := range verdicts {
+		if !v.Approved() || v.Scope != "project" || v.Purpose == "supporting" || v.Purpose == "showcase" {
+			continue
+		}
+		proof[v.Format] = append(proof[v.Format], map[string]any{
+			"work_id": v.WorkID, "title": v.Title, "version_id": v.VersionID, "rating": v.Score(),
+			"decision": v.Decision, "feedback": v.Feedback, "reviewed_at": v.ReviewedAt,
+		})
+	}
+	for _, list := range proof {
+		sort.Slice(list, func(i, j int) bool {
+			a, b := list[i], list[j]
+			if a["reviewed_at"] == b["reviewed_at"] {
+				return a["version_id"].(string) < b["version_id"].(string)
+			}
+			return a["reviewed_at"].(string) > b["reviewed_at"].(string)
+		})
+	}
+	return proof, nil
+}
+func (proof proofByFormat) status(format string) (int, string) {
+	if count := len(proof[format]); count > 0 {
 		return count, "proven"
 	}
 	return 0, "incubating"
@@ -1954,7 +1952,7 @@ func (s *Server) handleListOutcomes(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items": outcomes, "total": len(outcomes),
-		"note": "Only measured outcomes attached to produced/published variants appear here. The ledger never infers or fabricates performance.",
+		"note": "Reported measurements on produced or published variants. Check source, window and denominator before comparing.",
 	})
 }
 
@@ -1965,16 +1963,29 @@ func (s *Server) handleListKits(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "list_failed", err.Error())
 		return
 	}
+	proof, err := s.formatEvidence(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "proof_failed", err.Error())
+		return
+	}
+	outcomes, err := s.store.ListOutcomes(ctx, "", "")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "outcomes_failed", err.Error())
+		return
+	}
+	counts := map[string]int{}
+	for _, row := range outcomes {
+		counts[row.FormatKey]++
+	}
 	items := []kitSummary{}
 	for _, f := range formats {
 		rec, _ := f.Record.(map[string]any)
-		proofCount, proofStatus := s.formatProof(ctx, f.Key)
-		outcomes, _ := s.store.ListOutcomes(ctx, f.Key, "")
+		proofCount, proofStatus := proof.status(f.Key)
 		items = append(items, kitSummary{
 			FormatKey: f.Key, Name: f.Name, Category: f.Category, Status: f.Status,
 			Description: mapString(rec, "description"), EvidenceGrade: mapString(rec, "evidence_grade"),
 			Technologies: stringSlice(rec["technologies"]), Aesthetics: stringSlice(rec["design_aesthetics"]),
-			ProofCount: proofCount, ProofStatus: proofStatus, OutcomeCount: len(outcomes),
+			ProofCount: proofCount, ProofStatus: proofStatus, OutcomeCount: counts[f.Key],
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
@@ -1989,15 +2000,22 @@ func (s *Server) buildKit(ctx context.Context, key string) (map[string]any, erro
 	hooks, _ := s.store.ListHooks(ctx)
 	axes, _ := s.store.ListVariantAxes(ctx)
 	adFormats, _ := s.store.ListAdFormats(ctx)
-	proof := s.collectProof(ctx, key, 50)
-	outcomes, _ := s.store.ListOutcomes(ctx, key, "")
+	byFormat, err := s.formatEvidence(ctx)
+	if err != nil {
+		return nil, err
+	}
+	proof := byFormat[key]
+	if proof == nil {
+		proof = []map[string]any{}
+	}
+	outcomes, err := s.store.ListOutcomes(ctx, key, "")
+	if err != nil {
+		return nil, err
+	}
+	_, proofStatus := byFormat.status(key)
 	status := "pending"
 	if len(proof) > 0 {
 		status = "proven"
-	}
-	proofStatus := "incubating"
-	if len(proof) > 0 {
-		proofStatus = "proven"
 	}
 	return map[string]any{
 		"schema":     "vrooli.video.kit/v1",
@@ -2009,8 +2027,8 @@ func (s *Server) buildKit(ctx context.Context, key string) (map[string]any, erro
 		"ad_formats":   adFormats,
 		"variant_axes": axes,
 		"proof":        map[string]any{"status": status, "films": proof, "requirement": "exact-version operator rating >= 9.5 with publish_as_is/publishable decision; flagship work requires 10/10 and publish_as_is"},
-		"outcomes":     map[string]any{"count": len(outcomes), "items": outcomes, "note": "Measured outcomes from produced/published variants; no inferred or fabricated performance."},
-		"honesty_note": "Proof is an operator-rated film; performance numbers are recorded only from measured outcomes, never fabricated.",
+		"outcomes":     map[string]any{"count": len(outcomes), "items": outcomes, "note": "Reported measurements from produced or published variants. Verify the source independently."},
+		"honesty_note": "A review applies to one cut. Variant measurements are self-reported and do not establish causation.",
 	}, nil
 }
 

@@ -166,7 +166,7 @@
     ],
     [
       "Direction",
-      "The format, style, caption settings and production skills come from the library. The freedom setting tells the agent which choices can change.",
+      "Exploration sets how far the films diverge. Follow selections governs named choices. An optional seed draws ideas without changing your brief.",
     ],
     [
       "Evidence",

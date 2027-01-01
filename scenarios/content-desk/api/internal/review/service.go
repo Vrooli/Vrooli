@@ -42,15 +42,21 @@ type (
 		CurrentRevision(context.Context, string) (RevisionSnapshot, error)
 	}
 	EditorialContext struct {
-		Channel      string                `json:"channel"`
-		Format       string                `json:"format"`
-		CampaignID   string                `json:"campaign_id"`
-		ProjectID    string                `json:"project_id"`
-		PostTypeID   string                `json:"post_type_id"`
-		Lane         string                `json:"lane"`
-		SKU          string                `json:"sku"`
-		ScenarioName string                `json:"scenario_name"`
-		Attachments  []EditorialAttachment `json:"attachments"`
+		Title          string                `json:"title,omitempty"`
+		DestinationURL string                `json:"destination_url,omitempty"`
+		SourceWorkID   string                `json:"source_work_id,omitempty"`
+		Disclosure     string                `json:"disclosure,omitempty"`
+		BrandID        string                `json:"brand_id,omitempty"`
+		BrandVersion   string                `json:"brand_version,omitempty"`
+		Channel        string                `json:"channel"`
+		Format         string                `json:"format"`
+		CampaignID     string                `json:"campaign_id"`
+		ProjectID      string                `json:"project_id"`
+		PostTypeID     string                `json:"post_type_id"`
+		Lane           string                `json:"lane"`
+		SKU            string                `json:"sku"`
+		ScenarioName   string                `json:"scenario_name"`
+		Attachments    []EditorialAttachment `json:"attachments"`
 	}
 	RevisionProvenance struct {
 		ActorKind string `json:"actor_kind"`
@@ -58,12 +64,14 @@ type (
 		CreatedAt string `json:"created_at"`
 	}
 	EditorialAttachment struct {
-		ID          string `json:"id"`
-		AssetID     string `json:"asset_id"`
-		Role        string `json:"role"`
-		AspectRatio string `json:"aspect_ratio"`
-		AltText     string `json:"alt_text"`
-		Position    int    `json:"position"`
+		ReleaseVersion string `json:"release_version,omitempty"`
+		ContentSHA256  string `json:"content_sha256,omitempty"`
+		ID             string `json:"id"`
+		AssetID        string `json:"asset_id"`
+		Role           string `json:"role"`
+		AspectRatio    string `json:"aspect_ratio"`
+		AltText        string `json:"alt_text"`
+		Position       int    `json:"position"`
 	}
 	EditorialSnapshot struct {
 		RevisionSnapshot

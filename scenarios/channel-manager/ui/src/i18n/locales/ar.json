@@ -105,7 +105,6 @@
     "deviceControl": "Device Control ·",
     "manual": "يدوي",
     "thisPlatformAllowsManualHandoffsOnly": "تسمح هذه المنصة بالإجراءات اليدوية فقط.",
-    "addTheOperatorApprovalReferenceInEdi": "أضف مرجع موافقة المشغّل في تحرير الملف أولًا.",
     "assignBrowser": "تعيين المتصفح",
     "assignmentSavedEachRunRequiresApprov": "تم حفظ التعيين. يتطلب كل تشغيل موافقة.",
     "thisReplacesTheAssignmentForThisProf": "سيحل هذا التعيين محل التعيين الحالي للملف. لن يبدأ التنفيذ قبل موافقتك على إجراء في القائمة.",
@@ -134,6 +133,14 @@
     "Releases": "طلبات النشر",
     "Profile": "الملف",
     "History": "السجل",
-    "pending": "عدد الإجراءات المعلقة {{total}}"
+    "pending": "عدد الإجراءات المعلقة {{total}}",
+    "publicationRequiresRelease": "راجع سجل النشر الأصلي. لا يؤكد إكمال الإجراء العام حدوث النشر.",
+    "checkOriginalAttempt": "راجع المحاولة الأصلية. لا تكرر الإجراء ما دامت النتيجة مجهولة.",
+    "checkExecution": "تحقق من التنفيذ",
+    "recoverReceipt": "استعادة إيصال التنفيذ",
+    "runUnconfirmed": "لم يتأكد التنفيذ بعد. اترك الإجراء معلقًا.",
+    "runRecovered": "تمت استعادة التنفيذ {{id}}. حدّث أدوات المشغّل لمراجعته.",
+    "noVerifiedBrowser": "لم يتم التحقق من صلاحية المتصفح لهذا الناشر. لا يتيح تعديل الملف منح الإذن.",
+    "pinnedWorkflow": "معرّف سير العمل@الإصدار"
   }
 }

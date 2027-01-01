@@ -15,7 +15,12 @@ import (
 	"github.com/vrooli/api-core/provenance"
 )
 
+type CreativeContext struct {
+	Title, DestinationURL, SourceWorkID, Disclosure, BrandID, BrandVersion string
+}
+
 type Draft struct {
+	Creative                                                                              CreativeContext
 	ID, CampaignID, PostTypeID, Body, Channel, Format, Lane, SKU, ScenarioName, ProjectID string
 	OneOff                                                                                bool
 	Status                                                                                DraftStatus
@@ -46,6 +51,8 @@ type CurrentRevision struct {
 // StoredRevision is an immutable historical wording snapshot. It carries no
 // review, approval, or release authority; callers must not infer those from it.
 type StoredRevision struct {
+	Creative                                       CreativeContext
+	Attachments                                    []Attachment
 	DraftID, RevisionID, Body, ActorKind, Capacity string
 	CreatedAt                                      time.Time
 }
@@ -64,17 +71,34 @@ type EventRecord struct {
 // ReleaseOutcome is the credential-free completion evidence received from
 // Channel Manager. Its ReceiptID is the durable idempotency boundary.
 type ReleaseOutcome struct {
-	ReceiptID, DraftID, Status, PlatformPostID, PublishedURL string
-	PublishedAt                                              time.Time
+	DraftRevisionID, ObservationID, EvidenceSource, PackageDigest, AttemptID, FirstCommentStatus string
+	ObservedAt                                                                                   time.Time
+	ReceiptID, DraftID, Status, PlatformPostID, PublishedURL                                     string
+	PublishedAt                                                                                  time.Time
 }
 
 type ReleaseTarget struct {
+	Decision                      *ReleaseDecision
 	IdentityID, Lane, Eligibility string
 	CheckedAt                     time.Time
 }
 
 // Attachment is a non-byte reference to one released Asset Studio asset.
+type AssetPin struct {
+	ContentSHA256, ReleaseVersion, RightsRef, Disclosure, MediaType string
+	ProducingScenario, ProducerVersion                              string
+	Width, Height                                                   int32
+	ByteLength                                                      int64
+	AIGenerated                                                     bool
+}
+
+type attachmentPin struct {
+	AssetPin
+	Language string `json:",omitempty"`
+}
 type Attachment struct {
+	Language                                         string `json:",omitempty"`
+	Pin                                              AssetPin
 	ID, DraftID, AssetID, Role, AspectRatio, AltText string
 	Position                                         int
 	CreatedAt                                        time.Time
@@ -96,6 +120,8 @@ type SQLExecutor interface {
 }
 
 type Repository interface {
+	StudioRepository
+	ReleaseRepository
 	Create(context.Context, Draft) (Draft, error)
 	List(context.Context) ([]Draft, error)
 	Get(context.Context, string) (Draft, error)
@@ -107,9 +133,10 @@ type Repository interface {
 	UpdateBody(context.Context, string, string) (Draft, error)
 	UpdateBodyExact(context.Context, string, string, RevisionGuard) (Draft, string, error)
 	GetReleaseTarget(context.Context, string) (ReleaseTarget, bool, error)
-	RevalidateForRelease(context.Context, string) (ReleaseSnapshot, error)
+	RevalidateForRelease(context.Context, string) (ReleaseState, error)
 	RecordReleaseOutcome(context.Context, ReleaseOutcome) (Draft, string, error)
 	Attach(context.Context, Attachment) (Attachment, error)
+	AttachExact(context.Context, Attachment, RevisionGuard) (Attachment, error)
 	ListAttachments(context.Context, string) ([]Attachment, error)
 	RecordAgentCommission(context.Context, AgentCommission) (AgentCommission, error)
 	GetAgentCommission(context.Context, string) (AgentCommission, error)
@@ -154,32 +181,35 @@ func (r *sqliteRepository) RecordAgentCommission(ctx context.Context, commission
 }
 
 func (r *sqliteRepository) Attach(ctx context.Context, attachment Attachment) (Attachment, error) {
-	if attachment.DraftID == "" || attachment.AssetID == "" || attachment.Role == "" || attachment.AspectRatio == "" || attachment.AltText == "" || attachment.Position < 0 {
-		return Attachment{}, fmt.Errorf("attachment requires draft, asset, role, aspect ratio, alt text, and non-negative position")
-	}
-	if attachment.ID == "" {
-		attachment.ID = uuid.NewString()
-	}
-	if attachment.CreatedAt.IsZero() {
-		attachment.CreatedAt = time.Now().UTC()
-	}
-	// A checking or reviewed package must keep the same attachments through
-	// approval and release. Check the status in the same statement as the write.
-	result, err := r.db.ExecContext(ctx, `INSERT INTO draft_attachments (id, draft_id, asset_id, role, aspect_ratio, alt_text, position, created_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ? FROM drafts
-		WHERE id = ? AND status IN (?, ?, ?, ?)`,
-		attachment.ID, attachment.AssetID, attachment.Role, attachment.AspectRatio, attachment.AltText,
-		attachment.Position, attachment.CreatedAt.UTC().Format(time.RFC3339Nano), attachment.DraftID,
-		DraftRequested, DraftDrafting, DraftDrafted, DraftBlocked)
+	return r.AttachExact(ctx, attachment, RevisionGuard{})
+}
+func (r *sqliteRepository) AttachExact(ctx context.Context, attachment Attachment, g RevisionGuard) (Attachment, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Attachment{}, err
 	}
-	if count, err := result.RowsAffected(); err != nil {
+	defer tx.Rollback()
+	draft, err := scanDraft(ctx, tx, attachment.DraftID)
+	if err != nil {
 		return Attachment{}, err
-	} else if count == 0 {
-		return Attachment{}, fmt.Errorf("draft %q must be editable before adding an attachment", attachment.DraftID)
 	}
-	return attachment, nil
+	switch draft.Status {
+	case DraftRequested, DraftDrafting, DraftDrafted, DraftBlocked:
+	default:
+		return Attachment{}, fmt.Errorf("draft %q must be editable before adding an attachment", draft.ID)
+	}
+	if g != (RevisionGuard{}) {
+		if err = checkRevision(ctx, tx, draft, g); err != nil {
+			return Attachment{}, err
+		}
+	}
+	if err = saveMediaSlot(ctx, tx, &draft, &attachment, false); err != nil {
+		return Attachment{}, err
+	}
+	if _, err = writeRevision(ctx, tx, &draft); err != nil {
+		return Attachment{}, err
+	}
+	return attachment, tx.Commit()
 }
 
 func (r *sqliteRepository) ListAttachments(ctx context.Context, draftID string) ([]Attachment, error) {
@@ -189,7 +219,9 @@ func (r *sqliteRepository) ListAttachments(ctx context.Context, draftID string) 
 func listAttachments(ctx context.Context, db interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, draftID string) ([]Attachment, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, draft_id, asset_id, role, aspect_ratio, alt_text, position, created_at FROM draft_attachments WHERE draft_id = ? ORDER BY position, id`, draftID)
+	rows, err := db.QueryContext(ctx, `SELECT a.id,a.draft_id,a.asset_id,a.role,a.aspect_ratio,a.alt_text,a.position,a.created_at,COALESCE(p.pin_json,'{}')
+    FROM draft_attachments a LEFT JOIN draft_attachment_pins p ON p.attachment_id=a.id
+    WHERE a.draft_id=? ORDER BY a.position,a.id`, draftID)
 	if err != nil {
 		return nil, err
 	}
@@ -197,10 +229,15 @@ func listAttachments(ctx context.Context, db interface {
 	var attachments []Attachment
 	for rows.Next() {
 		var attachment Attachment
-		var createdAt string
-		if err := rows.Scan(&attachment.ID, &attachment.DraftID, &attachment.AssetID, &attachment.Role, &attachment.AspectRatio, &attachment.AltText, &attachment.Position, &createdAt); err != nil {
+		var createdAt, pin string
+		if err := rows.Scan(&attachment.ID, &attachment.DraftID, &attachment.AssetID, &attachment.Role, &attachment.AspectRatio, &attachment.AltText, &attachment.Position, &createdAt, &pin); err != nil {
 			return nil, err
 		}
+		var saved attachmentPin
+		if err = json.Unmarshal([]byte(pin), &saved); err != nil {
+			return nil, err
+		}
+		attachment.Pin, attachment.Language = saved.AssetPin, saved.Language
 		if attachment.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt); err != nil {
 			return nil, err
 		}
@@ -236,79 +273,6 @@ func getReleaseTarget(ctx context.Context, db interface {
 	return target, true, nil
 }
 
-// RecordReleaseOutcome atomically accepts a completed Channel Manager receipt,
-// advances the approved draft, and appends the immutable publication record.
-//
-// The ledger row keyed by the receipt's import key is the single durable
-// idempotency boundary. A replay never appends a second publication and never
-// applies a second lifecycle transition. It also reconciles the draft
-// lifecycle exactly once when the receipt was stored out of band (for example
-// by the ledger inbox or the publish-log importer) before the draft advanced:
-// an approved draft converges to published, an already-published draft is
-// returned unchanged, and any other state is refused rather than fabricated.
-//
-// The status change is a compare-and-set. If a concurrent caller already
-// advanced the draft, this call fails instead of appending a duplicate
-// publication, so a replay or race cannot double-count capacity or receipts.
-func (r *sqliteRepository) RecordReleaseOutcome(ctx context.Context, outcome ReleaseOutcome) (Draft, string, error) {
-	if outcome.ReceiptID == "" || outcome.DraftID == "" || outcome.PlatformPostID == "" || outcome.PublishedURL == "" {
-		return Draft{}, "", fmt.Errorf("release outcome requires receipt, draft, post id, and URL")
-	}
-	if outcome.Status != "published" && outcome.Status != "partial" {
-		return Draft{}, "", fmt.Errorf("release outcome status %q is not publishable", outcome.Status)
-	}
-	if outcome.PublishedAt.IsZero() {
-		outcome.PublishedAt = time.Now().UTC()
-	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Draft{}, "", err
-	}
-	defer func() { _ = tx.Rollback() }()
-	var existingID, existingDraftID string
-	lookupErr := tx.QueryRowContext(ctx, `SELECT id, COALESCE(draft_id,'') FROM ledger_publish_records WHERE import_key = ?`, "channel-manager:"+outcome.ReceiptID).Scan(&existingID, &existingDraftID)
-	if lookupErr == nil {
-		if existingDraftID != "" && existingDraftID != outcome.DraftID {
-			return Draft{}, "", fmt.Errorf("release receipt %q is already recorded for draft %q, not %q", outcome.ReceiptID, existingDraftID, outcome.DraftID)
-		}
-		draft, err := scanDraft(ctx, tx, outcome.DraftID)
-		if err != nil {
-			return Draft{}, "", err
-		}
-		switch draft.Status {
-		case DraftPublished:
-			// Already converged; return the original record.
-		case DraftApproved:
-			draft, err = advanceDraftToPublished(ctx, tx, draft, outcome.PublishedAt)
-			if err != nil {
-				return Draft{}, "", err
-			}
-		default:
-			return Draft{}, "", fmt.Errorf("release receipt %q is already recorded but draft %q is %s", outcome.ReceiptID, draft.ID, draft.Status)
-		}
-		return draft, existingID, tx.Commit()
-	}
-	if lookupErr != sql.ErrNoRows {
-		return Draft{}, "", lookupErr
-	}
-	draft, err := scanDraft(ctx, tx, outcome.DraftID)
-	if err != nil {
-		return Draft{}, "", err
-	}
-	draft, err = advanceDraftToPublished(ctx, tx, draft, outcome.PublishedAt)
-	if err != nil {
-		return Draft{}, "", err
-	}
-	recordID := uuid.NewString()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO ledger_publish_records (id, import_key, draft_id, series_id, channel, audience, published_url, platform_post_id, source_kind, published_at, payload_json) VALUES (?, ?, ?, NULL, ?, '', ?, ?, 'channel-manager', ?, ?)`, recordID, "channel-manager:"+outcome.ReceiptID, draft.ID, draft.Channel, outcome.PublishedURL, outcome.PlatformPostID, outcome.PublishedAt.UTC().Format(time.RFC3339Nano), `{"status":"`+outcome.Status+`"}`); err != nil {
-		return Draft{}, "", err
-	}
-	if err = tx.Commit(); err != nil {
-		return Draft{}, "", err
-	}
-	return draft, recordID, nil
-}
-
 // advanceDraftToPublished applies the publish transition under a compare-and-set
 // and appends the lifecycle event in the caller's transaction. It fails when the
 // draft is no longer in the state that was read, which turns a concurrent
@@ -337,84 +301,74 @@ func advanceDraftToPublished(ctx context.Context, tx *sql.Tx, draft Draft, publi
 	return draft, nil
 }
 
-func scanDraft(ctx context.Context, queryer interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, id string,
-) (Draft, error) {
-	var draft Draft
-	err := queryer.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID, &draft.OneOff)
-	return draft, err
+const draftSelect = `SELECT d.id,d.campaign_id,d.post_type_id,d.body,d.status,d.lane,d.sku,d.scenario_name,
+    COALESCE(s.channel,''),COALESCE(s.format,''),COALESCE(pr.project_id,''),
+    EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off'),
+    COALESCE(rc.creative_json,'{}')
+    FROM drafts d LEFT JOIN draft_slots s ON s.draft_id=d.id LEFT JOIN draft_project_refs pr ON pr.draft_id=d.id
+    LEFT JOIN draft_revision_context rc ON rc.revision_id=(SELECT id FROM draft_revisions WHERE draft_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1)`
+
+func draftRow(row rowScanner) (Draft, error) {
+	var d Draft
+	var raw string
+	if err := row.Scan(&d.ID, &d.CampaignID, &d.PostTypeID, &d.Body, &d.Status, &d.Lane, &d.SKU, &d.ScenarioName, &d.Channel, &d.Format, &d.ProjectID, &d.OneOff, &raw); err != nil {
+		return d, err
+	}
+	err := json.Unmarshal([]byte(raw), &d.Creative)
+	return d, err
+}
+func scanDraft(ctx context.Context, q rowQuerier, id string) (Draft, error) {
+	return draftRow(q.QueryRowContext(ctx, draftSelect+" WHERE d.id=?", id))
 }
 
-// ReleaseSnapshot is the approved draft and ordered media read in one transaction.
-type ReleaseSnapshot struct {
-	Draft           Draft
-	DraftRevisionID string
-	Attachments     []Attachment
-	Target          *ReleaseTarget
-}
-
-// RevalidateForRelease reruns the moving claim gate immediately before the
-// outbound handoff. If evidence changed since approval, the draft becomes
-// blocked and no Channel Manager action may be submitted.
-func (r *sqliteRepository) RevalidateForRelease(ctx context.Context, id string) (ReleaseSnapshot, error) {
+// RevalidateForRelease uses the same source snapshot as the read-only
+// comparison. A failed evidence check also withdraws current authority.
+func (r *sqliteRepository) RevalidateForRelease(ctx context.Context, id string) (ReleaseState, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ReleaseSnapshot{}, err
+		return ReleaseState{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	draft, err := scanDraft(ctx, tx, id)
+	defer tx.Rollback()
+	state, err := releaseStateTx(ctx, tx, id, "")
 	if err != nil {
-		return ReleaseSnapshot{}, err
+		return ReleaseState{}, err
 	}
-	if err := requireProductionCampaign(ctx, tx, draft.CampaignID); err != nil {
-		return ReleaseSnapshot{}, err
+	draft := state.Draft
+	if state.Scope != "production" {
+		return ReleaseState{}, fmt.Errorf("%s campaign cannot be approved or released", state.Scope)
 	}
 	if draft.Status != DraftApproved {
-		return ReleaseSnapshot{}, fmt.Errorf("draft %q is %s; only approved drafts may be released", draft.ID, draft.Status)
+		return ReleaseState{}, fmt.Errorf("draft %q is %s, only approved drafts may be released", id, draft.Status)
 	}
-	var revisionID, revisionBody string
-	err = tx.QueryRowContext(ctx, `SELECT id, body FROM draft_revisions WHERE draft_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, draft.ID).Scan(&revisionID, &revisionBody)
-	if err != nil && err != sql.ErrNoRows {
-		return ReleaseSnapshot{}, err
+	if !state.Current.HasStoredRevision() {
+		return ReleaseState{}, fmt.Errorf("draft %q has no stored revision matching the approved wording", id)
 	}
-	if err == sql.ErrNoRows || revisionBody != draft.Body {
-		return ReleaseSnapshot{}, fmt.Errorf("draft %q has no stored revision matching the approved wording", draft.ID)
-	}
-	var unverified int
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM claim_citations cc JOIN claims c ON c.id = cc.claim_id WHERE cc.draft_id = ? AND c.verification_status <> 'verified'`, draft.ID).Scan(&unverified); err != nil {
-		return ReleaseSnapshot{}, err
-	}
-	if unverified == 0 {
-		attachments, err := listAttachments(ctx, tx, draft.ID)
-		if err != nil {
-			return ReleaseSnapshot{}, err
+	if state.Unverified == 0 {
+		if target, recorded, err := getReleaseTarget(ctx, tx, id); err != nil {
+			return ReleaseState{}, err
+		} else if recorded {
+			state.Target = &target
 		}
-		snapshot := ReleaseSnapshot{Draft: draft, DraftRevisionID: revisionID, Attachments: attachments}
-		target, recorded, err := getReleaseTarget(ctx, tx, draft.ID)
-		if err != nil {
-			return ReleaseSnapshot{}, err
-		}
-		if recorded {
-			snapshot.Target = &target
-		}
-		return snapshot, tx.Commit()
+		return state, tx.Commit()
 	}
 	next, err := TransitionDraft(DraftState{Status: draft.Status}, DraftBlock)
 	if err != nil {
-		return ReleaseSnapshot{}, err
+		return ReleaseState{}, err
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if _, err = tx.ExecContext(ctx, `UPDATE drafts SET status = ?, updated_at = ? WHERE id = ? AND status = ?`, next.Status, now, draft.ID, draft.Status); err != nil {
-		return ReleaseSnapshot{}, err
+		return ReleaseState{}, err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO draft_events (id, draft_id, event, from_status, to_status, occurred_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), draft.ID, DraftBlock, draft.Status, next.Status, now); err != nil {
-		return ReleaseSnapshot{}, err
+		return ReleaseState{}, err
+	}
+	if err = withdrawApproval(ctx, tx, id); err != nil {
+		return ReleaseState{}, err
 	}
 	if err = tx.Commit(); err != nil {
-		return ReleaseSnapshot{}, err
+		return ReleaseState{}, err
 	}
-	return ReleaseSnapshot{}, fmt.Errorf("draft %q was blocked because cited evidence is no longer verified", draft.ID)
+	return ReleaseState{}, fmt.Errorf("draft %q was blocked because cited evidence is no longer verified", draft.ID)
 }
 
 // UpdateBody creates an immutable revision owned by the current provenance
@@ -434,6 +388,7 @@ func (r *sqliteRepository) UpdateBody(ctx context.Context, id, body string) (Dra
 }
 
 type RevisionGuard struct {
+	Creative                    *CreativeContext
 	RevisionID, BodySHA256, Key string
 }
 
@@ -450,14 +405,22 @@ func (r *sqliteRepository) updateBody(ctx context.Context, id, body string, guar
 		return Draft{}, "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var draft Draft
-	if err := tx.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,'') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.Channel, &draft.Format, &draft.ProjectID); err != nil {
+	draft, err := scanDraft(ctx, tx, id)
+	if err != nil {
 		return Draft{}, "", err
 	}
-	revision := uuid.NewString()
+	var revision string
 	var fingerprint string
 	if guard != nil {
-		data, _ := json.Marshal([]string{id, guard.RevisionID, guard.BodySHA256, body})
+		basis := []string{id, guard.RevisionID, guard.BodySHA256, body}
+		if guard.Creative != nil {
+			raw, err := json.Marshal(guard.Creative)
+			if err != nil {
+				return Draft{}, "", err
+			}
+			basis = append(basis, string(raw))
+		}
+		data, _ := json.Marshal(basis)
 		fingerprint = fmt.Sprintf("%x", sha256.Sum256(data))
 		var saved string
 		err = tx.QueryRowContext(ctx, `SELECT fingerprint,revision_id FROM draft_body_operations WHERE operation_key=?`, guard.Key).Scan(&saved, &revision)
@@ -470,44 +433,30 @@ func (r *sqliteRepository) updateBody(ctx context.Context, id, body string, guar
 		if !errors.Is(err, sql.ErrNoRows) {
 			return Draft{}, "", err
 		}
-		var currentID, currentBody string
-		if err = tx.QueryRowContext(ctx, `SELECT id,body FROM draft_revisions WHERE draft_id=? ORDER BY created_at DESC,id DESC LIMIT 1`, id).Scan(&currentID, &currentBody); err != nil {
+		if err = checkRevision(ctx, tx, draft, *guard); err != nil {
 			return Draft{}, "", err
-		}
-		if currentID != guard.RevisionID || currentBody != draft.Body || guard.BodySHA256 != fmt.Sprintf("%x", sha256.Sum256([]byte(draft.Body))) {
-			return Draft{}, "", errors.New("the source revision changed. Open the current draft before returning edits")
 		}
 	}
 	if draft.Status == DraftPublished || draft.Status == DraftAbandoned {
 		return Draft{}, "", fmt.Errorf("terminal draft %q cannot be revised", id)
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := tx.ExecContext(ctx, `UPDATE drafts SET body = ?, updated_at = ? WHERE id = ?`, body, now, id); err != nil {
-		return Draft{}, "", err
+	creative := draft.Creative
+	if guard != nil && guard.Creative != nil {
+		creative = *guard.Creative
 	}
-	actor := provenance.FromContext(ctx)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO draft_revisions (id, draft_id, body, actor_kind, capacity, created_at) VALUES (?, ?, ?, ?, ?, ?)`, revision, id, body, actor.Actor, "author", now); err != nil {
-		return Draft{}, "", err
-	}
-	if body != draft.Body {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM draft_approvals WHERE draft_id = ?`, id); err != nil {
+	if body == draft.Body && draft.Creative == creative {
+		// A no-op cannot create a new revision with an old approval.
+		err = tx.QueryRowContext(ctx, `SELECT id FROM draft_revisions WHERE draft_id=? AND body=? ORDER BY created_at DESC,id DESC LIMIT 1`, id, body).Scan(&revision)
+		if err != nil && err != sql.ErrNoRows {
 			return Draft{}, "", err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE review_runs SET invalidated_at = ? WHERE draft_id = ? AND invalidated_at = ''`, now, id); err != nil {
+	}
+	if revision == "" {
+		draft.Creative = creative
+		draft.Body = body
+		revision, err = writeRevision(ctx, tx, &draft)
+		if err != nil {
 			return Draft{}, "", err
-		}
-		if draft.Status == DraftReviewed || draft.Status == DraftApproved {
-			next, err := TransitionDraft(DraftState{Status: draft.Status}, DraftBlock)
-			if err != nil {
-				return Draft{}, "", err
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE drafts SET status = ?, updated_at = ? WHERE id = ? AND status = ?`, next.Status, now, id, draft.Status); err != nil {
-				return Draft{}, "", err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO draft_events (id, draft_id, event, from_status, to_status, occurred_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), id, DraftBlock, draft.Status, next.Status, now); err != nil {
-				return Draft{}, "", err
-			}
-			draft.Status = next.Status
 		}
 	}
 	if guard != nil {
@@ -553,8 +502,8 @@ func (r *sqliteRepository) approve(ctx context.Context, id string, expected *Cur
 		return Draft{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var draft Draft
-	if err := tx.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.ProjectID, &draft.OneOff); err != nil {
+	draft, err := scanDraft(ctx, tx, id)
+	if err != nil {
 		return Draft{}, err
 	}
 	if err := requireProductionCampaign(ctx, tx, draft.CampaignID); err != nil {
@@ -613,20 +562,36 @@ func (r *sqliteRepository) approve(ctx context.Context, id string, expected *Cur
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM review_runs rr JOIN review_run_basis rb ON rb.run_id=rr.id WHERE rr.draft_id=? AND rr.outcome='passed' AND rr.invalidated_at='' AND rb.source_revision_id=? AND rb.body_sha256=? AND rr.id NOT IN (SELECT superseded_run_id FROM review_supersessions)`, id, currentRevisionID, hex.EncodeToString(bodyDigest[:])).Scan(&passed); err != nil {
 		return Draft{}, err
 	}
-	verdict := EvaluateApproval(ctx, ApprovalInput{DraftStatus: draft.Status, UnverifiedClaimIDs: unverified, PostTypeActive: active > 0, ReviewPassed: passed > 0})
+	placement := target != nil && target.Decision != nil
+	verdict := EvaluateApproval(ctx, ApprovalInput{DraftStatus: draft.Status, Placement: placement, UnverifiedClaimIDs: unverified, PostTypeActive: active > 0, ReviewPassed: passed > 0})
 	if !verdict.Allowed {
 		return Draft{}, &ApprovalError{Blockers: verdict.Blockers}
 	}
-	next, err := TransitionDraft(DraftState{Status: draft.Status}, DraftApprove)
-	if err != nil {
-		return Draft{}, err
+	if target != nil && target.Decision != nil {
+		if err := verifyDecisionTx(ctx, tx, id, *target); err != nil {
+			return Draft{}, err
+		}
 	}
+	// A destination decision may follow an operator's wording approval.
+	// Preserve the original actor, date and editorial transition in that case.
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := tx.ExecContext(ctx, `UPDATE drafts SET status = ?, updated_at = ? WHERE id = ?`, next.Status, now, id); err != nil {
-		return Draft{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO draft_events (id, draft_id, event, from_status, to_status, occurred_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), id, DraftApprove, draft.Status, next.Status, now); err != nil {
-		return Draft{}, err
+	actor := provenance.FromContext(ctx)
+	if draft.Status != DraftApproved {
+		next, err := TransitionDraft(DraftState{Status: draft.Status}, DraftApprove)
+		if err != nil {
+			return Draft{}, err
+		}
+
+		if _, err := tx.ExecContext(ctx, `UPDATE drafts SET status = ?, updated_at = ? WHERE id = ?`, next.Status, now, id); err != nil {
+			return Draft{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO draft_events (id, draft_id, event, from_status, to_status, occurred_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), id, DraftApprove, draft.Status, next.Status, now); err != nil {
+			return Draft{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO draft_approvals (draft_id, actor_kind, capacity, approved_at) VALUES (?, ?, ?, ?)`, id, actor.Actor, "operator", now); err != nil {
+			return Draft{}, err
+		}
+		draft.Status = next.Status
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM draft_release_targets WHERE draft_id = ?`, id); err != nil {
 		return Draft{}, err
@@ -640,14 +605,16 @@ func (r *sqliteRepository) approve(ctx context.Context, id string, expected *Cur
 			return Draft{}, err
 		}
 	}
-	actor := provenance.FromContext(ctx)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO draft_approvals (draft_id, actor_kind, capacity, approved_at) VALUES (?, ?, ?, ?)`, id, actor.Actor, "operator", now); err != nil {
-		return Draft{}, err
+	if target != nil && target.Decision != nil {
+		decision := target.Decision
+		if _, err = tx.ExecContext(ctx, `INSERT INTO draft_release_decisions(id,draft_id,revision_id,package_digest,package_json,actor,approved_at) VALUES(?,?,?,?,?,?,?)`,
+			decision.ID, draft.ID, currentRevisionID, decision.Digest, decision.Package.Canonical(), actor.Actor, now); err != nil {
+			return Draft{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Draft{}, err
 	}
-	draft.Status = next.Status
 	return draft, nil
 }
 
@@ -660,6 +627,13 @@ func draftCreateFingerprint(draft Draft) (string, error) {
 	}{draft.CampaignID, draft.PostTypeID, draft.Body, draft.Channel, draft.Format, draft.Lane, draft.SKU, draft.ScenarioName, draft.ProjectID, draft.OneOff})
 	if err != nil {
 		return "", fmt.Errorf("encode draft-create request: %w", err)
+	}
+	if draft.Creative != (CreativeContext{}) {
+		metadata, err := json.Marshal(draft.Creative)
+		if err != nil {
+			return "", err
+		}
+		basis = append(basis, metadata...)
 	}
 	digest := sha256.Sum256(basis)
 	return hex.EncodeToString(digest[:]), nil
@@ -713,8 +687,7 @@ func (r *sqliteRepository) create(ctx context.Context, draft Draft, idempotencyK
 			if priorFingerprint != fingerprint {
 				return Draft{}, fmt.Errorf("idempotency key was reused with a different draft-create request")
 			}
-			draft.ID = priorDraftID
-			return draft, nil
+			return scanDraft(ctx, tx, priorDraftID)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return Draft{}, fmt.Errorf("read prior draft-create operation: %w", err)
@@ -777,8 +750,14 @@ func (r *sqliteRepository) create(ctx context.Context, draft Draft, idempotencyK
 		return Draft{}, fmt.Errorf("create draft: %w", err)
 	}
 	actor := provenance.FromContext(ctx)
-	if _, err = tx.ExecContext(ctx, `INSERT INTO draft_revisions (id, draft_id, body, actor_kind, capacity, created_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), draft.ID, draft.Body, actor.Actor, "author", now); err != nil {
+	initialRevision := uuid.NewString()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO draft_revisions (id, draft_id, body, actor_kind, capacity, created_at) VALUES (?, ?, ?, ?, ?, ?)`, initialRevision, draft.ID, draft.Body, actor.Actor, "author", now); err != nil {
 		return Draft{}, fmt.Errorf("record initial draft revision: %w", err)
+	}
+	if draft.Creative != (CreativeContext{}) {
+		if err = snapshotContext(ctx, tx, draft, initialRevision); err != nil {
+			return Draft{}, err
+		}
 	}
 	if draft.OneOff {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO draft_intake_modes (draft_id, mode) VALUES (?, 'one_off')`, draft.ID); err != nil {
@@ -807,15 +786,15 @@ func (r *sqliteRepository) create(ctx context.Context, draft Draft, idempotencyK
 }
 
 func (r *sqliteRepository) List(ctx context.Context) ([]Draft, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id ORDER BY d.updated_at DESC, d.id DESC`)
+	rows, err := r.db.QueryContext(ctx, draftSelect+" ORDER BY d.updated_at DESC,d.id DESC")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var drafts []Draft
 	for rows.Next() {
-		var draft Draft
-		if err := rows.Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID, &draft.OneOff); err != nil {
+		draft, err := draftRow(rows)
+		if err != nil {
 			return nil, err
 		}
 		drafts = append(drafts, draft)
@@ -824,9 +803,7 @@ func (r *sqliteRepository) List(ctx context.Context) ([]Draft, error) {
 }
 
 func (r *sqliteRepository) Get(ctx context.Context, id string) (Draft, error) {
-	var draft Draft
-	err := r.db.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID, &draft.OneOff)
-	return draft, err
+	return scanDraft(ctx, r.db, id)
 }
 
 // GetCurrentRevision resolves the artifact's effective body and the review and
@@ -835,9 +812,17 @@ func (r *sqliteRepository) Get(ctx context.Context, id string) (Draft, error) {
 // the live draft body is authoritative. A review that was invalidated or
 // superseded, or an approval withdrawn by a revision, returns as absent.
 func (r *sqliteRepository) GetCurrentRevision(ctx context.Context, id string) (CurrentRevision, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return CurrentRevision{}, err
+	}
+	defer tx.Rollback()
+	return readCurrentRevision(ctx, tx, id)
+}
+func readCurrentRevision(ctx context.Context, q rowQuerier, id string) (CurrentRevision, error) {
 	var current CurrentRevision
 	var draftBody, draftCreated string
-	if err := r.db.QueryRowContext(ctx, `SELECT id, status, body, created_at FROM drafts WHERE id = ?`, id).Scan(&current.DraftID, &current.Status, &draftBody, &draftCreated); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT id, status, body, created_at FROM drafts WHERE id = ?`, id).Scan(&current.DraftID, &current.Status, &draftBody, &draftCreated); err != nil {
 		return CurrentRevision{}, err
 	}
 	current.Body = draftBody
@@ -845,7 +830,7 @@ func (r *sqliteRepository) GetCurrentRevision(ctx context.Context, id string) (C
 		current.CreatedAt = parsed
 	}
 	var revID, revBody, revActor, revCapacity, revCreated string
-	err := r.db.QueryRowContext(ctx, `SELECT id, body, actor_kind, capacity, created_at FROM draft_revisions WHERE draft_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, id).Scan(&revID, &revBody, &revActor, &revCapacity, &revCreated)
+	err := q.QueryRowContext(ctx, `SELECT id, body, actor_kind, capacity, created_at FROM draft_revisions WHERE draft_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, id).Scan(&revID, &revBody, &revActor, &revCapacity, &revCreated)
 	switch {
 	case err == nil && revBody == draftBody:
 		current.RevisionID = revID
@@ -859,7 +844,7 @@ func (r *sqliteRepository) GetCurrentRevision(ctx context.Context, id string) (C
 	}
 	var runID, outcome, runCreated string
 	bodyDigest := sha256.Sum256([]byte(draftBody))
-	err = r.db.QueryRowContext(ctx, `SELECT rr.id,rr.outcome,rr.created_at FROM review_runs rr JOIN review_run_basis rb ON rb.run_id=rr.id WHERE rr.draft_id=? AND rr.invalidated_at='' AND rb.source_revision_id=? AND rb.body_sha256=? AND rr.id NOT IN (SELECT superseded_run_id FROM review_supersessions) ORDER BY rr.created_at DESC,rr.id DESC LIMIT 1`, id, current.RevisionID, hex.EncodeToString(bodyDigest[:])).Scan(&runID, &outcome, &runCreated)
+	err = q.QueryRowContext(ctx, `SELECT rr.id,rr.outcome,rr.created_at FROM review_runs rr JOIN review_run_basis rb ON rb.run_id=rr.id WHERE rr.draft_id=? AND rr.invalidated_at='' AND rb.source_revision_id=? AND rb.body_sha256=? AND rr.id NOT IN (SELECT superseded_run_id FROM review_supersessions) ORDER BY rr.created_at DESC,rr.id DESC LIMIT 1`, id, current.RevisionID, hex.EncodeToString(bodyDigest[:])).Scan(&runID, &outcome, &runCreated)
 	switch {
 	case err == nil:
 		if outcome == "passed" {
@@ -872,7 +857,7 @@ func (r *sqliteRepository) GetCurrentRevision(ctx context.Context, id string) (C
 		return CurrentRevision{}, err
 	}
 	var approvalActor, approvalCapacity, approvedAt string
-	err = r.db.QueryRowContext(ctx, `SELECT actor_kind, capacity, approved_at FROM draft_approvals WHERE draft_id = ?`, id).Scan(&approvalActor, &approvalCapacity, &approvedAt)
+	err = q.QueryRowContext(ctx, `SELECT actor_kind, capacity, approved_at FROM draft_approvals WHERE draft_id = ?`, id).Scan(&approvalActor, &approvalCapacity, &approvedAt)
 	switch {
 	case err == nil:
 		current.ApprovalActorKind = approvalActor
@@ -896,6 +881,17 @@ func (r *sqliteRepository) GetStoredRevision(ctx context.Context, draftID, revis
 	if parsed, err := time.Parse(time.RFC3339Nano, created); err == nil {
 		stored.CreatedAt = parsed
 	}
+	var media, creative string
+	err = r.db.QueryRowContext(ctx, `SELECT attachments_json,creative_json FROM draft_revision_context WHERE revision_id=?`, revisionID).Scan(&media, &creative)
+	if err == nil {
+		err = json.Unmarshal([]byte(creative), &stored.Creative)
+	}
+	if err == nil {
+		err = json.Unmarshal([]byte(media), &stored.Attachments)
+	}
+	if err != nil && err != sql.ErrNoRows {
+		return StoredRevision{}, err
+	}
 	return stored, nil
 }
 
@@ -908,14 +904,15 @@ func (r *sqliteRepository) Transition(ctx context.Context, id string, event Draf
 		return Draft{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var draft Draft
-	if err := tx.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,'') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Channel, &draft.Format, &draft.ProjectID); err != nil {
+	draft, err := scanDraft(ctx, tx, id)
+	if err != nil {
 		return Draft{}, err
 	}
 	if event == DraftPublish {
 		if err := requireProductionCampaign(ctx, tx, draft.CampaignID); err != nil {
 			return Draft{}, err
 		}
+		return Draft{}, errors.New("publication requires a verified release receipt")
 	}
 	next, err := TransitionDraft(DraftState{Status: draft.Status}, event)
 	if err != nil {
@@ -932,6 +929,11 @@ func (r *sqliteRepository) Transition(ctx context.Context, id string, event Draf
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO draft_events (id, draft_id, event, from_status, to_status, occurred_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), id, event, draft.Status, next.Status, now.Format(time.RFC3339Nano)); err != nil {
 		return Draft{}, err
+	}
+	if event == DraftBlock || event == DraftAbandon {
+		if err = withdrawApproval(ctx, tx, draft.ID); err != nil {
+			return Draft{}, err
+		}
 	}
 	if event == DraftAbandon {
 		result, err := tx.ExecContext(ctx, `UPDATE draft_slots SET released_at = ? WHERE draft_id = ? AND released_at IS NULL`, now.Format(time.RFC3339Nano), id)

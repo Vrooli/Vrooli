@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { desk } from "../desk";
 import { useStudioSettings } from "../settings/preferences";
 import { type Intake } from "./intake";
+import { ImportProject } from "./ImportProject";
 import { Jacket } from "./Jacket";
 
 import { useIntake, intakeKey } from "./useIntake";
@@ -15,6 +16,7 @@ const formats = [
   "Chapter",
   "Newsletter",
   "Article",
+  "Decision memo",
   "Email",
   "Field notes",
   "Script",
@@ -120,6 +122,7 @@ function DraftForm({
             ? t(strings.studioShelf.bringinwriting)
             : t(strings.studioShelf.startapiece)}
       </h1>
+      {upload && <ImportProject />}
       {resumed && stored.draft && (
         <p className="quiet">
           {t(

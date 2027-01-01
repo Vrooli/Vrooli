@@ -42,6 +42,7 @@ export function useVolume(
   return {
     refresh: query.refetch,
     loading: whole && query.isPending,
+    fetching: whole && query.isFetching,
     error: whole ? query.error : null,
     items: whole ? (query.data ?? []) : [p],
   };

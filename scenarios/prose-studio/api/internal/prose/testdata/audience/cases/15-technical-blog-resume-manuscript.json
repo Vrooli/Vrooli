@@ -113,7 +113,9 @@
     {
       "name": "evidence checklist",
       "any": [
-        "(?i)\\bchecklist\\b"
+        "(?i)\\bchecklist\\b",
+        "(?im)^#{1,6}[^\\n]*\\b(?:confirm|verif(?:y|ies|ied|ication)|evidence|checklist|check(?:s|ed|ing)?|complete|whole book|entire book|handoff)[^\\n]*\\n(?:[^\\n]*\\n){0,6}[ \\t]*[-*•][ \\t]+\\S[^\\n]*\\n[ \\t]*[-*•][ \\t]+\\S",
+        "(?im)^[^\\n]*\\b(?:check|confirm|verify|evidence|checklist)\\b[^\\n]*:[ \\t]*\\n+(?:[^\\n]*\\n){0,4}[ \\t]*[-*•][ \\t]+\\S[^\\n]*\\n[ \\t]*[-*•][ \\t]+\\S"
       ]
     }
   ],

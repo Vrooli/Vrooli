@@ -109,7 +109,7 @@ func main() {
 	}
 	channelService.SetBrowserProfileDeclarations(browserProfiles)
 	channelStore := core.NewStore(db)
-	if err := channelStore.Load(context.Background(), channelService); err != nil {
+	if _, err := channelStore.Snapshot(context.Background(), channelService); err != nil {
 		log.Fatalf("load channel-manager state: %v", err)
 	}
 

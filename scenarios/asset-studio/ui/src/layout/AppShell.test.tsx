@@ -3,7 +3,7 @@
  * + main + bottom nav) and compact header. Page content is exercised in the
  * per-page tests; this file only verifies the shell composes correctly.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -16,16 +16,23 @@ import ar from "../i18n/locales/ar.json";
 import { TestAppRouter } from "../app/routes";
 import { Providers } from "../app/providers";
 
-const renderShell = () =>
+vi.mock("../api/studio", () => ({ listIdentities: async () => [{ id: "identity", name: "Desk camera", kind: "product", version: 1 }] }));
+vi.mock("../api/health", () => ({ fetchHealth: async () => ({ status: "healthy", service: "asset-studio-test", timestamp: "2026-12-31T20:00:00Z" }) }));
+
+const renderShell = async () => {
   renderWithProviders(<Providers><TestAppRouter initialEntries={["/"]} /></Providers>, { withoutRouter: true });
+
+  await screen.findByText("Desk camera");
+  await screen.findByText("asset-studio-test");
+};
 
 describe("AppShell structure (cimode)", () => {
   afterEach(() => {
     cleanup();
   });
 
-  it("renders the title, sidebar, bottom nav, and main outlet", () => {
-    renderShell();
+  it("renders the title, sidebar, bottom nav, and main outlet", async () => {
+    await renderShell();
     expect(screen.getByTestId(selectors.layout.shell)).toBeInTheDocument();
     expect(screen.getByTestId(`${selectors.layout.shell}-header`)).toBeInTheDocument();
     expect(screen.getByTestId(`${selectors.layout.shell}-sidebar`)).toBeInTheDocument();
@@ -34,8 +41,8 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
   });
 
-  it("keeps locale switching out of the header chrome", () => {
-    renderShell();
+  it("keeps locale switching out of the header chrome", async () => {
+    await renderShell();
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "en" }))).not.toBeInTheDocument();
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "ja" }))).not.toBeInTheDocument();
   });
@@ -51,7 +58,7 @@ describe("Locale switching through the shell (real locales)", () => {
   });
 
   it("renders English copy by default and reflects it on <html>", async () => {
-    renderShell();
+    await renderShell();
     // Sidebar + bottom-nav both render the label, so there will be ≥1 match.
     expect((await screen.findAllByText(en.layout.nav.dashboard)).length).toBeGreaterThan(0);
     expect(document.documentElement.lang).toBe("en");

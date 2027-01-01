@@ -14,7 +14,7 @@ Plan a social launch, follow up with interested people and see which posts led t
 | Activity | Review changes and open Operator tools for managed identities, warming programs and due actions. |
 | Settings | Manage personal preferences and check the services available to this installation. |
 
-A local schedule is a plan. Check the actual destination before reporting a publication. Keep a manual report distinct from a verified provider receipt. If the outcome is uncertain, reconcile the original attempt before trying again.
+A saved draft carries a proposed time. The owner can reserve a handoff after checking the exact post, account and time window. Publishing on a real platform is manual. If a handoff is interrupted, **do not post again**. [Inspect the original attempt](docs/operations/RUNBOOK.md#recover-a-release) and record only evidence you have checked.
 
 ## Documentation Map
 

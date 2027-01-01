@@ -132,6 +132,8 @@ const feedbackAPI = (() => {
         : { Overall: (row.rating * 10) / (row.scale || 10) };
     return {
       type: "review",
+      current: row.current_operator_review === true,
+      reviewer: row.reviewer,
       id: row.id,
       created: Date.parse(row.reviewed_at || row.created_at),
       text: row.feedback,
@@ -150,11 +152,10 @@ const feedbackAPI = (() => {
       enumerable: false,
       value: entries.sort((a, b) => b.created - a.created),
     });
-    const latest = entries.find(
-      (entry) => entry.type === "review" && decisions.has(entry.status),
-    );
-    if (latest && rec(cut).status !== latest.status) {
-      rec(cut).status = latest.status;
+    const current = entries.find((entry) => entry.current);
+    const value = decisions.has(current?.status) ? current.status : "Needs review";
+    if ((current || rec(cut).status) && value !== rec(cut).status) {
+      rec(cut).status = value;
       if (c === cut && $("verdict")) $("verdict").outerHTML = verdict();
     }
     if (c === cut) window.refreshFeedback?.();
@@ -195,13 +196,14 @@ const feedbackAPI = (() => {
   }
 
   async function submitReview(cut, fields) {
-    const row = await request(versions(cut) + "/reviews", "POST", {
+    await request(versions(cut) + "/reviews", "POST", {
       reviewer: "operator",
       scale: 10,
       ...fields,
     });
-    cut.reviews = [row, ...(cut.reviews || [])];
-    update(cut, [reviewEntry(row), ...(rec(cut).feedback || [])]);
+    // Re-read the server decision. A concurrent reviewer may have acted since
+    // this response was created. Never promote a client-side guess.
+    await load(cut);
   }
 
   async function status(cut, value) {

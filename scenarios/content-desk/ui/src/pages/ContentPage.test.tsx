@@ -8,8 +8,8 @@ import { strings } from "../consts/strings";
 import { setLocale } from "../i18n";
 import { ContentPage } from "./ContentPage";
 
-const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), getDraftCurrentRevision: vi.fn(), getDraftRevision: vi.fn(), listDraftAttachments: vi.fn(), attachReleasedAsset: vi.fn(), getMarketingWorkIntentSnapshot: vi.fn(), listProjects: vi.fn(), listCollections: vi.fn(), listCollectionItems: vi.fn(), createCollection: vi.fn(), addCollectionItem: vi.fn(), removeCollectionItem: vi.fn() }));
-vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts, getDraftCurrentRevision: mocks.getDraftCurrentRevision, getDraftRevision: mocks.getDraftRevision, listDraftAttachments: mocks.listDraftAttachments, attachReleasedAsset: mocks.attachReleasedAsset } }));
+const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), getReleaseReadiness: vi.fn(), listStudioReturns: vi.fn(), decideStudioReturn: vi.fn(), getDraftCurrentRevision: vi.fn(), getDraftRevision: vi.fn(), listDraftAttachments: vi.fn(), attachReleasedAsset: vi.fn(), getMarketingWorkIntentSnapshot: vi.fn(), listProjects: vi.fn(), listCollections: vi.fn(), listCollectionItems: vi.fn(), createCollection: vi.fn(), addCollectionItem: vi.fn(), removeCollectionItem: vi.fn() }));
+vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts, getReleaseReadiness:mocks.getReleaseReadiness, listStudioReturns:mocks.listStudioReturns, decideStudioReturn:mocks.decideStudioReturn, getDraftCurrentRevision: mocks.getDraftCurrentRevision, getDraftRevision: mocks.getDraftRevision, listDraftAttachments: mocks.listDraftAttachments, attachReleasedAsset: mocks.attachReleasedAsset } }));
 vi.mock("../api/projects", () => ({ projectsClient: { listProjects: mocks.listProjects } }));
 vi.mock("../api/relationships", () => ({ relationshipsClient: { listCollections: mocks.listCollections, listCollectionItems: mocks.listCollectionItems, createCollection: mocks.createCollection, addCollectionItem: mocks.addCollectionItem, removeCollectionItem: mocks.removeCollectionItem } }));
 vi.mock("../api/workIntents", () => ({ getMarketingWorkIntentSnapshot: mocks.getMarketingWorkIntentSnapshot }));
@@ -61,7 +61,7 @@ describe("ContentPage", () => {
     mocks.listCollections.mockResolvedValue({ collections: [{ id: "collection-a", projectId: "project-a", name: "Reading list" }] });
     mocks.listCollectionItems.mockResolvedValue({ items: [] });
     mocks.createCollection.mockResolvedValue({ collection: { id: "collection-new", projectId: "project-a", name: "New list" } });
-    mocks.getDraftCurrentRevision.mockResolvedValue({ currentRevision: { revisionId: "rev-one", body: "A small product note." } });
+    mocks.getDraftCurrentRevision.mockResolvedValue({ currentRevision: { revisionId: "rev-one", bodySha256: "hash", body: "A small product note." } });
     mocks.getDraftRevision.mockResolvedValue({ revision: { draftId: "draft-one", revisionId: "rev-one", body: "Stored exact wording." } });
     mocks.listDraftAttachments.mockResolvedValue({ attachments: [] });
     mocks.getMarketingWorkIntentSnapshot.mockResolvedValue({ items: [] });
@@ -236,7 +236,7 @@ describe("ContentPage", () => {
     fireEvent.change(screen.getByLabelText(strings.pages.content.assetAltText), { target: { value: "Product screenshot" } });
     fireEvent.click(screen.getByRole("button", { name: strings.pages.content.attachReleasedAsset }));
     expect(await screen.findByText(strings.pages.content.assetAttached)).toBeInTheDocument();
-    expect(mocks.attachReleasedAsset).toHaveBeenCalledWith({ draftId: "draft-one", assetId: "asset-42", role: "hero", aspectRatio: "16:9", altText: "Product screenshot", position: 2 });
+    expect(mocks.attachReleasedAsset).toHaveBeenCalledWith({ guard: { draftId: "draft-one", revisionId: "rev-one", bodySha256: "hash", idempotencyKey: expect.any(String) }, draftId: "draft-one", assetId: "asset-42", role: "hero", aspectRatio: "16:9", altText: "Product screenshot", position: 2 });
   });
 
   it("does not report attachment confirmation when the post-save list refresh fails", async () => {
@@ -252,5 +252,49 @@ describe("ContentPage", () => {
     fireEvent.click(screen.getByRole("button", { name: strings.pages.content.attachReleasedAsset }));
     expect(await screen.findByRole("alert")).toHaveTextContent(strings.pages.content.assetLoadError);
     expect(screen.queryByText(strings.pages.content.assetAttached)).not.toBeInTheDocument();
+  });
+
+  it("keeps the two selected takes and their original wording when a newer source has arrived", async () => {
+    const base = { draftId: "draft-one", projectId: "project-a", campaignId: "", baseRevisionId: "saved-rev", disposition: "pending", assetStatus: "in_review" };
+    const media = (id: string) => ({ ...base, id, candidate: { assetId: id, mediaType: "image/png", contentSha256: "pin-" + id, altText: "Image " + id, role: "art", aspectRatio: "4:5" } });
+    mocks.listCollectionItems.mockResolvedValue({ items: [{ collectionId: "collection-a", draftId: base.draftId, revisionId: base.baseRevisionId }] });
+    mocks.getDraftRevision.mockResolvedValue({ revision: { draftId: base.draftId, revisionId: "saved-rev", body: "Original receipt.", creative: { title: "Pinned title" }, attachments: [] } });
+    mocks.getReleaseReadiness.mockResolvedValue({ approval: "absent", execution: "not_requested", preview: { ...base, draftRevisionId: "new-rev", body: "This is a different opinion." } });
+    mocks.listStudioReturns.mockResolvedValue({ results: [media("unexpected"), media("one"), media("two")] });
+    renderContent("/content?compare=collection-a&first=two&second=one");
+    const images = await screen.findAllByRole("img");
+    expect(images.map(item => item.getAttribute("src")?.split("?")[1])).toEqual(["preview_sha256=pin-two", "preview_sha256=pin-one"]);
+    expect(screen.getAllByText(strings.pages.comparison.historical)).toHaveLength(2);
+    expect(screen.getAllByText("Original receipt.")).toHaveLength(2);
+    expect(screen.queryByText("This is a different opinion.")).not.toBeInTheDocument();
+    expect(mocks.decideStudioReturn).not.toHaveBeenCalled();
+  });
+
+  it("never replaces an unknown comparison member with the newest take", async () => {
+    mocks.listCollectionItems.mockResolvedValue({ items: [{ collectionId: "collection-a", draftId: "draft-one", revisionId: "rev-one" }] });
+    mocks.getReleaseReadiness.mockResolvedValue({ approval: "absent", execution: "not_requested", preview: { draftId: "draft-one", draftRevisionId: "rev-one", projectId: "project-a", campaignId: "" } });
+    mocks.listStudioReturns.mockResolvedValue({ results: [] });
+    renderContent("/content?compare=collection-a&first=rev-one&second=missing");
+    expect(await screen.findByText(strings.pages.comparison.missing)).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(mocks.decideStudioReturn).not.toHaveBeenCalled();
+  });
+
+  it("withholds selection of in-review media and retains explicit feedback on this exact take", async () => {
+    const base = { draftId: "draft-one", projectId: "project-a", campaignId: "", baseRevisionId: "rev-one", disposition: "pending", assetStatus: "in_review" };
+    const take = { ...base, id: "returned", candidate: { assetId: "item", mediaType: "image/png", contentSha256: "digest", altText: "Image", role: "art", aspectRatio: "4:5" } };
+    mocks.getDraftCurrentRevision.mockResolvedValue({ currentRevision: { draftId: base.draftId, revisionId: "rev-one", bodySha256: "hash", body: "A small product note." } });
+    mocks.getReleaseReadiness.mockResolvedValue({ approval: "absent", execution: "not_requested", workScope: "evaluation", decision: "hold", reasons: [], preview: { ...base, draftRevisionId: "rev-one", body: "A small product note.", attachments: [] } });
+    mocks.listStudioReturns.mockResolvedValue({ results: [take] });
+    mocks.decideStudioReturn.mockResolvedValue({ result: { ...take, disposition: "declined" } });
+    renderContent("/content?draft=draft-one&take=returned");
+    expect(await screen.findByRole("button", { name: strings.pages.studio.adopt })).toBeDisabled();
+    expect(screen.getByRole("button", {name: strings.pages.studio.decline})).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(strings.pages.studio.feedback), {target:{value:"Show the last frame first."}});
+    fireEvent.click(screen.getByRole("button", {name: strings.pages.studio.decline}));
+    await waitFor(() => expect(mocks.decideStudioReturn).toHaveBeenCalledWith(expect.objectContaining({
+      returnId: "returned", disposition: "declined", correction: "Show the last frame first.",
+      guard: {draftId:"draft-one", revisionId:"rev-one",bodySha256:"hash",idempotencyKey:"take:returned:declined"},
+    })));
   });
 });

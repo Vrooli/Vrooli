@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { B, Field, Sheet, Tabs, Net } from "./shared";
 import { ArrowRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { request } from "./request";
+import { PlacementSales } from "./placementSales";
 import { resultReport } from "./resultReport";
 
 // A connected report is a point-in-time comparison. Adding its orders to
@@ -19,16 +20,23 @@ export function ResultSources({
   const [revision, reload] = useState(0);
   const [report, setReport] = useState(null);
   const [error, fail] = useState("");
+  const [view, show] = useState("");
   const [filter, search] = useState("");
   const enabled = prefs?.apps?.[tab];
   const site = tab === "Site analytics";
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    request("/results?source=" + (site ? "site" : "offers"))
+    const source = !site ? "offers" : view === "legacy" ? "legacy" : "site";
+    const snapshot =
+      source === "site" && view ? "&snapshot=" + encodeURIComponent(view) : "";
+    request(
+      "/results?source=" + source + snapshot,
+      source === "site" && !snapshot ? { method: "POST" } : {},
+    )
       .then((data) => {
         if (!active) return;
-        if (site && data.campaign !== s.name)
+        if (site && !data.comparison && data.campaign !== s.name)
           throw new Error(
             "The saved campaign has changed. Reload the workspace before continuing.",
           );
@@ -40,8 +48,12 @@ export function ResultSources({
     return () => {
       active = false;
     };
-  }, [enabled, site, revision, s.name]);
+  }, [enabled, site, revision, s.name, view]);
   function refresh() {
+    load("");
+  }
+  function load(target) {
+    show(target);
     setReport(null);
     fail("");
     reload((x) => x + 1);
@@ -82,7 +94,7 @@ export function ResultSources({
             </h3>
             <p>
               {site
-                ? "Compare your saved receipts with tagged visits and paid orders on vrooli.com. Only daily counts come back."
+                ? "Compare your published links with tagged visits and paid orders on vrooli.com. Only aggregate evidence comes back."
                 : "Offer Desk lists active offers. Payment confirmation comes from Site analytics."}
             </p>
             <B
@@ -106,7 +118,11 @@ export function ResultSources({
         ) : !report ? (
           <p role="status">Checking {tab}…</p>
         ) : site ? (
-          <SiteSales {...{ report, posts, s, manual, detail, close }} />
+          report.comparison ? (
+            <PlacementSales {...report} load={load} />
+          ) : (
+            <SiteSales {...{ report, posts, s, manual, detail, close }} />
+          )
         ) : (
           <>
             <h3>Active offers</h3>
@@ -130,7 +146,29 @@ export function ResultSources({
             )}
           </>
         )}
-        <small>Checking a source leaves your saved receipts unchanged.</small>
+        {enabled && site && (report || error) && (
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            {view && (
+              <B cls="link" onClick={refresh}>
+                Check current sales
+              </B>
+            )}
+            {view !== "latest" && (
+              <B cls="link" onClick={() => load("latest")}>
+                Last saved comparison
+              </B>
+            )}
+            {view !== "legacy" && (report?.comparison || error) && (
+              <B cls="link" onClick={() => load("legacy")}>
+                Legacy links
+              </B>
+            )}
+          </div>
+        )}
+        <small>
+          Placement comparisons are saved separately. Your own receipts stay
+          unchanged.
+        </small>
       </div>
     </Sheet>
   );

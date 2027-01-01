@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"slices"
@@ -42,7 +43,6 @@ type api struct {
 	deliverer contentdesk.Deliverer
 	browser   core.BrowserDispatch
 	assets    assetstudio.Resolver
-	mu        sync.Mutex
 	plannerMu sync.Mutex
 }
 
@@ -73,28 +73,24 @@ func moduleWithClock(service *core.Service, store core.Store, deliverer contentd
 	h := &api{service: service, store: store, deliverer: deliverer, browser: browser, assets: assets, clock: clock}
 	return module.Module{Name: "channel-manager", Endpoints: Endpoints, Mount: func(r *mux.Router) {
 		h.mount(r)
-		// The live ledger is cached in memory. A routed playbook must load
-		// its own snapshot and may never mutate that cache, even after a reset.
-		var lease sync.Mutex
+		// Test Genie leases use the routed store and have no access to live
+		// adapters. Only immutable declarations are shared with the host.
+		if service == nil {
+			return
+		}
+		isolated, _ := core.NewWithClock(nil, nil, clock)
+		isolated.Platforms, isolated.Programs = service.Platforms, service.Programs
+		isolated.SetBrowserProfileDeclarations(service.BrowserProfiles)
+		local := &api{service: isolated, store: store, clock: clock}
+		router := mux.NewRouter()
+		local.mount(router)
 		r.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				if !database.IsTestMode(req.Context()) || service == nil || (!strings.HasPrefix(req.URL.Path, "/api/v1/channel-manager/") && !strings.HasPrefix(req.URL.Path, "/"+channelmanagerconnect.ChannelManagerServiceName+"/")) {
-					next.ServeHTTP(w, req)
+				if database.IsTestMode(req.Context()) && (strings.HasPrefix(req.URL.Path, "/api/v1/channel-manager/") || strings.HasPrefix(req.URL.Path, "/"+channelmanagerconnect.ChannelManagerServiceName+"/")) {
+					router.ServeHTTP(w, req)
 					return
 				}
-				lease.Lock()
-				defer lease.Unlock()
-				isolated, err := core.NewWithClock(nil, nil, clock)
-				if err != nil || store.Load(req.Context(), isolated) != nil {
-					writeJSON(w, 503, map[string]string{"error": "Unable to open the playbook ledger."})
-					return
-				}
-				isolated.Platforms, isolated.Programs = service.Platforms, service.Programs
-				isolated.SetBrowserProfileDeclarations(service.BrowserProfiles)
-				local := &api{service: isolated, store: store, clock: clock}
-				router := mux.NewRouter()
-				local.mount(router)
-				router.ServeHTTP(w, req)
+				next.ServeHTTP(w, req)
 			})
 		})
 	}}
@@ -117,13 +113,11 @@ func (h *api) mount(r *mux.Router) {
 	r.HandleFunc("/api/v1/channel-manager/identities/{id}/start", h.start).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/actions", h.enqueue).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/actions/{id}/complete", h.complete).Methods(http.MethodPost)
-	r.HandleFunc("/api/v1/channel-manager/actions/{id}/complete-release", h.completeRelease).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/actions/{id}/dispatch-browser", h.dispatchBrowser).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/identities/{id}/automation", h.assignAutomation).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/portfolio", h.configurePortfolio).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/identities/{id}/observations", h.observe).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/identities/{id}/eligibility", h.eligibility).Methods(http.MethodGet)
-	r.HandleFunc("/api/v1/channel-manager/releases", h.release).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/releases/preview", h.previewRelease).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/channel-manager/releases/{id}/metrics", h.recordMetric).Methods(http.MethodPost)
 }
@@ -136,45 +130,6 @@ func requireBrowserOperator(w http.ResponseWriter, r *http.Request) bool {
 	}
 	writeJSON(w, http.StatusForbidden, map[string]string{"error": errBrowserOperator.Error()})
 	return false
-}
-
-func (h *api) GetBrowserExecutionReview(ctx context.Context, request *connect.Request[channelmanagerv1.GetBrowserExecutionReviewRequest]) (*connect.Response[channelmanagerv1.GetBrowserExecutionReviewResponse], error) {
-	if !operator.Verified(ctx) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
-	}
-	inspector, ok := h.browser.(core.BrowserInspector)
-	if !ok || inspector == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("browser execution review is not configured"))
-	}
-	h.mu.Lock()
-	action := h.service.Actions[request.Msg.ActionId]
-	if action == nil || action.ExecutionID == "" {
-		h.mu.Unlock()
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("browser execution not found for action"))
-	}
-	executionID := action.ExecutionID
-	h.mu.Unlock()
-	review, err := inspector.Inspect(ctx, executionID)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
-	}
-	return connect.NewResponse(&channelmanagerv1.GetBrowserExecutionReviewResponse{ExecutionId: review.ExecutionID, Status: review.Status, Failure: review.Failure, ArtifactRefs: review.ArtifactRefs}), nil
-}
-
-// A failed owner attempt has a durable manual fallback and audit event too.
-func (h *api) dispatchAndRecord(ctx context.Context, actionID string) (string, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	id, err := h.service.DispatchBrowser(ctx, actionID, h.browser)
-	action := h.service.Actions[actionID]
-	if id != "" || action != nil && action.FailureClass == "manual_fallback" {
-		// The browser may have accepted the action before a client disconnect.
-		// Save its receipt or manual fallback independently of request lifetime.
-		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		err = errors.Join(err, h.store.Save(persist, h.service))
-	}
-	return id, err
 }
 
 func (h *api) dispatchBrowser(w http.ResponseWriter, r *http.Request) {
@@ -207,12 +162,16 @@ func (h *api) assignAutomation(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	h.mu.Lock()
-	err := h.service.AssignAutomation(mux.Vars(r)["id"], req.ConsumerProfileKey, req.SessionProfileRef, req.WorkflowRef, req.EnabledActionKinds, req.OperatorNote)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	err := ledger.AssignAutomation(mux.Vars(r)["id"], req.ConsumerProfileKey, req.SessionProfileRef, req.WorkflowRef, req.EnabledActionKinds, req.OperatorNote)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -225,12 +184,16 @@ func (h *api) configurePortfolio(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &policy) {
 		return
 	}
-	h.mu.Lock()
-	err := h.service.ConfigurePortfolioPolicy(policy)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	err := ledger.ConfigurePortfolioPolicy(policy)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -254,9 +217,13 @@ func (h *api) previewRelease(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	h.mu.Lock()
-	preview, err := h.service.PreviewRelease(core.PreviewInput{PlatformID: req.PlatformID, Caption: req.Caption, Title: req.Title, PostType: req.PostType, FormatKind: req.FormatKind, MediaWidth: req.MediaWidth, MediaHeight: req.MediaHeight, DisclosureVisible: req.DisclosureVisible, DisclosureInVisibleRegion: req.DisclosureInVisibleRegion, FirstComment: req.FirstComment})
-	h.mu.Unlock()
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
+	}
+	preview, err := ledger.PreviewRelease(core.PreviewInput{PlatformID: req.PlatformID, Caption: req.Caption, Title: req.Title, PostType: req.PostType, FormatKind: req.FormatKind, MediaWidth: req.MediaWidth, MediaHeight: req.MediaHeight, DisclosureVisible: req.DisclosureVisible, DisclosureInVisibleRegion: req.DisclosureInVisibleRegion, FirstComment: req.FirstComment})
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -264,14 +231,17 @@ func (h *api) previewRelease(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, preview)
 }
 
-func (h *api) GetOverview(_ context.Context, _ *connect.Request[channelmanagerv1.GetOverviewRequest]) (*connect.Response[channelmanagerv1.GetOverviewResponse], error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *api) GetOverview(ctx context.Context, _ *connect.Request[channelmanagerv1.GetOverviewRequest]) (*connect.Response[channelmanagerv1.GetOverviewResponse], error) {
+	ledger, readErr := h.store.Snapshot(ctx, h.service)
+	if readErr != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("ledger unavailable"))
+	}
+
 	response := &channelmanagerv1.GetOverviewResponse{}
-	for _, identity := range h.service.Identities {
+	for _, identity := range ledger.Identities {
 		response.Identities = append(response.Identities, &channelmanagerv1.Identity{Id: identity.ID, PlatformId: identity.PlatformID, Purpose: identity.Purpose, EnvironmentRef: identity.EnvironmentRef, Status: identity.Status, LaneGrants: identity.LaneGrants, Handle: identity.Handle, DisplayLabel: identity.DisplayLabel, Lifecycle: identity.Lifecycle, AutomationMode: identity.AutomationMode})
 	}
-	for _, action := range h.service.Actions {
+	for _, action := range ledger.Actions {
 		if action.RolledCount < 0 || action.RolledCount > math.MaxInt32 {
 			return nil, connect.NewError(connect.CodeOutOfRange, errors.New("action roll count is outside the supported range"))
 		}
@@ -283,7 +253,7 @@ func (h *api) GetOverview(_ context.Context, _ *connect.Request[channelmanagerv1
 // GetManualHandoffRecords exposes only release receipts and samples associated
 // with an explicit, bounded draft scope. Identity and account records are never
 // copied into this reporting surface.
-func (h *api) GetManualHandoffRecords(_ context.Context, request *connect.Request[channelmanagerv1.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanagerv1.GetManualHandoffRecordsResponse], error) {
+func (h *api) GetManualHandoffRecords(ctx context.Context, request *connect.Request[channelmanagerv1.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanagerv1.GetManualHandoffRecordsResponse], error) {
 	ids := make([]string, 0, len(request.Msg.DraftIds))
 	wanted := make(map[string]struct{}, len(request.Msg.DraftIds))
 	for _, raw := range request.Msg.DraftIds {
@@ -301,8 +271,11 @@ func (h *api) GetManualHandoffRecords(_ context.Context, request *connect.Reques
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("draft_ids must contain between 1 and 100 unique IDs"))
 	}
 	response := &channelmanagerv1.GetManualHandoffRecordsResponse{DraftIds: ids}
-	h.mu.Lock()
-	for _, release := range h.service.Releases {
+	ledger, readErr := h.store.Snapshot(ctx, h.service)
+	if readErr != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("ledger unavailable"))
+	}
+	for _, release := range ledger.Releases {
 		if _, ok := wanted[release.DraftID]; !ok {
 			continue
 		}
@@ -312,113 +285,41 @@ func (h *api) GetManualHandoffRecords(_ context.Context, request *connect.Reques
 		}
 		response.Releases = append(response.Releases, &channelmanagerv1.ManualReleaseRecord{Id: release.ID, DraftId: release.DraftID, Status: release.Status, PlatformPostId: release.PlatformPostID, PublishedUrl: release.PublishedURL, CompletedAt: completedAt})
 	}
-	for _, sample := range h.service.MetricSamples {
+	for _, sample := range ledger.MetricSamples {
 		if _, ok := wanted[sample.DraftID]; !ok {
 			continue
 		}
 		response.MetricSamples = append(response.MetricSamples, &channelmanagerv1.ManualMetricSample{Id: sample.ID, ReleaseId: sample.ReleaseID, DraftId: sample.DraftID, Metric: sample.Metric, Value: sample.Value, ObservedAt: sample.ObservedAt.UTC().Format(time.RFC3339Nano), DeliveryStatus: sample.DeliveryStatus})
 	}
-	h.mu.Unlock()
+
 	sort.Slice(response.Releases, func(i, j int) bool { return response.Releases[i].Id < response.Releases[j].Id })
 	sort.Slice(response.MetricSamples, func(i, j int) bool { return response.MetricSamples[i].Id < response.MetricSamples[j].Id })
 	return connect.NewResponse(response), nil
-}
-
-func (h *api) GetEligibility(_ context.Context, request *connect.Request[channelmanagerv1.GetEligibilityRequest]) (*connect.Response[channelmanagerv1.GetEligibilityResponse], error) {
-	if request.Msg.IdentityId == "" || request.Msg.Lane == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("identity_id and lane are required"))
-	}
-	h.mu.Lock()
-	eligibility := h.service.Eligibility(request.Msg.IdentityId, request.Msg.Lane)
-	h.mu.Unlock()
-	return connect.NewResponse(&channelmanagerv1.GetEligibilityResponse{Eligibility: eligibility}), nil
-}
-
-func (h *api) SubmitRelease(ctx context.Context, request *connect.Request[channelmanagerv1.SubmitReleaseRequest]) (*connect.Response[channelmanagerv1.SubmitReleaseResponse], error) {
-	if request.Msg.DraftRevisionId == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("approved draft revision id is required"))
-	}
-	if len(request.Msg.AssetIds) > 0 {
-		if h.assets == nil {
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("asset studio verification is not configured"))
-		}
-		for _, assetID := range request.Msg.AssetIds {
-			reference, err := h.assets.ResolveReleasedAsset(ctx, assetID)
-			if err != nil || reference.ID != assetID {
-				if err == nil {
-					err = errors.New("asset studio returned a mismatched asset reference")
-				}
-				return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-			}
-		}
-	}
-	h.mu.Lock()
-	receipt, err := h.service.ReleaseWithOptions(request.Msg.IdentityId, request.Msg.Lane, request.Msg.DraftId, request.Msg.IdempotencyKey, core.ReleaseOptions{AssetIDs: request.Msg.AssetIds, DisclosureVisible: request.Msg.DisclosureVisible, DraftRevisionID: request.Msg.DraftRevisionId}, h.clock.Now().UTC())
-	if err == nil {
-		err = h.store.Save(ctx, h.service)
-	}
-	h.mu.Unlock()
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	return connect.NewResponse(&channelmanagerv1.SubmitReleaseResponse{Receipt: receiptMessage(receipt)}), nil
-}
-
-func (h *api) DeliverReleaseOutcome(ctx context.Context, request *connect.Request[channelmanagerv1.DeliverReleaseOutcomeRequest]) (*connect.Response[channelmanagerv1.DeliverReleaseOutcomeResponse], error) {
-	if h.deliverer == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("content desk delivery is not configured"))
-	}
-	h.mu.Lock()
-	var receipt *core.ReleaseReceipt
-	for _, candidate := range h.service.Releases {
-		if candidate.ID == request.Msg.ReleaseId {
-			receipt = candidate
-			break
-		}
-	}
-	if receipt == nil || !receipt.Complete() {
-		h.mu.Unlock()
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("completed release receipt not found"))
-	}
-	copy := *receipt
-	h.mu.Unlock()
-	err := h.deliverer.DeliverRelease(ctx, contentdesk.ReleaseOutcome{ReceiptID: copy.ID, DraftID: copy.DraftID, Status: copy.Status, PlatformPostID: copy.PlatformPostID, PublishedURL: copy.PublishedURL, PublishedAt: copy.CompletedAt})
-	h.mu.Lock()
-	markErr := h.service.MarkReleaseDelivery(copy.ID, err == nil, errorText(err))
-	if markErr == nil {
-		markErr = h.store.Save(ctx, h.service)
-	}
-	h.mu.Unlock()
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
-	}
-	if markErr != nil {
-		return nil, connect.NewError(connect.CodeInternal, markErr)
-	}
-	return connect.NewResponse(&channelmanagerv1.DeliverReleaseOutcomeResponse{DeliveryStatus: "delivered"}), nil
 }
 
 func (h *api) DeliverMetricSample(ctx context.Context, request *connect.Request[channelmanagerv1.DeliverMetricSampleRequest]) (*connect.Response[channelmanagerv1.DeliverMetricSampleResponse], error) {
 	if h.deliverer == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("content desk delivery is not configured"))
 	}
-	h.mu.Lock()
-	sample := h.service.MetricSamples[request.Msg.SampleId]
+	ledger, readErr := h.store.Snapshot(ctx, h.service)
+	if readErr != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("ledger unavailable"))
+	}
+	sample := ledger.MetricSamples[request.Msg.SampleId]
 	if sample == nil {
-		h.mu.Unlock()
+
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("metric sample not found"))
 	}
 	copy := *sample
-	h.mu.Unlock()
+
 	err := h.deliverer.DeliverMetric(ctx, contentdesk.MetricSample{ID: copy.ID, ReleaseID: copy.ReleaseID, DraftID: copy.DraftID, Metric: copy.Metric, Value: copy.Value, ObservedAt: copy.ObservedAt})
-	h.mu.Lock()
 	if err == nil {
-		err = h.service.AcknowledgeMetric(copy.ID)
+		err = ledger.AcknowledgeMetric(copy.ID)
 	}
 	if err == nil {
-		err = h.store.Save(ctx, h.service)
+		err = h.store.Save(ctx, ledger)
 	}
-	h.mu.Unlock()
+
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
@@ -429,12 +330,15 @@ func (h *api) AssignAutomation(ctx context.Context, request *connect.Request[cha
 	if !operator.Verified(ctx) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errBrowserOperator)
 	}
-	h.mu.Lock()
-	err := h.service.AssignAutomation(request.Msg.IdentityId, request.Msg.ConsumerProfileKey, request.Msg.SessionProfileRef, request.Msg.WorkflowRef, request.Msg.EnabledActionKinds, request.Msg.OperatorNote)
-	if err == nil {
-		err = h.store.Save(ctx, h.service)
+	ledger, readErr := h.store.Snapshot(ctx, h.service)
+	if readErr != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("ledger unavailable"))
 	}
-	h.mu.Unlock()
+	err := ledger.AssignAutomation(request.Msg.IdentityId, request.Msg.ConsumerProfileKey, request.Msg.SessionProfileRef, request.Msg.WorkflowRef, request.Msg.EnabledActionKinds, request.Msg.OperatorNote)
+	if err == nil {
+		err = h.store.Save(ctx, ledger)
+	}
+
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -455,20 +359,9 @@ func (h *api) DispatchBrowserAction(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(&channelmanagerv1.DispatchBrowserActionResponse{ExecutionId: executionID}), nil
 }
 
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
-func receiptMessage(receipt *core.ReleaseReceipt) *channelmanagerv1.ReleaseReceipt {
-	return &channelmanagerv1.ReleaseReceipt{Id: receipt.ID, DraftId: receipt.DraftID, ActionId: receipt.ActionID, Status: receipt.Status, PlatformPostId: receipt.PlatformPostID, PublishedUrl: receipt.PublishedURL, FirstCommentStatus: receipt.FirstCommentStatus, DraftRevisionId: receipt.DraftRevisionID}
-}
-
 func Schema() string { return core.Schema() }
 
-var Endpoints = slices.Concat(ledgerEndpoints, workspaceEndpoints, resultsEndpoints, releasedAssetEndpoints)
+var Endpoints = slices.Concat(publicationEndpoints, ledgerEndpoints, workspaceEndpoints, resultsEndpoints, releasedAssetEndpoints)
 
 var ledgerEndpoints = []module.EndpointDescriptor{
 	{
@@ -490,6 +383,7 @@ var ledgerEndpoints = []module.EndpointDescriptor{
 	{ID: "channel_manager_deliver_metric", Path: channelmanagerconnect.ChannelManagerServiceDeliverMetricSampleProcedure, Method: http.MethodPost, Summary: "Deliver metric sample to Content Desk", Category: "channel-manager"},
 	{ID: "channel_manager_assign_automation", Path: channelmanagerconnect.ChannelManagerServiceAssignAutomationProcedure, Method: http.MethodPost, Summary: "Assign an operator-approved browser profile reference", Category: "channel-manager"},
 	{ID: "channel_manager_dispatch_browser", Path: channelmanagerconnect.ChannelManagerServiceDispatchBrowserActionProcedure, Method: http.MethodPost, Summary: "Dispatch a durable queued action to Device Control", Category: "channel-manager"},
+	{ID: "channel_manager_recover_browser_action", Path: channelmanagerconnect.ChannelManagerServiceRecoverBrowserActionProcedure, Method: http.MethodPost, Summary: "Recover the original browser execution by key without dispatch", Category: "channel-manager"},
 	{ID: "channel_manager_browser_execution_review", Path: channelmanagerconnect.ChannelManagerServiceGetBrowserExecutionReviewProcedure, Method: http.MethodPost, Summary: "Review bounded browser execution status and artifact references", Category: "channel-manager"},
 }
 
@@ -506,34 +400,53 @@ func (h *api) providerReleaseSnapshot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "channel-manager:read capability required"})
 		return
 	}
-	h.mu.Lock()
-	snapshot := core.BuildProviderReleaseSnapshot(h.service.Releases, h.clock.Now().UTC())
-	h.mu.Unlock()
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
+	}
+	snapshot := core.BuildProviderReleaseSnapshot(ledger.Releases, h.clock.Now().UTC())
+
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "private, no-store")
 	_ = json.NewEncoder(w).Encode(snapshot)
 }
 
-func (h *api) overview(w http.ResponseWriter, _ *http.Request) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *api) overview(w http.ResponseWriter, r *http.Request) {
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
+	}
+
 	support := map[string]int{}
-	for _, outcome := range h.service.ProgramOutcomes {
+	for _, outcome := range ledger.ProgramOutcomes {
 		support[outcome.ProgramID]++
 	}
-	identities := make(map[string]core.Identity, len(h.service.Identities))
-	for id, identity := range h.service.Identities {
+	identities := make(map[string]core.Identity, len(ledger.Identities))
+	for id, identity := range ledger.Identities {
 		identities[id] = publicIdentity(*identity)
 	}
-	automation := make(map[string]publicAutomationAssignment, len(h.service.Automation))
-	for identityID, assignment := range h.service.Automation {
+	automation := make(map[string]publicAutomationAssignment, len(ledger.Automation))
+	for identityID, assignment := range ledger.Automation {
 		automation[identityID] = publicAutomation(assignment)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"identities": identities, "actions": h.service.Actions, "platforms": h.service.Platforms, "programs": h.service.Programs, "program_support": support, "flags": h.service.Flags, "releases": h.service.Releases, "metric_samples": h.service.MetricSamples, "automation": automation, "portfolio": h.service.Portfolio, "program_outcomes": h.service.ProgramOutcomes, "environment_checks": h.service.EnvironmentChecks, "activity_events": h.service.Timeline("", "", "")})
+	releases := make(map[string]core.ReleaseReceipt, len(ledger.Releases))
+	for key, r := range ledger.Releases {
+		brief := *r
+		brief.Package, brief.Evidence, brief.Attempt = nil, nil, nil
+		releases[key] = brief
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"identities": identities, "actions": ledger.Actions, "platforms": ledger.Platforms, "programs": ledger.Programs, "program_support": support, "flags": ledger.Flags, "releases": releases, "metric_samples": ledger.MetricSamples, "automation": automation, "portfolio": ledger.Portfolio, "program_outcomes": ledger.ProgramOutcomes, "environment_checks": ledger.EnvironmentChecks, "activity_events": ledger.Timeline("", "", "")})
 }
 
 func publicIdentity(identity core.Identity) core.Identity {
 	identity.CredentialRef = ""
+	if identity.Binding != nil {
+		binding := *identity.Binding
+		binding.Actor, binding.ProofRef = "", ""
+		identity.Binding = &binding
+	}
 	return identity
 }
 
@@ -557,17 +470,25 @@ func (h *api) createIdentity(w http.ResponseWriter, r *http.Request) {
 	if (identity.D009AcceptanceRef != "" || identity.AutomationMode == "operator-gated") && !requireBrowserOperator(w, r) {
 		return
 	}
-	h.mu.Lock()
-	err := h.service.CreateIdentity(identity)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	if err := core.ValidateIdentityInput(identity, true); err != nil {
+		writeError(w, err)
+		return
+	}
+	err := ledger.CreateIdentity(identity)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, publicIdentity(identity))
+	writeJSON(w, http.StatusCreated, publicIdentity(*ledger.Identities[identity.ID]))
 }
 
 func (h *api) updateIdentity(w http.ResponseWriter, r *http.Request) {
@@ -578,12 +499,20 @@ func (h *api) updateIdentity(w http.ResponseWriter, r *http.Request) {
 	if (identity.D009AcceptanceRef != "" || identity.AutomationMode == "operator-gated") && !requireBrowserOperator(w, r) {
 		return
 	}
-	h.mu.Lock()
-	err := h.service.UpdateIdentity(mux.Vars(r)["id"], identity)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	if err := core.ValidateIdentityInput(identity, false); err != nil {
+		writeError(w, err)
+		return
+	}
+	err := ledger.UpdateIdentity(mux.Vars(r)["id"], identity)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -592,12 +521,16 @@ func (h *api) updateIdentity(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *api) retireIdentity(w http.ResponseWriter, r *http.Request) {
-	h.mu.Lock()
-	err := h.service.RetireIdentity(mux.Vars(r)["id"])
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	err := ledger.RetireIdentity(mux.Vars(r)["id"])
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -606,9 +539,13 @@ func (h *api) retireIdentity(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *api) timeline(w http.ResponseWriter, r *http.Request) {
-	h.mu.Lock()
-	events := h.service.Timeline(mux.Vars(r)["id"], r.URL.Query().Get("action_id"), r.URL.Query().Get("event_type"))
-	h.mu.Unlock()
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
+	}
+	events := ledger.Timeline(mux.Vars(r)["id"], r.URL.Query().Get("action_id"), r.URL.Query().Get("event_type"))
+
 	writeJSON(w, http.StatusOK, map[string]any{"events": events})
 }
 
@@ -619,12 +556,16 @@ func (h *api) start(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	h.mu.Lock()
-	err := h.service.StartProgram(mux.Vars(r)["id"], req.ProgramID)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	err := ledger.StartProgram(mux.Vars(r)["id"], req.ProgramID)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -646,12 +587,20 @@ func (h *api) enqueue(w http.ResponseWriter, r *http.Request) {
 	if req.Window.IsZero() {
 		req.Window = h.clock.Now().UTC()
 	}
-	h.mu.Lock()
-	a, err := h.service.Enqueue(req.IdentityID, req.Kind, req.Window, req.Seed, req.IdempotencyKey)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	if req.Kind == "publish" {
+		writeError(w, core.ErrForbiddenAction)
+		return
+	}
+	a, err := ledger.Enqueue(req.IdentityID, req.Kind, req.Window, req.Seed, req.IdempotencyKey)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -666,40 +615,21 @@ func (h *api) complete(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	h.mu.Lock()
-	err := h.service.Complete(mux.Vars(r)["id"], req.Evidence, h.clock.Now().UTC())
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	err := ledger.Complete(mux.Vars(r)["id"], req.Evidence, h.clock.Now().UTC())
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "succeeded"})
-}
-
-func (h *api) completeRelease(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		PlatformPostID       string `json:"platform_post_id"`
-		PublishedURL         string `json:"published_url"`
-		FirstCommentStatus   string `json:"first_comment_status"`
-		FirstCommentEvidence string `json:"first_comment_evidence"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	h.mu.Lock()
-	receipt, err := h.service.CompleteRelease(mux.Vars(r)["id"], req.PlatformPostID, req.PublishedURL, req.FirstCommentStatus, req.FirstCommentEvidence, h.clock.Now().UTC())
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
-	}
-	h.mu.Unlock()
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, receipt)
 }
 
 func (h *api) observe(w http.ResponseWriter, r *http.Request) {
@@ -710,56 +640,21 @@ func (h *api) observe(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	h.mu.Lock()
-	flag, err := h.service.RecordObservation(mux.Vars(r)["id"], req.Metric, req.Value, h.clock.Now().UTC(), 3, .5)
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
 	}
-	h.mu.Unlock()
+	flag, err := ledger.RecordObservation(mux.Vars(r)["id"], req.Metric, req.Value, h.clock.Now().UTC(), 3, .5)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"flag": flag})
-}
-
-func (h *api) eligibility(w http.ResponseWriter, r *http.Request) {
-	lane := r.URL.Query().Get("lane")
-	if lane == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "lane is required"})
-		return
-	}
-	h.mu.Lock()
-	result := h.service.Eligibility(mux.Vars(r)["id"], lane)
-	h.mu.Unlock()
-	writeJSON(w, http.StatusOK, map[string]string{"eligibility": result})
-}
-
-func (h *api) release(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		IdentityID     string `json:"identity_id"`
-		Lane           string `json:"lane"`
-		DraftID        string `json:"draft_id"`
-		IdempotencyKey string `json:"idempotency_key"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	if req.IdempotencyKey == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "idempotency_key is required"})
-		return
-	}
-	h.mu.Lock()
-	receipt, err := h.service.Release(req.IdentityID, req.Lane, req.DraftID, req.IdempotencyKey, h.clock.Now().UTC())
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
-	}
-	h.mu.Unlock()
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, receipt)
 }
 
 // recordMetric is the operator entry point for the durable metric outbox. It
@@ -787,18 +682,25 @@ func (h *api) recordMetric(w http.ResponseWriter, r *http.Request) {
 		}
 		observedAt = parsed.UTC()
 	}
-	h.mu.Lock()
-	sample, err := h.service.RecordMetric(mux.Vars(r)["id"], req.SampleID, req.Metric, req.Value, observedAt)
-	if err == nil && h.deliverer != nil {
+	ledger, readErr := h.store.Snapshot(r.Context(), h.service)
+	if readErr != nil {
+		writeJSON(w, 503, map[string]string{"error": "Ledger unavailable."})
+		return
+	}
+	sample, err := ledger.RecordMetric(mux.Vars(r)["id"], req.SampleID, req.Metric, req.Value, observedAt)
+	if err == nil {
+		err = h.store.Save(r.Context(), ledger)
+	}
+	if err == nil && h.deliverer != nil && sample.DeliveryStatus != "acknowledged" {
 		deliveryErr := h.deliverer.DeliverMetric(r.Context(), contentdesk.MetricSample{ID: sample.ID, ReleaseID: sample.ReleaseID, DraftID: sample.DraftID, Metric: sample.Metric, Value: sample.Value, ObservedAt: sample.ObservedAt})
 		if deliveryErr == nil {
-			err = h.service.AcknowledgeMetric(sample.ID)
+			err = ledger.AcknowledgeMetric(sample.ID)
+			if err == nil {
+				err = h.store.Save(r.Context(), ledger)
+			}
 		}
 	}
-	if err == nil {
-		err = h.store.Save(r.Context(), h.service)
-	}
-	h.mu.Unlock()
+
 	if err != nil {
 		writeError(w, err)
 		return
@@ -808,7 +710,9 @@ func (h *api) recordMetric(w http.ResponseWriter, r *http.Request) {
 
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	defer r.Body.Close()
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxWorkspaceBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(v); err != nil || decoder.Decode(new(any)) != io.EOF {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON request"})
 		return false
 	}
@@ -817,7 +721,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 
 func writeError(w http.ResponseWriter, err error) {
 	status := http.StatusBadRequest
-	if errors.Is(err, core.ErrPaused) || errors.Is(err, core.ErrRetired) || errors.Is(err, core.ErrCadence) || errors.Is(err, core.ErrForbiddenAction) || errors.Is(err, core.ErrPreconditions) {
+	if errors.Is(err, core.ErrLedgerConflict) || errors.Is(err, core.ErrReconcile) || errors.Is(err, core.ErrPaused) || errors.Is(err, core.ErrRetired) || errors.Is(err, core.ErrCadence) || errors.Is(err, core.ErrForbiddenAction) || errors.Is(err, core.ErrPreconditions) {
 		status = http.StatusConflict
 	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})

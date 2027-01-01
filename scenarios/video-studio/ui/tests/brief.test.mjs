@@ -4,10 +4,18 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 
-function setup() {
+function setup(localStorage = {}) {
+  const craft = (name) => JSON.parse(readFileSync(
+    new URL("../../../../templates/video/craft/" + name + ".json", import.meta.url),
+  ));
+  const nodes = {};
   const context = {
     crypto: webcrypto,
-    localStorage: {},
+    localStorage,
+    filmIdeas: {
+      stories: craft("pipeline/style-dimensions").story_devices,
+      joins: craft("reference/shots").joins.filter((item) => item.needs === "any"),
+    },
     registry: { Formats: [], Styles: [], Skills: [] },
     captionRecipes: {},
     works: [
@@ -16,8 +24,11 @@ function setup() {
         cuts: [{ id: "first" }, { id: "second", sha: "abcdef" }],
       },
     ],
-    $: () => ({}),
+    $: (id) => (nodes[id] ??= { focus() {} }),
     icon: () => "",
+    menu: () => "",
+    rec: () => ({}),
+    self: undefined, top: undefined,
     esc: String,
     toast() {},
     page() {},
@@ -105,4 +116,81 @@ test("game format joins kit reviews, references and current skill in a research 
     );
   app.VL.input("Research", "Skip discovery");
   assert.doesNotMatch(app.currentPrompt(), /Check gesture|youtube\.com/);
+});
+
+test("a draw replays through reload and save without displacing choices", async () => {
+  const app = setup();
+  app.VL.input("Direction", "Strict");
+  app.VL.input("Exploration", "Reinvent");
+  app.VL.input("refs", "Keep the original pencil lines.");
+  app.VL.input("Captions", "None");
+  app.VL.input("Research", "Skip discovery");
+  const before = app.currentPrompt();
+  assert.doesNotMatch(before, /Optional library idea|discovers the decisive fact/);
+  app.VL.seed({ value: "29" });
+  const preview = app.currentPrompt();
+  assert.match(preview, /Reinvent —/);
+  assert.match(preview, /Optional library idea — Quiet observation/);
+  assert.match(preview, /Optional library idea — Shape match/);
+  assert.match(preview, /--summary "\$NOTES".*--posture strict --seed 29 --ambition "\$AMBITION" --research none/);
+  app.VL.roll();
+  const changed = app.currentPrompt();
+  assert.doesNotMatch(changed, /Quiet observation/);
+  assert.match(changed, /Keep the original pencil lines/);
+  assert.match(changed, /Captions — None/);
+  app.VL.roll(true);
+  assert.equal(app.currentPrompt(), before);
+  app.VL.seed({ value: "29" });
+  const restored = setup(app.localStorage);
+  assert.equal(restored.currentPrompt(), preview);
+  restored.fetch = async (_, options) => {
+    restored.work = JSON.parse(options.body);
+    return { ok: true, json: () => restored.work };
+  };
+  await restored.VL.create({});
+  assert.equal(restored.work.purpose, "concept");
+  const notes = (prompt) => prompt.split("DIRECTING NOTES\n")[1].split("\n\nBUILD AND SCREEN")[0];
+  assert.equal(notes(restored.work.summary), notes(preview));
+  assert.match(restored.work.summary, /--seed 29 /);
+  assert.doesNotMatch(restored.currentPrompt(), /Quiet observation/);
+});
+
+test("creative range is independent from posture and controlled comparisons", () => {
+  const app = setup();
+  app.VL.input("Direction", "Open");
+  app.VL.seed({ value: "29" });
+  for (const choice of ["Refine", "Contrast", "Reinvent"]) {
+    app.VL.input("Exploration", choice);
+    const prompt = app.currentPrompt();
+    assert.ok(prompt.includes(choice + " — "));
+    assert.match(prompt, /--posture open --seed 29/);
+  }
+  const film = app.currentPrompt();
+  app.VL.input("Compare", "Voice");
+  const study = app.currentPrompt();
+  assert.match(study, /Change only the selected comparison variable — Voice/);
+  assert.doesNotMatch(study, /Reinvent|Quiet observation|Shape match/);
+  app.VL.input("Compare", "No comparison");
+  assert.equal(app.currentPrompt(), film);
+});
+
+test("a borrowed version keeps its selected bytes across reloads and quotes the shell payload", () => {
+  const app = setup();
+  const sha256 = "b".repeat(64);
+  const version = { sha256 };
+  app.works[0].cuts[1].version = version;
+  app.vbAdd("1");
+  const persisted = app.localStorage.vsBrief2;
+  assert.ok(app.currentPrompt().includes("--guidance '" + JSON.stringify({
+    references: [{ version_id: "second", sha256 }],
+  }) + "'"));
+  const restored = setup({vsBrief2: persisted});
+  restored.works[0].cuts[1].version = {sha256:"d".repeat(64)};
+  assert.match(restored.currentPrompt(), /changed|unverified/);
+  assert.ok(restored.currentPrompt().includes(sha256));
+  restored.vbRemove("1");
+  assert.doesNotMatch(restored.currentPrompt(), /--guidance/);
+  restored.works[0].cuts[1].id = "one's";
+  restored.vbAdd("1");
+  assert.doesNotMatch(restored.currentPrompt(), /"one's"/);
 });

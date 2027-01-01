@@ -1,4 +1,4 @@
-"""Exercise near-live updates against controlled overview responses in Chromium."""
+"""Exercise near-live updates against controlled overview responses in Chromium after pnpm build."""
 import os
 from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
@@ -14,10 +14,8 @@ with sync_playwright() as p:
 
     def route(r):
         path = urlparse(r.request.url).path
-        file = Path(__file__).resolve().parents[1] / 'src' / (path[1:] or 'index.html')
-        if path == '/interop.js':
-            r.fulfill(content_type='text/javascript', body='export const studioUrl=x=>x;')
-        elif path == '/api/v1/overview':
+        file = Path(__file__).resolve().parents[1] / 'dist' / (path[1:] or 'index.html')
+        if path == '/api/v1/overview':
             r.fulfill(json=dict(reviews=reviews, works=works, workOrder=list(works)))
         elif path == '/api/v1/works/a' and r.request.method == 'PATCH':
             works['a'].update(r.request.post_data_json)
@@ -29,7 +27,9 @@ with sync_playwright() as p:
         else:
             r.abort()
     page.route('**/*', route)
-    page.clock.install()
+    # Keep real host load from advancing the next poll or dismissing the preview notice.
+    page.clock.install(time="2026-01-01T00:00:00Z")
+    page.clock.pause_at("2026-01-01T00:01:00Z")
     page.goto('http://ws.test/#/works')
     field = page.locator('#librarySearch')
     field.fill('new')

@@ -38,28 +38,29 @@ func (r *Run) recordLengthRepair(event LengthRepairEvent) {
 	switch event.Kind {
 	case "insert":
 		r.LengthRepair.InsertAttempts++
-		switch event.Outcome {
-		case "accepted":
+		if event.Outcome == "accepted" {
 			r.LengthRepair.InsertsAccepted++
-		case "rejected":
-			if event.Reason != "" {
-				if r.LengthRepair.RejectedInsertReasons == nil {
-					r.LengthRepair.RejectedInsertReasons = map[string]int{}
-				}
-				r.LengthRepair.RejectedInsertReasons[event.Reason]++
-			}
+		} else {
+			r.recordRejectedReason(event)
 		}
 	case "stage":
 		if event.Outcome == "accepted" {
 			r.LengthRepair.StageAccepted++
-		} else if event.Outcome == "rejected" && event.Reason != "" {
-			if r.LengthRepair.RejectedInsertReasons == nil {
-				r.LengthRepair.RejectedInsertReasons = map[string]int{}
-			}
-			r.LengthRepair.RejectedInsertReasons[event.Reason]++
+		} else {
+			r.recordRejectedReason(event)
 		}
 	}
 	r.LengthRepair.Events = append(r.LengthRepair.Events, event)
+}
+
+func (r *Run) recordRejectedReason(event LengthRepairEvent) {
+	if event.Outcome != "rejected" || event.Reason == "" {
+		return
+	}
+	if r.LengthRepair.RejectedInsertReasons == nil {
+		r.LengthRepair.RejectedInsertReasons = map[string]int{}
+	}
+	r.LengthRepair.RejectedInsertReasons[event.Reason]++
 }
 
 func (r *Run) LengthRepairStage(beats int) {
@@ -87,7 +88,7 @@ func (r *Run) lengthTarget() (wordRange, bool) {
 		return wordRange{}, false
 	}
 	switch r.Situation.ID {
-	case "novel-chapter", "research-essay", "technical-article":
+	case "novel-chapter", "research-essay", "technical-article", "decision-memo":
 	default:
 		return wordRange{}, false
 	}
@@ -162,23 +163,38 @@ func (s *Studio) fitWordLengths(ctx context.Context, r *Run, prompt writingPromp
 // permits remote charges. Preserve the closest candidate when retries fail.
 func (s *Studio) fitLength(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange) (string, error) {
 	count := r.draftWordCount(body)
+	if technicalTargetedExpansion(r, body) && count < w.low {
+		return s.fitTechnicalArticleLength(ctx, r, prompt, body, w, count)
+	}
 	contractOK := r.novelContractOK(body)
-	for attempt := 0; r.Request.LocalOnly && attempt < 2 && (w.distance(count) > 0 || !contractOK); attempt++ {
+	for attempt := 0; attempt < 2 && r.lengthRepairNeeded(w, count, contractOK); attempt++ {
 		candidate, n, candidateContractOK, ok, err := s.lengthRepairAttempt(ctx, r, prompt, body, w, count)
 		if err != nil {
 			return body, err
 		}
-		if !ok {
+		if !ok || !r.acceptLengthRepair(body, candidate, w, count, contractOK, n, candidateContractOK) {
 			continue
 		}
-		if !lengthImproves(r, w, count, contractOK, n, candidateContractOK) {
-			r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: "no closer candidate", Words: n})
-			continue
-		}
-		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "accepted", Words: n})
 		body, count, contractOK = candidate, n, candidateContractOK
 	}
 	return s.finishLength(ctx, r, prompt, body, w, count)
+}
+
+func (r *Run) lengthRepairNeeded(w wordRange, count int, contractOK bool) bool {
+	return r.Request.LocalOnly && (w.distance(count) > 0 || !contractOK)
+}
+
+func (r *Run) acceptLengthRepair(body, candidate string, w wordRange, count int, contractOK bool, n int, candidateContractOK bool) bool {
+	if reason := r.rewriteRegression(body, candidate); reason != "" {
+		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: reason, Words: n})
+		return false
+	}
+	if !lengthImproves(r, w, count, contractOK, n, candidateContractOK) {
+		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: "no closer candidate", Words: n})
+		return false
+	}
+	r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "accepted", Words: n})
+	return true
 }
 
 func (s *Studio) finishLength(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, error) {
@@ -201,11 +217,11 @@ func (s *Studio) finishLength(ctx context.Context, r *Run, prompt writingPrompt,
 const maxTechnicalExtraPasses = 2
 
 func technicalExtraGap(w wordRange) int {
-	return min(60, max(20, w.low/10))
+	return max(20, w.low-(w.low*2)/3)
 }
 
 func technicalShortfallApplies(r *Run, w wordRange, count int) bool {
-	return technicalExpansionApplies(r) && count < w.low && w.low-count <= technicalExtraGap(w)
+	return technicalExpansionApplies(r) && count < w.low && w.low-count < technicalExtraGap(w)
 }
 
 // A technical article may land narrowly below its range after the normal two
@@ -248,6 +264,8 @@ func lengthFailureAdvice(r *Run, w wordRange, count int) string {
 		return technicalFailureAdvice(w, count)
 	case "research-essay":
 		return essayFailureAdvice(w, count)
+	case "decision-memo":
+		return memoFailureAdvice(w, count)
 	default:
 		return "Split the work into smaller scenes or sections"
 	}
@@ -258,6 +276,13 @@ func technicalFailureAdvice(w wordRange, count int) string {
 		return "Develop the thinnest sections with the conditions, consequences and next actions already supported by the brief, or lower the requested word count"
 	}
 	return "Trim or merge the least necessary sections while preserving every command, flag and checklist item, or raise the requested word count"
+}
+
+func memoFailureAdvice(w wordRange, count int) string {
+	if count < w.low {
+		return "Add decision-relevant detail the brief supports: the objective, assumption, strongest alternative, reversal condition and next check, or lower the requested word count"
+	}
+	return "Trim repeated rationale and secondary background while preserving the recommendation, supplied figures, citations and reversal condition, or raise the requested word count"
 }
 
 func essayFailureAdvice(w wordRange, count int) string {
@@ -371,17 +396,26 @@ func (r *Run) lengthRepairDirection(count int, w wordRange) string {
 	if r.Situation != nil && r.Situation.ID == "technical-article" {
 		return technicalLengthDirection(count, w)
 	}
+	if r.Situation != nil && r.Situation.ID == "decision-memo" {
+		return memoLengthDirection(count, w)
+	}
 	if count > w.high {
 		return "Remove repetition and tangents. Keep necessary evidence, the opening and the resolution."
 	}
 	return "Develop missing scene turns, concrete details or worked examples within the supplied brief. Never pad or recap."
 }
 
+func memoLengthDirection(count int, w wordRange) string {
+	if count > w.high {
+		return "Remove repeated rationale and secondary background. Keep the recommendation, every supplied figure with units and denominators, standalone [n] citations, the strongest alternative, reversal condition and next observable check."
+	}
+	return "Keep the recommendation, supplied figures and [n] citations. Develop only decision-relevant reasoning supported by the brief: the objective and assumption, strongest alternative, measurable reversal condition and next observable check. Never invent evidence, pad, recap or add unsupported narrative detail."
+}
 func technicalLengthDirection(count int, w wordRange) string {
 	if count > w.high {
 		return "Remove generic introductory claims, filler and repeated points. Keep every supplied command, exact flag, heading, checklist item and requested fact."
 	}
-	return "Start with the concrete failure or operation the reader faces instead of a generic preamble. Develop each supplied distinction or step into a practical explanation of its condition, consequence and next action using only the supplied context. Reproduce supplied commands and flags exactly. Keep the requested heading and checklist items. Never pad, recap or repeat supplied sentences."
+	return "Start with the concrete failure or operation the reader faces instead of a generic preamble. Develop each supplied distinction or step into a practical explanation of its condition, consequence and next action using only the supplied context. Give the thinnest existing sections substantive worked reasoning tied to a supplied fact; a large shortfall must be filled with grounded explanation, not overview or repetition. Reproduce supplied commands and flags exactly. Keep the requested heading and checklist items. Never pad, recap or repeat supplied sentences, and omit claims the supplied context does not support."
 }
 func (s *Studio) explainExample(ctx context.Context, r *Run, prompt writingPrompt, body string, aim int) (string, error) {
 	blocks := exampleFence.FindAllStringIndex(body, -1)

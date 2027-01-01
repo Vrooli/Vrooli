@@ -1,9 +1,9 @@
 {
   "metadata": {
     "name": "manual-operator-completes-warming-action",
-    "description": "Creates a synthetic identity, starts its manual warming path, queues and completes an action with evidence, then records a reach observation. No platform account, credential, or browser automation is used.",
+    "description": "Start a manual program for a synthetic existing profile, complete a task with evidence and record reach. Create a separate draft without grants, credentials or program attestations. Only the leased store is used.",
     "requirement": "CHANMGR-P0-015",
-    "version": "2",
+    "version": "3",
     "labels": {
       "reset": "full",
       "routed_isolation": "true",
@@ -43,84 +43,6 @@
         },
         "metadata": {
           "label": "Open operator tools"
-        }
-      }
-    },
-    {
-      "id": "identity",
-      "action": {
-        "type": "ACTION_TYPE_INPUT",
-        "input": {
-          "selector": "@selector/operator.identityInput",
-          "value": "bas-x-identity",
-          "clear_first": true
-        },
-        "metadata": {
-          "label": "Enter synthetic identity"
-        }
-      }
-    },
-    {
-      "id": "handle",
-      "action": {
-        "type": "ACTION_TYPE_INPUT",
-        "input": {
-          "selector": "@selector/operator.handle",
-          "value": "@bas_example",
-          "clear_first": true
-        },
-        "metadata": {
-          "label": "Name the synthetic account"
-        }
-      }
-    },
-    {
-      "id": "environment",
-      "action": {
-        "type": "ACTION_TYPE_INPUT",
-        "input": {
-          "selector": "@selector/operator.environment",
-          "value": "bas-isolated",
-          "clear_first": true
-        },
-        "metadata": {
-          "label": "Use the leased environment reference"
-        }
-      }
-    },
-    {
-      "id": "region",
-      "action": {
-        "type": "ACTION_TYPE_CLICK",
-        "click": {
-          "selector": "@selector/operator.region"
-        },
-        "metadata": {
-          "label": "Confirm the synthetic region check"
-        }
-      }
-    },
-    {
-      "id": "fingerprint",
-      "action": {
-        "type": "ACTION_TYPE_CLICK",
-        "click": {
-          "selector": "@selector/operator.fingerprint"
-        },
-        "metadata": {
-          "label": "Confirm the synthetic dedicated environment"
-        }
-      }
-    },
-    {
-      "id": "create",
-      "action": {
-        "type": "ACTION_TYPE_CLICK",
-        "click": {
-          "selector": "@selector/operator.createButton"
-        },
-        "metadata": {
-          "label": "Save the operator profile"
         }
       }
     },
@@ -292,6 +214,87 @@
           "label": "Verify saved manual workflow"
         }
       }
+    },
+    {
+      "id": "new",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.newProfile"
+        },
+        "metadata": {
+          "label": "Add another profile"
+        }
+      }
+    },
+    {
+      "id": "identity",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.identityInput",
+          "value": "bas-x-identity",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Enter synthetic identity"
+        }
+      }
+    },
+    {
+      "id": "handle",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.handle",
+          "value": "@bas_example",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Name the synthetic account"
+        }
+      }
+    },
+    {
+      "id": "environment",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/operator.environment",
+          "value": "bas-isolated",
+          "clear_first": true
+        },
+        "metadata": {
+          "label": "Use the leased environment reference"
+        }
+      }
+    },
+    {
+      "id": "create",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/operator.createButton"
+        },
+        "metadata": {
+          "label": "Save the operator profile"
+        }
+      }
+    },
+    {
+      "id": "created",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/operator.created",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "A newly created publisher must remain a draft"
+        },
+        "metadata": {
+          "label": "Verify draft profile creation"
+        }
+      }
     }
   ],
   "edges": [
@@ -304,115 +307,115 @@
     {
       "id": "e2",
       "source": "open-tools",
-      "target": "identity",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e3",
-      "source": "identity",
-      "target": "handle",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e4",
-      "source": "handle",
-      "target": "environment",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e5",
-      "source": "environment",
-      "target": "region",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e6",
-      "source": "region",
-      "target": "fingerprint",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e7",
-      "source": "fingerprint",
-      "target": "create",
-      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
-    },
-    {
-      "id": "e8",
-      "source": "create",
       "target": "program",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e9",
+      "id": "e3",
       "source": "program",
       "target": "start",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e10",
+      "id": "e4",
       "source": "start",
       "target": "wait-identity",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e11",
+      "id": "e5",
       "source": "wait-identity",
       "target": "queue",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e12",
+      "id": "e6",
       "source": "queue",
       "target": "wait-action",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e13",
+      "id": "e7",
       "source": "wait-action",
       "target": "select-action",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e14",
+      "id": "e8",
       "source": "select-action",
       "target": "evidence",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e15",
+      "id": "e9",
       "source": "evidence",
       "target": "complete",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e16",
+      "id": "e10",
       "source": "complete",
       "target": "completed",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e17",
+      "id": "e11",
       "source": "completed",
       "target": "open-reach",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e18",
+      "id": "e12",
       "source": "open-reach",
       "target": "reach",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e19",
+      "id": "e13",
       "source": "reach",
       "target": "observe",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e20",
+      "id": "e14",
       "source": "observe",
       "target": "assert",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e15",
+      "source": "assert",
+      "target": "new",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e16",
+      "source": "new",
+      "target": "identity",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e17",
+      "source": "identity",
+      "target": "handle",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e18",
+      "source": "handle",
+      "target": "environment",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e19",
+      "source": "environment",
+      "target": "create",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e20",
+      "source": "create",
+      "target": "created",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]

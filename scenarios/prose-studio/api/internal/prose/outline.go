@@ -142,6 +142,7 @@ func (s *Service) generateOutline(ctx context.Context, doc *Document, outlinePro
 		return err
 	}
 	doc.GenerationRuns = append(doc.GenerationRuns, generationRun(outline.Session.Query, *outlineCandidate, s.now()))
+	appendRequestAccounting(doc, accountingFromGenerated(outline, "outline"))
 	doc.OutlineID = outlineCandidate.ID
 	doc.OutlineText = outlineCandidate.Text
 	doc.OutlineProfileKey = outlineProfile.Key
@@ -167,7 +168,13 @@ func (s *Service) requestOutline(ctx context.Context, profile Profile, query str
 	return outline, candidate, nil
 }
 
-func (s *Service) generateMissingSections(ctx context.Context, doc *Document, sectionProfile Profile) ([]string, error) {
+func (s *Service) prepareCommittedSections(ctx context.Context, doc *Document) ([]Section, error) {
+	if err := s.ensureRequestAccounting(ctx, doc); err != nil {
+		return nil, err
+	}
+	if err := s.saveJSON(ctx, "prose_documents", doc.ID, *doc); err != nil {
+		return nil, err
+	}
 	sections := make([]Section, 0, len(doc.SectionIDs))
 	for _, id := range doc.SectionIDs {
 		var existing Section
@@ -175,7 +182,12 @@ func (s *Service) generateMissingSections(ctx context.Context, doc *Document, se
 			sections = append(sections, existing)
 		}
 	}
-	if err := s.saveJSON(ctx, "prose_documents", doc.ID, *doc); err != nil {
+	return sections, nil
+}
+
+func (s *Service) generateMissingSections(ctx context.Context, doc *Document, sectionProfile Profile) ([]string, error) {
+	sections, err := s.prepareCommittedSections(ctx, doc)
+	if err != nil {
 		return nil, err
 	}
 	intents := make([]string, len(doc.Outline))
@@ -187,10 +199,11 @@ func (s *Service) generateMissingSections(ctx context.Context, doc *Document, se
 		if position < len(sections) {
 			continue
 		}
-		section, err := s.produceSection(ctx, *doc, sectionProfile, position, planned, sections, intents[position+1:], len(intents), NegativeContext{}, "")
+		section, request, err := s.produceSection(ctx, *doc, sectionProfile, position, planned, sections, intents[position+1:], len(intents), NegativeContext{}, "")
 		if err != nil {
 			return nil, err
 		}
+		doc.RequestAccounting = append(doc.RequestAccounting, request)
 		sections = append(sections, section)
 		doc.SectionIDs = append(doc.SectionIDs, section.ID)
 		doc.Sections = append(doc.Sections, section)

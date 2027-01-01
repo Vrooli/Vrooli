@@ -13,6 +13,8 @@ import {
 
 export type Workspace = ReturnType<typeof useDraft>;
 
+const checkInputs = ["text", "brief", "format", "source", "situation"] as const;
+
 // One writer per mounted piece. Keystrokes arriving during a PUT belong to
 // the next generation. A stale response must never replace that buffer.
 export function useDraft(initial: Piece) {
@@ -32,16 +34,25 @@ export function useDraft(initial: Piece) {
   const blocked = useBlocker(dirty || busy);
   const commit = useCallback(
     (next: Piece) => {
-      saved.current = next;
-      setPiece(next);
-      cache.setQueryData(deskKeys.piece(next.id), next);
+      const previous = saved.current;
+      const keepChecks =
+        next.currentChecks === undefined &&
+        previous.currentChecks !== undefined &&
+        checkInputs.every((key) => next[key] === previous[key]);
+      const committed =
+        keepChecks
+          ? { ...next, currentChecks: previous.currentChecks }
+          : next;
+      saved.current = committed;
+      setPiece(committed);
+      cache.setQueryData(deskKeys.piece(committed.id), committed);
       void cache.invalidateQueries({
         queryKey: deskKeys.all,
         refetchType: "active",
         predicate: (q) =>
           q.queryKey.length !== 3 ||
           q.queryKey[1] !== "piece" ||
-          q.queryKey[2] !== next.id,
+          q.queryKey[2] !== committed.id,
       });
     },
     [cache],
@@ -105,7 +116,7 @@ export function useDraft(initial: Piece) {
     }
     await writing.current;
     return saved.current;
-  }, [session, commit, base]);
+  }, [session, commit, base, initial.id]);
   useEffect(() => {
     if (!dirty || error || busy) return;
     const timer = setTimeout(

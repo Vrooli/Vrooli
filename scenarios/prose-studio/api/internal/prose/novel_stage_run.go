@@ -2,8 +2,15 @@ package prose
 
 import (
 	"context"
+	"fmt"
 	"strings"
 )
+
+type novelStageProgress struct {
+	assembled     string
+	count         int
+	acceptedBeats int
+}
 
 func (s *Studio) stageNovelChapter(ctx context.Context, r *Run, role, instructions, input string, w wordRange) (string, bool, error) {
 	contract := r.novelContract()
@@ -12,39 +19,81 @@ func (s *Studio) stageNovelChapter(ctx context.Context, r *Run, role, instructio
 		return "", false, nil
 	}
 	endingWords := len(strings.Fields(contract.ending))
-	assembled := ""
-	count := 0
 	r.LengthRepairStage(len(plan.beats))
+	progress, aborted, err := s.novelStageRunBeats(ctx, r, role, input, w, contract, plan, endingWords)
+	if err != nil {
+		return "", true, err
+	}
+	if aborted {
+		return "", false, nil
+	}
+	text, complete, err := s.novelStageFinish(ctx, r, role, progress.assembled, contract)
+	if err != nil {
+		return "", true, err
+	}
+	if complete {
+		r.AcceptedProse = ""
+	}
+	return text, complete, nil
+}
+
+func (s *Studio) novelStageRunBeats(ctx context.Context, r *Run, role, input string, w wordRange, contract novelContract, plan novelStagePlan, endingWords int) (novelStageProgress, bool, error) {
+	progress := novelStageProgress{}
 	for _, beat := range plan.beats {
 		if err := ctx.Err(); err != nil {
-			return "", true, err
+			return progress, false, err
 		}
-		// Compute the anchors that are still missing from the chapter. Earlier
-		// beats carry anchors named by their action; the final beat must carry
-		// every term still absent.
-		missing := novelMissingAnchors(assembled, contract.anchors)
-		required := novelStageBeatRequired(beat, missing)
-		remainingBeats := len(plan.beats) - beat.index
-		low, high := novelStageBeatRange(w, count, remainingBeats, endingWords, beat.final)
-		accepted, err := novelStageAcceptBeat(ctx, s, r, role, contract, plan, beat, input, assembled, count, low, high, required)
+		next, reason, accepted, err := s.novelStageAcceptBeatAt(ctx, r, role, input, w, contract, plan, beat, endingWords, progress)
 		if err != nil {
-			return "", true, err
+			return progress, false, err
 		}
-		if accepted == "" {
-			// A failed opening beat has nothing to preserve; let the original
-			// complete-draft path try once as a fallback. Later failures keep
-			// the already accepted prose so it is never discarded.
-			if strings.TrimSpace(assembled) == "" {
-				return "", false, nil
-			}
+		if accepted {
+			progress = next
 			continue
 		}
-		assembled, count, err = novelStageCommitBeat(ctx, s, r, assembled, strings.TrimSpace(accepted), contract, beat.final)
-		if err != nil {
-			return "", true, err
+		// A failed opening beat has nothing to preserve; let the original
+		// complete-draft path try once as a fallback. Later failures must
+		// stop the chapter: skipping a required beat or appending the ending
+		// after a failed final beat would expose incomplete prose as a draft.
+		if strings.TrimSpace(progress.assembled) == "" {
+			return progress, true, nil
 		}
+		r.Drafts = nil
+		return progress, false, novelStageBeatFailureError(beat, len(plan.beats), reason, progress.acceptedBeats)
 	}
-	return s.novelStageFinish(ctx, r, role, assembled, contract)
+	return progress, false, nil
+}
+
+func (s *Studio) novelStageAcceptBeatAt(ctx context.Context, r *Run, role, input string, w wordRange, contract novelContract, plan novelStagePlan, beat novelStageBeat, endingWords int, progress novelStageProgress) (novelStageProgress, string, bool, error) {
+	// Compute the anchors that are still missing from the chapter. Earlier
+	// beats carry anchors named by their action; the final beat must carry
+	// every term still absent.
+	missing := novelMissingAnchors(progress.assembled, contract.anchors)
+	required := novelStageBeatRequired(beat, missing)
+	remainingBeats := len(plan.beats) - beat.index
+	low, high := novelStageBeatRange(w, progress.count, remainingBeats, endingWords, beat.final)
+	accepted, reason, err := novelStageAcceptBeat(ctx, s, r, role, contract, plan, beat, input, progress.assembled, progress.count, low, high, required)
+	if err != nil {
+		return progress, "", false, err
+	}
+	if accepted == "" {
+		return progress, reason, false, nil
+	}
+	assembled, count, err := novelStageCommitBeat(ctx, s, r, progress.assembled, strings.TrimSpace(accepted), contract, beat.final)
+	if err != nil {
+		return progress, "", false, err
+	}
+	progress.assembled = assembled
+	progress.count = count
+	progress.acceptedBeats++
+	return progress, "", true, nil
+}
+
+func novelStageBeatFailureError(beat novelStageBeat, totalBeats int, reason string, acceptedBeats int) error {
+	if reason == "" {
+		reason = "no usable prose after 3 attempts"
+	}
+	return fmt.Errorf("chapter incomplete: beat %d of %d failed after 3 attempts: %s. Accepted prose from %d earlier beat(s) is preserved in acceptedProse for recovery and is not a completed draft. Retry the chapter or revise the brief so this beat can be written", beat.index+1, totalBeats, reason, acceptedBeats)
 }
 
 func novelStageBeatRequired(beat novelStageBeat, missing []string) []string {
@@ -65,20 +114,22 @@ func novelStageBeatRange(w wordRange, count, remainingBeats, endingWords int, fi
 	return low, high
 }
 
-func novelStageAcceptBeat(ctx context.Context, s *Studio, r *Run, role string, contract novelContract, plan novelStagePlan, beat novelStageBeat, input, assembled string, count, low, high int, required []string) (string, error) {
+func novelStageAcceptBeat(ctx context.Context, s *Studio, r *Run, role string, contract novelContract, plan novelStagePlan, beat novelStageBeat, input, assembled string, count, low, high int, required []string) (string, string, error) {
 	feedback := ""
+	lastReason := ""
 	for attempt := 0; attempt < 3; attempt++ {
 		body, reason, raw, err := novelStageAttemptBeat(ctx, s, r, role, contract, plan, beat, input, assembled, count, low, high, required, feedback)
 		if err != nil {
-			return "", err
+			return "", lastReason, err
 		}
 		if reason == "" {
-			return body, nil
+			return body, "", nil
 		}
+		lastReason = reason
 		r.recordLengthRepair(LengthRepairEvent{Kind: "stage", Outcome: "rejected", Reason: reason, Words: len(strings.Fields(raw))})
 		feedback = reason
 	}
-	return "", nil
+	return "", lastReason, nil
 }
 
 func novelStageAttemptBeat(ctx context.Context, s *Studio, r *Run, role string, contract novelContract, plan novelStagePlan, beat novelStageBeat, input, assembled string, count, low, high int, required []string, feedback string) (string, string, string, error) {
@@ -111,6 +162,7 @@ func novelStageAttemptBeat(ctx context.Context, s *Studio, r *Run, role string, 
 
 func novelStageCommitBeat(ctx context.Context, s *Studio, r *Run, assembled, accepted string, contract novelContract, final bool) (string, int, error) {
 	assembled = spliceNovelAddition(assembled, accepted, "")
+	r.AcceptedProse = assembled
 	count := r.draftWordCount(assembled)
 	words := len(strings.Fields(accepted))
 	if final {

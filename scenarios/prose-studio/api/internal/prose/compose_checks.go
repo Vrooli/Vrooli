@@ -59,7 +59,41 @@ func (r *Run) authorChecksFor(draft string) []AuthorCheck {
 	}
 	checks = append(checks, r.lengthAuthorChecks(draft)...)
 	checks = append(checks, r.characterAuthorChecks(draft)...)
+	checks = append(checks, r.technicalAbsenceAuthorChecks(draft)...)
 	return dedupeAuthorChecks(checks)
+}
+
+const technicalAbsenceAuthorAdvice = "Check the earlier records or describe only the final state."
+
+// technicalAbsenceAuthorChecks surfaces unsupported blanket absence claims for
+// one exact technical article candidate. Scope matches technicalAbsenceIssues:
+// only full technical article drafts are checked.
+func (r *Run) technicalAbsenceAuthorChecks(draft string) []AuthorCheck {
+	if r.Situation == nil || r.Situation.ID != "technical-article" || r.Request.Passage != nil {
+		return nil
+	}
+	passages := technicalAbsencePassagesFor(draft, r.technicalSource())
+	if len(passages) == 0 {
+		return nil
+	}
+	checks := make([]AuthorCheck, 0, len(passages))
+	for _, passage := range passages {
+		checks = append(checks, AuthorCheck{
+			Kind:    "fidelity",
+			Message: technicalAbsenceAuthorMessage(passage),
+			Advice:  technicalAbsenceAuthorAdvice,
+			Literal: passage,
+		})
+	}
+	return checks
+}
+
+func technicalAbsenceAuthorMessage(passage string) string {
+	quoted := fmt.Sprintf("%q", passage)
+	if strings.HasSuffix(passage, ".") || strings.HasSuffix(passage, "!") || strings.HasSuffix(passage, "?") {
+		return "The source doesn't confirm this claim: " + quoted
+	}
+	return "The source doesn't confirm this claim: " + quoted + "."
 }
 
 func (r *Run) scriptTimingAuthorChecks(draft string) []AuthorCheck {

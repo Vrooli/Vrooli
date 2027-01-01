@@ -406,6 +406,9 @@ func (s *Service) generateBookParts(ctx context.Context, doc Document, profile P
 			previousPartText = lastSentences(parts[len(parts)-1].Text, 2)
 		}
 		query := bookSectionPartPrompt(doc.BookBrief, section, plan, plans, previousPartText, profile.Constraints.MinWords, profile.Constraints.MaxWords)
+		if err := validateSectionContextFeasibility(partProfile, query); err != nil {
+			return nil, "", err
+		}
 		generated, err := s.generateWithRetry(ctx, GenerateRequest{
 			CPUOnly: doc.BookBrief.CPUOnly, ProfileKey: profile.Key, Query: query, SessionID: sessionID, IncludeCandidates: true, Artifacts: doc.Artifacts,
 		}, partProfile, fmt.Sprintf("section %d part %d", section.Position, plan.Index))

@@ -1,16 +1,12 @@
 package prose
 
 import (
-	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -80,21 +76,7 @@ func timeDeskSummaries(t *testing.T, s *Studio) {
 
 func checkDeskContent(t *testing.T, db *sql.DB) {
 	t.Helper()
-	rows, err := db.Query(`SELECT o.kind,p.text,CASE o.kind WHEN 'run' THEN json_extract(r.payload,'$.drafts['||(CAST(o.part AS INT)-1)||']') ELSE c.payload->>'$.text' END
- FROM desk_origins o JOIN desk_pieces p ON p.owner=o.owner AND p.id=o.piece_id
- LEFT JOIN studio_runs r ON o.source_id=r.id LEFT JOIN prose_candidates c ON o.part=c.id
- WHERE o.kind IN ('run','section')`)
-	require.NoError(t, err)
-	defer rows.Close()
-	counts := map[string]int{}
-	for rows.Next() {
-		var kind, text, source string
-		require.NoError(t, rows.Scan(&kind, &text, &source))
-		require.Equal(t, sha256.Sum256([]byte(source)), sha256.Sum256([]byte(text)))
-		counts[kind]++
-	}
-	require.NoError(t, rows.Err())
-	t.Logf("verified source digests %v", counts)
+	checkDeskContentWithEdits(t, db, false)
 }
 
 // Rehearse only against an isolated temporary copy of a consistent backup.
@@ -103,39 +85,7 @@ func TestDeskMigrationBackup(t *testing.T) {
 	if path == "" {
 		t.Skip("set PROSE_MIGRATION_BACKUP to a SQLite backup to rehearse migration")
 	}
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	dest := filepath.Join(t.TempDir(), "rehearsal.db")
-	require.NoError(t, os.WriteFile(dest, data, 0600))
-	db, err := sql.Open("sqlite", dest)
-	require.NoError(t, err)
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	baseline := storeFingerprints(t, db)
-	require.NoError(t, EnsureSchema(db))
-	s := NewStudio(New(db))
-	require.NoError(t, s.projectLegacy(context.Background()))
-	require.NoError(t, EnsureSchema(db))
-	require.NoError(t, s.projectLegacy(context.Background()))
-	checkDeskContent(t, db)
-	var count, expected int
-	require.NoError(t, db.QueryRow("SELECT count(*) FROM desk_origins WHERE kind='run'").Scan(&count))
-	require.NoError(t, db.QueryRow(`SELECT coalesce(sum(json_array_length(payload,'$.drafts')),0) FROM studio_runs WHERE status='done' AND coalesce(payload->>'$.request.preview',0)=0 AND coalesce(payload->>'$.request.showcase',0)=0 AND NOT EXISTS (SELECT 1 FROM desk_requests WHERE run_id=studio_runs.id)`).Scan(&expected))
-	require.Equal(t, expected, count)
-	timeDeskSummaries(t, s)
-	var integrity string
-	require.NoError(t, db.QueryRow("PRAGMA integrity_check").Scan(&integrity))
-	require.Equal(t, "ok", integrity)
-	after := storeFingerprints(t, db)
-	for name, digest := range baseline {
-		require.Equal(t, digest, after[name], name)
-		t.Logf("Verified %s rows for %s", strings.SplitN(digest, ":", 2)[0], name)
-	}
-	require.NoError(t, db.QueryRow("SELECT count(*) FROM desk_origins WHERE kind='section'").Scan(&count))
-	require.NoError(t, db.QueryRow(`SELECT count(*) FROM prose_sections s JOIN prose_documents d ON d.id=s.document_id JOIN prose_candidates c ON c.id=s.payload->>'$.committed_candidate_id'`).Scan(&expected))
-	require.Equal(t, expected, count)
-	t.Log("All pre-existing owner records preserved")
-
+	rehearseDeskBackup(t, path)
 }
 
 func TestDeskDocumentRecommitPreservesWorkingText(t *testing.T) {

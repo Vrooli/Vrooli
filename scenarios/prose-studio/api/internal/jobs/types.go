@@ -10,6 +10,7 @@ type Opening struct {
 	Status      string `json:"status"`
 	Source      string `json:"source,omitempty"`
 	SourceID    string `json:"source_id,omitempty"`
+	PostedOn    string `json:"posted_on,omitempty"`
 	Description string `json:"description,omitempty"`
 }
 

@@ -58,7 +58,7 @@ func (s *Service) assembleCommittedText(ctx context.Context, doc *Document) ([]s
 	var text strings.Builder
 	var sectionTexts []string
 	var structure []Section
-	var provenance DocumentProvenance
+	var sectionProvenances []Provenance
 	for _, id := range doc.SectionIDs {
 		var section Section
 		if err := s.loadJSON(ctx, "prose_sections", id, &section); err != nil {
@@ -77,23 +77,63 @@ func (s *Service) assembleCommittedText(ctx context.Context, doc *Document) ([]s
 		text.WriteString(candidate.Text)
 		sectionTexts = append(sectionTexts, candidate.Text)
 		structure = append(structure, section)
-		provenance.addSection(candidate.Provenance)
+		sectionProvenances = append(sectionProvenances, candidate.Provenance)
 	}
 	doc.AssembledText = text.String()
 	doc.Status = "assembled"
 	doc.Sections = structure
-	provenance.WordCount = textmetrics.Analyze(doc.AssembledText, nil).WordCount
-	doc.Provenance = provenance
+	doc.Provenance = documentProvenance(doc, structure, sectionProvenances)
 	return sectionTexts, nil
+}
+
+// documentProvenance reports every request the assembled document consumed.
+// Article documents use the full request ledger so an outline call and a repair
+// replacement still count; book documents keep the committed-section aggregate
+// their manuscript export validates against.
+func documentProvenance(doc *Document, structure []Section, sectionProvenances []Provenance) DocumentProvenance {
+	var provenance DocumentProvenance
+	if doc.BookBrief != nil || len(doc.RequestAccounting) == 0 {
+		for _, section := range sectionProvenances {
+			provenance.addSection(section)
+		}
+	} else {
+		seen := make(map[string]bool, len(doc.RequestAccounting))
+		for _, request := range doc.RequestAccounting {
+			provenance.addRequest(request)
+			if request.CandidateID != "" {
+				seen[request.CandidateID] = true
+			}
+		}
+		for index, section := range structure {
+			if !seen[section.CommittedCandidateID] && index < len(sectionProvenances) {
+				provenance.addRequest(accountingFromProvenance(sectionProvenances[index], "section"))
+			}
+		}
+	}
+	provenance.SectionCount = len(structure)
+	provenance.WordCount = textmetrics.Analyze(doc.AssembledText, nil).WordCount
+	return provenance
 }
 
 func (provenance *DocumentProvenance) addSection(section Provenance) {
 	provenance.SectionCount++
-	provenance.TotalCostMicros += section.CostMicros
-	provenance.InputTokens += section.InputTokens
-	provenance.OutputTokens += section.OutputTokens
-	provenance.Providers = appendUnique(provenance.Providers, section.Provider)
-	provenance.Models = appendUnique(provenance.Models, section.ResolvedModelRef)
+	provenance.addRequest(accountingFromProvenance(section, "section"))
+}
+
+func (provenance *DocumentProvenance) addRequest(request RequestAccounting) {
+	provenance.TotalCostMicros += request.CostMicros
+	provenance.InputTokens += request.InputTokens
+	provenance.OutputTokens += request.OutputTokens
+	for _, provider := range request.Providers {
+		if provider != "" {
+			provenance.Providers = appendUnique(provenance.Providers, provider)
+		}
+	}
+	for _, model := range request.Models {
+		if model != "" {
+			provenance.Models = appendUnique(provenance.Models, model)
+		}
+	}
 }
 
 func (s *Service) scoreSectionStyle(ctx context.Context, styleKey string, sectionTexts []string) ([]float64, error) {
@@ -123,8 +163,12 @@ func (s *Service) documentCoherence(ctx context.Context, profile Profile, sectio
 	if profile.Coherence.MaxStyleDrift > 0 {
 		verdict["style_drift"] = drift <= profile.Coherence.MaxStyleDrift
 	}
-	if profile.Coherence.MaxSemanticSectionRepetition > 0 && semanticMeasured {
-		verdict["semantic_section_repetition"] = semanticRepetition <= profile.Coherence.MaxSemanticSectionRepetition
+	if profile.Coherence.MaxSemanticSectionRepetition > 0 {
+		if semanticMeasured {
+			verdict["semantic_section_repetition"] = semanticRepetition <= profile.Coherence.MaxSemanticSectionRepetition
+		} else {
+			verdict["semantic_section_repetition"] = false
+		}
 	}
 	verdict["coherent"] = verdict["cross_section_repetition"] == true && verdict["style_drift"] == true && verdict["semantic_section_repetition"] == true
 	coherence := map[string]any{"cross_section_repetition": repetition, "style_drift": drift, "thresholds": profile.Coherence, "verdict": verdict, "basis": "textmetrics.CrossSectionRepetition and textmetrics.StyleDrift over committed section text", "semantic_measured": semanticMeasured}

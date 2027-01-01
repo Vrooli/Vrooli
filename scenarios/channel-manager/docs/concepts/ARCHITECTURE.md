@@ -21,7 +21,7 @@ The React app reads and edits a campaign through the Go API. It also asks the AP
 1. [Root](../../ui/src/v7/Root.jsx) loads the workspace. The writer submits complete snapshots in order so a dependent change cannot overtake its approval.
 2. [The workspace handler](../../api/handlers/channelmanager/workspace.go) checks the revision and campaign policy. A conditional database write checks that revision again after any remote lookup.
 3. [Results](../../api/internal/channelmanager/results.go) validates evidence against the saved post and keeps receipts separately. Saving workspace JSON cannot create a result receipt.
-4. [The account service](../../api/internal/channelmanager/service.go) owns identity, cadence, the action queue and release receipts. Only an explicit service call changes those records. A workspace reminder does not dispatch an action.
+4. [The account service](../../api/internal/channelmanager/service.go) owns identity and [action cadence](../../api/internal/channelmanager/actions.go). [Publication](../../api/internal/channelmanager/publication.go) validates both sources. [One transaction](../../api/internal/channelmanager/sqlite.go) commits the ledger revision, [release receipt](../../api/internal/channelmanager/receipts.go) and any linked workspace change. The adapter can act only after that transaction commits. A new request reads a fresh snapshot.
 
 ## Shared Infrastructure
 
@@ -37,7 +37,7 @@ The installation has one shared campaign document. Multiple tabs can conflict. T
 
 ## Intentional Deviations
 
-The browser edits a revisioned document over JSON. The cross-scenario release contract uses generated Connect clients. Both share storage infrastructure. Workspace scheduling and the service action queue have distinct admission rules. Reconcile them before relying on combined account capacity or automatic execution.
+The browser edits a revisioned document over JSON. The cross-scenario release contract uses generated Connect clients. Both share storage infrastructure. Both workspace and Content Desk releases use the same account, media reservation and slot checks. A saved draft or a Personal Planner reminder carries no publication authority.
 
 ## Documentation Architecture
 

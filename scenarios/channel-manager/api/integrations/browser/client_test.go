@@ -30,6 +30,11 @@ type executionsHandler struct {
 }
 
 func (executionsHandler) GetExecution(_ context.Context, request *connect.Request[apiv1.GetExecutionRequest]) (*connect.Response[apiv1.GetExecutionResponse], error) {
+	if request.Msg.ExecutionId == "" && request.Header().Get("Idempotency-Key") == "channel-manager/action-1" {
+		missing := connect.NewError(connect.CodeNotFound, fmt.Errorf("missing"))
+		missing.Meta().Set(evidenceHeader, "unverified")
+		return nil, missing
+	}
 	return connect.NewResponse(&apiv1.GetExecutionResponse{Execution: &executionv1.Execution{ExecutionId: request.Msg.GetExecutionId(), Status: basev1.ExecutionStatus_EXECUTION_STATUS_COMPLETED}}), nil
 }
 
@@ -39,21 +44,27 @@ func (executionsHandler) GetExecutionReplayPackage(_ context.Context, _ *connect
 
 func (h workflowsHandler) ExecuteWorkflow(_ context.Context, request *connect.Request[apiv1.ExecuteWorkflowRequest]) (*connect.Response[apiv1.ExecuteWorkflowResponse], error) {
 	require.Equal(h.t, "workflow-1", request.Msg.GetWorkflowId())
+	require.Equal(h.t, int32(7), request.Msg.GetWorkflowVersion())
+	require.Equal(h.t, "channel-manager/action-1", request.Header().Get("Idempotency-Key"))
 	require.Equal(h.t, "profile-1", request.Msg.GetParameters().GetSessionProfileId())
-	require.Equal(h.t, "profile-1", request.Msg.GetParameters().GetSaveSessionProfileId())
-	require.Equal(h.t, map[string]string{"ACTION_ID": "action-1"}, request.Msg.GetParameters().GetVariables())
-	return connect.NewResponse(&apiv1.ExecuteWorkflowResponse{ExecutionId: "execution-1"}), nil
+	require.Nil(h.t, request.Msg.GetParameters().SaveSessionProfileId)
+	require.Empty(h.t, request.Msg.GetParameters().GetVariables())
+	require.Equal(h.t, "action-1", request.Msg.GetParameters().GetInitialParams()["ACTION_ID"].GetStringValue())
+	res := connect.NewResponse(&apiv1.ExecuteWorkflowResponse{ExecutionId: "execution-1"})
+	res.Header().Set(evidenceHeader, "unverified")
+	return res, nil
 }
 
 func TestDispatchSendsOnlyActionAndProfileReferences(t *testing.T) {
 	path, handler := apiconnect.NewWorkflowsServiceHandler(workflowsHandler{t: t})
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
+	mux.Handle(apiconnect.NewExecutionsServiceHandler(executionsHandler{}))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
 	client := newClient(server.Client(), server.URL)
-	executionID, artifacts, err := client.Dispatch(context.Background(), "profile-1", "workflow-1", "action-1")
+	executionID, artifacts, err := client.Dispatch(context.Background(), "profile-1", "workflow-1@7", "action-1")
 	require.NoError(t, err)
 	require.Equal(t, "execution-1", executionID)
 	require.Empty(t, artifacts)
@@ -90,7 +101,9 @@ func TestBrowserOwnerSocketDispatchUsesSelectedInstance(t *testing.T) {
 	listener, err := localhttp.Listen(cliutil.InstanceSlug("device-control", variant))
 	require.NoError(t, err)
 	path := listener.Addr().String()
-	_, handler := apiconnect.NewWorkflowsServiceHandler(workflowsHandler{t: t})
+	handler := http.NewServeMux()
+	handler.Handle(apiconnect.NewWorkflowsServiceHandler(workflowsHandler{t: t}))
+	handler.Handle(apiconnect.NewExecutionsServiceHandler(executionsHandler{}))
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !localhttp.IsOwner(r.Context()) {
 			t.Error("browser command missed owner ingress")
@@ -107,7 +120,7 @@ func TestBrowserOwnerSocketDispatchUsesSelectedInstance(t *testing.T) {
 		}
 		_ = os.Remove(path + ".lock")
 	})
-	id, _, err := NewClient().Dispatch(t.Context(), "profile-1", "workflow-1", "action-1")
+	id, _, err := NewClient().Dispatch(t.Context(), "profile-1", "workflow-1@7", "action-1")
 	require.NoError(t, err)
 	require.Equal(t, "execution-1", id)
 }
@@ -145,4 +158,16 @@ func TestInspectRequiresMatchingRunAndRedactsOwnerDiagnostics(t *testing.T) {
 		require.NotContains(t, review.Failure, "sensitive")
 		require.Equal(t, []string{"artifact-ok"}, review.ArtifactRefs)
 	}
+}
+
+func TestOlderOwnerReceivesNoExecution(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != apiconnect.ExecutionsServiceGetExecutionProcedure {
+			t.Errorf("attempted unsafe request %s", r.URL.Path)
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+	_, _, err := newClient(server.Client(), server.URL).Dispatch(t.Context(), "profile-1", "workflow-1@7", "action-1")
+	require.Error(t, err)
 }

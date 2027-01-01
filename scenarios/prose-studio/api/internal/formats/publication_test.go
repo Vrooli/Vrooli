@@ -24,7 +24,7 @@ func publish(t *testing.T, req exportRequest) []byte {
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
 	require.Equal(t, media[req.Format], w.Header().Get("Content-Type"))
-	require.Contains(t, w.Header().Get("Content-Disposition"), "."+req.Format)
+	require.Contains(t, w.Header().Get("Content-Disposition"), "."+exportExtension(req.Format))
 	return w.Body.Bytes()
 }
 

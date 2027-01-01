@@ -154,6 +154,26 @@ func deterministicRequestError(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
+// validateSectionContextFeasibility is the dynamic pre-call check for one
+// section: the assembled prompt plus its output cap must fit the profile's
+// declared ceiling before a provider is asked to run it. A caller-side overflow
+// would otherwise be refused only after the request crossed the gateway.
+func validateSectionContextFeasibility(profile Profile, query string) error {
+	ceiling := profile.ContextPolicy.DeclaredContextCeiling
+	if ceiling <= 0 {
+		return nil
+	}
+	output := profile.Sampler.MaxOutputTokens
+	if output <= 0 {
+		output = profile.Budget.MaxOutputTokens
+	}
+	required := estimateContextTokens(query) + output
+	if required > ceiling {
+		return fmt.Errorf("%w: section context requires %d tokens, profile ceiling is %d", ErrContextInfeasible, required, ceiling)
+	}
+	return nil
+}
+
 func gatewayAttempts(profile Profile) int {
 	if declared := profile.Composition.GatewayAttempts; declared > 0 {
 		return declared

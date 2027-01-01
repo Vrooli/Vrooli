@@ -31,7 +31,11 @@ func buildNovelStagePlan(r *Run, w wordRange, contract novelContract) novelStage
 			details: novelStageDetailsIn(action),
 		}
 	}
-	plan := novelStagePlan{actions: actions, constraints: constraints, outcome: outcome, closing: contract.ending, previousEnding: novelPreviousEndingFromPrompt(r.Request.Message), beats: beats}
+	openings := novelOpeningMemoryFromPrompt(r.Request.Message)
+	if len(openings) == 0 {
+		openings = novelOpeningMemoryFromPrompt(r.Request.Context)
+	}
+	plan := novelStagePlan{actions: actions, constraints: constraints, outcome: outcome, closing: contract.ending, previousEnding: novelPreviousEndingFromPrompt(r.Request.Message), openings: openings, beats: beats}
 	if len(beats) > 0 {
 		plan.openingClock, plan.openingPeriod = novelOpeningClock(beats[0].action)
 	}

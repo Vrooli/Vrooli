@@ -82,6 +82,7 @@
     "libraryTitle": "Identity library",
     "loadError": "Unable to load the identity library",
     "name": "Name",
+    "rightsRef": "Rights evidence reference",
     "release": "Record passing verdict and release",
     "releaseError": "Release is unavailable",
     "released": "Released asset {{id}}. Its reference carries generated disclosure and alt text.",
@@ -92,7 +93,18 @@
     "selectError": "Unable to select candidate",
     "selected": "Selected identity: {{name}} v{{version}}. Estimated cost: $0.02 before submission.",
     "submitting": "Submitting…",
-    "version": "{{kind}} · version {{version}}"
+    "version": "{{kind}} · version {{version}}",
+    "inspect": "Inspect the exact file",
+    "missing": "The selected version could not be verified. Reopen it from its source.",
+    "rights": "Release for reuse in drafts",
+    "scope": "Release makes this version available for drafts. Publication requires a separate decision.",
+    "checked": "I checked this file and its rights evidence.",
+    "review": "Awaiting rights review",
+    "recheck": "Check again",
+    "processing": "Render progress",
+    "unknownCost": "Actual cost unknown",
+    "recordedCost": "Recorded cost",
+    "preview": "Review this candidate"
   },
   "theme": {
     "choice": {

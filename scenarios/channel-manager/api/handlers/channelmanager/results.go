@@ -20,7 +20,7 @@ var resultsEndpoints = []module.EndpointDescriptor{
 func (h *api) results(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	now := h.clock.Now().UTC()
-	if r.Method == http.MethodGet {
+	if r.Method == http.MethodGet || r.URL.Query().Get("source") == "site" {
 		if source := r.URL.Query().Get("source"); source != "" {
 			h.resultSource(w, r, source)
 			return

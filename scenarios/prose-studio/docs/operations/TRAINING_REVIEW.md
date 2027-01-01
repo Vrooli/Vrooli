@@ -75,15 +75,16 @@ either is missing, when the evaluation job ID does not match, or when the
 retained plan or dataset manifest reference is unavailable. There is no mock,
 intercept or fixture fallback.
 
-Run it from `scenarios/prose-studio`:
+From the repository root, run it with operator-supplied paths and retained job ID; there is no host default path or job ID. `MODEL_FORGE_ROOT` must be an absolute retained root, the redacted evaluation `job_id` must equal `PROSE_STUDIO_COMPARISON_REPLAY`, and the pinned plan at `MODEL_FORGE_ROOT/work/prose-studio/<job-id>/pinned.json` plus its absolute dataset manifest reference and `dataset.json` must still exist:
 
 ```sh
-MODEL_FORGE_ROOT=/tmp/prose5/live/forge2/studio-pilot-3579622250 \
-PROSE_STUDIO_COMPARISON_REPLAY=voice-1391184608 \
-CHROMIUM_BIN=/usr/bin/google-chrome \
+cd scenarios/prose-studio
+MODEL_FORGE_ROOT="/absolute/path/to/retained-model-forge-root" \
+PROSE_STUDIO_COMPARISON_REPLAY="<retained-job-id>" \
+CHROMIUM_BIN="/path/to/chromium" \
 python3 -B scripts/check_comparison_diagnostics.py \
-  ui/dist /tmp/prose5/live/real19 \
-  --evaluation /tmp/prose5/spec/implementation-evidence/voice-fidelity/evaluation.json
+  ui/dist "/absolute/path/to/comparison-diagnostics-output" \
+  --evaluation "/absolute/path/to/redacted/evaluation.json"
 ```
 
 The check starts a disposable local server and creates an empty corpus titled
