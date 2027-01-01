@@ -1196,6 +1196,11 @@
         "provider_version": {
           "type": "string",
           "maxLength": 256
+        },
+        "attention": {
+          "type": "string",
+          "enum": ["rotation-advised", "review", "deprecated"],
+          "description": "Informational status flag shown to the operator. It records that a credential deserves attention and never instructs any component to act: nothing in Vrooli rotates, purges, or deletes a credential because this field is set. Empty or omitted means no flag."
         }
       }
     },

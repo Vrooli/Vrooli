@@ -1545,23 +1545,46 @@ def version_order(entry):
     return _day(manifest["at"]), min(proven), manifest["version"]
 
 
-def scores(entry):
-    """Each judge's latest score on this version: {judge: verdict}."""
-    return {judge_of(event): event for event in judgements(entry) if "score" in event}
+def overall_judgements(entry):
+    """Whole-version judgments with each judge's scale corrections applied to copies of the original scores."""
+    events = [dict(e) for e in judgements(entry) if e.get("aspect", "overall") == "overall"]
+    latest, scales = {}, {}
+    for event in events:
+        judge = judge_of(event)
+        if "scale" in event:
+            scales[judge] = event["scale"]
+        if "score" in event:
+            latest[judge] = event
+            if judge in scales:
+                event["scale"] = scales[judge]
+        elif "scale" in event and judge in latest:
+            latest[judge].update(scale=event["scale"], _scale_event=event)
+    return events
+
+
+def scores(entry, *, overall=False):
+    """Each judge's latest score on this version. Whole-work selection uses the corrected scale."""
+    events = overall_judgements(entry) if overall else judgements(entry)
+    return {judge_of(event): event for event in events if "score" in event}
+
+
+def _comparable_scores(new, kept):
+    """A judge can order versions of one work on the same scale. Two older unlabelled scores stay comparable."""
+    ours, theirs = scores(new, overall=True), scores(kept, overall=True)
+    return {j: (ours[j]["score"], theirs[j]["score"]) for j in ours.keys() & theirs.keys()
+            if ours[j].get("scale") == theirs[j].get("scale")}
 
 
 def _beats(new, kept):
-    """Whether `new` beats the kept version: by the operator when he scored both; otherwise by the critics that scored
-    both, more of them higher than lower. None when no judge scored both. A judge's scores are never compared with
-    another judge's."""
-    ours, theirs = scores(new), scores(kept)
-    common = ours.keys() & theirs.keys()
-    if "operator" in common:
-        common = {"operator"}
-    if not common:
+    """Use the operator's order first, else the balance of critic votes. Return None when no judge can compare."""
+    pairs = _comparable_scores(new, kept)
+    if "operator" in pairs:
+        ours, theirs = pairs["operator"]
+        return ours > theirs
+    if not pairs:
         return None
-    higher = sum(ours[judge]["score"] > theirs[judge]["score"] for judge in common)
-    lower = sum(ours[judge]["score"] < theirs[judge]["score"] for judge in common)
+    higher = sum(a > b for a, b in pairs.values())
+    lower = sum(a < b for a, b in pairs.values())
     return higher > lower
 
 
@@ -1575,7 +1598,7 @@ def keep(entries):
     state, beat, best = {}, {}, None
     for entry in sorted(entries, key=version_order):
         version = entry["manifest"]["version"]
-        state[version] = None if not scores(entry) else True if best is None else _beats(entry, best)
+        state[version] = _beats(entry, best) if best is not None else (True if scores(entry, overall=True) else None)
         if state[version]:
             beat[version], best = best, entry
     return state, best, beat
@@ -1632,7 +1655,7 @@ def anchors(topic, work=None):
                 continue
             row = {"version": manifest["version"], "at": manifest["at"], **artifact(entry), "verdicts": []}
             for field in ("score", "scale", "publish_as_is"):
-                stated = [event[field] for event in judged if field in event]
+                stated = [event[field] for event in judged if event.get("aspect", "overall") == "overall" and field in event]
                 row[field] = stated[-1] if stated else None
             for event in judged:
                 said = {"at": event["at"], "decision": event["decision"], "source": event["source"], "ref": event["ref"]}
@@ -1652,12 +1675,13 @@ def anchors(topic, work=None):
         newest = versions[-1]
         candidate = {"version": newest["manifest"]["version"], "at": newest["manifest"]["at"],
                      "title": newest["manifest"]["title"], **artifact(newest),
-                     "judges": sorted(scores(newest)), "kept": state[newest["manifest"]["version"]]}
+                     "judges": sorted(scores(newest, overall=True)), "kept": state[newest["manifest"]["version"]]}
         best_kept = None
         if best is not None:
             version = best["manifest"]["version"]
             previous = beat[version]
-            judge = "operator" if "operator" in scores(best) and (previous is None or "operator" in scores(previous)) else "critics"
+            judges = _comparable_scores(best, previous) if previous else scores(best, overall=True)
+            judge = "operator" if "operator" in judges else "critics"
             best_kept = {"version": version, "at": best["manifest"]["at"], "decided_by": judge,
                          "beat": previous["manifest"]["version"] if previous else None, **artifact(best)}
         out.append({"work": identity, "title": newest["manifest"]["title"], "versions": len(versions),

@@ -22,10 +22,11 @@
       "additionalProperties": false,
       "required": ["brand", "targets"],
       "properties": {
+        "version": { "type": "integer", "minimum": 1, "description": "Approved release pinned by .vrooli/brand.lock.json." },
         "brand": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*$",
-          "description": "brand-manager brand slug this scenario ships."
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+          "description": "Managed brand identifier this scenario ships."
         },
         "targets": {
           "type": "array",
@@ -37,7 +38,7 @@
           "description": "brand-manager target profiles; sizes live in brand-manager docs/concepts/BRAND-ASSET-PIPELINE.md."
         }
       },
-      "description": "Brand and icon target profiles this scenario ships. brand-manager apply reads it and writes the files."
+      "description": "Brand and icon targets shipped by this scenario. Brand Manager delivery pins the approved version."
     },
     "$schema": {
       "type": "string",

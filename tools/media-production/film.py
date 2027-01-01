@@ -729,6 +729,12 @@ def cmd_seal(args) -> int:
     return 0
 
 
+def print_floor_results(report: dict, ok: bool) -> None:
+    for result in report["results"]:
+        print(f"  {result['verdict'].upper():<4} {result['rule_id']} — {result['message']}")
+    print(f"Result: {'PASS' if ok else 'FAIL'}")
+
+
 def cmd_lint(args) -> int:
     film_dir = Path(args.dir).resolve()
     manifest = read_manifest(film_dir)
@@ -761,9 +767,7 @@ def cmd_lint(args) -> int:
         else:
             print(f"Checksums: ok ({checksums['entries']} sealed file(s))")
         print("Film floors:")
-        for result in report["results"]:
-            print(f"  {result['verdict'].upper().padEnd(4)} {result['rule_id']} — {result['message']}")
-        print(f"Result: {'PASS' if ok else 'FAIL'}")
+        print_floor_results(report, ok)
     return 0 if ok else 1
 
 
@@ -825,9 +829,7 @@ def cmd_check(args) -> int:
         if audio_measurement:
             print(f"Mix loudness: {audio_measurement['integrated_lufs']} LUFS, true peak {audio_measurement['true_peak_dbtp']} dBTP")
         print(f"Sync: {'ok' if sync_ok else 'FAIL'}")
-        for result in report["results"]:
-            print(f"  {result['verdict'].upper().padEnd(4)} {result['rule_id']} — {result['message']}")
-        print(f"Result: {'PASS' if ok else 'FAIL'}")
+        print_floor_results(report, ok)
     return 0 if ok else 1
 
 

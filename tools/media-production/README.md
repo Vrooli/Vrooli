@@ -202,6 +202,34 @@ recording whether the story beats were legible or the audio level was usable.
 
 Set `max_picture_hold_seconds` on a delivery when the shot plan calls for continuous motion. The verifier flags near-static holds that reach that duration, including a stalled final shot that persists to the end of the file. Use a limit above intentional still holds. Review intended shot changes and the ending in the picture even when motion passes.
 
+## Reuse verified shots before an audio swap
+
+For a deterministic RGB animation, [shot_cache.py](shot_cache.py) encodes self-contained shots, then joins them into the silent picture accepted by `film.py attach-picture`. The renderer supplies one contiguous RGB24 frame per callback. A cache hit skips the callback entirely. The attachment and sound workflow below stays the same.
+
+```python
+from pathlib import Path
+import film
+from shot_cache import Picture, Shot, render_picture
+
+def draw(shot, frame):
+    return camera.rgb_at(frame / 30, **shot.settings)
+
+shots = [
+    Shot("opening", 156, {"art": Path("cover.png")}, {"zoom": 1.0}),
+    Shot("comparison", 102, {"footage": Path("test.mp4")}, {"zoom": 1.35}),
+]
+report = render_picture(
+    Path(".local-shots"), Path("silent.mp4"), Picture(1920, 1080), shots, draw,
+    renderer={"camera": Path("camera.py"), "entry": Path(__file__)},
+    environment={"runtime": camera.version, "seed": 36},
+)
+film.write_json(Path("shot-receipt.json"), report)
+```
+
+Put every shared renderer, font and shader file in `renderer`, and files used by only one shot in that shot’s `sources`. Declare every setting, seed and runtime version that can change pixels. Audio and sidecar captions can stay outside those lists. Burned captions belong with the shots they change. Keep the cache on a trusted local filesystem with hard link support. The key covers the declared inputs, absolute frame range, geometry, encoding settings, FFmpeg build and adapter. Changes outside those declarations are invisible to the cache.
+
+Use integer frame rates, even dimensions and shots at least three frames long. The capped x264 encoder uses one worker per picture for reproducible bitrate decisions. Independent pictures can run concurrently. Keep transitions and temporal effects inside a single shot, or declare the neighboring files they depend on. `encoded_frames` counts work done this pass. Each shot reports its decision, object hash and digest of the compressed packets in presentation order in the joined picture. Compare `packet_sha256` across revisions to verify unchanged frames without relying on a container hash. A corrupt entry is rebuilt. A failed encode, invalid timeline or observed input change leaves the previous master intact.
+
 ## Film folder, stems and audio swaps (`film.py`)
 
 `film.py` makes the film a folder instead of a baked `final.mp4`. It reads `templates/video/craft/film/` and evaluates `packages/video-floors`:

@@ -1132,6 +1132,30 @@
     },
     {
       "ecosystem": "go",
+      "package_name": "github.com/go-enry/go-enry/v2",
+      "version_range": "v2.9.6",
+      "state": "approved",
+      "allowed_surfaces": null,
+      "use_cases": [],
+      "rationale": "Reuse gocloc dependency for Linguist vendor, generated, documentation and binary classification across Git blob streams.",
+      "approved_by": "Codex",
+      "approved_date": "",
+      "last_reviewed": "",
+      "review_expires": "",
+      "license_notes": "",
+      "security_notes": "",
+      "example_scenarios": [],
+      "replacement": "",
+      "keywords": [],
+      "allowed_scenarios": [
+        "git-control-tower"
+      ],
+      "denied_scenarios": [],
+      "allowed_dependency_groups": null,
+      "range_policy": "exact"
+    },
+    {
+      "ecosystem": "go",
       "package_name": "github.com/go-gremlins/gremlins",
       "version_range": "^0.5",
       "state": "approved",
@@ -1561,6 +1585,30 @@
       "denied_scenarios": [],
       "allowed_dependency_groups": null,
       "range_policy": "major_line"
+    },
+    {
+      "ecosystem": "go",
+      "package_name": "github.com/hhatto/gocloc",
+      "version_range": "v0.7.1",
+      "state": "approved",
+      "allowed_surfaces": null,
+      "use_cases": [],
+      "rationale": "Count committed Git blob streams with language-specific comment syntax via AnalyzeReader, avoiding external command installation and custom lexers.",
+      "approved_by": "Codex",
+      "approved_date": "",
+      "last_reviewed": "",
+      "review_expires": "",
+      "license_notes": "",
+      "security_notes": "",
+      "example_scenarios": [],
+      "replacement": "",
+      "keywords": [],
+      "allowed_scenarios": [
+        "git-control-tower"
+      ],
+      "denied_scenarios": [],
+      "allowed_dependency_groups": null,
+      "range_policy": "exact"
     },
     {
       "ecosystem": "go",

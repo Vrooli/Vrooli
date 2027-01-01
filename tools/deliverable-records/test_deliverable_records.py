@@ -802,6 +802,38 @@ class DeliverableRecordsTests(unittest.TestCase):
         with self.assertRaisesRegex(records.RecordError, "no recorded version of 'other'"):
             records.anchors(topic, "other")
 
+    def test_keep_respects_corrected_scales_and_preserves_within_study_preference(self):
+        topic, _, verdict = self.topic_with_runs()
+        verdict("first", score=8.5, scale="absolute", at="2026-11-27T20:49:00Z")
+        verdict("next", score=9, scale="absolute", at="2026-12-05T10:00:00Z")
+        work = lambda: records.anchors(topic, "work")["works"][0]
+        self.assertTrue(work()["candidate"]["kept"])
+        verdict("first", decision="feedback_only", scale="relative", ref="correction", at="2026-12-06T10:00:00Z")
+        corrected = work()
+        self.assertIsNone(corrected["candidate"]["kept"])
+        self.assertEqual(corrected["best_kept"]["version"], "first")
+        self.assertEqual([v["scale"] for v in corrected["operator"][0]["verdicts"]], ["absolute", "relative"])
+        verdict("next", decision="feedback_only", scale="relative", ref="same-study", at="2026-12-06T11:00:00Z")
+        self.assertTrue(work()["candidate"]["kept"])
+        self.assertEqual(work()["best_kept"]["decided_by"], "operator")
+
+    def test_only_comparable_whole_work_scores_vote_and_receive_credit(self):
+        topic, _, verdict = self.topic_with_runs()
+        verdict("first", score=8.5, scale="relative", at="2026-11-27T20:49:00Z")
+        verdict("next", score=7, scale="absolute", at="2026-12-05T10:00:00Z")
+        self.assertIsNone(records.anchors(topic, "work")["works"][0]["candidate"]["kept"])
+        for judge, aspect, scales, values in (
+                ("pair", "overall", ("absolute", "absolute"), (5, 7)),
+                ("mixed", "overall", ("relative", "absolute"), (8, 6)),
+                ("partial", "mechanics", ("absolute", "absolute"), (10, 1))):
+            for version, scale, score in zip(("first", "next"), scales, values):
+                verdict(version, judge=f"critic:{judge}", aspect=aspect, scale=scale, score=score,
+                        source="critic-file", ref=f"{judge}/{version}", at="2026-12-05T11:00:00Z")
+        work, = records.anchors(topic, "work")["works"]
+        self.assertTrue(work["candidate"]["kept"])
+        self.assertEqual(work["best_kept"]["decided_by"], "critics")
+        self.assertEqual(work["best_kept"]["beat"], "first")
+
     def test_applied_disposition_links_to_a_verified_replacement_in_another_run(self):
         topic, runs, verdict = self.topic_with_runs()
         verdict("first", decision="revise", at="2026-11-27T20:49:00Z")

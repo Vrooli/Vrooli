@@ -6541,6 +6541,32 @@
           }
         },
         {
+          "name": "sign-checksums",
+          "description": "Sign the installer's SHA256SUMS manifest, producing SHA256SUMS.sig.",
+          "flags": [
+            {
+              "name": "stage",
+              "description": "Folder that holds SHA256SUMS."
+            },
+            {
+              "name": "overwrite",
+              "bool": true,
+              "description": "Replace an existing SHA256SUMS.sig."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
           "name": "sign-app-list",
           "description": "Sign the public list of apps that the website prepared.",
           "flags": [

@@ -162,3 +162,14 @@ def test_attach_picture_rejects_audio_unless_stripped(tmp_path):
     assert stripped["ok"] is True
     from_film = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(film_dir / stripped["picture"])], capture_output=True, text=True)
     assert from_film.stdout.strip() == ""
+
+
+@pytest.mark.parametrize("action", ["lint", "check"])
+def test_plain_text_qc_reports_each_failure_and_exit_status(tmp_path, action):
+    project = tmp_path / "empty"
+    run([sys.executable, FILM, "init", project, "--film-id", "no-assets"])
+    result = run([sys.executable, FILM, action, project], check=False)
+    assert result.returncode == 1
+    assert "FAIL film-required-stems" in result.stdout
+    assert "Result: FAIL" in result.stdout
+    assert not result.stderr
