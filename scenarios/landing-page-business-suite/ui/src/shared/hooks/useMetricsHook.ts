@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'rea
 import { useLandingVariant } from '../../app/providers/useLandingVariant';
 import { MetricsModeContext } from './MetricsModeContext';
 import { trackMetric, type MetricEvent as APIMetricEvent } from '../api';
+import { metricsAllowed } from '../lib/visitorIdentity';
 import { getAttributionContext } from '../lib/attribution';
 
 const activePageViews = new Map<string, number>();
@@ -31,7 +32,7 @@ type ArtifactPreviewQueue = {
 export function useMetrics(pageView?: { scopeKey: string; ready: boolean; data: Record<string, unknown> }) {
   const { variant, visitorId: assignedVisitor } = useLandingVariant();
   const metricsMode = useContext(MetricsModeContext);
-  const previewMode = metricsMode === 'preview';
+  const previewMode = metricsMode === 'preview' || !metricsAllowed();
   const attributionRef = useRef<ReturnType<typeof getAttributionContext>>();
   const artifactQueue = useRef<ArtifactPreviewQueue>();
   const scopeKey = pageView?.scopeKey;
@@ -91,7 +92,7 @@ export function useMetrics(pageView?: { scopeKey: string; ready: boolean; data: 
       const qualified = pageView?.data.presentation_ready === true;
       const write = trackEvent('page_view', {
         page: window.location.pathname,
-        ...(qualified ? {} : { referrer: document.referrer }),
+        ...(qualified ? {} : { referrer: attributionRef.current?.referrer }),
         ...pageView?.data,
       });
       const queue = artifactQueue.current;
@@ -177,7 +178,7 @@ export function useMetrics(pageView?: { scopeKey: string; ready: boolean; data: 
       element_type: 'cta',
       ...elementData,
     });
-    if (elementData?.element_type === 'artifact_preview') {
+    if (elementData?.element_type === 'artifact_preview' || elementData?.element_type === 'sample_action') {
       // The viewer stays interactive, but a preview requires a saved,
       // qualified view for this exact render.
       const queue = artifactQueue.current;

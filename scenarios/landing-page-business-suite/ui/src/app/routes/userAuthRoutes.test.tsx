@@ -52,8 +52,8 @@ describe('userAuthRoutes', () => {
   });
 
   it('drops cached private sessions when authoritative account identity changes in the mounted route', async () => {
-    mockListAccountSessions.mockResolvedValueOnce({ sessions: [{ id: 'old-session', deviceLabel: 'Old buyer device', current: true }] })
-      .mockResolvedValueOnce({ sessions: [{ id: 'new-session', deviceLabel: 'New buyer device', current: true }] });
+    mockListAccountSessions.mockResolvedValueOnce({ sessions: [{ id: 'old-session', deviceLabel: 'Old buyer device', authMethod: 'email_code', ipHint: 'unknown', current: true }] })
+      .mockResolvedValueOnce({ sessions: [{ id: 'new-session', deviceLabel: 'New buyer device', authMethod: 'email_code', ipHint: 'unknown', current: true }] });
     mockListPasskeys.mockResolvedValue({ passkeys: [] });
     function account(id: string) {
       return <UserAuthContext.Provider value={{

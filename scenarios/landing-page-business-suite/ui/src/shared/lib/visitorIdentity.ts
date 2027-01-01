@@ -12,7 +12,14 @@ export function visitorIdFromCookie(cookie: string): string | undefined {
   return values.length === 1 && isValidVisitorId(values[0]) ? values[0] : undefined;
 }
 
+export function metricsAllowed(): boolean {
+  return typeof navigator !== 'undefined' && navigator.doNotTrack !== '1'
+    && !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl;
+}
+
 export function getVisitorId(preferred?: unknown): string {
+  // A presentation still needs a variant choice, even without persistent metrics.
+  if (!metricsAllowed()) return newVisitorId();
   let cookie: string | undefined; let stored: string | null = null;
   try { cookie = visitorIdFromCookie(document.cookie); } catch { /* blocked cookie access */ }
   try { stored = window.localStorage.getItem(VISITOR_ID_KEY); } catch { /* blocked storage */ }

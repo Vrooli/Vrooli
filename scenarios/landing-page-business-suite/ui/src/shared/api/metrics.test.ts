@@ -13,9 +13,9 @@ describe('metrics API', () => {
   it('tracks a metric through the generated contract', async () => {
     metricsClient.trackEvent.mockResolvedValueOnce({ success: true });
 
-    await expect(trackMetric({ event_type: 'click', variant_slug: 'control', session_id: 'session-1', event_data: { element: 'hero', depth: 50 } })).resolves.toEqual({ success: true });
+    await expect(trackMetric({ event_type: 'click', variant_slug: 'control', session_id: 'session-1', utm_content: 'pl_0123456789abcdef', event_data: { element: 'hero', depth: 50 } })).resolves.toEqual({ success: true });
     expect(metricsClient.trackEvent).toHaveBeenCalledWith({
-      eventType: 'click', variantSlug: 'control', sessionId: 'session-1', visitorId: '', eventId: '', utmSource: '', utmMedium: '', utmCampaign: '', landingPath: '', referrer: '', trafficClass: '', eventData: { element: 'hero', depth: 50 },
+      eventType: 'click', variantSlug: 'control', sessionId: 'session-1', visitorId: '', eventId: '', utmSource: '', utmMedium: '', utmCampaign: '', utmContent: 'pl_0123456789abcdef', landingPath: '', referrer: '', trafficClass: '', eventData: { element: 'hero', depth: 50 },
     });
   });
 
@@ -50,7 +50,7 @@ describe('metrics API', () => {
   it('maps a dimensional breakdown and uses the generated enum contract', async () => {
     metricsClient.getTrafficBreakdown.mockResolvedValueOnce({
       rows: [{ key: 'US', label: 'United States', visitors: 8n, conversions: 2n, revenueMinor: 1200n, share: 1 }],
-      totalVisitors: 8n, exhaustive: true, currency: 'usd',
+      totalVisitors: 8n, exhaustive: true, currency: 'usd', firstVisitsOnly: false,
     });
 
     await expect(getTrafficBreakdown('country', '2026-01-01', '2026-01-31', 10)).resolves.toMatchObject({

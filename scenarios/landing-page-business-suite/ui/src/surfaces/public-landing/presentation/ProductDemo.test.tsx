@@ -1,6 +1,7 @@
 // provider-free-exception: PresentationPage consumes configured props only; this suite proves it needs no auth, router, assignment or commerce providers.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { PresentationPage } from './PresentationPage';
 import { PLAYER_LOAD_TIMEOUT_MS } from './ProductDemo';
 import { videoFixture } from './videoTestFixtures';

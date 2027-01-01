@@ -61,11 +61,7 @@ SELECT date_trunc('day', first_at), COUNT(*)
 FROM buyers WHERE first_at >= $1 AND first_at <= $2 GROUP BY 1 ORDER BY 1`
 
 const subscriptionCohortQuery = firstSubscriptionPayments + `, paid_cycles AS (
-	SELECT MIN(i.subscription_id) AS subscription_id, MIN(i.paid_at) AS paid_at
-	FROM stripe_cycle_payment_evidence i JOIN stripe_webhook_events e USING(stripe_event_id)
-	WHERE e.status = 'processed' AND e.event_type = 'invoice.paid' AND e.stripe_object_id <> ''
-	GROUP BY e.stripe_object_id
-	HAVING bool_and(e.livemode) AND COUNT(DISTINCT (i.subscription_id, i.amount_minor, i.currency, i.paid_at)) = 1
+	` + stripefacts.PaidCycles + `
 )
 SELECT COUNT(*) FILTER (WHERE p.paid_at BETWEEN $1 AND $2),
 		COUNT(*) FILTER (WHERE s.status = 'trialing' AND s.created_at BETWEEN $1 AND $2),

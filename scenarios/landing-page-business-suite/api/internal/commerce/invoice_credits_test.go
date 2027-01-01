@@ -9,20 +9,17 @@ import (
 
 func TestMonthlyCreditInvoices(t *testing.T) {
 	db, _ := newCommercePostgres(t)
-	store := NewPlanStore("../../../.vrooli/plans.json")
-	if err := store.LoadAll(); err != nil {
-		t.Fatal(err)
-	}
-	var price string
-	for _, p := range store.GetPlans() {
-		if p.Metadata["app_entitlements"].GetObjectValue().GetFields()["web-console"] != nil && p.MonthlyIncludedCredits > 0 {
-			price = p.StripePriceId
-		}
-	}
-	if price == "" {
-		t.Fatal("missing Web Console plan")
-	}
-	svc := StripeWebhookService{db: db, planService: NewPlanServiceWithPlanStore(store)}
+	// A live catalog can change mode, product and price. Exercise a fixed
+	// test account and the exact invoice amount used below.
+	const price = "price_monthly_fixture"
+	bundle := testBundle("business_suite", "test")
+	bundle.Metadata = map[string]any{"subscription_credits": true}
+	plans := createTestPlanService(t, bundle, []planFileFormat{{
+		StripePriceID: price, PlanName: "Aquila", PlanTier: "pro", Kind: "subscription",
+		BillingInterval: "month", Currency: "usd", AmountCents: 1000, MonthlyIncludedCredits: 7_000_000,
+		DisplayEnabled: true,
+	}})
+	svc := StripeWebhookService{db: db, planService: plans}
 	invoice := func(period int) map[string]any {
 		return map[string]any{"id": fmt.Sprintf("in_%d", period), "customer": "cus_fixture", "payment_intent": fmt.Sprintf("pi_%d", period), "subscription": "sub_fixture", "currency": "usd", "amount_paid": float64(1000), "status": "paid", "billing_reason": "subscription_cycle",
 			"lines": map[string]any{"data": []any{map[string]any{"amount": float64(1000), "pricing": map[string]any{"price_details": map[string]any{"price": price}}, "period": map[string]any{"start": float64(period), "end": float64(period + 1)}}}}}
@@ -64,7 +61,7 @@ func TestMonthlyCreditInvoices(t *testing.T) {
 		t.Fatalf("lots=%d total=%d err=%v", count, total, err)
 	}
 
-	accounts := NewService(db, NewPlanServiceWithPlanStore(store), Runtime{})
+	accounts := NewService(db, plans, Runtime{})
 	checkAccess := func(want bool) {
 		t.Helper()
 		eligible, err := accounts.SubscribedBefore(t.Context(), "owner@example.com", "business_suite", time.Now().Add(time.Hour))

@@ -11,6 +11,8 @@ import { publicConfig } from '../presentation/publicTestFixtures';
 import { PublicLanding } from '../routes/PublicLanding';
 import { DownloadPage } from './DownloadPage';
 
+const submitWaitlistEmail = vi.hoisted(() => vi.fn());
+vi.mock('../../../shared/api/waitlist', () => ({ submitWaitlistEmail }));
 vi.unmock('../../../app/providers/useLandingVariant');
 vi.unmock('../../../app/providers/useUserAuth');
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -98,4 +100,39 @@ it('avoids blanket promises for mixed platforms and missing releases', () => {
   mount('/', []);
   expect(screen.getByText('Aquila · Waitlist')).toBeVisible();
   expect(document.body).not.toHaveTextContent(/free|no account|no sign-up|sign in to download/i);
+});
+
+it('keeps the product but strips private query data when handing a link to another device', () => {
+  const original = window.location.href;
+  const share = vi.fn().mockResolvedValue(undefined);
+  const owned = Object.getOwnPropertyDescriptor(navigator, 'share');
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+  try {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
+    window.history.replaceState({}, '', '/download?next=private&utm_content=pl_abcdefghijklmnopqrstuv#aquila');
+    mount('/download#aquila', [aquila(true)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Send to my computer' }));
+    expect(share).toHaveBeenCalledWith({ title: 'Download Aquila', url: window.location.origin + '/download#aquila' });
+  } finally {
+    window.history.replaceState({}, '', original);
+    if (owned) Object.defineProperty(navigator, 'share', owned);
+    else Reflect.deleteProperty(navigator, 'share');
+  }
+});
+
+it('keeps the waitlist independent from access and confirms only an accepted registration', async () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Linux');
+  const incomplete = aquila(true);
+  incomplete.platforms = incomplete.platforms.filter(platform => platform.platform === 'windows');
+  submitWaitlistEmail.mockResolvedValueOnce({ success: false }).mockResolvedValueOnce({ success: true });
+  mount('/download#aquila', [incomplete]);
+  const input = screen.getByRole('textbox', { name: /Not out for Linux yet/ });
+  fireEvent.change(input, { target: { value: 'trial@example.invalid' } });
+  fireEvent.submit(input.closest('form')!);
+  expect(await screen.findByText('That didn’t save. Try again.')).toBeVisible();
+  fireEvent.submit(input.closest('form')!);
+  expect(await screen.findByText('Done. One email, on release day.')).toBeVisible();
+  expect(submitWaitlistEmail).toHaveBeenCalledWith('trial@example.invalid', 'download-aquila-linux');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Download Aquila for Linux' })).toBeNull();
 });

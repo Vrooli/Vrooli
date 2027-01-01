@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import DeviceConsent from './DeviceConsent';
 import { rememberNextPath, rememberedNextPath } from '../lib/signInContext';
 
@@ -16,10 +17,10 @@ function Login() {
 }
 
 function open(address = '/auth/device') {
-  render(<MemoryRouter initialEntries={[address]}><Routes>
+  render(<Routes>
     <Route path="/auth/device" element={<DeviceConsent />} />
     <Route path="/auth/login" element={<Login />} />
-  </Routes></MemoryRouter>);
+  </Routes>, { initialEntries: [address] });
 }
 
 const type = (code: string) => {

@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('./useLandingVariant');

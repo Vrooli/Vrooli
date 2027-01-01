@@ -414,6 +414,7 @@ export interface MetricEvent {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
+  utm_content?: string;
   landing_path?: string;
   referrer?: string;
   traffic_class?: 'human' | 'bot' | 'internal';

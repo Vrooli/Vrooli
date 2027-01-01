@@ -32,7 +32,7 @@ func TestShopSalesBySignedCheckout(t *testing.T) {
 	}
 
 	_, err = db.Exec(`UPDATE stripe_checkout_payment_evidence SET payment_intent_id='pi_a' WHERE stripe_event_id IN ('evt_a','evt_duplicate');
- INSERT INTO stripe_checkout_fees VALUES
+ INSERT INTO stripe_checkout_fees(session_id,livemode,payment_intent_id,transaction_id,currency,amount_minor,fee_minor) VALUES
  ('cs_a',false,'pi_a','txn_a','usd',501,31),
  ('cs_b',false,'pi_b','txn_b','usd',501,0)`)
 	if err != nil {

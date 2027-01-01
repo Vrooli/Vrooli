@@ -89,7 +89,7 @@ func (h *ConnectHandler) TrackEvent(_ context.Context, request *connect.Request[
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 	}
-	if err := h.deps.Tracker.TrackEvent(metrics.Event{EventType: input.GetEventType(), VariantSlug: slug, EventData: data, SessionID: input.GetSessionId(), VisitorID: input.GetVisitorId(), EventID: input.GetEventId(), ReferrerHost: dimensions.ReferrerHost, ReferrerKind: dimensions.ReferrerKind, DeviceClass: dimensions.DeviceClass, CountryCode: dimensions.CountryCode, UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign(), LandingPath: input.GetLandingPath(), TrafficClass: trafficClass}); err != nil {
+	if err := h.deps.Tracker.TrackEvent(metrics.Event{EventType: input.GetEventType(), VariantSlug: slug, EventData: data, SessionID: input.GetSessionId(), VisitorID: input.GetVisitorId(), EventID: input.GetEventId(), ReferrerHost: dimensions.ReferrerHost, ReferrerKind: dimensions.ReferrerKind, DeviceClass: dimensions.DeviceClass, CountryCode: dimensions.CountryCode, UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign(), UTMContent: input.GetUtmContent(), LandingPath: input.GetLandingPath(), TrafficClass: trafficClass}); err != nil {
 		var validation *metrics.ValidationError
 		if errors.As(err, &validation) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)

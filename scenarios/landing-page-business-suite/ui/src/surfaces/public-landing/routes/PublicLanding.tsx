@@ -17,9 +17,12 @@ import type { PresentationDiagnostics } from '@vrooli/proto-types/landing-page-b
 export const PRESENTATION_READY_TIMEOUT_MS = 15000;
 const AQUILA_CAMPAIGN_ROUTE = '/apps/aquila';
 
-function isAquilaCampaignVisit(variant: string, visitorId: string | undefined): boolean {
+function isCampaignVisit(path: string, variant: string, visitorId: string): boolean {
   const attribution = getAttributionContext(variant, visitorId);
-  return attribution.landing_path === AQUILA_CAMPAIGN_ROUTE
+  if (attribution.landing_path !== path) return false;
+  if (attribution.utm_content) return true;
+  // Historical owned tutorials retain their original qualification contract.
+  return path === AQUILA_CAMPAIGN_ROUTE
     && (attribution.utm_source === 'vrooli-blog' || attribution.utm_source === 'vrooli-video')
     && attribution.utm_medium === 'owned'
     && attribution.utm_campaign === 'aquila-launch-2026-09-17';
@@ -62,9 +65,8 @@ export function PublicLanding() {
   if (resolved && design === 'loading') return <PublicPresentationState state="loading" />;
   if (!resolved || !diagnostics || typeof design === 'string') return <PublicPresentationState state="unavailable" retry={refreshable === false ? undefined : () => { void refresh(); }} />;
   const { pathname } = location;
-  const campaignScope = pathname === AQUILA_CAMPAIGN_ROUTE
-    && canRecordPresentationExposure(diagnostics, visitorId, pathname)
-    && isAquilaCampaignVisit(diagnostics.resolvedVariant, visitorId)
+  const campaignScope = canRecordPresentationExposure(diagnostics, visitorId, pathname)
+    && isCampaignVisit(pathname, diagnostics.resolvedVariant, visitorId)
     ? presentationExposureKey(diagnostics, visitorId, pathname) : undefined;
   const pageKey = campaignScope ?? JSON.stringify([pathname, diagnostics.resolvedVariant, diagnostics.resolvedRevision, diagnostics.locale]);
   return <ReadyPresentation key={pageKey} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvedPricing} catalog={config.pricing} base={base} design={design} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} campaignScope={campaignScope} />;
@@ -84,15 +86,17 @@ function ReadyPresentation({ design, diagnostics: d, canonicalBaseUrl, campaignS
   usePresentationExposure(d, visitorId, pixels === 'ready', pathname, campaignScope ? setExposureCheck : undefined);
   const exposureChecked = exposureCheck !== undefined && exposureCheck.scopeKey === campaignScope;
   const exposureVerified = exposureChecked && exposureCheck.verified;
-  const tutorialView = useMemo(() => {
+  // Only a known block ID can enter analytics. Never collect an arbitrary hash.
+  const [entryBlock] = useState(() => props.presentation.page.blocks.find(block => block.id === hash.slice(1))?.id ?? '');
+  const campaignView = useMemo(() => {
     if (!campaignScope) return undefined;
     return {
       scopeKey: campaignScope,
       ready: pixels === 'ready' && exposureChecked,
-      data: exposureVerified ? { presentation_ready: true, route: d.resolvedRoute, revision: d.resolvedRevision, weight_fingerprint: d.weightFingerprint } : {},
+      data: exposureVerified ? { presentation_ready: true, ...(entryBlock ? { entry_block: entryBlock } : {}), route: d.resolvedRoute, revision: d.resolvedRevision, weight_fingerprint: d.weightFingerprint } : {},
     };
-  }, [d.resolvedRoute, d.resolvedRevision, d.weightFingerprint, exposureChecked, exposureVerified, pixels, campaignScope]);
-  const { trackCTAClick } = useMetrics(tutorialView);
+  }, [entryBlock, d.resolvedRoute, d.resolvedRevision, d.weightFingerprint, exposureChecked, exposureVerified, pixels, campaignScope]);
+  const { trackCTAClick } = useMetrics(campaignView);
   const page = props.presentation.page;
   useEffect(() => {
     const element = document.documentElement;
@@ -186,8 +190,8 @@ function ReadyPresentation({ design, diagnostics: d, canonicalBaseUrl, campaignS
     if (target) trackCTAClick(target.closest('[data-block]')?.id || 'presentation-navigation', { route: d.resolvedRoute, revision: d.resolvedRevision });
   };
   const artifactSelected = (blockId: string, artifactId: string) => {
-    if (pixels !== 'ready' || failed.current || artifactId !== 'code') return;
-    trackCTAClick(blockId, { element_type: 'artifact_preview', artifact_id: artifactId, route: d.resolvedRoute, revision: d.resolvedRevision });
+    if (pixels !== 'ready' || failed.current || !['code', 'browser_handoff', 'tab_decision'].includes(artifactId)) return;
+    trackCTAClick(blockId, { element_type: artifactId === 'code' ? 'artifact_preview' : 'sample_action', artifact_id: artifactId, route: d.resolvedRoute, revision: d.resolvedRevision });
   };
   if (pixels === 'unavailable') return <PublicPresentationState state="unavailable" />;
   return <div ref={root} onClick={click} onErrorCapture={event => { if (event.target instanceof HTMLImageElement) { failed.current = true; document.documentElement.dataset.experienceState = 'unavailable'; document.documentElement.dataset.captureReady = 'false'; setPixels('unavailable'); } }} data-testid="landing-experience-surface" data-experience-surface="public-landing" data-experience-state={pixels}

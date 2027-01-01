@@ -2,6 +2,11 @@
 
 export type VisitorSystem = 'Windows' | 'macOS' | 'Linux' | '';
 
+/** The server sets <base href="/"> for assets. A fragment must keep the current path and query. */
+export function sectionHref(id: string): string {
+  return new URL(`#${id}`, window.location.href).href;
+}
+
 export function prefersCalm(): boolean {
   return typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

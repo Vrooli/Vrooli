@@ -40,9 +40,9 @@ func (s *StripeWebhookService) recordCheckoutFee(ctx context.Context, session, c
 		return nil
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO stripe_checkout_fees
- (session_id,livemode,payment_intent_id,transaction_id,currency,amount_minor,fee_minor)
- VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-		stripeObjectID(session), live, stripeReference(session["payment_intent"]), id, session["currency"], int64(session["amount_total"].(float64)), fee)
+ (session_id,livemode,payment_intent_id,transaction_id,currency,amount_minor,fee_minor,charge_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+		stripeObjectID(session), live, stripeReference(session["payment_intent"]), id, session["currency"], int64(session["amount_total"].(float64)), fee, stripeObjectID(charge))
 	return err
 }
 

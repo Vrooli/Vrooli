@@ -139,7 +139,7 @@ func recordConversion(ctx context.Context, tx *sql.Tx, session *CheckoutSessionR
 		v, _ := metadata[key].(string)
 		return v
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO metrics_events (event_type,event_id,event_data,session_id,visitor_id,variant_slug,utm_source,utm_medium,utm_campaign,landing_path,referrer_kind,country_code,device_class,traffic_class) VALUES ('conversion',$1,$2,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),NULLIF($7,''),NULLIF($8,''),NULLIF($9,''),NULLIF($10,''),NULLIF($11,''),NULLIF($12,''),$13) ON CONFLICT (event_id) WHERE event_id IS NOT NULL DO NOTHING`, "conversion:"+session.SessionID, data, value("session_id"), value("visitor_id"), value("variant_slug"), value("utm_source"), value("utm_medium"), value("utm_campaign"), value("landing_path"), value("referrer_kind"), value("country_code"), value("device_class"), trafficClass)
+	_, err := tx.ExecContext(ctx, `INSERT INTO metrics_events (event_type,event_id,event_data,session_id,visitor_id,variant_slug,utm_source,utm_medium,utm_campaign,landing_path,referrer_kind,country_code,device_class,traffic_class,utm_content) VALUES ('conversion',$1,$2,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),NULLIF($7,''),NULLIF($8,''),NULLIF($9,''),NULLIF($10,''),NULLIF($11,''),NULLIF($12,''),$13,NULLIF($14,'')) ON CONFLICT (event_id) WHERE event_id IS NOT NULL DO NOTHING`, "conversion:"+session.SessionID, data, value("session_id"), value("visitor_id"), value("variant_slug"), value("utm_source"), value("utm_medium"), value("utm_campaign"), value("landing_path"), value("referrer_kind"), value("country_code"), value("device_class"), trafficClass, value("utm_content"))
 	return err
 }
 
@@ -244,10 +244,7 @@ func (s *StripeWebhookService) VerifyWebhookSignature(payload []byte, signature 
 	// Validate timestamp is within acceptable window to prevent replay attacks
 	timestampInt, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil {
-		s.logError("webhook_timestamp_invalid", map[string]interface{}{
-			"timestamp": timestamp,
-			"error":     err.Error(),
-		})
+		s.logError("webhook_timestamp_invalid", nil)
 		return false
 	}
 	eventTime := time.Unix(timestampInt, 0)
@@ -546,9 +543,7 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 		return errors.New("checkout session is unknown")
 	}
 	if sessionRec.Status == "complete" {
-		s.log("checkout.session.completed ignored (duplicate)", map[string]interface{}{
-			"session_id": sessionID,
-		})
+		s.log("checkout.session.completed ignored (duplicate)", nil)
 		return nil
 	}
 
@@ -660,18 +655,10 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 	// Link user account to Stripe customer (creates user if not exists)
 	if customerEmail != "" && customerID != "" {
 		if err := NewAccountLinkService(s.db).LinkUserToStripeCustomerContext(ctx, customerEmail, customerID); err != nil {
-			s.logError("link_stripe_customer_failed", map[string]interface{}{
-				"email":       customerEmail,
-				"customer_id": customerID,
-				"error":       err.Error(),
-			})
+			s.logError("link_stripe_customer_failed", nil)
 			// Continue - don't fail checkout for this
 		} else {
-			s.log("stripe_customer_linked", map[string]interface{}{
-				"level":       "info",
-				"email":       customerEmail,
-				"customer_id": customerID,
-			})
+			s.log("stripe_customer_linked", nil)
 		}
 	}
 
@@ -734,18 +721,10 @@ func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context,
 		}
 	}
 
-	meta := map[string]interface{}{
-		"customer_email":  customerEmail,
-		"customer_id":     customerID,
-		"subscription_id": subscriptionID,
-		"plan_tier":       plan.PlanTier,
-		"price_id":        plan.StripePriceId,
-		"session_type":    sessionTypeSubscription,
-	}
-	if session != nil {
-		meta["session_id"] = session.SessionID
-	}
-	s.log("Checkout session completed", meta)
+	s.log("Checkout session completed", map[string]interface{}{
+		"plan_tier":    plan.PlanTier,
+		"session_type": sessionTypeSubscription,
+	})
 
 	return nil
 }
@@ -991,10 +970,9 @@ func (s *StripeWebhookService) persistInvoiceStatusContext(ctx context.Context, 
 	if strings.TrimSpace(planTier) != "" {
 		if _, err := NormalizePlanTier(planTier); err != nil {
 			s.log("stripe_subscription_plan_tier_invalid", map[string]interface{}{
-				"level":        "warn",
-				"plan_tier":    planTier,
-				"price_id":     priceID,
-				"subscription": subscriptionID,
+				"level":     "warn",
+				"plan_tier": planTier,
+				"price_id":  priceID,
 			})
 			planTier = ""
 		}
@@ -1058,13 +1036,7 @@ func (s *StripeWebhookService) handleInvoicePaid(ctx context.Context, obj map[st
 			// This catches cases where eligibility changed between checkout and payment
 			eligible, eligErr := s.checkIntroEligibility(ctx, customerEmail)
 			if eligErr != nil {
-				s.logError("payment_time_eligibility_check_failed", map[string]interface{}{
-					"email":           customerEmail,
-					"customer_id":     customerID,
-					"coupon_id":       couponID,
-					"subscription_id": subscriptionID,
-					"error":           eligErr.Error(),
-				})
+				s.logError("payment_time_eligibility_check_failed", nil)
 				// Continue processing - eligibility check failure shouldn't block payment
 			} else if !eligible {
 				// User was ineligible at payment time but coupon was already applied
@@ -1085,13 +1057,7 @@ func (s *StripeWebhookService) handleInvoicePaid(ctx context.Context, obj map[st
 			}
 
 			if err := s.markIntroUsed(ctx, customerEmail, customerID, couponID, planTier, subscriptionID); err != nil {
-				s.logError("mark_intro_used_failed", map[string]interface{}{
-					"email":           customerEmail,
-					"customer_id":     customerID,
-					"coupon_id":       couponID,
-					"subscription_id": subscriptionID,
-					"error":           err.Error(),
-				})
+				s.logError("mark_intro_used_failed", nil)
 				// Don't fail the webhook - intro tracking is non-critical
 			}
 		}
@@ -1163,12 +1129,7 @@ func (s *StripeWebhookService) handleCustomerUpdated(ctx context.Context, obj ma
 		return nil
 	}
 
-	s.log("customer_email_migration_starting", map[string]interface{}{
-		"level":       "info",
-		"customer_id": customerID,
-		"old_email":   oldEmail,
-		"new_email":   newEmail,
-	})
+	s.log("customer_email_migration_starting", nil)
 
 	// Use transaction to update all tables atomically
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -1232,12 +1193,7 @@ func (s *StripeWebhookService) handleCustomerUpdated(ctx context.Context, obj ma
 		return fmt.Errorf("commit email migration transaction: %w", err)
 	}
 
-	s.log("customer_email_migration_completed", map[string]interface{}{
-		"level":       "info",
-		"customer_id": customerID,
-		"old_email":   oldEmail,
-		"new_email":   newEmail,
-	})
+	s.log("customer_email_migration_completed", nil)
 
 	return nil
 }

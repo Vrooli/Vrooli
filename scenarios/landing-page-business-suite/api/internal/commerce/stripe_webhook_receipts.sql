@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS stripe_checkout_fees (
   currency CHAR(3) NOT NULL,
   amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
   fee_minor BIGINT NOT NULL CHECK (fee_minor BETWEEN 0 AND amount_minor),
+  charge_id TEXT,
   PRIMARY KEY (session_id,livemode),
   UNIQUE (transaction_id,livemode),
   UNIQUE (payment_intent_id,livemode)
@@ -63,4 +64,37 @@ CREATE TABLE IF NOT EXISTS stripe_cycle_payment_evidence (
   amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
   currency CHAR(3) NOT NULL,
   paid_at TIMESTAMP NOT NULL
+);
+
+-- A verified observation, never a posting request. Raw provider objects,
+-- customer identity and campaign details do not belong in this projection.
+CREATE TABLE IF NOT EXISTS stripe_reconciled_balances (
+  account_id TEXT NOT NULL,
+  livemode BOOLEAN NOT NULL,
+  currency CHAR(3) NOT NULL,
+  since TIMESTAMPTZ NOT NULL,
+  through TIMESTAMPTZ NOT NULL CHECK (through > since),
+  reference TEXT NOT NULL,
+  source_digest CHAR(64) NOT NULL,
+  journal_digest CHAR(64) NOT NULL,
+  movements JSONB NOT NULL,
+  PRIMARY KEY (account_id, livemode, currency, through),
+  UNIQUE (source_digest),
+  UNIQUE (account_id, livemode, reference)
+);
+
+CREATE TABLE IF NOT EXISTS stripe_reconciled_checkouts (
+  session_id TEXT NOT NULL,
+  livemode BOOLEAN NOT NULL,
+  through TIMESTAMPTZ NOT NULL,
+  source_digest CHAR(64) NOT NULL REFERENCES stripe_reconciled_balances(source_digest),
+  payment_intent_id TEXT NOT NULL,
+  transaction_id TEXT NOT NULL,
+  charge_id TEXT NOT NULL,
+  currency CHAR(3) NOT NULL,
+  gross_minor BIGINT NOT NULL CHECK (gross_minor > 0),
+  fee_minor BIGINT NOT NULL CHECK (fee_minor BETWEEN 0 AND gross_minor),
+  subscription_id TEXT,
+  settlement JSONB NOT NULL,
+  PRIMARY KEY (session_id, livemode, through)
 );

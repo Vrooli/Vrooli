@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import HostedConsent from './HostedConsent';
 import { hostedReturnPath } from '../lib/signInContext';
 
@@ -24,10 +25,10 @@ function Login() {
 }
 
 function open(fragment = id) {
-  render(<MemoryRouter initialEntries={['/auth/hosted#' + fragment]}><Routes>
+  render(<Routes>
     <Route path="/auth/hosted" element={<HostedConsent />} />
     <Route path="/auth/login" element={<Login />} />
-  </Routes></MemoryRouter>);
+  </Routes>, { initialEntries: ['/auth/hosted#' + fragment] });
 }
 
 beforeEach(() => {

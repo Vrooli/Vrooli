@@ -140,7 +140,7 @@ export function Fare({ product, model }: { product: NightProduct; model: NightMo
   const plan = model.offers.single[product.key], rate = plan?.month ?? plan?.year, start = model.offers.suite.find(option => option.month?.apps.includes(product.key))?.month;
   const access = model.released.get(product.key);
   const cells = [
-    { price: access === 'open' ? '$0' : access ? 'Access' : 'Waitlist', name: product.name, note: access === 'open' ? 'Free download' : access === 'plan' ? 'Plan or trial required' : access ? 'Check your system' : 'Tell me when it’s out', href: `${model.downloadHref}#${product.slug}` },
+    { price: access === 'open' ? '$0' : access ? 'Access' : 'Waitlist', name: product.name, note: access === 'open' ? 'Free download' : access === 'plan' ? 'Sign in with a plan or trial' : access ? 'Check your system' : 'Tell me when it’s out', href: `${model.downloadHref}#${product.slug}` },
     ...(plan && rate ? [{ price: shortPrice(rate.cents, rate.currency, model.locale), name: plan.name, note: plan.month ? 'a month' : 'a year', href: rate.href }] : []),
     ...(start ? [{ price: shortPrice(start.cents, start.currency, model.locale), name: suiteTitle(model, start) === 'All three' ? 'All three apps' : 'Business Suite', note: 'a month', href: model.pricesHref }] : []),
   ];

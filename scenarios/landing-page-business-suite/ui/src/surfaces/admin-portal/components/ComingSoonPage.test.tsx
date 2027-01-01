@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { Users } from 'lucide-react';
-import { MemoryRouter } from 'react-router-dom';
 import { ComingSoonPage } from './ComingSoonPage';
 
 describe('ComingSoonPage', () => {
   it('renders configurable content as React nodes without parsing HTML strings', () => {
-    render(<MemoryRouter>
-      <ComingSoonPage
+    render(<ComingSoonPage
         title="User accounts"
         description="Manage customers"
         icon={Users}
@@ -17,8 +16,7 @@ describe('ComingSoonPage', () => {
         intro="Account management will include:"
         features={['Search customers', 'Review entitlement status']}
         alternatives={<>Use <strong>Feedback</strong> while this page is being completed.</>}
-      />
-    </MemoryRouter>);
+      />);
 
     expect(screen.getByTestId('users-header')).toBeInTheDocument();
     expect(screen.getByText('Coming Soon')).toBeInTheDocument();

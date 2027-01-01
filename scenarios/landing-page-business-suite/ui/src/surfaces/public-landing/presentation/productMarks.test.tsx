@@ -1,6 +1,7 @@
 // provider-free-exception: ProductMark is an inert SVG primitive consuming a finite kind prop, with no context or provider behavior.
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { getProductMarkPath, productMarkDrawing, productMarkPaths } from './productMarks.js';
 import { BrandLogo, ProductMark } from './primitives';
 import type { Mark } from './resources';

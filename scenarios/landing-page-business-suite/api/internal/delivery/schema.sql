@@ -59,16 +59,14 @@ CREATE TABLE IF NOT EXISTS download_channel_halts (
     variant_key VARCHAR(50) NOT NULL,
     revision BIGINT NOT NULL,
     halted BOOLEAN NOT NULL DEFAULT TRUE,
+    -- Withdrawn offers still allow redownloads. Safety halts block everyone.
+    withdrawn_at TIMESTAMPTZ,
     reason TEXT NOT NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
     PRIMARY KEY (bundle_key, app_key, variant_key),
     CONSTRAINT fk_channel_halt_app FOREIGN KEY (bundle_key, app_key)
         REFERENCES download_apps(bundle_key, app_key) ON DELETE CASCADE
 );
-
--- A withdrawal hides the offer but preserves redownloads for existing
--- subscribers. A safety halt blocks the affected installer for everyone.
-ALTER TABLE download_channel_halts ADD COLUMN IF NOT EXISTS withdrawn_at TIMESTAMPTZ;
 
 -- Every signed release of an app that Vrooli can add. Releases are kept: the
 -- published list names one by its fingerprint until a newer list is signed.

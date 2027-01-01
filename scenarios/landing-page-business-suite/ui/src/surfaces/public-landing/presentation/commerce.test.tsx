@@ -1,6 +1,7 @@
 // provider-free-exception: tests pure owner-fact projection and prop-fed pricing rendering, with no commerce/API/provider effects.
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { decodeProductPresentation } from './decode';
 import { publicConfig } from './publicTestFixtures';
 import { ownerPlan, ownerPricing } from './commerceFixtures';

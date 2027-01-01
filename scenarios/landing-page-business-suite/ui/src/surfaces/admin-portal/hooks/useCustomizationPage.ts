@@ -134,10 +134,7 @@ export function useCustomizationPage(): UseCustomizationPageReturn {
   const [savingWeights, setSavingWeights] = useState<Record<string, boolean>>({});
 
   // Focus tracking
-  const [appliedFocusSlug, setAppliedFocusSlug] = useState<string | null>(null);
-  const [appliedSectionFocusSlug, setAppliedSectionFocusSlug] = useState<string | null>(null);
   const variantListRef = useRef<HTMLDivElement>(null);
-  const sectionFocusRequestRef = useRef(0);
 
   // URL params
   const focusSlug = searchParams.get('focus');
@@ -341,13 +338,6 @@ export function useCustomizationPage(): UseCustomizationPageReturn {
     navigate(presentationEditorPath(slug) + '#presentation-preview');
   }, [navigate]);
 
-  const clearSectionFocusParams = useCallback(() => {
-    const next = new URLSearchParams(searchParams);
-    next.delete('focusSectionId');
-    next.delete('focusSectionType');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
-
   const navigateToSectionEditor = useCallback(
     (slug: string, _options?: { sectionId?: number; sectionType?: string }) => {
       navigate(presentationEditorPath(slug));
@@ -356,63 +346,19 @@ export function useCustomizationPage(): UseCustomizationPageReturn {
     [navigate]
   );
 
-  // Focus handling effects
+  // One legacy request produces one navigation. Replacing the search
+  // parameters after moving to the presentation would reopen this page.
   useEffect(() => {
-    if (!focusSlug || variants.length === 0 || focusSlug === appliedFocusSlug) {
+    if (!focusSlug || variants.length === 0) return;
+    if (focusSectionId || focusSectionType) {
+      navigate(presentationEditorPath(focusSlug), { replace: true });
       return;
     }
     highlightVariantInList(focusSlug);
-    setAppliedFocusSlug(focusSlug);
     const next = new URLSearchParams(searchParams);
     next.delete('focus');
     setSearchParams(next, { replace: true });
-  }, [focusSlug, appliedFocusSlug, variants.length, highlightVariantInList, searchParams, setSearchParams]);
-
-  useEffect(() => {
-    if (!focusSlug || !variants.length) {
-      setAppliedFocusSlug(null);
-      setAppliedSectionFocusSlug(null);
-      return;
-    }
-
-    if ((!focusSectionId && !focusSectionType) || appliedSectionFocusSlug === focusSlug) {
-      return;
-    }
-
-    const requestId = sectionFocusRequestRef.current + 1;
-    sectionFocusRequestRef.current = requestId;
-    void (async () => {
-      const success = await navigateToSectionEditor(focusSlug, {
-        sectionId: focusSectionId ?? undefined,
-        sectionType: focusSectionType ?? undefined,
-      });
-      if (success && sectionFocusRequestRef.current === requestId) {
-        setAppliedSectionFocusSlug(focusSlug);
-        clearSectionFocusParams();
-      }
-    })();
-
-    return () => {
-      if (sectionFocusRequestRef.current === requestId) {
-        sectionFocusRequestRef.current += 1;
-      }
-    };
-  }, [
-    focusSlug,
-    focusSectionId,
-    focusSectionType,
-    appliedSectionFocusSlug,
-    variants.length,
-    navigateToSectionEditor,
-    clearSectionFocusParams,
-  ]);
-
-  useEffect(() => {
-    if (!focusSlug) {
-      setAppliedFocusSlug(null);
-      setAppliedSectionFocusSlug(null);
-    }
-  }, [focusSlug]);
+  }, [focusSlug, focusSectionId, focusSectionType, variants.length, highlightVariantInList, navigate, searchParams, setSearchParams]);
 
   return {
     // Core data

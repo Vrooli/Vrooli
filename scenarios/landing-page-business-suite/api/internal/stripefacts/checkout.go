@@ -18,3 +18,15 @@ WITH stripe_checkout_evidence AS (
 	WHERE e.status = 'processed' AND e.event_type IN ('checkout.session.completed', 'checkout.session.async_payment_succeeded')
 	GROUP BY e.stripe_object_id
 )`
+
+// A verified paid subscription cycle has independent invoice identity.
+// Initial invoices and plan changes have no cycle evidence. Grouping by
+// invoice keeps retry notifications from duplicating retained revenue.
+const PaidCycles = `
+SELECT e.stripe_object_id AS invoice_id, MIN(i.subscription_id) AS subscription_id,
+       MIN(i.paid_at) AS paid_at, MIN(i.amount_minor) AS amount_minor, MIN(i.currency) AS currency
+FROM stripe_cycle_payment_evidence i JOIN stripe_webhook_events e USING(stripe_event_id)
+WHERE e.status = 'processed' AND e.event_type = 'invoice.paid' AND e.stripe_object_id <> ''
+GROUP BY e.stripe_object_id
+HAVING bool_and(e.livemode) AND COUNT(DISTINCT (i.subscription_id, i.amount_minor, i.currency, i.paid_at)) = 1
+`

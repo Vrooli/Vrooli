@@ -1,11 +1,12 @@
-import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VariantEditor } from './VariantEditor';
 import * as variantHook from '../hooks/useVariantForm';
 
 const navigate = vi.fn();
 const useParams = vi.fn<() => { slug?: string }>();
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate, useParams: () => useParams() }));
+vi.mock('react-router-dom', async (original) => ({ ...(await original<typeof import('react-router-dom')>()), useNavigate: () => navigate, useParams: () => useParams() }));
 vi.mock('../hooks/useVariantForm');
 vi.mock('@monaco-editor/react', () => ({ default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => <textarea aria-label="Variant JSON document" value={value} onChange={(event) => { onChange(event.target.value); }} /> }));
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));

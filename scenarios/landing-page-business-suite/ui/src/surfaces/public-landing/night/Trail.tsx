@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { NightProduct } from './nightModel';
-import { clamp, perFrame, watchSize } from './browser';
+import { clamp, perFrame, sectionHref, watchSize } from './browser';
 import { Rabbit } from './Marks';
 
 /** One scene on the page: where it is, and the hours that pass while it is on screen. */
@@ -114,7 +114,7 @@ export function Trail({ page, stops, onHour }: { page: RefObject<HTMLElement>; s
   }, [page, stops]);
   return <div className="trail" ref={trail}>
     <div className="line" aria-hidden="true"><i /></div>
-    {stops.slice(0, SPOTS.length).map(stop => <a key={stop.id} className="stopat" href={`#${stop.id}`} data-for={stop.product.world} aria-label={`${stop.time}, ${stop.product.name}`}><img src={stop.product.icon} alt="" width={24} height={24} /></a>)}
+    {stops.slice(0, SPOTS.length).map(stop => <a key={stop.id} className="stopat" href={sectionHref(stop.id)} data-for={stop.product.world} aria-label={`${stop.time}, ${stop.product.name}`}><img src={stop.product.icon} alt="" width={24} height={24} /></a>)}
     <button ref={runner} type="button" className="runner hint" role="slider" aria-label="Time of night" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} aria-valuetext="18:52">
       <span className="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path className="hh" d="M12 12V7.6" /><path className="mh" d="M12 12V5.2" /></svg><time ref={clock}>18:52</time></span>
       <Rabbit />

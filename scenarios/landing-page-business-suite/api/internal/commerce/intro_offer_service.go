@@ -68,7 +68,7 @@ func (s *IntroOfferService) MarkUsed(ctx context.Context, email, customerID, cou
 		metadataCtx := context.WithoutCancel(ctx)
 		go s.syncCustomerMetadata(metadataCtx, customerID, couponID)
 	}
-	s.log("intro_coupon_marked_used", map[string]interface{}{"level": "info", "email": email, "customer_id": customerID, "coupon_id": couponID, "plan_tier": planTier, "subscription_id": subscriptionID})
+	s.log("intro_coupon_marked_used", map[string]interface{}{"level": "info", "plan_tier": planTier})
 	return nil
 }
 
@@ -76,7 +76,7 @@ func (s *IntroOfferService) syncCustomerMetadata(ctx context.Context, customerID
 	values := url.Values{"metadata[has_used_intro]": {"true"}, "metadata[intro_coupon_id]": {couponID}}
 	_, err := s.requester.Request(ctx, http.MethodPost, "/v1/customers/"+url.PathEscape(customerID), strings.NewReader(values.Encode()), "application/x-www-form-urlencoded")
 	if err != nil {
-		s.log("stripe_customer_metadata_update_failed", map[string]interface{}{"customer_id": customerID, "error": err.Error()})
+		s.log("stripe_customer_metadata_update_failed", nil)
 	}
 }
 

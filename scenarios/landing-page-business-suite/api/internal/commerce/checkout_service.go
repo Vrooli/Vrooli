@@ -13,6 +13,7 @@ import (
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"landing-page-business-suite-api/internal/analytics"
 )
 
 const (
@@ -55,8 +56,8 @@ type CheckoutServiceOptions struct {
 }
 
 type Attribution struct {
-	VisitorID, SessionID, VariantSlug, LandingPath, DeviceClass, UTMSource, UTMMedium, UTMCampaign, ReferrerKind, CountryCode string
-	StripeTestRunID, StripeTestOutcome                                                                                        string
+	VisitorID, SessionID, VariantSlug, LandingPath, DeviceClass, UTMSource, UTMMedium, UTMCampaign, UTMContent, ReferrerKind, CountryCode string
+	StripeTestRunID, StripeTestOutcome                                                                                                    string
 }
 
 // CheckoutItem selects what a checkout sells. AmountCents is the customer's
@@ -272,7 +273,7 @@ func (s *CheckoutService) applyCoupon(ctx context.Context, values url.Values, pl
 	if couponID := s.plans.GetCouponForPlan(resolvedPriceID); couponID != "" {
 		eligible, err := s.introOffers.Eligible(ctx, email)
 		if err != nil {
-			s.log("coupon_eligibility_check_failed", map[string]interface{}{"email": email, "error": err.Error()})
+			s.log("coupon_eligibility_check_failed", nil)
 			return ""
 		}
 		if !eligible {
@@ -281,7 +282,7 @@ func (s *CheckoutService) applyCoupon(ctx context.Context, values url.Values, pl
 		values.Set("discounts[0][coupon]", couponID)
 		values.Set("metadata[coupon_applied]", couponID)
 		values.Set("metadata[coupon_source]", "plan_mapping")
-		s.log("plan_coupon_applying", map[string]interface{}{"level": "info", "email": email, "coupon_id": couponID, "price_id": resolvedPriceID, "source": "plan_mapping"})
+		s.log("plan_coupon_applying", map[string]interface{}{"level": "info", "source": "plan_mapping"})
 		return couponID
 	}
 	if plan.BillingInterval != shared.BillingInterval_BILLING_INTERVAL_MONTH || s.introCoupon == nil {
@@ -289,7 +290,7 @@ func (s *CheckoutService) applyCoupon(ctx context.Context, values url.Values, pl
 	}
 	eligible, err := s.introOffers.Eligible(ctx, email)
 	if err != nil {
-		s.log("intro_eligibility_check_failed", map[string]interface{}{"email": email, "error": err.Error()})
+		s.log("intro_eligibility_check_failed", nil)
 		return ""
 	}
 	if !eligible {
@@ -302,7 +303,7 @@ func (s *CheckoutService) applyCoupon(ctx context.Context, values url.Values, pl
 	values.Set("discounts[0][coupon]", couponID)
 	values.Set("metadata[intro_coupon_applied]", couponID)
 	values.Set("metadata[coupon_source]", "tier_config")
-	s.log("intro_coupon_applying", map[string]interface{}{"level": "info", "email": email, "coupon_id": couponID, "plan_tier": plan.PlanTier, "source": "tier_config"})
+	s.log("intro_coupon_applying", map[string]interface{}{"level": "info", "plan_tier": plan.PlanTier, "source": "tier_config"})
 	return couponID
 }
 
@@ -336,12 +337,12 @@ func (s *CheckoutService) ResolvePriceID(ctx context.Context, key string) (strin
 
 func (s *CheckoutService) record(ctx context.Context, response stripeCheckoutResponse, priceID, sessionType string, amount int64, plan *PlanOption, couponID, businessAccountID string, attribution Attribution) error {
 	metadata := map[string]interface{}{"bundle_key": plan.BundleKey, "plan_tier": plan.PlanTier, "kind": plan.Kind.String()}
+	metadata["stripe_live"] = response.LiveMode
 	if app := singleOfferApp(plan); app != "" {
 		metadata["app_key"] = app
 		metadata["currency"] = strings.ToLower(plan.Currency)
 		metadata["shop"] = "website"
 		// A zero-due checkout may still retain its catalog price in amount_cents.
-		metadata["stripe_live"] = response.LiveMode
 		metadata["stripe_amount_due"] = response.AmountTotal
 	}
 	if sessionType == checkoutSessionHousehold {
@@ -378,6 +379,10 @@ func (s *CheckoutService) record(ctx context.Context, response stripeCheckoutRes
 	if attribution.UTMCampaign != "" {
 		metadata["utm_campaign"] = attribution.UTMCampaign
 	}
+	placement := analytics.PlacementKey(attribution.UTMContent)
+	if placement != "" {
+		metadata["utm_content"] = placement
+	}
 	if attribution.ReferrerKind != "" {
 		metadata["referrer_kind"] = attribution.ReferrerKind
 	}
@@ -392,13 +397,27 @@ func (s *CheckoutService) record(ctx context.Context, response stripeCheckoutRes
 		metadata["lpbs_py1_test_outcome"] = attribution.StripeTestOutcome
 	}
 	encoded, _ := json.Marshal(metadata)
-	if strings.TrimSpace(businessAccountID) != "" {
-		_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions (session_id, customer_email, business_account_id, customer_id, price_id, subscription_id, status, session_type, amount_cents, metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW(),NOW()) ON CONFLICT (session_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, business_account_id = EXCLUDED.business_account_id, customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id, subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status, session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents, metadata = EXCLUDED.metadata, visitor_id = EXCLUDED.visitor_id, attribution_session_id = EXCLUDED.attribution_session_id, variant_slug = EXCLUDED.variant_slug, landing_path = EXCLUDED.landing_path, device_class = EXCLUDED.device_class, utm_source = EXCLUDED.utm_source, utm_medium = EXCLUDED.utm_medium, utm_campaign = EXCLUDED.utm_campaign, referrer_kind = EXCLUDED.referrer_kind, country_code = EXCLUDED.country_code, updated_at = NOW()
-		WHERE checkout_sessions.session_type IS DISTINCT FROM 'household_license' AND EXCLUDED.session_type IS DISTINCT FROM 'household_license'`, response.ID, response.CustomerEmail, businessAccountID, response.Customer, priceID, response.Subscription, response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID, attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource, attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode)
-		return err
-	}
-	_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions (session_id, customer_email, customer_id, price_id, subscription_id, status, session_type, amount_cents, metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NOW(),NOW()) ON CONFLICT (session_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id, subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status, session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents, metadata = EXCLUDED.metadata, visitor_id = EXCLUDED.visitor_id, attribution_session_id = EXCLUDED.attribution_session_id, variant_slug = EXCLUDED.variant_slug, landing_path = EXCLUDED.landing_path, device_class = EXCLUDED.device_class, utm_source = EXCLUDED.utm_source, utm_medium = EXCLUDED.utm_medium, utm_campaign = EXCLUDED.utm_campaign, referrer_kind = EXCLUDED.referrer_kind, country_code = EXCLUDED.country_code, updated_at = NOW()
-		WHERE checkout_sessions.session_type IS DISTINCT FROM 'household_license' AND EXCLUDED.session_type IS DISTINCT FROM 'household_license'`, response.ID, response.CustomerEmail, response.Customer, priceID, response.Subscription, response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID, attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource, attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode)
+	// The initial claim is immutable across a provider retry. An anonymous
+	// retry cannot erase an existing business account or replace attribution.
+	_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions
+        (session_id, customer_email, business_account_id, customer_id, price_id, subscription_id,
+         status, session_type, amount_cents, metadata, visitor_id, attribution_session_id,
+         variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign,
+         referrer_kind, country_code, utm_content, created_at, updated_at)
+        VALUES ($1,$2,NULLIF($3,''),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NULLIF($21,''),NOW(),NOW())
+        ON CONFLICT (session_id) DO UPDATE SET
+            customer_email = EXCLUDED.customer_email,
+            business_account_id = COALESCE(checkout_sessions.business_account_id, EXCLUDED.business_account_id),
+            customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id,
+            subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status,
+            session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents,
+            updated_at = NOW()
+        WHERE checkout_sessions.session_type IS DISTINCT FROM 'household_license'
+          AND EXCLUDED.session_type IS DISTINCT FROM 'household_license'`,
+		response.ID, response.CustomerEmail, businessAccountID, response.Customer, priceID, response.Subscription,
+		response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID,
+		attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource,
+		attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode, placement)
 	return err
 }
 

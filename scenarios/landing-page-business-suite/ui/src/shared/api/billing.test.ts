@@ -124,20 +124,20 @@ describe('billing API transport', () => {
       customer_email: 'buyer@example.test',
       attribution: {
         visitor_id: 'visitor_123', session_id: 'session_456', variant_slug: 'spring', landing_path: '/plans',
-        utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'spring-launch', referrer: 'https://referrer.example.test/',
+        utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'spring-launch', utm_content: 'pl_0123456789abcdef', referrer: 'https://referrer.example.test/',
       },
     })).resolves.toMatchObject({ session_id: 'cs_attributed' });
 
     const request = paymentsClient.createCheckoutSession.mock.calls[0]?.[0];
     expect(request).toMatchObject({
       visitorId: 'visitor_123', sessionId: 'session_456', variantSlug: 'spring', landingPath: '/plans',
-      utmSource: 'newsletter', utmMedium: 'email', utmCampaign: 'spring-launch',
+      utmSource: 'newsletter', utmMedium: 'email', utmCampaign: 'spring-launch', utmContent: 'pl_0123456789abcdef',
     });
     const generatedRequest = create(CreateCheckoutSessionRequestSchema, request);
     const decoded = fromBinary(CreateCheckoutSessionRequestSchema, toBinary(CreateCheckoutSessionRequestSchema, generatedRequest));
     expect(decoded).toMatchObject({
       visitorId: 'visitor_123', sessionId: 'session_456', variantSlug: 'spring', landingPath: '/plans',
-      utmSource: 'newsletter', utmMedium: 'email', utmCampaign: 'spring-launch',
+      utmSource: 'newsletter', utmMedium: 'email', utmCampaign: 'spring-launch', utmContent: 'pl_0123456789abcdef',
     });
   });
 

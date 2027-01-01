@@ -1,6 +1,7 @@
 // provider-free-exception: this local prop-fed panel has no auth, router or API context; the authenticated editor mount is tested separately.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { create } from '@bufbuild/protobuf';
 import { PresentationAppSchema } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
 import * as adapter from '../../../shared/lib/presentationLegacyImport';

@@ -143,7 +143,7 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 		return nil, invalidArgument("invalid cancel_url: %v", err)
 	}
 	var session *lpbsv1.CheckoutSession
-	attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()}
+	attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign(), UTMContent: input.GetUtmContent()}
 	if businessAccountID != "" {
 		session, err = h.deps.Payments.CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx, item, successURL, cancelURL, email, businessAccountID, attribution)
 	} else {

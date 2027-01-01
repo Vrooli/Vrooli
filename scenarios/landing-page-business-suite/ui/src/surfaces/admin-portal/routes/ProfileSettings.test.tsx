@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactElement } from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import userEvent from '@testing-library/user-event';
 import { ProfileSettings } from './ProfileSettings';
 
@@ -24,7 +25,7 @@ vi.mock('../../../shared/api', () => ({
 }));
 
 const renderWithRouter = (component: ReactElement) => {
-  return render(<BrowserRouter>{component}</BrowserRouter>);
+  return render(<BrowserRouter>{component}</BrowserRouter>, { withoutRouter: true });
 };
 
 describe('ProfileSettings', () => {

@@ -1,11 +1,9 @@
 // Phone and desk, one browser tab, dictation and files.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import AgentMark from "@app/components/launcher/AgentMark";
 import VoiceMicButton from "@app/components/VoiceMicButton";
-import { BrowserAccessPrompt } from "@app/features/desktop/BrowserAccessPrompt";
-import { browserAccessChanged } from "@app/api/browserAccess";
+import { BrowserAccessCard } from "@app/features/desktop/BrowserAccessPrompt";
 import { FileViewer, createManifestPreviewSource, useFilePreviewController } from "@vrooli/file-viewer";
-import { requestTab } from "./aquila-answers";
 import { Device, Messages, Term, event, none } from "./aquila-base";
 
 /** One session, two screens. The pane shows the phone while the phone holds it; Take over refits it here. */
@@ -20,18 +18,19 @@ export function Pane({ owner = "phone", height = 620, onOwner }: { owner?: "phon
 }
 
 const TAB_STORY = [event("b1", "user", "Does the order page look right after the fix?", 9, 1), event("b2", "assistant", "I can check, but I need to see it. May I look at the **Shop admin** tab?", 8, 2)];
-/** Aquila's own request for one browser tab. Declining and approving both run the shipped component. */
-export function Tab() {
-  const [asked, setAsked] = useState(0), box = useRef<HTMLDivElement>(null), [empty, setEmpty] = useState(false);
-  useEffect(() => { requestTab(); const t = window.setTimeout(() => browserAccessChanged(), 30); return () => window.clearTimeout(t); }, [asked]);
-  useEffect(() => {
-    const el = box.current; if (!el) return;
-    const look = () => setEmpty(!el.querySelector("section")), seen = new MutationObserver(look), t = window.setTimeout(look, 900);
-    seen.observe(el, { childList: true, subtree: true });
-    return () => { seen.disconnect(); window.clearTimeout(t); };
-  }, []);
-  return <div className="overflow-hidden bg-wc-surface-base text-wc-text-primary"><div ref={box}><BrowserAccessPrompt sessionId="s1" /></div>
-    {empty && <div className="flex min-h-[82px] items-center gap-3 border-b border-wc-default bg-wc-surface-raised px-4 text-sm text-wc-text-secondary"><span className="flex-1">Nothing is shared. The agent carries on without your browser.</span><button type="button" className="min-h-11 px-3 font-semibold text-wc-accent" onClick={() => setAsked(n => n + 1)}>Ask again</button></div>}
+/** The shipped consent card with local decisions. No extension or host is contacted. */
+export function Tab({ onDecision }: { onDecision?: () => void }) {
+  const [choice, setChoice] = useState<"ask" | "decline" | "choose">("ask");
+  const askAgain = () => setChoice("ask");
+  return <div className="overflow-hidden bg-wc-surface-base text-wc-text-primary">
+    {choice === "ask" ? <BrowserAccessCard
+      view={{ state: "request", request: { id: "sample", expires: 0, local: true, hosts: [] } }}
+      answer={(_, approve) => { setChoice(approve ? "choose" : "decline"); onDecision?.(); }}
+      dismiss={askAgain} retry={askAgain} />
+      : <div className="flex min-h-[82px] items-center gap-3 border-b border-wc-default bg-wc-surface-raised px-4 text-sm text-wc-text-secondary">
+        <span role="status" className="flex-1">{choice === "decline" ? "Nothing is shared. The agent carries on without your browser." : "In Aquila, you’d now choose a tab in Chrome. This example shares nothing."}</span>
+        <button type="button" className="min-h-11 px-3 font-semibold text-wc-accent" onClick={askAgain}>Ask again</button>
+      </div>}
     <Messages story={TAB_STORY} /></div>;
 }
 

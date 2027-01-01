@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import type { Presentation } from '../presentation/types';
 import { Bar, Foot } from './Bar';
+import { sectionHref } from './browser';
 import type { NightModel } from './nightModel';
 import { NightRoot } from './NightRoot';
 import type { World } from './theme';
@@ -17,7 +18,7 @@ export function NightFrame({ presentation, model, page, world, scroll = false, s
   const Content = preview ? 'div' : 'main';
   return <NightRoot world={world} page={page} scroll={scroll} lang={presentation.page.locale} data-presentation-mode={presentation.mode}
     data-presentation-preview={preview} data-presentation-fallback={fallback ?? false}>
-    <a className="skip-link" href={`#${main}`}>{presentation.page.display.shell.skip_label}</a>
+    <a className="skip-link" href={sectionHref(main)}>{presentation.page.display.shell.skip_label}</a>
     {preview && <div className="private-notice">{presentation.page.display.shell.preview_label}</div>}
     {scenery}
     <Bar {...model.bar} morph={scroll} />

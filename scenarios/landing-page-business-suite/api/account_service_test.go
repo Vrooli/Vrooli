@@ -25,9 +25,13 @@ func TestAccountServiceCreditsContextCancellationReachesPersistence(t *testing.T
 func TestAccountServiceSubscriptionCache(t *testing.T) {
 	db := setupTestDB(t)
 
-	planService := NewPlanService(db)
+	// Receipt-bound subscription access deliberately bypasses the cache.
+	// This exercises the non-invoice plan path regardless of the active catalog.
+	planService := createTestPlanService(t, testBundle("business_suite", "test"), []planFileFormat{{
+		StripePriceID: "price_solo_monthly", PlanTier: "solo", PlanName: "Solo", Kind: "subscription", BillingInterval: "month", Currency: "usd", AmountCents: 1000, DisplayEnabled: true,
+	}})
 	accountService := NewAccountService(db, planService)
-	const cacheTTL = 40 * time.Millisecond
+	const cacheTTL = 500 * time.Millisecond
 	accountService.SetCacheTTL(cacheTTL)
 
 	const userEmail = "cache-test@example.com"

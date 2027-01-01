@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { ToastManagerProvider, useToastManager } from '@vrooli/react-component-library/ToastManager/1';
 import { describe, expect, it, vi } from 'vitest';
 import { useNotifications } from './useNotifications';

@@ -1,3 +1,4 @@
+import { attributionFields } from '../lib/attribution';
 import { createClient } from '@connectrpc/connect';
 import type { JsonObject, JsonValue } from '@bufbuild/protobuf';
 import { createScenarioConnectTransport } from '@vrooli/api-base';
@@ -67,14 +68,8 @@ function analyticsSummaryFromProto(value: GeneratedAnalyticsSummary): AnalyticsS
 export async function trackMetric(event: MetricEvent, testAcquisition = false): Promise<{ success: boolean }> {
   const request = {
     eventType: event.event_type,
-    variantSlug: event.variant_slug,
-    sessionId: event.session_id,
-    visitorId: event.visitor_id ?? '',
+    ...attributionFields(event),
     eventId: event.event_id ?? '',
-    utmSource: event.utm_source ?? '',
-    utmMedium: event.utm_medium ?? '',
-    utmCampaign: event.utm_campaign ?? '',
-    landingPath: event.landing_path ?? '',
     referrer: event.referrer ?? '',
     eventData: metricDataToProto(event.event_data),
     trafficClass: event.traffic_class ?? '',
@@ -150,7 +145,7 @@ export async function getTrafficBreakdown(
     limit,
     ...(firstVisitsOnly ? { firstVisitsOnly } : {}),
   });
-  if (Boolean(response.firstVisitsOnly) !== firstVisitsOnly) {
+  if (response.firstVisitsOnly !== firstVisitsOnly) {
     throw new Error('The requested visitor filter was not applied');
   }
   return {

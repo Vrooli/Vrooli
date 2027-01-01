@@ -1,6 +1,7 @@
 // provider-free-exception: covers the pure catalog-to-offers projection and prop-fed pricing render, with no commerce/API/provider effects.
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import type { PlanOption, PricingOverview } from '../../../shared/api/types';
 import type { Block } from '../presentation/types';
 import { releasedApps, type NightModel } from './nightModel';
@@ -135,7 +136,7 @@ describe('Prices', () => {
     model.released = new Map([['web-console', 'plan']]);
     render(<><Prices block={pricingBlock} model={model} /><Fare model={model} product={model.products[0]!} /></>);
     expect(screen.getByText('Aquila · Plan or trial')).toBeVisible();
-    expect(screen.getByText('Plan or trial required')).toBeVisible();
+    expect(screen.getByText('Sign in with a plan or trial')).toBeVisible();
     expect(screen.getByText('Worlds · Waitlist')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Business Suite' })).toBeVisible();
     expect(screen.getByText('Download waitlist · Vega, Worlds')).toBeVisible();

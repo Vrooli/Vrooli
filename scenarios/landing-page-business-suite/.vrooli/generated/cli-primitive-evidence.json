@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "landing-page-business-suite",
   "generator": "v1.0.0",
-  "manifest_hash": "39b7e492ad6c850bda579cf9f81a6c30518538ee07dac3fbc3b3d643f5ae5cad",
+  "manifest_hash": "3179f3c56b131fbfe7488fa27959fe1482020719dfe776ce5ee4e95324c69eb2",
   "commands": [
     {
       "path": "legacy admin-bundle-price-update",

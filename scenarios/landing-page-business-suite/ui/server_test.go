@@ -283,6 +283,13 @@ func TestWebsiteVerificationPreviewCanonicalAndIndexing(t *testing.T) {
 			if res.Code != c.status || res.Header().Get("X-Robots-Tag") != c.robots || strings.Contains(res.Body.String(), "untrusted.invalid") || strings.Contains(res.Header().Get("Location"), "untrusted.invalid") {
 				t.Fatalf("unexpected preview response status=%d headers=%v", res.Code, res.Header())
 			}
+			if res.Code == 200 && c.robots == "" {
+				for _, tag := range []string{`property="og:image"`, `name="twitter:image"`} {
+					if !strings.Contains(res.Body.String(), `<meta `+tag+` content="https://public.test/public/og-image.jpg">`) {
+						t.Fatalf("missing site-owned image for %s", tag)
+					}
+				}
+			}
 			if c.origin != configured && strings.Contains(res.Body.String(), `rel="canonical"`) {
 				t.Fatal("unconfigured service exposed a canonical URL")
 			}

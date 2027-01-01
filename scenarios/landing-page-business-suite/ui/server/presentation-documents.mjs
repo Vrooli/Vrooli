@@ -248,6 +248,9 @@ export function createPresentationDocuments({ apiBase, readIndex, fetchImplement
           let html = await readIndex(verificationPages.get(path));
           if (base) {
             const canonical = escapeHtml(base + path);
+            // Resolve local sharing images against the configured site, never the request host.
+            html = html.replace(/(<meta (?:property="og:image"|name="twitter:image") content=")(\/(?!\/)[^"]*)"/g,
+              (_, tag, asset) => tag + escapeHtml(base) + asset + '"');
             html = html.replace('</head>', () => `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}"></head>`);
           }
           return res.status(200).type('html').send(html);

@@ -83,13 +83,11 @@ func TestCF9StripeAndCryptoUseTheRequestRoutedCommerceStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	planPath := "../.vrooli/plans.json"
-	planStore := commerce.NewPlanStoreWithOptions(commerce.PlanStoreOptions{PlansPath: planPath, BundleKey: "business_suite", DisplayEnv: "test"})
-	if err := planStore.LoadAll(); err != nil {
-		t.Fatal(err)
-	}
-	plans := commerce.NewPlanServiceWithPlanStore(planStore)
-	const topupPriceID = "price_1UGElZJq1sLW02CVtNvussYj"
+	// Fixed test-mode catalog. The operator's active catalog can switch modes.
+	const topupPriceID = "price_fixture_routed"
+	plans := createTestPlanService(t, testBundle("business_suite", "test"), []planFileFormat{{
+		StripePriceID: topupPriceID, PlanName: "Test credits", PlanTier: "credits", Kind: "credits_topup", BillingInterval: "one_time", Currency: "usd", AmountCents: 1000, DisplayEnabled: true,
+	}})
 	plan, err := plans.GetPlanByPriceID(topupPriceID)
 	if err != nil || plan.AmountCents != 1000 || plan.Kind.String() != "PLAN_KIND_CREDITS_TOPUP" {
 		t.Fatalf("load current CF9 test top-up plan=%+v error=%v", plan, err)
@@ -122,10 +120,14 @@ func TestCF9StripeAndCryptoUseTheRequestRoutedCommerceStore(t *testing.T) {
 	created, err := checkoutHandler.CreateCheckoutSession(testCtx, connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{
 		PriceId: topupPriceID, CustomerEmail: email, SuccessUrl: "https://cf9.example.test/ok",
 		CancelUrl: "https://cf9.example.test/cancel", SessionKind: lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP,
-		BusinessAccountId: accountID,
+		BusinessAccountId: accountID, UtmContent: "pl_G8MumkG3LARfD_rvhou7yA", UtmSource: "youtube", UtmMedium: "organic_social", UtmCampaign: "aquila-first-customers", LandingPath: "/apps/aquila",
 	}))
 	if err != nil || created.Msg.GetSession().GetSessionId() != checkoutID {
 		t.Fatalf("create routed checkout session=%v error=%v", created, err)
+	}
+	var placement string
+	if err := routed.QueryRowContext(testCtx, "SELECT utm_content FROM checkout_sessions WHERE session_id=$1", checkoutID).Scan(&placement); err != nil || placement != "pl_G8MumkG3LARfD_rvhou7yA" {
+		t.Fatalf("checkout lost placement in the request-scoped store: %v", err)
 	}
 	if err := postCF9SignedStripeEvent(billinghttp.Webhook(billingWebhookDependencies(service)), "whsec_cf9_local", map[string]any{
 		"id": "evt_cf9_routed_paid", "type": "checkout.session.completed", "livemode": false,

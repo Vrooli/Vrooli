@@ -1,17 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import type { ComponentProps, ReactElement } from 'react';
-import { render, screen } from "@testing-library/react";
+import { screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { Users } from 'lucide-react';
-import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
 import { Button } from '../../../shared/ui/button';
 
 const renderWithRouter = (ui: ReactElement, route = '/__test') => {
-  return render(
-    <MemoryRouter initialEntries={[route]}>
-      {ui}
-    </MemoryRouter>
-  );
+  return render(ui, { initialEntries: [route] });
 };
 
 describe('PageHeader', () => {

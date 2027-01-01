@@ -357,6 +357,10 @@ test('website verification indexes only configured public documents and canonica
     assert.equal(response.headers['X-Robots-Tag'],robots,path);
     assert.equal(response.headers.Location,target,path);
     assert(!response.body.includes('untrusted.invalid'));
+    if (status === 200 && !robots) {
+      assert(response.body.includes('<meta property="og:image" content="https://public.test/public/og-image.jpg">'));
+      assert(response.body.includes('<meta name="twitter:image" content="https://public.test/public/og-image.jpg">'));
+    }
     if (origin !== 'https://public.test') assert(!response.body.includes('rel="canonical"'));
   }
   const sample = await harness().request(route+'sample/after/report.zip');

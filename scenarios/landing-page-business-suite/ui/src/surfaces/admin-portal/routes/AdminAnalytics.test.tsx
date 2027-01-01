@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { render, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { AdminAnalytics } from './AdminAnalytics';
@@ -63,7 +64,7 @@ const renderWithRouter = (component: React.ReactElement) =>
       <AdminAuthProvider>
         {component}
       </AdminAuthProvider>
-    </BrowserRouter>
+    </BrowserRouter>, { withoutRouter: true }
   );
 
 const renderWithAuth = async (component: React.ReactElement) => {

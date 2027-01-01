@@ -65,6 +65,7 @@ export function Piece({ product, name, label, props, dress, className = '', styl
     };
     let near: (() => void) | undefined;
     if (typeof IntersectionObserver !== 'undefined') near = watchVisible(node, ({ visible }) => { if (visible) { near?.(); start(); } }, { rootMargin: '1100px 0px' });
+    else start();
     return () => { gone = true; near?.(); stopPausing?.(); live.current?.unmount(); live.current = undefined; };
   }, [product, name, pausable]);
   useEffect(() => { live.current?.update(props ?? {}); }, [props]);

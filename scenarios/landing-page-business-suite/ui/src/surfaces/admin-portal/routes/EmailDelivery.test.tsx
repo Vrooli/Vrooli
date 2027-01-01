@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { BrowserRouter } from 'react-router-dom';
 import { EmailDelivery } from './EmailDelivery';
 import * as emailAPI from '../../../shared/api/emailReadiness';
@@ -32,7 +33,7 @@ describe('EmailDelivery admin surface', () => {
   });
 
   it('renders provider remedy, routing, quota, queue, and searchable history without credentials', async () => {
-    render(<BrowserRouter><EmailDelivery /></BrowserRouter>);
+    render(<BrowserRouter><EmailDelivery /></BrowserRouter>, { withoutRouter: true });
 
     expect(await screen.findByText('Email delivery')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/Rotate the Mailgun credential/)).toBeInTheDocument());

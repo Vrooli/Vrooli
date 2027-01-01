@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -23,7 +24,7 @@ vi.mock('react-router-dom', async () => {
 });
 
 async function renderLogin() {
-  render(<BrowserRouter><AdminAuthProvider><AdminLogin /></AdminAuthProvider></BrowserRouter>);
+  render(<BrowserRouter><AdminAuthProvider><AdminLogin /></AdminAuthProvider></BrowserRouter>, { withoutRouter: true });
   await waitFor(() => { expect(mockCheckAdminSession).toHaveBeenCalled(); });
 }
 

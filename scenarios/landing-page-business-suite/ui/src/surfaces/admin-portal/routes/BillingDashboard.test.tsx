@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/unbound-method -- assertions exercise Vitest/browser mocks, not detached production methods. */
-import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingDashboard } from './BillingDashboard';
 import * as adminHome from '../hooks/useAdminHome';
@@ -7,7 +8,7 @@ import * as adminHome from '../hooks/useAdminHome';
 const navigate = vi.fn();
 const getAdminRevenueSummary = vi.hoisted(() => vi.fn());
 const getTrafficBreakdown = vi.hoisted(() => vi.fn());
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
+vi.mock('react-router-dom', async (original) => ({ ...(await original<typeof import('react-router-dom')>()), useNavigate: () => navigate }));
 vi.mock('../hooks/useAdminHome');
 vi.mock('../../../shared/api', () => ({ getAdminRevenueSummary, getTrafficBreakdown }));
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));

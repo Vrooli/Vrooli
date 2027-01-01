@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { PresentationAssignmentSource } from '@vrooli/proto-types/landing-page-business-suite/v1/config_pb';
 import type { PresentationDiagnostics } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
 import { recordPresentationExposure } from '../../../shared/api/landing';
-import { isValidVisitorId } from '../../../shared/lib/visitorIdentity';
+import { isValidVisitorId, metricsAllowed } from '../../../shared/lib/visitorIdentity';
 
 export type PresentationExposureCheck = { scopeKey: string; verified: boolean };
 
@@ -11,7 +11,7 @@ export function presentationExposureKey(d: PresentationDiagnostics, visitorId: s
 }
 
 export function canRecordPresentationExposure(d: PresentationDiagnostics, visitorId: string | undefined, pathname: string): visitorId is string {
-  return isValidVisitorId(visitorId) && !d.preview && !d.requestedVariant && d.assignmentSource === 'weighted_visitor' &&
+  return metricsAllowed() && isValidVisitorId(visitorId) && !d.preview && !d.requestedVariant && d.assignmentSource === 'weighted_visitor' &&
     pathname === d.resolvedRoute && (pathname === '/' || /^\/apps\/[a-z0-9][a-z0-9-]*$/.test(pathname)) &&
     Boolean(d.resolvedVariant && d.resolvedRevision && d.locale && d.blockDigest && d.weightFingerprint);
 }

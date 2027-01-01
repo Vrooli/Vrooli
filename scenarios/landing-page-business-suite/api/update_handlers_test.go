@@ -321,13 +321,16 @@ func TestHandleUpdateFile_PublicApp_NoKeyRequired(t *testing.T) {
 
 // --- Mock-based handler unit tests (no database required) ---
 
+// Generic manifest and storage checks use a non-Windows asset. The
+// Windows installer, signer and payload binding cases are exercised by
+// TestWindowsUpdateChecksPromotedPayloadAndInstaller in handlers/delivery.
 func TestHandleUpdateFileMock(t *testing.T) {
 	const artifactID = int64(42)
 	artifact := &DownloadArtifact{
-		ID: artifactID, ReleaseVersion: "2.0.0", OriginalFilename: "my-app-2.0.0.exe",
+		ID: artifactID, Platform: "mac", ReleaseVersion: "2.0.0", OriginalFilename: "my-app-2.0.0.zip",
 		SHA512: "fakeSHA512base64==", SizeBytes: 50000000,
 		UpdatedAt: time.Date(2026, 2, 5, 14, 0, 0, 0, time.UTC),
-		Bucket:    "test-bucket", ObjectKey: "artifacts/my-app-2.0.0.exe",
+		Bucket:    "test-bucket", ObjectKey: "artifacts/my-app-2.0.0.zip",
 	}
 
 	cases := []struct {
@@ -350,25 +353,29 @@ func TestHandleUpdateFileMock(t *testing.T) {
 		wantPresignCalls    int
 	}{
 		{
-			name: "manifest served", file: "latest.yml", artifactByID: true, assetArtifactID: int64Pointer(artifactID),
+			name: "Windows feed rejects a package for another target", file: "latest.yml", artifactByID: true, assetArtifactID: int64Pointer(artifactID),
+			wantStatus: http.StatusConflict, wantBodyFragments: []string{"target_mismatch"}, wantAssetCalls: 1, wantArtifactIDCalls: 1,
+		},
+		{
+			name: "manifest served", file: "latest-mac.yml", artifactByID: true, assetArtifactID: int64Pointer(artifactID),
 			wantStatus: http.StatusOK, wantContentType: "application/x-yaml", wantCacheControl: "private, no-store",
 			wantBodyFragments: []string{"version: 2.0.0", "sha512: fakeSHA512base64==", "size: 50000000"},
 			wantAssetCalls:    1, wantArtifactIDCalls: 1,
 		},
 		{
-			name: "manifest includes release notes", file: "latest.yml", artifactByID: true,
+			name: "manifest includes release notes", file: "latest-mac.yml", artifactByID: true,
 			assetArtifactID: int64Pointer(artifactID), releaseNotes: "Bug fixes and improvements",
 			wantStatus: http.StatusOK, wantContentType: "application/x-yaml", wantCacheControl: "private, no-store",
 			wantBodyFragments: []string{"releaseNotes: Bug fixes and improvements"},
 			wantAssetCalls:    1, wantArtifactIDCalls: 1,
 		},
 		{
-			name: "binary redirects to signed URL", file: "my-app-2.0.0.exe", currentArtifact: true, assetArtifactID: int64Pointer(artifactID), wantAssetCalls: 1,
+			name: "binary redirects to signed URL", file: "my-app-2.0.0.zip", currentArtifact: true, assetArtifactID: int64Pointer(artifactID), wantAssetCalls: 1,
 			wantStatus: http.StatusFound, wantCacheControl: "no-store", wantLocation: "https://s3.example.com/presigned-url",
 			wantCurrentCalls: 1, wantPresignCalls: 1,
 		},
 		{
-			name: "manifest rejects artifact without digest", file: "latest.yml", artifactByID: true,
+			name: "manifest rejects artifact without digest", file: "latest-mac.yml", artifactByID: true,
 			assetArtifactID: int64Pointer(artifactID), missingSHA512: true,
 			wantStatus: http.StatusNotFound, wantBodyFragments: []string{"sha512"},
 			wantAssetCalls: 1, wantArtifactIDCalls: 1,
@@ -378,7 +385,7 @@ func TestHandleUpdateFileMock(t *testing.T) {
 			wantStatus: http.StatusNotFound, wantBodyFragments: []string{"no managed artifact linked"}, wantAssetCalls: 1,
 		},
 		{
-			name: "binary reports presign failure", file: "my-app-2.0.0.exe", currentArtifact: true, assetArtifactID: int64Pointer(artifactID), wantAssetCalls: 1, presignError: true,
+			name: "binary reports presign failure", file: "my-app-2.0.0.zip", currentArtifact: true, assetArtifactID: int64Pointer(artifactID), wantAssetCalls: 1, presignError: true,
 			wantStatus: http.StatusInternalServerError, wantCurrentCalls: 1, wantPresignCalls: 1,
 		},
 	}
@@ -855,8 +862,8 @@ func TestHandleUpdateVerify(t *testing.T) {
 				},
 			}
 			artifact := &DownloadArtifact{
-				ID: artifactID, ReleaseVersion: tc.artifactVersion, SHA512: tc.artifactSHA512,
-				Bucket: "test-bucket", ObjectKey: "artifacts/test.exe",
+				ID: artifactID, Platform: "mac", ReleaseVersion: tc.artifactVersion, SHA512: tc.artifactSHA512,
+				Bucket: "test-bucket", ObjectKey: "artifacts/test.zip",
 				SizeBytes: tc.declaredSize,
 			}
 			resolver := &mockVerifyArtifactResolver{
@@ -885,7 +892,7 @@ func TestHandleUpdateVerify(t *testing.T) {
 			}
 
 			query := url.Values{
-				"channel": {"stable"}, "platform": {"windows"},
+				"channel": {"stable"}, "platform": {"mac"},
 				"expected_version": {tc.expectedVersion}, "expected_sha512": {tc.expectedSHA512},
 			}
 			if tc.deep {
@@ -904,7 +911,7 @@ func TestHandleUpdateVerify(t *testing.T) {
 				t.Fatalf("decode response: %v", err)
 			}
 			want := map[string]any{
-				"app_key": "test-app", "channel": "stable", "platform": "windows",
+				"app_key": "test-app", "channel": "stable", "platform": "mac",
 				"expected_version": tc.expectedVersion, "actual_version": tc.artifactVersion,
 				"actual_sha512": tc.artifactSHA512, "sha512_match": tc.wantMetadataSHA512,
 				"match": tc.wantMatch,

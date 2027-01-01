@@ -21,6 +21,7 @@ CREATE INDEX IF NOT EXISTS idx_metrics_events_session ON metrics_events(session_
 CREATE UNIQUE INDEX IF NOT EXISTS idx_metrics_events_event_id ON metrics_events(event_id) WHERE event_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_metrics_events_country ON metrics_events(country_code);
 CREATE INDEX IF NOT EXISTS idx_metrics_events_referrer_kind ON metrics_events(referrer_kind);
+CREATE INDEX IF NOT EXISTS idx_metrics_events_placement ON metrics_events(utm_content, created_at) WHERE utm_content IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_metrics_events_campaign ON metrics_events(utm_campaign);
 CREATE INDEX IF NOT EXISTS idx_metrics_events_device ON metrics_events(device_class);
 CREATE INDEX IF NOT EXISTS idx_metrics_events_created_type ON metrics_events(created_at, event_type);

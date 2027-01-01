@@ -16,7 +16,7 @@ import { withAdminReauthentication } from './adminReauthentication';
 import { createScenarioConnectTransport } from '@vrooli/api-base';
 import type { BundleCatalogEntry, CheckoutSession, PlanOption } from './types';
 import { normalizeTimestamp } from '../lib/protobuf-utils';
-import type { AttributionContext } from '../lib/attribution';
+import { attributionFields, type AttributionContext } from '../lib/attribution';
 import { parseOrNull } from './safeParse';
 import {
   BundleCatalogResponseSchema,
@@ -337,8 +337,7 @@ export function createCheckoutSession(payload: {
   return paymentsClient.createCheckoutSession({
     priceId: body.price_id ?? '', customerEmail: body.customer_email ?? '', successUrl: body.success_url ?? '', cancelUrl: body.cancel_url ?? '', sessionKind: payload.household ? SessionKind.HOUSEHOLD_LICENSE : SessionKind.SUBSCRIPTION,
     businessAccountId: body.business_account_id ?? '',
-    visitorId: payload.attribution?.visitor_id ?? '', sessionId: payload.attribution?.session_id ?? '', variantSlug: payload.attribution?.variant_slug ?? '', landingPath: payload.attribution?.landing_path ?? '',
-    utmSource: payload.attribution?.utm_source ?? '', utmMedium: payload.attribution?.utm_medium ?? '', utmCampaign: payload.attribution?.utm_campaign ?? '', deviceClass: '',
+    ...attributionFields(payload.attribution), deviceClass: '',
   }, { timeoutMs: 30000 }).then((resp: CreateCheckoutSessionResponse) => {
     const validated = parseOrNull(CheckoutSessionSchema, normalizeCheckoutSession(resp.session), 'CheckoutSession');
     if (!validated) {
@@ -351,7 +350,7 @@ export function createCheckoutSession(payload: {
 /** amount_cents is the chosen amount for a variable-amount top-up; omit it for fixed packs. */
 export function createCreditsCheckoutSession(payload: { price_id: string; customer_email: string; amount_cents?: number; success_url?: string; cancel_url?: string; business_account_id?: string; attribution?: AttributionContext }) {
   return paymentsClient.createCheckoutSession({
-    priceId: payload.price_id, amountCents: BigInt(payload.amount_cents ?? 0), customerEmail: payload.customer_email, successUrl: payload.success_url ?? '', cancelUrl: payload.cancel_url ?? '', sessionKind: SessionKind.CREDITS_TOPUP, businessAccountId: payload.business_account_id ?? '', visitorId: payload.attribution?.visitor_id ?? '', sessionId: payload.attribution?.session_id ?? '', variantSlug: payload.attribution?.variant_slug ?? '', landingPath: payload.attribution?.landing_path ?? '', utmSource: payload.attribution?.utm_source ?? '', utmMedium: payload.attribution?.utm_medium ?? '', utmCampaign: payload.attribution?.utm_campaign ?? '', deviceClass: '',
+    priceId: payload.price_id, amountCents: BigInt(payload.amount_cents ?? 0), customerEmail: payload.customer_email, successUrl: payload.success_url ?? '', cancelUrl: payload.cancel_url ?? '', sessionKind: SessionKind.CREDITS_TOPUP, businessAccountId: payload.business_account_id ?? '', ...attributionFields(payload.attribution), deviceClass: '',
   }).then((resp: CreateCheckoutSessionResponse) => {
     const validated = parseOrNull(CheckoutSessionSchema, normalizeCheckoutSession(resp.session), 'CheckoutSession');
     if (!validated) {

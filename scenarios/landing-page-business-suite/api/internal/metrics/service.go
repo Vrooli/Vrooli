@@ -18,6 +18,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"landing-page-business-suite-api/internal/analytics"
 	digestdomain "landing-page-business-suite-api/internal/digest"
 	"landing-page-business-suite-api/internal/experimentation"
 )
@@ -106,6 +107,7 @@ type Event struct {
 	UTMSource    string                 `json:"utm_source,omitempty"`
 	UTMMedium    string                 `json:"utm_medium,omitempty"`
 	UTMCampaign  string                 `json:"utm_campaign,omitempty"`
+	UTMContent   string                 `json:"utm_content,omitempty"`
 	LandingPath  string                 `json:"landing_path,omitempty"`
 	CountryCode  string                 `json:"country_code,omitempty"`
 	DeviceClass  string                 `json:"device_class,omitempty"`
@@ -642,12 +644,12 @@ func (s *Service) TrackEvent(event Event) error {
 	if _, err = s.db.Exec(`INSERT INTO metrics_events
 		(variant_slug, event_type, event_data, event_id, session_id, visitor_id,
 		 referrer_host, referrer_kind, utm_source, utm_medium, utm_campaign,
-		landing_path, country_code, device_class, traffic_class)
-		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, ''), NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''), $15)
+		landing_path, country_code, device_class, traffic_class, utm_content)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, ''), NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''), $15, NULLIF($16, ''))
 		ON CONFLICT (event_id) WHERE event_id IS NOT NULL DO NOTHING`, event.VariantSlug, event.EventType, eventDataJSON,
 		eventID, event.SessionID, event.VisitorID, event.ReferrerHost, event.ReferrerKind,
 		event.UTMSource, event.UTMMedium, event.UTMCampaign, event.LandingPath,
-		event.CountryCode, event.DeviceClass, event.TrafficClass); err != nil {
+		event.CountryCode, event.DeviceClass, event.TrafficClass, analytics.PlacementKey(event.UTMContent)); err != nil {
 		return fmt.Errorf("failed to insert event: %w", err)
 	}
 	return nil
@@ -836,11 +838,14 @@ func ValidateEvent(event Event) error {
 
 func GenerateEventIDAt(event Event, now time.Time) string {
 	input := fmt.Sprintf("%s:%s:%s:%d", event.SessionID, event.EventType, event.VariantSlug, now.Unix())
-	if event.EventType == "click" && event.EventData["element_type"] == "artifact_preview" {
+	if event.EventType == "click" && (event.EventData["element_type"] == "artifact_preview" || event.EventData["element_type"] == "sample_action") {
 		input += fmt.Sprintf(":artifact_preview:%s:%v:%v:%v", event.VisitorID, event.EventData["route"], event.EventData["revision"], event.EventData["artifact_id"])
 	}
 	if event.EventType == "page_view" && event.EventData["presentation_ready"] == true {
 		input += fmt.Sprintf(":presentation_ready:%s:%v:%v:%v", event.VisitorID, event.EventData["route"], event.EventData["revision"], event.EventData["weight_fingerprint"])
+	}
+	if event.UTMContent != "" {
+		input += fmt.Sprintf(":%s:%s:%s:%s:%s:%v", event.UTMContent, event.UTMSource, event.UTMMedium, event.UTMCampaign, event.LandingPath, event.EventData["entry_block"])
 	}
 	hash := sha256.Sum256([]byte(input))
 	return hex.EncodeToString(hash[:16])

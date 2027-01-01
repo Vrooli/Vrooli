@@ -355,6 +355,51 @@ track('click', { element_id: 'hero-cta' });
 
 The report recognizes the `cm-<numeric-post-id>` medium. One tagged human visitor and session pair contributes one visit at its first page view. Ambiguous placements within that campaign are excluded. Checkout must carry the same visitor, session, platform, medium, campaign and landing path and follow the visit. Only signed live payments in the configured bundle qualify. The checkout evidence rules reject conflicting live modes, amounts and currencies and collapse duplicate notifications. Counts use processing time and precede later refunds. An order can qualify from a visit before the report window. Client-side conversion events cannot establish a payment.
 
+### Published placements
+
+`POST /api/v1/metrics/channel-results` is a read-only comparison protected by the same server-side metrics reader or admin authorization. The request is a [versioned selection](../../../../../packages/proto/contracts/placement/report.go) under 64 KiB. The example uses a synthetic key.
+
+```json
+{
+  "version": "placement-v1",
+  "links": [{
+    "key": "pl_abcdefghijklmnopqrstuv",
+    "source": "youtube",
+    "medium": "organic_social",
+    "campaign": "private",
+    "path": "/apps/aquila",
+    "block": "web",
+    "published": "2026-03-01T23:00:00Z"
+  }]
+}
+```
+
+Select at most 64 distinct published links. The bundle interval starts at the earliest publication and ends at the earlier of observation or the last publication plus 30 days. Timestamps are UTC and the end is exclusive. Reads exceeding 120 days or 5,000 source rows fail explicitly. Supply a landing revision or price only when the publication evidence establishes it. A different observed product still contributes to verified gross.
+
+The browser keeps the first context in the tab. A direct entry stays direct. Ambiguous campaign parameters do not qualify. Session storage denial leaves page memory as the fallback. Global Privacy Control and Do Not Track suppress optional tracking. Checkout remains usable. Server qualification requires the same visitor, session, placement, path, campaign, source and medium, a verified presentation exposure, the expected entry block and consistent chronology. The first touch is checked across campaigns. Test checkouts, staff and bot visits, contradictory payments and practice receipts cannot earn credit. Sample interaction records a landing experience only.
+
+Each release has cumulative seven-day and thirty-day windows and a separate first-week cohort with seven days of follow-up per visit. Conversion divides distinct buying visits by eligible visits. Report zero-volume rates as unavailable. A window may have elapsed while source coverage is still incomplete. Product adoption stays unknown without a user-authorized link to independent product evidence.
+
+`bundle` includes all qualifying initial payments. `unlinked` holds those outside the selected links' thirty-day windows or lacking a matching visit. Reconcile their sum with linked initial payments by currency. All amounts are integer minor units. The site returns only aggregate totals, revisions, coverage, a selection fingerprint and a report fingerprint. Keep these views restricted to operators.
+
+### Reconcile retained money
+
+`commerce.ObserveReconciledSettlement` verifies the seller's private balance statement against a complete dedicated [Money Ledger account](../../../../money-ledger/docs/reference/money-event-contract.md) and local checkout receipts in one owner transaction. This is a projection for verified inputs. The public metrics route does not ingest amounts or post journal events. A live processor export and journal feed still require source qualification.
+
+Use one account, mode and currency per statement. Reconcile daily controls on movement effective date. Charge, transaction, payment intent, amount, fee, currency, subscription and cycle invoice must agree with the available receipts. Count individual successful refunds once. Cumulative refund notifications, initial invoice duplication, payouts and transfers cannot contribute. A missing fee keeps gross visible and prevents reconciliation of the affected totals.
+
+Initial net sales deduct successful refunds, final losses and retained taxes. After-fee sales also deduct initial and adjustment fees. Pending refunds, open disputes or unknown taxes withhold sales net. Processor net includes signed balance movements, disputed withdrawals and returns, linked renewals and fees. It is a dated processor balance measure. Deposits, contribution, profit and the cost of acquiring a customer require additional evidence. A later adjustment revises the original cohort's retained amount and keeps the earlier snapshot available.
+
+### Rehearse a private comparison
+
+Run this command from the repository root with a fresh directory. It requires the existing local Go environment and disposable Postgres test containers. The browser option also uses installed UI dependencies, Python Playwright and local Chrome. Omit `--browser` for the owner checks alone.
+
+```bash
+bash scenarios/landing-page-business-suite/scripts/rehearse-placements.sh "$(mktemp -d)/evidence" --browser
+```
+
+The rehearsal uses synthetic live-shaped data in disposable stores. It verifies the browser handoff at 390 and 1280 pixels, optional tracking controls, sign-in requirements, a checkout retry, independent journal replay across restarts, two partial refunds, a reversed dispute, one renewal and an untagged order. Compare `report.json` with `late.json`, then `comparison.json` with `latest.json` to check a correction after day 30. The later correction uses a separate test journal fixture. Inspect `browser/report.json` before checkout, then `browser/conversion.json` after the seller replays the exact request from the built checkout page through an isolated provider. Two agreeing signed notifications and a retry count once. A forged notification grants no access. The synthetic subscription authorizes a gated Linux download. A fee record and actual installation are separate evidence. The product check covers [consented use](../../../../web-console/docs/reference/api-endpoints.md#optional-task-comparison) independently. Keep the directory private. Nothing in this exercise establishes a public post, customer, signed installation or actual sale.
+
 ## See Also
 
 - [API Overview](OVERVIEW.md)

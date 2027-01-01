@@ -10,6 +10,19 @@ import (
 	"landing-page-business-suite-api/internal/delivery"
 )
 
+// Generic promotion, withdrawal and recovery use Linux artifacts. Windows
+// has an additional immutable installer contract and forbids generic rollback.
+// Check its rejection here and its exact predecessor in internal/delivery.
+func TestWindowsChannelRefusesUnboundInstaller(t *testing.T) {
+	catalog := delivery.NewCatalogService(setupTestDB(t))
+	_, err := catalog.PromoteChannel(t.Context(), delivery.ChannelPromotionRequest{
+		BundleKey: "private", AppKey: "desktop", VariantKey: "default", ArtifactIDs: map[string]int64{"windows": 42},
+	})
+	if err == nil || !strings.Contains(err.Error(), "approved successor and predecessor") {
+		t.Fatalf("unbound Windows installer: %v", err)
+	}
+}
+
 func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 	db := setupTestDB(t)
 	const bundle, app, variant = "channel_revision_bundle", "desktop", "stable"
@@ -34,12 +47,12 @@ func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 		}
 		return id
 	}
-	first := artifactID("windows", "1.0.0")
-	second := artifactID("windows", "2.0.0")
+	first := artifactID("linux", "1.0.0")
+	second := artifactID("linux", "2.0.0")
 	_, err = db.Exec(`
 		INSERT INTO download_assets
 			(bundle_key, app_key, platform, variant_key, artifact_source, artifact_id, release_version, release_notes, checksum)
-		VALUES ($1,$2,'windows',$3,'managed',$4,'1.0.0','', '')
+		VALUES ($1,$2,'linux',$3,'managed',$4,'1.0.0','', '')
 	`, bundle, app, variant, first)
 	if err != nil {
 		t.Fatalf("insert asset: %v", err)
@@ -48,7 +61,7 @@ func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 	catalog := delivery.NewCatalogService(db)
 	firstRevision, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{
 		BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 0,
-		ArtifactIDs: map[string]int64{"windows": first},
+		ArtifactIDs: map[string]int64{"linux": first},
 	})
 	if err != nil {
 		t.Fatalf("first promotion: %v", err)
@@ -56,8 +69,8 @@ func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 	assertHead := func(id int64, version string) {
 		t.Helper()
 		head, err := catalog.GetChannelHead(bundle, app, variant)
-		if err != nil || head == nil || head.ArtifactIDs["windows"] != id || head.ArtifactVersions["windows"] != version {
-			t.Fatalf("expected windows artifact %d at %s, got %+v, %v", id, version, head, err)
+		if err != nil || head == nil || head.ArtifactIDs["linux"] != id || head.ArtifactVersions["linux"] != version {
+			t.Fatalf("expected linux artifact %d at %s, got %+v, %v", id, version, head, err)
 		}
 	}
 	assertHead(first, "1.0.0")
@@ -67,14 +80,14 @@ func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 
 	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{
 		BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 0,
-		ArtifactIDs: map[string]int64{"windows": second},
+		ArtifactIDs: map[string]int64{"linux": second},
 	}); !errors.Is(err, delivery.ErrChannelRevisionConflict) {
 		t.Fatalf("expected stale promotion conflict, got %v", err)
 	}
 
 	secondRevision, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{
 		BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 1,
-		ArtifactIDs: map[string]int64{"windows": second},
+		ArtifactIDs: map[string]int64{"linux": second},
 	})
 	if err != nil {
 		t.Fatalf("second promotion: %v", err)
@@ -84,7 +97,7 @@ func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 		t.Fatalf("unexpected second revision: %+v", secondRevision)
 	}
 
-	asset, err := catalog.GetAssetByVariant(bundle, app, "windows", variant)
+	asset, err := catalog.GetAssetByVariant(bundle, app, "linux", variant)
 	if err != nil {
 		t.Fatalf("get promoted asset: %v", err)
 	}
@@ -116,7 +129,7 @@ func TestChannelPromotionUsesPredecessorCASAndRetainsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	head, err := catalog.GetChannelHead(bundle, app, variant)
-	if err != nil || head == nil || head.ArtifactIDs["windows"] != second || head.ArtifactVersions == nil || len(head.ArtifactVersions) != 0 {
+	if err != nil || head == nil || head.ArtifactIDs["linux"] != second || head.ArtifactVersions == nil || len(head.ArtifactVersions) != 0 {
 		t.Fatalf("expected retained IDs and empty version map for mismatched ownership, got %+v, %v", head, err)
 	}
 }
@@ -130,13 +143,13 @@ func TestChannelPromotionRejectsArtifactWithoutSHA512Identity(t *testing.T) {
 	var artifactID int64
 	if err := db.QueryRow(`
 		INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, platform, release_version)
-		VALUES ($1,$2,'s3','bucket','missing-digest.zip','windows','1.0.0') RETURNING id
+		VALUES ($1,$2,'s3','bucket','missing-digest.zip','linux','1.0.0') RETURNING id
 	`, bundle, app).Scan(&artifactID); err != nil {
 		t.Fatalf("insert artifact: %v", err)
 	}
 
 	_, err := delivery.NewCatalogService(db).PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{
-		BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"windows": artifactID},
+		BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"linux": artifactID},
 	})
 	if err == nil || !strings.Contains(err.Error(), "sha512 identity") {
 		t.Fatalf("expected missing SHA512 refusal, got %v", err)
@@ -150,10 +163,10 @@ func TestChannelPromotionRejectsArtifactWithoutSHA256Checksum(t *testing.T) {
 		t.Fatalf("insert app: %v", err)
 	}
 	var artifactID int64
-	if err := db.QueryRow(`INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha512, platform, release_version) VALUES ($1,$2,'s3','bucket','missing-sha256.zip','sha512-digest','windows','1.0.0') RETURNING id`, bundle, app).Scan(&artifactID); err != nil {
+	if err := db.QueryRow(`INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha512, platform, release_version) VALUES ($1,$2,'s3','bucket','missing-sha256.zip','sha512-digest','linux','1.0.0') RETURNING id`, bundle, app).Scan(&artifactID); err != nil {
 		t.Fatalf("insert artifact: %v", err)
 	}
-	_, err := delivery.NewCatalogService(db).PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"windows": artifactID}})
+	_, err := delivery.NewCatalogService(db).PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"linux": artifactID}})
 	if err == nil || !strings.Contains(err.Error(), "sha256 checksum identity") {
 		t.Fatalf("expected missing SHA256 refusal, got %v", err)
 	}
@@ -166,10 +179,10 @@ func TestChannelPromotionRejectsArtifactOwnedByDifferentApp(t *testing.T) {
 		t.Fatalf("insert app: %v", err)
 	}
 	var artifactID int64
-	if err := db.QueryRow(`INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha256, sha512, platform, release_version) VALUES ($1,'other','s3','bucket','other-app.zip',$2,'sha512-digest','windows','1.0.0') RETURNING id`, bundle, strings.Repeat("f", 64)).Scan(&artifactID); err != nil {
+	if err := db.QueryRow(`INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha256, sha512, platform, release_version) VALUES ($1,'other','s3','bucket','other-app.zip',$2,'sha512-digest','linux','1.0.0') RETURNING id`, bundle, strings.Repeat("f", 64)).Scan(&artifactID); err != nil {
 		t.Fatalf("insert artifact: %v", err)
 	}
-	_, err := delivery.NewCatalogService(db).PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"windows": artifactID}})
+	_, err := delivery.NewCatalogService(db).PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"linux": artifactID}})
 	if err == nil || !strings.Contains(err.Error(), `app_key "other" does not match "desktop"`) {
 		t.Fatalf("expected cross-app refusal, got %v", err)
 	}
@@ -185,7 +198,7 @@ func TestReleaseBoundChannelPromotionRequiresMatchingArtifactIdentity(t *testing
 	if err := db.QueryRow(`
 		INSERT INTO download_artifacts
 			(bundle_key, app_key, provider, bucket, object_key, release_id, sha512, platform, release_version, metadata, sha256)
-		VALUES ($1,$2,'s3','bucket','release.zip','release-1','digest','windows','1.0.0',$3::jsonb,$4)
+		VALUES ($1,$2,'s3','bucket','release.zip','release-1','digest','linux','1.0.0',$3::jsonb,$4)
 		RETURNING id
 	`, bundle, app, `{"requires_entitlement":true,"bundle_key":"channel_release_identity_bundle","app_key":"desktop","release_id":"release-1","artifact_manifest_digest":"sha256:manifest","candidate_id":"candidate-1","destination_revision_id":"destination-1","authorization_epoch":7,"readiness_review_key":"review-1"}`, strings.Repeat("b", 64)).Scan(&artifactID); err != nil {
 		t.Fatalf("insert artifact: %v", err)
@@ -195,7 +208,7 @@ func TestReleaseBoundChannelPromotionRequiresMatchingArtifactIdentity(t *testing
 		BundleKey: bundle, AppKey: app, VariantKey: variant, ReleaseID: "release-1",
 		ArtifactManifestDigest: "sha256:manifest", DestinationRevisionID: "destination-1",
 		AuthorizationEpoch: 7, ReadinessReviewKey: "review-1",
-		ArtifactIDs: map[string]int64{"windows": artifactID},
+		ArtifactIDs: map[string]int64{"linux": artifactID},
 	}
 	baseRequest.CandidateID = "candidate-2"
 	if _, err := catalog.PromoteChannel(context.Background(), baseRequest); err == nil || !strings.Contains(err.Error(), "candidate_id mismatch") {
@@ -220,7 +233,7 @@ func TestReleaseBoundChannelPromotionRequiresMatchingArtifactIdentity(t *testing
 	if revision, err := catalog.PromoteChannel(context.Background(), baseRequest); err != nil || revision.Revision != 1 || revision.PredecessorRevision != 0 || revision.ReleaseID != "release-1" || revision.CandidateID != "candidate-1" || revision.DestinationRevisionID != "destination-1" || revision.AuthorizationEpoch != 7 || revision.ReadinessReviewKey != "review-1" {
 		t.Fatalf("matching release identity promotion = %#v, err=%v", revision, err)
 	}
-	asset, err := catalog.GetAssetByVariant(bundle, app, "windows", variant)
+	asset, err := catalog.GetAssetByVariant(bundle, app, "linux", variant)
 	if err != nil || !asset.RequiresEntitlement {
 		t.Fatalf("lost staged entitlement policy %+v err %v", asset, err)
 	}
@@ -236,22 +249,22 @@ func TestChannelHaltBindsToCurrentRevisionAndStopsOffers(t *testing.T) {
 	artifactID := int64(0)
 	if err := db.QueryRow(`
 		INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha512, platform, release_version, sha256)
-		VALUES ($1,$2,'s3','bucket','halt.zip','digest','windows','1.0.0',$3) RETURNING id
+		VALUES ($1,$2,'s3','bucket','halt.zip','digest','linux','1.0.0',$3) RETURNING id
 	`, bundle, app, strings.Repeat("c", 64)).Scan(&artifactID); err != nil {
 		t.Fatalf("insert artifact: %v", err)
 	}
 	if _, err := db.Exec(`
 		INSERT INTO download_assets (bundle_key, app_key, platform, variant_key, artifact_source, artifact_id, release_version)
-		VALUES ($1,$2,'windows',$3,'managed',$4,'1.0.0')
+		VALUES ($1,$2,'linux',$3,'managed',$4,'1.0.0')
 	`, bundle, app, variant, artifactID); err != nil {
 		t.Fatalf("insert asset: %v", err)
 	}
 	catalog := delivery.NewCatalogService(db)
 	paid := true
-	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ReleaseNotes: "New: safer upload", RequiresEntitlement: &paid, ArtifactIDs: map[string]int64{"windows": artifactID}}); err != nil {
+	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ReleaseNotes: "New: safer upload", RequiresEntitlement: &paid, ArtifactIDs: map[string]int64{"linux": artifactID}}); err != nil {
 		t.Fatalf("promote channel: %v", err)
 	}
-	asset, err := catalog.GetAsset(bundle, app, "windows")
+	asset, err := catalog.GetAsset(bundle, app, "linux")
 	if err != nil || asset.ReleaseNotes != "New: safer upload" || !asset.RequiresEntitlement {
 		t.Fatalf("unexpected promotion: %+v %v", asset, err)
 	}
@@ -274,16 +287,16 @@ func TestChannelHaltBindsToCurrentRevisionAndStopsOffers(t *testing.T) {
 	} else if len(channels) != 0 {
 		t.Fatalf("halted channel remained discoverable: %+v", channels)
 	}
-	if _, err := catalog.GetAsset(bundle, app, "windows"); !errors.Is(err, delivery.ErrAssetNotFound) {
+	if _, err := catalog.GetAsset(bundle, app, "linux"); !errors.Is(err, delivery.ErrAssetNotFound) {
 		t.Fatalf("halted button: %v", err)
 	}
-	if _, err := catalog.GetAssetByIDContext(t.Context(), bundle, app, "windows", asset.ID); !errors.Is(err, delivery.ErrAssetNotFound) {
+	if _, err := catalog.GetAssetByIDContext(t.Context(), bundle, app, "linux", asset.ID); !errors.Is(err, delivery.ErrAssetNotFound) {
 		t.Fatalf("halted exact ID: %v", err)
 	}
 	if resumed, err := catalog.SetChannelHalt(t.Context(), delivery.ChannelHaltRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 1}); err != nil || resumed.Halted || resumed.Outcome != "resumed" {
 		t.Fatalf("resume: %+v %v", resumed, err)
 	}
-	if got, err := catalog.GetAsset(bundle, app, "windows"); err != nil || !got.RequiresEntitlement || got.ID != asset.ID {
+	if got, err := catalog.GetAsset(bundle, app, "linux"); err != nil || !got.RequiresEntitlement || got.ID != asset.ID {
 		t.Fatalf("unexpected reopened asset: %+v %v", got, err)
 	}
 
@@ -315,9 +328,9 @@ func TestChannelHaltBindsToCurrentRevisionAndStopsOffers(t *testing.T) {
 		for _, exact := range []bool{false, true} {
 			var selected *delivery.Asset
 			if exact {
-				selected, err = auth.AuthorizeSelected(t.Context(), app, "windows", user, asset.ID)
+				selected, err = auth.AuthorizeSelected(t.Context(), app, "linux", user, asset.ID)
 			} else {
-				selected, err = auth.Authorize(t.Context(), app, "windows", user)
+				selected, err = auth.Authorize(t.Context(), app, "linux", user)
 			}
 			if user == "buyer@example.invalid" {
 				if err != nil || selected.ID != asset.ID {
@@ -331,7 +344,7 @@ func TestChannelHaltBindsToCurrentRevisionAndStopsOffers(t *testing.T) {
 	if _, err := catalog.SetChannelHalt(t.Context(), delivery.ChannelHaltRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 1, Halted: true, Reason: "installer unsafe"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := auth.Authorize(t.Context(), app, "windows", "buyer@example.invalid"); !errors.Is(err, delivery.ErrAssetNotFound) {
+	if _, err := auth.Authorize(t.Context(), app, "linux", "buyer@example.invalid"); !errors.Is(err, delivery.ErrAssetNotFound) {
 		t.Fatalf("halt offered unsafe redownload: %v", err)
 	}
 
@@ -346,20 +359,20 @@ func TestChannelRecoveryBindsPredecessorAndRefusesUnsafeRollback(t *testing.T) {
 	artifact := func(name, version string) int64 {
 		t.Helper()
 		var id int64
-		if err := db.QueryRow(`INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha512, platform, release_version, sha256) VALUES ($1,$2,'s3','bucket',$3,$4,'windows',$5,$6) RETURNING id`, bundle, app, name, name+"-digest", version, strings.Repeat("d", 64)).Scan(&id); err != nil {
+		if err := db.QueryRow(`INSERT INTO download_artifacts (bundle_key, app_key, provider, bucket, object_key, sha512, platform, release_version, sha256) VALUES ($1,$2,'s3','bucket',$3,$4,'linux',$5,$6) RETURNING id`, bundle, app, name, name+"-digest", version, strings.Repeat("d", 64)).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return id
 	}
 	first, second, repair := artifact("first.zip", "1.0.0"), artifact("second.zip", "2.0.0"), artifact("repair.zip", "2.0.1")
-	if _, err := db.Exec(`INSERT INTO download_assets (bundle_key, app_key, platform, variant_key, artifact_source, artifact_id, release_version) VALUES ($1,$2,'windows',$3,'managed',$4,'1.0.0')`, bundle, app, variant, first); err != nil {
+	if _, err := db.Exec(`INSERT INTO download_assets (bundle_key, app_key, platform, variant_key, artifact_source, artifact_id, release_version) VALUES ($1,$2,'linux',$3,'managed',$4,'1.0.0')`, bundle, app, variant, first); err != nil {
 		t.Fatal(err)
 	}
 	catalog := delivery.NewCatalogService(db)
-	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"windows": first}}); err != nil {
+	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ArtifactIDs: map[string]int64{"linux": first}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 1, ArtifactIDs: map[string]int64{"windows": second}}); err != nil {
+	if _, err := catalog.PromoteChannel(context.Background(), delivery.ChannelPromotionRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 1, ArtifactIDs: map[string]int64{"linux": second}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := catalog.RecoverChannel(context.Background(), delivery.ChannelRecoveryRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: 2, ExpectedPredecessor: 1, Action: "rollback", DataCompatibility: "incompatible", Reason: "migration pending"}); err == nil {
@@ -369,7 +382,7 @@ func TestChannelRecoveryBindsPredecessorAndRefusesUnsafeRollback(t *testing.T) {
 	if err != nil || recovery.Outcome != "rolled_back" || recovery.PredecessorRevision != 2 {
 		t.Fatalf("rollback = %#v err=%v", recovery, err)
 	}
-	if _, err := catalog.RecoverChannel(context.Background(), delivery.ChannelRecoveryRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: recovery.Revision, Action: "forward_repair", DataCompatibility: "compatible", ArtifactIDs: map[string]int64{"windows": repair}, Reason: "forward migration repair"}); err != nil {
+	if _, err := catalog.RecoverChannel(context.Background(), delivery.ChannelRecoveryRequest{BundleKey: bundle, AppKey: app, VariantKey: variant, ExpectedRevision: recovery.Revision, Action: "forward_repair", DataCompatibility: "compatible", ArtifactIDs: map[string]int64{"linux": repair}, Reason: "forward migration repair"}); err != nil {
 		t.Fatalf("forward repair: %v", err)
 	}
 }

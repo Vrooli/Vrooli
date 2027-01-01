@@ -23,7 +23,7 @@ let pictures: HTMLImageElement[] | null = null;
 const load = () => (pictures ??= FRAMES.map(src => { const i = new Image(); i.src = src; return i; }));
 
 /** Plays the visit once, or in a loop. `onStep` lets a conversation keep pace with it. */
-export function LiveBrowser({ loop = false, height, play = true, onStep }: { loop?: boolean; height?: number | string; play?: boolean; onStep?: (n: number, of: number) => void }) {
+export function LiveBrowser({ loop = false, height, play = true, onStep, onHandBack }: { loop?: boolean; height?: number | string; play?: boolean; onStep?: (n: number, of: number) => void; onHandBack?: () => void }) {
   const [step, setStep] = useState(0), [mine, setMine] = useState(false), [seen, setSeen] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null), pointer = useRef<Presentation | null>(null), box = useRef<HTMLDivElement>(null), shown = useRef(-1);
   useEffect(() => { load(); const io = new IntersectionObserver(es => setSeen(es.at(-1)!.isIntersecting), { threshold: .25 }); io.observe(box.current!); return () => io.disconnect(); }, []);
@@ -54,8 +54,8 @@ export function LiveBrowser({ loop = false, height, play = true, onStep }: { loo
     association: { source: "agent-run", runId: "sample", verified: true }, capabilities: { observe: true, control: true, frames: true }, viewport: SIZE, frameSize: SIZE, pageOrigin: at.url, inputSource: "sample",
   };
   return <div ref={box} className="aq-web flex min-w-0 flex-col bg-wc-surface-base text-wc-text-primary [&>section]:!min-h-0 [&>section]:flex-1" style={{ height }}>
-    <style>{`.aq-web>section{padding:8px 10px 10px!important;gap:8px}.aq-web [data-surface-overlay]{display:none}.aq-web [aria-label="Live browser surface"]{background:none!important;flex:0 1 auto!important;aspect-ratio:1120/760;border-radius:10px;max-width:100%;margin-inline:auto}`}</style>
+    <style>{`.aq-web>section{padding:8px 10px 10px!important;gap:8px}.aq-web [aria-label="Live browser surface"]{background:none!important;flex:0 1 auto!important;aspect-ratio:1120/760;border-radius:10px;max-width:100%;margin-inline:auto}`}</style>
     <BrowserPane session={session} embedded fillWorkspace controlsBeforeFrame frame={<canvas ref={canvas} width={SIZE.width} height={SIZE.height} aria-label="The agent’s browser: a kettle being bought on a test shop" />}
-      agentView={{ turn: "sample", pane: pointer }} onInput={async () => {}} onActivateSurface={() => setMine(true)} onTakeControl={() => setMine(true)} onHandBack={() => setMine(false)} />
+      agentView={{ turn: "sample", pane: pointer }} onActivateSurface={() => setMine(true)} onTakeControl={() => setMine(true)} onHandBack={() => { setMine(false); onHandBack?.(); }} />
   </div>;
 }

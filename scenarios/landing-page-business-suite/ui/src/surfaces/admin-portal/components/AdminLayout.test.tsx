@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from "@testing-library/react";
+import { screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import { AdminLayout } from './AdminLayout';
 import * as api from '../../../shared/api';
 
@@ -10,11 +10,7 @@ vi.mock('../../../shared/api', () => ({
 }));
 
 const renderWithRouter = (ui: React.ReactElement, { route = '/admin' } = {}) => {
-  return render(
-    <MemoryRouter initialEntries={[route]}>
-      {ui}
-    </MemoryRouter>
-  );
+  return render(ui, { initialEntries: [route] });
 };
 
 describe('AdminLayout [REQ:ADMIN-NAV,ADMIN-BREADCRUMB]', () => {

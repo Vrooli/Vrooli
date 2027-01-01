@@ -1,6 +1,7 @@
 // provider-free-exception: finite PresentationPage receives all content/actions as props and must render without public assignment, auth, router or API providers.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PresentationPage, type PresentationPageProps } from './PresentationPage';
 import { ConstellationFigure, StarField } from './ConstellationSky';

@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
-import { render, renderHook, screen } from '@testing-library/react';
+import { renderHook, screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserAuthContext, type UserAuthContextValue } from './UserAuthContext';
 import { useUserAuth } from './useUserAuth';

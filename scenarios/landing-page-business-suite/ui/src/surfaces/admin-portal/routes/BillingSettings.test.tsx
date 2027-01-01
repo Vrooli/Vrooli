@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BrowserRouter } from 'react-router-dom';
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import userEvent from '@testing-library/user-event';
 import { BillingSettings } from './BillingSettings';
 import { AdminAuthProvider } from '../../../app/providers/AdminAuthProvider';
@@ -108,7 +109,7 @@ describe('BillingSettings', () => {
   });
 
   it('renders Stripe status and bundle catalog entries', async () => {
-    render(wrap(<BillingSettings />));
+    render(wrap(<BillingSettings />), { withoutRouter: true });
 
     expect(await screen.findByText('Stripe Configuration')).toBeInTheDocument();
     expect((await screen.findAllByText('Publishable Key'))[0]).toBeInTheDocument();
@@ -126,7 +127,7 @@ describe('BillingSettings', () => {
 
   it('blocks empty updates and surfaces errors', async () => {
     const user = userEvent.setup();
-    render(wrap(<BillingSettings />));
+    render(wrap(<BillingSettings />), { withoutRouter: true });
 
     const saveButton = await screen.findByRole('button', { name: /save stripe settings/i });
     await user.click(saveButton);
@@ -139,7 +140,7 @@ describe('BillingSettings', () => {
     const user = userEvent.setup();
     const open = vi.fn();
     vi.stubGlobal('open', open);
-    render(wrap(<BillingSettings />));
+    render(wrap(<BillingSettings />), { withoutRouter: true });
 
     await user.click(await screen.findByRole('button', { name: 'Replace secret' }));
     const publishableKey = screen.getByPlaceholderText('pk_live_...');
@@ -160,7 +161,7 @@ describe('BillingSettings', () => {
 
   it('tells the owner when Stripe refuses to answer about payments', async () => {
     vi.mocked(getProviderCredentialVersions).mockResolvedValueOnce({ credential_versions: [], payment_question_refusal: 'Stripe refuses to answer about payments: the key lacks the right to read Charges' });
-    render(wrap(<BillingSettings />));
+    render(wrap(<BillingSettings />), { withoutRouter: true });
     expect(await screen.findByText(/lacks the right to read Charges/)).toBeInTheDocument();
   });
 });

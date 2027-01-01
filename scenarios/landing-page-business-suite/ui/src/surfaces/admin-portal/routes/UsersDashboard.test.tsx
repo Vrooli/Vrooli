@@ -1,11 +1,12 @@
-import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersDashboard } from './UsersDashboard';
 import { fetchFeedbackList } from '../../../shared/api/feedback';
 import { getWaitlistEmails } from '../../../shared/api/waitlist';
 
 const navigate = vi.fn();
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
+vi.mock('react-router-dom', async (original) => ({ ...(await original<typeof import('react-router-dom')>()), useNavigate: () => navigate }));
 vi.mock('../../../shared/api/feedback', () => ({ fetchFeedbackList: vi.fn() }));
 vi.mock('../../../shared/api/waitlist', () => ({ getWaitlistEmails: vi.fn() }));
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));

@@ -113,7 +113,9 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
     after.current?.scrollIntoView({ block: 'center', behavior: prefersCalm() ? 'auto' : 'smooth' });
   };
   const pass = async () => { // the apps run on a computer, so a phone passes the page on
-    const url = new URL(`#${product.slug}`, window.location.href).href;
+    // The other device starts a new visit. Never share account return
+    // parameters or copy an anonymous attribution claim across devices.
+    const url = new URL(`#${product.slug}`, window.location.origin + window.location.pathname).href;
     try {
       if (typeof navigator.share === 'function') await navigator.share({ title: `Download ${product.name}`, url });
       else { await navigator.clipboard.writeText(url); setShared(true); window.setTimeout(() => { setShared(false); }, 2200); }
