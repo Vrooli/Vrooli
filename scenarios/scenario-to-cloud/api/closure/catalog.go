@@ -418,6 +418,17 @@ type FileCatalog struct {
 
 // NewRepoCatalog builds a catalog over a repository governed by the repo contract.
 func NewRepoCatalog(repoRoot string) (*FileCatalog, error) {
+	return NamedRepoCatalog(repoRoot, "repo:"+filepath.Base(repoRoot))
+}
+
+// NamedRepoCatalog builds a catalog over a repository governed by the repo
+// contract, under an explicit name. The name is part of the closure digest
+// (domain.ClosureSources.Catalog), and a revision-pinned release build reads
+// the repository from a temporary checkout whose directory name changes on
+// every build. A caller that knows which repository it is reading names the
+// catalog after that repository, so the closure digest identifies the source
+// instead of the builder's scratch path.
+func NamedRepoCatalog(repoRoot, name string) (*FileCatalog, error) {
 	contract, err := repocontract.LoadDefault(repoRoot)
 	if err != nil {
 		return nil, fmt.Errorf("load repo contract: %w", err)
@@ -426,7 +437,7 @@ func NewRepoCatalog(repoRoot string) (*FileCatalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve scenarios dir: %w", err)
 	}
-	return &FileCatalog{name: "repo:" + filepath.Base(repoRoot), layout: Layout{
+	return &FileCatalog{name: name, layout: Layout{
 		ScenarioRoot:      func(id string) (string, error) { return contract.ScenarioRoot(repoRoot, id) },
 		ResourceRoot:      func(id string) (string, error) { return contract.ResourceRoot(repoRoot, id) },
 		ListScenarioRoots: func() ([]string, error) { return listChildDirs(scenariosDir) },

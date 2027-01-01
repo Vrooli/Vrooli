@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -116,7 +117,11 @@ func (s *Service) Build(ctx context.Context, req BuildRequest) (release.Release,
 			if s.cfg.ClosureTemplate == nil {
 				return release.Release{}, apierrors.New(apierrors.CodeClosureUnavailable, "pinned build requires a closure resolver or closure_digest")
 			}
-			catalog, err := closure.NewRepoCatalog(repoRoot)
+			// The pinned checkout is a temporary directory whose name changes
+			// on every build, and the catalog name is part of the closure
+			// digest. Name it after the configured repository so a pinned
+			// release binds the source, not the builder's scratch path.
+			catalog, err := closure.NamedRepoCatalog(repoRoot, "repo:"+filepath.Base(s.cfg.RepoRoot))
 			if err != nil {
 				return release.Release{}, apierrors.Internal("build pinned source catalog", err)
 			}
