@@ -262,6 +262,11 @@ func (s *WorkflowService) executeAdhocWorkflow(ctx context.Context, req *basexec
 // Recovery of ordinary jobs still needs its original private parameters.
 // An ephemeral caller opts out of recovery before the first database write.
 func admissionParameters(p *basexecution.ExecutionParameters, opts *ExecuteOptions) *basexecution.ExecutionParameters {
+	if opts != nil && opts.Request != nil {
+		// This private operation can only be inspected, never resumed. Its
+		// digest is sufficient for correlation without retaining its inputs.
+		return nil
+	}
 	if p == nil || opts == nil || !opts.EphemeralInputs {
 		return p
 	}

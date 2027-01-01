@@ -65,8 +65,10 @@ export function AppShell() {
       sidebarStorageKey="money-ledger.sidebar-width"
       testId={selectors.layout.shell}
     >
-      <AccessNotice />
-      <Outlet />
+      <>
+        <AccessNotice />
+        <Outlet />
+      </>
     </LibraryAppShell>
   );
 }

@@ -36,6 +36,7 @@ type RetentionSweeper interface {
 
 // Deps wires the executions handler.
 type Deps struct {
+	Requests database.ExecutionRequestReader
 	// ProjectScopes and WorkflowIndex are mandatory for delegated requests.
 	ProjectScopes agentaccess.ProjectScopeAuthorizer
 	WorkflowIndex interface {

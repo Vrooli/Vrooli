@@ -7,13 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
+	"golang.org/x/mod/modfile"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -82,6 +85,10 @@ func WithSearchBackend(search SearchBackend) ServiceOption {
 }
 
 func (s *Service) Describe(ctx context.Context, req *factsv1.DescribeCodeFactsRequest) (*factsv1.CodeFactsReport, error) {
+	return s.describe(ctx, req, discoverParseUnits)
+}
+
+func (s *Service) describe(ctx context.Context, req *factsv1.DescribeCodeFactsRequest, discover func(*factsv1.TargetContext) []*factsv1.ParseUnit) (*factsv1.CodeFactsReport, error) {
 	if req.GetIncludeGraphs() && (req.GetPageSize() > 0 || req.GetPageToken() != "") {
 		return nil, fmt.Errorf("language graphs require an unpaged bounded target")
 	}
@@ -94,7 +101,7 @@ func (s *Service) Describe(ctx context.Context, req *factsv1.DescribeCodeFactsRe
 	}
 	include := normalizeFamilies(req.GetInclude())
 	cacheAllowed := req.GetUseCache() && !hasFamily(include, factsv1.FactFamily_FACT_FAMILY_FILE_METRICS)
-	parseUnits := filterParseUnits(discoverParseUnits(target), req.GetTarget().GetLanguageFilter())
+	parseUnits := filterParseUnits(discover(target), req.GetTarget().GetLanguageFilter())
 	sourceHash, configHash := sourceFingerprint(target, parseUnits)
 	reportPlan := reportCachePlan(req.GetTarget(), target, parseUnits, include, sourceHash, configHash, req.GetMaxDepth(), req.GetIncludeGraphs())
 	// Language graphs already have a source-keyed cache. Storing them again in
@@ -261,6 +268,31 @@ func (s *Service) Search(ctx context.Context, req *factsv1.SearchRequest) (*fact
 	return s.search.Search(ctx, req)
 }
 
+// A docs-evidence module fences historical source copies, including nested
+// snapshots of entire modules. Extracting them can fail an otherwise valid
+// scenario or attribute old imports to it. Keep them in direct Describe
+// requests, but exclude them before selecting the fleet report cache key.
+func discoverFleetUnits(target *factsv1.TargetContext) []*factsv1.ParseUnit {
+	units := discoverParseUnits(target)
+	// Discovery already enumerates every go.mod separately. Ask the loader
+	// for packages owned by that module, so nested modules are visited by
+	// their own unit instead of making the parent ambiguous.
+	for _, unit := range units {
+		if unit.GetLanguage() == "go" && len(unit.GetPackagePatterns()) == 0 {
+			unit.PackagePatterns = []string{"./..."}
+		}
+	}
+	docs := filepath.Join(target.GetRootPath(), "docs")
+	data, err := os.ReadFile(filepath.Join(docs, "go.mod"))
+	if err != nil || modfile.ModulePath(data) != "github.com/vrooli/vrooli/scenarios/"+target.GetScenario()+"/docs-evidence" {
+		return units
+	}
+	return slices.DeleteFunc(units, func(unit *factsv1.ParseUnit) bool {
+		rel, err := filepath.Rel(docs, unit.GetRootPath())
+		return err == nil && filepath.IsLocal(rel)
+	})
+}
+
 func (s *Service) DescribeFleetImports(ctx context.Context, req *factsv1.DescribeFleetImportsRequest) (*factsv1.DescribeFleetImportsResponse, error) {
 	if req.GetLimit() < 0 || req.GetLimit() > 500 {
 		return nil, fmt.Errorf("limit must be between 0 and 500")
@@ -286,7 +318,11 @@ func (s *Service) DescribeFleetImports(ctx context.Context, req *factsv1.Describ
 	}
 
 	results := make([]*factsv1.CodeFactsResult, len(scenarios))
-	workerLimit := min(16, max(1, runtime.NumCPU()))
+	// A scenario extracts one graph at a time. Dispatching more cold scans
+	// than fit causes this request's own workers to hit the admission timeout.
+	// External contention still goes through the shared admission policy.
+	slots := s.admission.Snapshot().Capacity / workloadWeight("graph")
+	workerLimit := max(1, min(runtime.GOMAXPROCS(0), slots))
 	sem := make(chan struct{}, workerLimit)
 	var wg sync.WaitGroup
 	for i, scenario := range scenarios {
@@ -302,7 +338,7 @@ func (s *Service) DescribeFleetImports(ctx context.Context, req *factsv1.Describ
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			report, err := s.Describe(ctx, &factsv1.DescribeCodeFactsRequest{
+			report, err := s.describe(ctx, &factsv1.DescribeCodeFactsRequest{
 				Target: &factsv1.CodeTarget{
 					Kind:           factsv1.TargetKind_TARGET_KIND_SCENARIO,
 					Scenario:       scenario,
@@ -311,7 +347,7 @@ func (s *Service) DescribeFleetImports(ctx context.Context, req *factsv1.Describ
 				},
 				Include:  []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_IMPORTS},
 				UseCache: req.GetUseCache(),
-			})
+			}, discoverFleetUnits)
 			if err != nil {
 				results[i].Error = err.Error()
 				return
@@ -360,7 +396,9 @@ func listScenarioSlugs(repoRoot string) ([]string, error) {
 	}
 	var out []string
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		// Hidden worktrees and other non-scenario directories can contain
+		// copies of real manifests. They are not fleet members.
+		if !entry.IsDir() || !repocontract.IsScenarioSlug(entry.Name()) {
 			continue
 		}
 		slug := entry.Name()

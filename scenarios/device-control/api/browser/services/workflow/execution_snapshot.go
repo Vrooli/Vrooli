@@ -131,12 +131,12 @@ func (s *WorkflowService) createExecutionLocked(ctx context.Context, root string
 	}
 	s.recordings.RecordWrite(ctx)
 	if err := s.repo.CreateExecution(ctx, execIndex); err != nil {
-		if errors.Is(err, database.ErrResumeAlreadyActive) {
+		if errors.Is(err, database.ErrResumeAlreadyActive) || errors.Is(err, database.ErrRequestClaimed) || errors.Is(err, database.ErrReconciliationRequired) {
 			// The repository guarantees this rejection rolled back the new index
 			// row. Remove only the snapshot just written for this fresh ID; other
 			// database errors may have an uncertain commit outcome and keep theirs.
 			if cleanupErr := os.Remove(path); cleanupErr != nil && !os.IsNotExist(cleanupErr) {
-				return fmt.Errorf("index execution %s after metadata commit: %w; remove rejected resume snapshot: %v", execIndex.ID, err, cleanupErr)
+				return fmt.Errorf("index execution %s after metadata commit: %w; remove rejected admission snapshot: %v", execIndex.ID, err, cleanupErr)
 			}
 			_ = os.Remove(filepath.Dir(path)) // Remove only if empty; never recursively delete evidence.
 		}

@@ -22,6 +22,15 @@ const (
 
 var ErrUnverifiable = errors.New("agent identity unverifiable")
 
+// ErrOwnerUnattributed marks a *verified* run identity whose signed claims carry
+// no owner subject: Agent Manager could not attach the human the run works for
+// (an unattributed attached session). It wraps ErrUnverifiable, so every default
+// path still fails closed. A spending realm that has decided, on the operator's
+// instruction, to allow unattributed spend recognizes this exact sentinel and
+// fails open loudly instead. The real controls there are the owner-set monthly
+// limit and the agent's weekly allowance, neither of which needs a subject.
+var ErrOwnerUnattributed = fmt.Errorf("%w: verified claims omit an owner subject", ErrUnverifiable)
+
 type Claims struct {
 	RunID      string            `json:"run_id"`
 	TaskID     string            `json:"task_id"`
@@ -148,7 +157,12 @@ func (v *HTTPVerifier) Verify(ctx context.Context, token string) (Claims, error)
 	}
 	result.Claims.Subject = strings.TrimSpace(result.Claims.Subject)
 	if result.Claims.Subject == "" {
-		return Claims{}, fmt.Errorf("%w: verified claims omit subject", ErrUnverifiable)
+		// The signature, run binding and liveness all verified; only the owner
+		// subject is missing. Return the verified claims together with the
+		// distinct sentinel so a realm that chooses to fail open can proceed
+		// loudly, while callers that treat any verification error as fatal
+		// still fail closed through the wrapped ErrUnverifiable.
+		return *result.Claims, ErrOwnerUnattributed
 	}
 	return *result.Claims, nil
 }

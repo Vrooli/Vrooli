@@ -106,6 +106,14 @@ budget so a future benchmark cannot silently accept a regression.
 
 **Related areas:** Other repository-wide polling loops should prefer durable deltas and path inventories over content scans. SQLite search serving does not perform repository discovery. Cold fleet analysis has a separate memory/latency investigation and is not part of the hybrid-search audit fix.
 
+## Fleet import coverage
+
+Fleet discovery uses the repository's scenario identifier rules and skips hidden worktrees. A scenario's [docs-evidence module](../../../../docs/package-governance.md) can contain archived source with its own nested manifests. Fleet extraction excludes that fenced tree before computing the report key. Direct source discovery still returns its parse units. See `TestFleetIgnoresFencedEvidenceModulesButDirectDiscoveryRetainsThem`.
+
+When a scenario contains several Go modules, each module owns its own `./...` package query. Go excludes nested modules from their parent's package list, and discovery visits the nested modules separately. `TestFleetScansParentAndNestedGoModulesSeparately` uses the real Go provider to check imports from both.
+
+`DescribeFleetImports` limits concurrent scenario workers to the number of graph extractions that fit in the shared budget, bounded by available processors. At the default capacity of 16 and weight of 8, two cold graphs fit. The remaining scenarios wait for workers within the request deadline. Competing workloads still use the normal admission timeout and failures remain visible per scenario. `TestFleetImportScanDoesNotTimeOutAgainstItsOwnGraphWorkers` checks a slow fleet with one available graph slot.
+
 ## Known Constraints
 
 - Vite production builds may process thousands of modules and take

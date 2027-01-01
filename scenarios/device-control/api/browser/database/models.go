@@ -24,8 +24,10 @@ import (
 
 // Common errors
 var (
-	ErrNotFound            = errors.New("not found")
-	ErrResumeAlreadyActive = errors.New("resume already active")
+	ErrNotFound               = errors.New("not found")
+	ErrResumeAlreadyActive    = errors.New("resume already active")
+	ErrRequestClaimed         = errors.New("workflow execution request already claimed")
+	ErrReconciliationRequired = errors.New("inspect the original workflow execution before another action")
 )
 
 // ============================================================================
@@ -78,6 +80,9 @@ type ExecutionQuery struct {
 // ExecutionIndex is the database index for an execution.
 // Use basexecution.Execution for full execution details.
 type ExecutionIndex struct {
+	// Request binds a private operation at admission. The binding outlives
+	// the index. Never expose it on normal execution reads or snapshots.
+	Request *ExecutionRequest `json:"-" db:"-"`
 	// AdhocProjectID records the reviewed project of a draft execution. Its
 	// shared ad hoc workflow index deliberately has no owning project.
 	AdhocProjectID *uuid.UUID `json:"adhoc_project_id,omitempty" db:"adhoc_project_id"`

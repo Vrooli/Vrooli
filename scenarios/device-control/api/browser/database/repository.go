@@ -70,8 +70,8 @@ type repository struct {
 	log *logrus.Logger
 }
 
-type namedExecutor interface {
-	NamedExecContext(context.Context, string, any) (sql.Result, error)
+type executionWriter interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
 // NewRepository creates a new repository instance
@@ -427,14 +427,18 @@ func (r *repository) CreateExecution(ctx context.Context, execution *ExecutionIn
 		query = `INSERT INTO executions (id, workflow_id, adhoc_project_id, status, trigger_type, started_at, error_message, result_path, resumed_from_id)
 		          VALUES (:id, :workflow_id, :adhoc_project_id, :status, :trigger_type, :started_at, :error_message, :result_path, :resumed_from_id)`
 	}
-	if execution.ResumedFromID != nil {
-		return r.createResumedExecution(ctx, execution, query)
+	if execution.ResumedFromID != nil || execution.Request != nil {
+		return r.createClaimedExecution(ctx, execution, query)
 	}
 	return r.insertExecution(ctx, r.db, execution, query)
 }
 
-func (r *repository) insertExecution(ctx context.Context, exec namedExecutor, execution *ExecutionIndex, query string) error {
-	_, err := exec.NamedExecContext(ctx, query, execution)
+func (r *repository) insertExecution(ctx context.Context, exec executionWriter, execution *ExecutionIndex, query string) error {
+	bound, args, err := sqlx.Named(query, execution)
+	if err != nil {
+		return err
+	}
+	_, err = exec.ExecContext(ctx, bound, args...)
 	if err != nil {
 		r.log.WithError(err).Error("Failed to create execution")
 		return fmt.Errorf("failed to create execution: %w", err)
@@ -442,15 +446,41 @@ func (r *repository) insertExecution(ctx context.Context, exec namedExecutor, ex
 	return nil
 }
 
-func (r *repository) createResumedExecution(ctx context.Context, execution *ExecutionIndex, insert string) error {
-	tx, err := r.db.BeginTxx(ctx, nil)
+func (r *repository) createClaimedExecution(ctx context.Context, execution *ExecutionIndex, insert string) error {
+	// BeginTx follows the request's routed pool, including a Test Genie lease.
+	// The embedded sqlx.DB.BeginTxx always opens the primary database.
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin resumed execution admission: %w", err)
+		return fmt.Errorf("begin execution admission: %w", err)
 	}
 	defer tx.Rollback()
 
 	if err := r.insertExecution(ctx, tx, execution, insert); err != nil {
 		return err
+	}
+	if execution.Request != nil {
+		if execution.ResumedFromID != nil {
+			return ErrReconciliationRequired
+		}
+		if err := execution.Request.claim(ctx, tx, execution.ID); err != nil {
+			return err
+		}
+	} else if err := claimResume(ctx, tx, execution); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit execution admission: %w", err)
+	}
+	return nil
+}
+
+func claimResume(ctx context.Context, tx *sql.Tx, execution *ExecutionIndex) error {
+	var managed bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM workflow_execution_requests WHERE execution_id = ?)", execution.ResumedFromID.String()).Scan(&managed); err != nil {
+		return err
+	}
+	if managed {
+		return ErrReconciliationRequired
 	}
 	result, err := tx.ExecContext(ctx, `
 		INSERT OR IGNORE INTO execution_resume_claims (source_execution_id, child_execution_id)
@@ -464,28 +494,25 @@ func (r *repository) createResumedExecution(ctx context.Context, execution *Exec
 		return fmt.Errorf("read resumed execution claim result: %w", err)
 	}
 	if inserted == 0 {
-		var activeChild struct {
-			ID     string `db:"id"`
-			Status string `db:"status"`
-		}
-		query := r.db.Rebind(`
+		var childID, childStatus string
+		query := `
 			SELECT e.id, e.status
 			FROM execution_resume_claims AS c
 			JOIN executions AS e ON e.id = c.child_execution_id
 			WHERE c.source_execution_id = ?
-		`)
-		if err := tx.GetContext(ctx, &activeChild, query, execution.ResumedFromID.String()); err != nil {
+		`
+		if err := tx.QueryRowContext(ctx, query, execution.ResumedFromID.String()).Scan(&childID, &childStatus); err != nil {
 			return fmt.Errorf("load existing resume claim for %s: %w", execution.ResumedFromID, err)
 		}
-		if activeChild.Status == ExecutionStatusPending || activeChild.Status == ExecutionStatusRunning {
-			return fmt.Errorf("%w: execution %s already has active resumed child %s", ErrResumeAlreadyActive, execution.ResumedFromID, activeChild.ID)
+		if childStatus == ExecutionStatusPending || childStatus == ExecutionStatusRunning {
+			return fmt.Errorf("%w: execution %s already has active resumed child %s", ErrResumeAlreadyActive, execution.ResumedFromID, childID)
 		}
-		update := r.db.Rebind(`
+		update := `
 			UPDATE execution_resume_claims
 			SET child_execution_id = ?, created_at = CURRENT_TIMESTAMP
 			WHERE source_execution_id = ? AND child_execution_id = ?
-		`)
-		updated, err := tx.ExecContext(ctx, update, execution.ID.String(), execution.ResumedFromID.String(), activeChild.ID)
+		`
+		updated, err := tx.ExecContext(ctx, update, execution.ID.String(), execution.ResumedFromID.String(), childID)
 		if err != nil {
 			return fmt.Errorf("advance terminal resume claim for %s: %w", execution.ResumedFromID, err)
 		}
@@ -496,9 +523,6 @@ func (r *repository) createResumedExecution(ctx context.Context, execution *Exec
 		if rows != 1 {
 			return fmt.Errorf("%w: execution %s resume claim changed during admission", ErrResumeAlreadyActive, execution.ResumedFromID)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit resumed execution admission: %w", err)
 	}
 	return nil
 }

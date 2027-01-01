@@ -19,7 +19,7 @@ function fixture(
         approval: 'none',
         view: true,
         app_monitor_metrics: options.appMonitorMetrics ?? true,
-        url_allow: ['http://localhost/apps/workspace*'],
+        url_allow: ['http://localhost:20000/apps/workspace*'],
       },
     },
     page: { url: () => options.url ?? 'http://localhost:20000/apps/workspace' },
@@ -62,6 +62,7 @@ describe('handleSessionAppMonitorMetrics', () => {
   test.each([
     ['missing opt-in', { appMonitorMetrics: false }],
     ['installed backend', { backend: 'installed' as const }],
+    ['different port', { url: 'http://localhost:20001/apps/workspace' }],
     ['redirected path', { url: 'http://localhost:20000/login' }],
     ['query route', { url: 'http://localhost:20000/apps/workspace?workspaceMode=add-pane' }],
   ])('denies %s before the fixed read', async (_name, options) => {

@@ -10,6 +10,7 @@ import (
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	basexecution "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/execution"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/executor"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/testutil/sessionprofilemocks"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/services/session-profile"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/services/session-profile/persistence"
 	"google.golang.org/protobuf/proto"
@@ -24,7 +25,7 @@ func TestSavedAndAdhocExecutionShareSessionProfileResolution(t *testing.T) {
 				return nil
 			})
 
-			profiles := sessionprofile.NewService(persistence.NewFileRepository(t.TempDir(), nil), nil)
+			profiles := sessionprofile.NewService(sessionprofilemocks.NewMockRepository(), nil)
 			profile, err := profiles.CreateProfile("shared execution profile")
 			require.NoError(t, err)
 			profileSettings := &persistence.BrowserProfile{

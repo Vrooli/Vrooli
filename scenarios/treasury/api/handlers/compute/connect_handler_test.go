@@ -1,8 +1,10 @@
 package compute_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -34,6 +36,11 @@ type agents map[string]identity.Claims
 
 func (a agents) Verify(_ context.Context, token string) (identity.Claims, error) {
 	if claims, ok := a[token]; ok {
+		// Mirror the real HTTP verifier: a verified run with no owner subject is
+		// returned together with the distinct unattributed sentinel.
+		if claims.Subject == "" {
+			return claims, identity.ErrOwnerUnattributed
+		}
 		return claims, nil
 	}
 	return identity.Claims{}, identity.ErrUnverifiable
@@ -77,7 +84,8 @@ func newTown(t *testing.T) *town {
 	computeH.Module(spends,
 		agents{"session": {Subject: "owner-account", ProfileKey: "claude-code", RunID: "run-4", Meta: map[string]string{"execution_mode": "attached", "harness_kind": "claude-code"}},
 			"profile": agent("claude-code", "run-5"), "posing": agent("sessions:claude-code", "run-6"),
-			"fixer-1": agent("test-fixer", "run-1"), "fixer-2": agent("test-fixer", "run-2"), "other": agent("renderer", "run-3")},
+			"unattributed": {ProfileKey: "opencode", RunID: "run-7", Meta: map[string]string{"execution_mode": "attached", "harness_kind": "opencode", "harness_session": "opencode-1"}},
+			"fixer-1":      agent("test-fixer", "run-1"), "fixer-2": agent("test-fixer", "run-2"), "other": agent("renderer", "run-3")},
 		signIns{"owner": person("matt", "owner"), "member": person("guest", "user")}).Mount(router)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
@@ -152,6 +160,27 @@ func TestAnAgentSpendsOnlyWhatItsAllowanceLets(t *testing.T) {
 	// The week moves on.
 	w.clock.Advance(8 * 24 * time.Hour)
 	assert.Equal(t, approved, w.propose("fixer-1", "next-week", 500).GetStatus())
+}
+
+func TestAnUnattributedRunSpendsAndTheDecisionIsLogged(t *testing.T) {
+	w := newTown(t)
+	w.allow("sessions:opencode", 1000, 500)
+
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	assert.Equal(t, approved, w.propose("unattributed", "u1", 100).GetStatus())
+	line := logs.String()
+	assert.Contains(t, line, "fail-open")
+	assert.Contains(t, line, "owner_identity_unavailable")
+	assert.Contains(t, line, "run_id=run-7")
+	assert.Contains(t, line, "harness_kind=opencode")
+	assert.Contains(t, line, "harness_session=opencode-1")
+
+	// The weekly allowance is still the real control: over it, the spend is refused.
+	assert.Equal(t, refused, w.propose("unattributed", "u2", 1001).GetStatus())
 }
 
 func TestOnlyTheOwnerChoosesAndAnswers(t *testing.T) {

@@ -95,6 +95,8 @@ func (s *WorkflowService) ExecuteWorkflow(ctx context.Context, workflowID uuid.U
 
 // ExecuteOptions contains optional settings for workflow execution.
 type ExecuteOptions struct {
+	// Request is committed atomically with the index, before any runner starts.
+	Request *database.ExecutionRequest `json:"-"`
 	// ScheduleID links the actual browser evidence to one Workbench schedule.
 	// Only a reserved fresh occurrence can supply it. It grants no authority.
 	ScheduleID uuid.UUID `json:"-"`
@@ -179,6 +181,16 @@ func (s *WorkflowService) ExecuteWorkflowAPIWithOptions(ctx context.Context, req
 	if err != nil {
 		return nil, err
 	}
+	if opts != nil && opts.Request != nil {
+		// The operation digest pins one saved revision. The executor resolves
+		// child workflows at run time, including transitive, mutable targets.
+		// Reject these before any browser action or durable admission.
+		for _, node := range workflowSummary.GetFlowDefinition().GetNodes() {
+			if node.GetAction().GetSubflow() != nil {
+				return nil, errors.New("keyed execution requires a self-contained workflow revision")
+			}
+		}
+	}
 
 	if opts != nil && opts.ReviewedWorkflow != nil {
 		reviewed := opts.ReviewedWorkflow
@@ -193,6 +205,15 @@ func (s *WorkflowService) ExecuteWorkflowAPIWithOptions(ctx context.Context, req
 		return nil, err
 	}
 	initialStore, initialParams, env, artifactCfg, execBrowserProfile, projectRoot, startURL, sessionProfileID, saveSessionProfileID, restoreTabs, navigationWaitUntil, continueOnError := executionParametersToMaps(parameters)
+	if opts != nil && opts.Request != nil {
+		if sessionProfileID != "" && s.sessionProfileService == nil {
+			return nil, errors.New("requested session profile is unavailable")
+		}
+		// Keyed requests carry opaque operation inputs. No screenshots,
+		// network bodies, browser checkpoints or automatic profile writes.
+		settings := config.DefaultArtifactSettingsForProfile(config.ProfileNone)
+		artifactCfg = &settings
+	}
 	if err := validateProjectRoot(projectRoot); err != nil {
 		return nil, err
 	}
@@ -261,6 +282,9 @@ func (s *WorkflowService) ExecuteWorkflowAPIWithOptions(ctx context.Context, req
 		UpdatedAt:   now,
 	}
 	trigger := basbase.TriggerType_TRIGGER_TYPE_API
+	if opts != nil {
+		exec.Request = opts.Request
+	}
 	if opts != nil && opts.ResumedFromID != nil {
 		exec.TriggerType = "resume"
 		exec.ResumedFromID = opts.ResumedFromID
@@ -542,6 +566,15 @@ func (s *WorkflowService) executeWorkflowAsyncWithOptions(ctx context.Context, w
 	// An unwinding panic must not acquire a successful terminal receipt.
 	runErr = errors.New("execution interrupted before producing a result")
 	defer func() {
+		// Executor errors can quote typed inputs, even when artifact capture
+		// is disabled. Sanitize before the durable index, event and runner log.
+		if opts != nil && opts.Request != nil && runErr != nil {
+			if errors.Is(runErr, context.Canceled) {
+				runErr = context.Canceled
+			} else {
+				runErr = errors.New("private workflow interrupted or failed, verify the original outcome before taking further action")
+			}
+		}
 		runErr = errors.Join(runErr, s.finalizeExecution(ctx, execIndex, eventSink, runErr))
 	}()
 	if err := s.persistExecutionStatus(persistenceCtx, executionID, database.ExecutionStatusRunning, nil, nil, time.Now().UTC()); err != nil {

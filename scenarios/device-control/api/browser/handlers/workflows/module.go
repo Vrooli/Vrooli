@@ -25,6 +25,7 @@ import (
 	basexecution "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/execution"
 	basworkflows "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/workflows"
 	agentaccess "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/database"
 	workflowservice "github.com/vrooli/vrooli/scenarios/device-control/api/browser/services/workflow"
 )
 
@@ -70,6 +71,7 @@ type SeedScheduler interface {
 
 // Deps wires the workflows handler.
 type Deps struct {
+	Requests      database.ExecutionRequestReader
 	Catalog       Catalog
 	ProjectScopes agentaccess.ProjectScopeAuthorizer
 	Executor      Executor

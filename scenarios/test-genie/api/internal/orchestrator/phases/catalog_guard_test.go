@@ -217,6 +217,7 @@ func TestFindingSourceCoversEveryProducingPhase(t *testing.T) {
 		Name("dependencies"):          architecturev1.FindingSource_FINDING_SOURCE_DEPENDENCY,
 		Name("docs"):                  architecturev1.FindingSource_FINDING_SOURCE_DOCS,
 		Name("business"):              architecturev1.FindingSource_FINDING_SOURCE_BUSINESS,
+		Name("seo"):                   architecturev1.FindingSource_FINDING_SOURCE_BUSINESS,
 		// After the hard cutover the unit phase delegates to unit-health and
 		// emits coverage findings into the COVERAGE channel (the separate
 		// `coverage` phase is retired), so it is now a COVERAGE producer.

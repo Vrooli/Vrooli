@@ -148,6 +148,9 @@ func (s *WorkflowService) ResumeExecution(ctx context.Context, executionID uuid.
 		WorkflowVersion: proto.Int32(revision),
 		Parameters:      admission,
 	}, &ExecuteOptions{ResumeAfterStep: &cursor.LastStepIndex, ResumedFromID: &executionID})
+	if errors.Is(err, database.ErrReconciliationRequired) {
+		return nil, ErrResumeUncertainOutcome
+	}
 	if err != nil {
 		return nil, err
 	}

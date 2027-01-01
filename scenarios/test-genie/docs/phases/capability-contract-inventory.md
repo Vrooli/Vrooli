@@ -52,6 +52,7 @@ below is provider-delegated and declares a maturity ladder; every phase's
 | `provider-conformance` | test-genie | 2 | provider-delegated (self) | `scenarios/test-genie/docs/phases/provider-conformance/README.md` |
 | `quality` | quality-health | 5 | provider-delegated | `scenarios/test-genie/docs/phases/quality/README.md` |
 | `search` | search-hub | 4 | provider-delegated | `scenarios/test-genie/docs/phases/search/README.md` |
+| `seo` | seo-optimizer | 1 | provider-delegated | `scenarios/seo-optimizer/docs/public-page-checks.md` |
 | `security` | security-health | 5 | provider-delegated | `scenarios/test-genie/docs/phases/security/README.md` |
 | `skill-set` | prompt-manager | 3 | provider-delegated | `scenarios/test-genie/docs/phases/skill-set/README.md` |
 | `stripe-test-outcomes` | landing-page-business-suite | 1 | provider-delegated | `scenarios/test-genie/docs/phases/stripe-test-outcomes/README.md` |

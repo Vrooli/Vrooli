@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AccountsPage } from "./AccountsPage";
@@ -11,10 +11,10 @@ import { SettingsPage } from "./SettingsPage";
 import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
 
-/** Pick an option from a library Select the way a user does: open it, click. */
+/** Select/2 uses a native combobox. Scope options to the matching field. */
 async function chooseOption(user: ReturnType<typeof userEvent.setup>, label: RegExp, option: RegExp | string) {
-  await user.click(screen.getByRole("button", { name: label }));
-  await user.click(await screen.findByRole("option", { name: option }));
+  const field = await screen.findByRole("combobox", { name: label });
+  await user.selectOptions(field, await within(field).findByRole("option", { name: option }));
 }
 
 const api = vi.hoisted(() => ({
@@ -84,7 +84,7 @@ describe("ledger page empty and degraded states", () => {
 
     expect(await screen.findByLabelText(/date/i)).toBeVisible();
     // The account picker is a library Select: its trigger is the labelled control.
-    expect(screen.getByRole("button", { name: /pages\.journal\.accountLabel/ })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: /pages\.journal\.accountLabel/ })).toBeVisible();
     expect(screen.getByLabelText(/signed amount|signedAmountLabel/i)).toBeVisible();
     expect(screen.getByLabelText(/currency/i)).toBeVisible();
     expect(screen.getByLabelText(/description/i)).toBeVisible();
@@ -97,8 +97,7 @@ describe("ledger page empty and degraded states", () => {
     window.history.replaceState({}, "", "/journal");
     renderWithProviders(<JournalPage />);
 
-    await user.click(await screen.findByRole("button", { name: /pages\.journal\.accountLabel/ }));
-    await user.click(await screen.findByRole("option", { name: /Cash/ }));
+    await chooseOption(user, /pages\.journal\.accountLabel/, /Cash/);
     await user.type(screen.getByLabelText(/signed amount|signedAmountLabel/i), "1250");
     await user.type(screen.getByLabelText(/description/i), "Cash sale");
     await user.click(screen.getByRole("button", { name: /submitEntry/i }));
@@ -271,7 +270,7 @@ describe("ledger page empty and degraded states", () => {
     renderWithProviders(<AdaptersPage />);
     await screen.findByTestId("page-adapters");
     await chooseOption(user, /adapterIdLabel/i, "Bank");
-    expect(screen.getByRole("button", { name: /adapterIdLabel/i })).toHaveTextContent("Bank");
+    expect(screen.getByRole("combobox", { name: /adapterIdLabel/i })).toHaveDisplayValue("Bank");
     const file = new File(["date,amount\n2026-08-16,2500"], "ledger.csv", { type: "text/csv" });
     Object.defineProperty(file, "arrayBuffer", {
       value: () => new TextEncoder().encode("date,amount\n2026-08-16,2500").buffer,

@@ -92,6 +92,7 @@ test-genie execute my-scenario --preset comprehensive
 | Launch Video Media Gates | Consumes catalog-published LV3 production-gate evidence and verifies the synthetic planted-defect matrix plus exact score-A baseline. | 10m |
 | Monetization Conformance | Validates monetization trust boundaries, declarations, and meter admission/reporting posture. | 90s |
 | Search | Validates search-enabled scenarios through Search Hub's search maturity contract. | 90s |
+| Public page checks | Check deployed public pages, private preview protection and visitor journeys against release evidence. | 2m |
 | Provider Conformance | Validates Test Genie phase-provider descriptors: descriptor structure, embedded maturity, policy safety, stale-file absence, and live provider-contract conformance. | 90s |
 | Stripe Test Outcomes | Reconciles the LPBS test-mode catalog against Stripe and executes payment outcome journeys with durable provider evidence. | 30m |
 | Cloud Production Health | Runs the CL3 owner contract suites and fails closed until staging and production showcase receipts exist. | 30m |
@@ -138,6 +139,7 @@ test-genie execute my-scenario --preset comprehensive
 | Launch Video Media Gates | Adaptive | Adaptive | No | Yes |
 | Monetization Conformance | Adaptive | Adaptive | No | Yes |
 | Search | Adaptive | Adaptive | No | Yes |
+| Public page checks | Adaptive | Adaptive | No | Yes |
 | Provider Conformance | Adaptive | Adaptive | No | Yes |
 | Stripe Test Outcomes | Adaptive | Adaptive | No | Yes |
 | Cloud Production Health | Adaptive | Adaptive | No | Yes |

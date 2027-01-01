@@ -177,8 +177,62 @@ func TestDescribeFleetImportsUsesExplicitSubset(t *testing.T) {
 	}
 }
 
+func TestFleetIgnoresFencedEvidenceModulesButDirectDiscoveryRetainsThem(t *testing.T) {
+	repo, root := writeScenarioFixture(t, "alpha")
+	writeFile(t, filepath.Join(root, "docs", "go.mod"), "module github.com/vrooli/vrooli/scenarios/alpha/docs-evidence\n")
+	writeFile(t, filepath.Join(root, "docs", "archive", "api", "go.mod"), "module example.org/archived\n")
+	writeFile(t, filepath.Join(root, "tools", "docs", "go.mod"), "module example.org/product-docs\n")
+	provider := &countingProvider{fakeProvider: fakeProvider{language: "go", analyzer: "go-code-graph"}}
+	svc := NewService(WithBroker(NewBroker(provider)))
+	report, err := svc.DescribeFleetImports(t.Context(), &factsv1.DescribeFleetImportsRequest{
+		RepoRoot: repo, LanguageFilter: []string{"go"}, UseCache: true,
+	})
+	if err != nil || len(report.GetResults()) != 1 || report.Results[0].Error != "" {
+		t.Fatalf("fleet response %v, error %v", report, err)
+	}
+	if provider.calls != 4 {
+		t.Fatalf("expected api, cli, runtime and product docs, got %d extractions", provider.calls)
+	}
+	direct, err := svc.Describe(t.Context(), &factsv1.DescribeCodeFactsRequest{
+		Target: &factsv1.CodeTarget{
+			Kind: factsv1.TargetKind_TARGET_KIND_SCENARIO, RepoRoot: repo, Scenario: "alpha", LanguageFilter: []string{"go"},
+		},
+		Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS},
+	})
+	if err != nil || len(direct.GetParseUnits()) != 6 {
+		t.Fatalf("direct describe should retain both archived modules, got %v, error %v", direct, err)
+	}
+}
+
+func TestFleetScansParentAndNestedGoModulesSeparately(t *testing.T) {
+	repo := t.TempDir()
+	root := filepath.Join(repo, "scenarios", "alpha")
+	writeFile(t, filepath.Join(root, ".vrooli", "service.json"), "{}")
+	writeFile(t, filepath.Join(root, "go.mod"), "module example.org/alpha\n\ngo 1.25\n")
+	writeFile(t, filepath.Join(root, "alpha.go"), "package alpha\nimport _ \"net/http\"\n")
+	writeFile(t, filepath.Join(root, "cli", "go.mod"), "module example.org/alpha/cli\n\ngo 1.25\n")
+	writeFile(t, filepath.Join(root, "cli", "cli.go"), "package cli\nimport _ \"encoding/json\"\n")
+	svc := NewService(WithBroker(NewBroker(NewGoGraphProvider())))
+	report, err := svc.DescribeFleetImports(t.Context(), &factsv1.DescribeFleetImportsRequest{
+		RepoRoot: repo, LanguageFilter: []string{"go"},
+	})
+	if err != nil || len(report.GetResults()) != 1 || report.Results[0].Error != "" {
+		t.Fatalf("fleet response %v, error %v", report, err)
+	}
+	seen := map[string]bool{}
+	for _, fact := range report.Results[0].Report.GetFacts() {
+		seen[fact.GetAttributes()["import_path"]] = true
+	}
+	if !seen["net/http"] || !seen["encoding/json"] {
+		t.Fatalf("missing imports from parent or child module, saw %v", seen)
+	}
+}
+
 func TestDescribeFleetImportsListsAllAndAppliesLimit(t *testing.T) {
 	repo, _ := writeScenarioFixture(t, "alpha")
+	// A temporary worktree can contain a valid service manifest. It must
+	// neither masquerade as a fleet member nor consume a result slot.
+	writeScenarioFixtureInRepo(t, repo, ".alpha-worktree")
 	writeScenarioFixtureInRepo(t, repo, "beta")
 	writeScenarioFixtureInRepo(t, repo, "gamma")
 

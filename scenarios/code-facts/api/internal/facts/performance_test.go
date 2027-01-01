@@ -125,3 +125,36 @@ func TestUnitFingerprintInvalidatesOnlyTouchedParseUnit(t *testing.T) {
 		t.Fatal("untouched parse unit fingerprint changed")
 	}
 }
+
+type slowImportProvider struct{ fakeProvider }
+
+func (p slowImportProvider) ExtractForFamilies(ctx context.Context, unit *factsv1.ParseUnit, families []factsv1.FactFamily) (*factsv1.LanguageGraph, error) {
+	// Longer than the admission timeout. Other members of this same fleet
+	// request should wait for a worker rather than race the queue deadline.
+	time.Sleep(10 * time.Millisecond)
+	return p.fakeProvider.ExtractForFamilies(ctx, unit, families)
+}
+
+func TestFleetImportScanDoesNotTimeOutAgainstItsOwnGraphWorkers(t *testing.T) {
+	repo, _ := writeScenarioFixture(t, "alpha")
+	writeScenarioFixtureInRepo(t, repo, "beta")
+	writeScenarioFixtureInRepo(t, repo, "gamma")
+	provider := slowImportProvider{fakeProvider{language: "go", analyzer: "go-code-graph"}}
+	admission := NewWeightedAdmission(workloadWeight("graph"), 1, time.Millisecond)
+	svc := NewService(WithBroker(NewBroker(provider)), WithAdmission(admission))
+	result, err := svc.DescribeFleetImports(t.Context(), &factsv1.DescribeFleetImportsRequest{RepoRoot: repo, LanguageFilter: []string{"go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Results) != 3 {
+		t.Fatalf("got %d results for three manifests", len(result.Results))
+	}
+	for _, item := range result.Results {
+		if item.Error != "" {
+			t.Errorf("%s lost its imports: %s", item.Scenario, item.Error)
+		}
+	}
+	if got := admission.Snapshot(); got.Admitted <= 1 || got.QueueHighWater != 0 {
+		t.Fatalf("fleet fanout queued work against itself: %+v", got)
+	}
+}

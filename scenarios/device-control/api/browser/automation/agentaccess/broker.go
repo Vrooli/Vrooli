@@ -1418,14 +1418,20 @@ func requiredCapabilities(profile sessionpermission.Profile, backend string) []s
 	if profile.HistoryRetention > 0 {
 		required = append(required, sessionpermission.CapabilityHistoryRetention)
 	}
-	if profile.ExtensionAccess {
-		required = append(required, sessionpermission.CapabilityExtensionInventory, sessionpermission.CapabilityExtensionHostPermissions)
-	}
-	if profile.ExtensionLoad {
-		required = append(required, sessionpermission.CapabilityExtensionLoad)
-	}
-	if profile.ExtensionInstall {
-		required = append(required, sessionpermission.CapabilityExtensionInstall)
+	// A fresh managed browser starts empty. Its grant permits optional
+	// provisioning after navigation. Explicit requests still negotiate the
+	// extension capabilities, and each install/load checks the live owner.
+	// Other backends must qualify the existing environment before attachment.
+	if backend != string(sessionpermission.BackendManaged) {
+		if profile.ExtensionAccess {
+			required = append(required, sessionpermission.CapabilityExtensionInventory, sessionpermission.CapabilityExtensionHostPermissions)
+		}
+		if profile.ExtensionLoad {
+			required = append(required, sessionpermission.CapabilityExtensionLoad)
+		}
+		if profile.ExtensionInstall {
+			required = append(required, sessionpermission.CapabilityExtensionInstall)
+		}
 	}
 	if profile.IdentityProfile != nil {
 		required = append(required, sessionpermission.CapabilityIdentityCustomization)

@@ -76,3 +76,11 @@ stated in `../business/MONETIZATION.md`: **a contract with one implementation is
 a file, not a standard.** It stays candidate until at least one adapter exists
 that we did not write. Publishing this specification does not change that
 status; it is the prerequisite, not the evidence.
+
+## Reconcile an independent statement
+
+Use [VerifyStatement](../../../../packages/proto/contracts/moneyledger/statement.go) with a dedicated actor, adapter, book, account and currency over an exact UTC interval. The contract uses inclusive start and exclusive end. Supply the component events expected from the independent source and a complete read of actual postings. For a source that reports second precision, a `ListPostings` query's inclusive end is the last second before the exclusive boundary. Split a period at a well-defined boundary when a read reaches 500 postings. A full bounded response cannot prove completeness.
+
+A matching total alone is insufficient. The verifier checks the stable external ID, amount, currency, effective time, basis, actor, scope and provenance of every individual component. Omitted, duplicate, unexpected, reversed or conflicting postings fail. The returned fingerprint identifies the set of verified postings independently of read order. The verifier has no posting side effect.
+
+Run `go test ./internal/ledger -run '^TestSettlementJournalReplay$'` from this scenario's API directory for a temporary-book restart and lost-acknowledgement rehearsal. The [seller's replay](../../../landing-page-business-suite/docs/reference/api/metrics.md#rehearse-a-private-comparison) also checks independent effective-date controls, net amounts and later corrections.

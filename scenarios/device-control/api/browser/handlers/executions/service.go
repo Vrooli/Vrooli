@@ -18,6 +18,7 @@ import (
 	contractvalues "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/config"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/database"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/handlers/executionkey"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/enums"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/protoconv"
 	workflowservice "github.com/vrooli/vrooli/scenarios/device-control/api/browser/services/workflow"
@@ -123,14 +124,42 @@ func (s *service) GetExecution(
 	ctx context.Context,
 	req *connect.Request[basapi.GetExecutionRequest],
 ) (*connect.Response[basapi.GetExecutionResponse], error) {
-	id, err := parseExecutionID(req.Msg.GetExecutionId())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
 	ctx, cancel := context.WithTimeout(ctx, config.Load().Timeouts.DefaultRequest)
 	defer cancel()
+	key, err := executionkey.Parse(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	var id uuid.UUID
+	if key == nil {
+		id, err = parseExecutionID(req.Msg.GetExecutionId())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	} else {
+		if req.Msg.GetExecutionId() != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("supply either execution ID or idempotency key"))
+		}
+		if s.deps.Requests == nil {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("workflow execution request index unavailable"))
+		}
+		binding, err := s.deps.Requests.LookupExecutionRequest(ctx, *key)
+		if errors.Is(err, database.ErrNotFound) {
+			// Signal support for the key without promising non-delivery.
+			missing := connect.NewError(connect.CodeNotFound, errExecutionNotFound)
+			missing.Meta().Set("X-Vrooli-Browser-Effect", "unverified")
+			return nil, missing
+		}
+		if err != nil || binding.Status == "" {
+			return nil, connect.NewError(connect.CodeUnavailable, database.ErrReconciliationRequired)
+		}
+		id = binding.ExecutionID
+	}
 
 	execIdx, err := s.deps.Executor.GetExecution(ctx, id)
+	if key != nil && (err != nil || execIdx == nil || execIdx.ID != id) {
+		return nil, connect.NewError(connect.CodeUnavailable, database.ErrReconciliationRequired)
+	}
 	if err != nil {
 		if errors.Is(err, database.ErrNotFound) {
 			return nil, connect.NewError(connect.CodeNotFound, errExecutionNotFound)
@@ -148,7 +177,12 @@ func (s *service) GetExecution(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&basapi.GetExecutionResponse{Execution: pbExec}), nil
+	response := connect.NewResponse(&basapi.GetExecutionResponse{Execution: pbExec})
+	if key != nil {
+		// Even a completed browser workflow cannot attest to a downstream effect.
+		response.Header().Set("X-Vrooli-Browser-Effect", "unverified")
+	}
+	return response, nil
 }
 
 // Keep private receipt contents and filesystem diagnostics off every public

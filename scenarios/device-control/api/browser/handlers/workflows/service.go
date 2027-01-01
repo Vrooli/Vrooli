@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/config"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/database"
 	aihandlers "github.com/vrooli/vrooli/scenarios/device-control/api/browser/handlers/ai"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/handlers/executionkey"
 	workflowservice "github.com/vrooli/vrooli/scenarios/device-control/api/browser/services/workflow"
 	workflowvalidator "github.com/vrooli/vrooli/scenarios/device-control/api/browser/workflow/validator"
 )
@@ -279,6 +280,26 @@ func (s *service) ExecuteWorkflow(
 	if err != nil {
 		return nil, err
 	}
+	key, err := executionkey.Parse(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	if key != nil {
+		request, err := executionRequest(*key, req.Msg)
+		if err != nil {
+			return nil, err
+		}
+		// A retry can arrive after workflow changes, retention or a restart.
+		// Do not even prepare another browser when the original is known.
+		if prior, err := s.priorExecution(ctx, request); err != nil || prior != nil {
+			return prior, err
+		}
+		if opts == nil {
+			opts = &workflowservice.ExecuteOptions{}
+		}
+		opts.Request = request
+		opts.EphemeralInputs = true
+	}
 
 	seedPlan, err := s.applySeedIfNeeded(ctx, req.Msg.GetOptions(), &req.Msg.Parameters)
 	if err != nil {
@@ -287,6 +308,19 @@ func (s *service) ExecuteWorkflow(
 
 	resp, err := s.deps.Executor.ExecuteWorkflowAPIWithOptions(ctx, req.Msg, opts)
 	if err != nil {
+		if key != nil {
+			// A concurrent winner or a lost commit response can surface as
+			// an error. Resolve it by read, never by a second dispatch.
+			if prior, readErr := s.priorExecution(ctx, opts.Request); readErr != nil || prior != nil {
+				return prior, readErr
+			}
+			if errors.Is(err, database.ErrRequestClaimed) {
+				return nil, connect.NewError(connect.CodeUnavailable, database.ErrReconciliationRequired)
+			}
+			// The owner may report filesystem paths or profile diagnostics.
+			// Keep private details out of the consumer's durable error record.
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("keyed execution could not be confirmed, inspect the original operation in Device Control"))
+		}
 		if seedPlan != nil && seedPlan.cleanup != nil {
 			_ = seedPlan.cleanup(context.Background())
 		}
@@ -310,7 +344,11 @@ func (s *service) ExecuteWorkflow(
 	if err := s.finalizeSeedPlan(ctx, seedPlan, resp.GetExecutionId(), req.Msg.GetWaitForCompletion()); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(resp), nil
+	response := connect.NewResponse(resp)
+	if key != nil {
+		response.Header().Set("X-Vrooli-Browser-Effect", "unverified")
+	}
+	return response, nil
 }
 
 // ---------------------------------------------------------------------------

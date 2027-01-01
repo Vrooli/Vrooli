@@ -287,3 +287,41 @@ func TestDefaultBackendFollowsSelectedTabGrantWithoutAttaching(t *testing.T) {
 		t.Fatal("grant did not constrain explicit backend")
 	}
 }
+
+func TestManagedOpenAllowsBasicBrowsingWhenOptionalExtensionOwnerIsOffline(t *testing.T) {
+	profile := sessionpermission.Profile{
+		ID: "profile", ProfileID: "profile", ProfileMode: "fresh",
+		Effect: sessionpermission.EffectAct, Approval: sessionpermission.ApprovalNone, View: true, Control: true,
+		URLAllow:        []string{"https://safe.test/*"},
+		ExtensionAccess: true, ExtensionInstall: true, ExtensionLoad: true,
+		ExtensionPermissions: map[string][]string{"ext-safe": {"storage"}},
+	}
+	policy, err := sessionpermission.New(profile, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broker, err := NewBroker(&session.Manager{}, bridgeProfileResolver{profile: profile, authorizer: policy}, &bridgeOpenRecorder{}, bridgeCaller("caller"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	broker.SetTrustedOpenContextResolver(fixedOpenContext(TrustedBrowserOpenContext{CallerID: "caller", GrantReceipt: "grant", IdentityToken: "signed", PermissionRef: "profile"}))
+	basic := []sessionpermission.Capability{sessionpermission.CapabilityObserve, sessionpermission.CapabilityControl}
+	broker.SetCapabilityReporter(staticCapabilityReporter{{Backend: sessionpermission.BackendManaged, Qualified: true, EvidenceID: "probe", Capabilities: basic}})
+	preview, err := broker.CapabilityPreview(context.Background(), basic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !modeCapability(preview.Modes, sessionpermission.BackendManaged).OpenRequestAllowed {
+		t.Errorf("optional extension service blocked a basic managed page: %v", preview.Required)
+	}
+	for _, capability := range []sessionpermission.Capability{sessionpermission.CapabilityExtensionInstall, sessionpermission.CapabilityExtensionLoad, sessionpermission.CapabilityExtensionInventory, sessionpermission.CapabilityExtensionHostPermissions} {
+		preview, err := broker.CapabilityPreview(context.Background(), []sessionpermission.Capability{capability})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mode := modeCapability(preview.Modes, sessionpermission.BackendManaged)
+		if mode.OpenRequestAllowed || !containsCapability(mode.Missing, capability) {
+			t.Errorf("explicitly requested capability %s is unavailable and must fail closed: %#v", capability, mode)
+		}
+	}
+}

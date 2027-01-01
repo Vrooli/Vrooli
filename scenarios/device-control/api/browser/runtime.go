@@ -529,6 +529,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 			Logger:   log,
 		}),
 		executionsconnect.Module(executionsconnect.Deps{
+			Requests:      db,
 			WorkflowIndex: repo, ProjectScopes: projectScopes,
 			Executor:      handler.ExecutionService(),
 			SeedScheduler: handler.SeedCleanupManager(),
@@ -565,6 +566,7 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 			Logger: log,
 		}),
 		workflowsconnect.Module(workflowsconnect.Deps{
+			Requests:      db,
 			Catalog:       deps.CatalogService,
 			ProjectScopes: projectScopes,
 			Executor:      deps.ExecutionService,

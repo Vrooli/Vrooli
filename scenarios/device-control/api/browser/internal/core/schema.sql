@@ -104,6 +104,18 @@ CREATE TABLE IF NOT EXISTS capture_requests (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Retiring browser artifacts or deleting a project must never permit an
+-- already admitted external operation to be sent a second time. Keep only
+-- hashes and the original execution identity, independent of its retention.
+CREATE TABLE IF NOT EXISTS workflow_execution_requests (
+    owner_key TEXT NOT NULL,
+    operation_digest TEXT NOT NULL,
+    request_digest TEXT NOT NULL,
+    execution_id TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (owner_key, operation_digest)
+);
+
 -- Admission claim prevents different API processes from resuming the same checkpoint concurrently.
 -- Claims advance to a new child only after the previous child reached a terminal state.
 CREATE TABLE IF NOT EXISTS execution_resume_claims (

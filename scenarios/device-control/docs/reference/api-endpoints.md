@@ -13,6 +13,65 @@ A browser procedure can retain an older wire name. Discover and call it on Devic
 
 Connect handlers return canonical Connect status codes. HTTP handlers can also report domain failures such as an unavailable target, stale revision or missing approval. Inspect the response and refresh the relevant state before deciding whether an action is safe to repeat.
 
+## Recover a saved browser workflow after a lost reply
+
+The private local owner can attach one `Idempotency-Key` to the generated
+`WorkflowsService.ExecuteWorkflow` and `ExecutionsService.GetExecution`
+clients. Use one stable, opaque key per intended operation. The first character
+must be an ASCII letter or digit. The remaining characters may also include
+`.`, `_`, `:`, `/` and `-`. The maximum length is 192 characters.
+Keep customer data, secrets and URLs out of keys.
+
+1. Save the key with the original decision before making a request. All
+   services running as that operating system owner share one namespace.
+   Prefix keys with the service name. Public HTTP clients, the browser transport
+   and agent identities cannot use this private operation.
+2. Probe `GetExecution` with that key and an empty execution ID. A new key
+   should return `not_found` with `X-Vrooli-Browser-Effect: unverified`.
+   A server without this support may ignore the key on a write. Stop if
+   the expected marker is missing.
+3. For a new, authorized operation, send the saved workflow ID, a positive
+   workflow version and the same key to `ExecuteWorkflow`. Leave options
+   and `wait_for_completion` unset. Only `parameters.initial_params` and
+   an optional read-only `parameters.session_profile_id` are supported.
+   Use opaque references. Run a self-contained workflow in a fresh session.
+   The key grants no permission to use an account or perform a new effect.
+4. If the reply is lost, use the same read as in step 2. Preserve an
+   uncertain outcome until you can independently check the destination.
+   Even a missing lookup after a timeout can race with a pending admission.
+   Hold alternate submissions and manual retries during reconciliation.
+
+| Owner response | Meaning |
+| --- | --- |
+| Execution ID and status | Device Control admitted that workflow. The status describes the browser run. |
+| `Idempotency-Replayed: true` | The identical request already has an execution ID. No new runner started. |
+| `already_exists` | This key belongs to different inputs. Reconcile the original operation. |
+| `unavailable` | The original result could not be established. Deleting a run leaves its key reserved. |
+| `X-Vrooli-Browser-Effect: unverified` | No downstream effect has been verified. A completed workflow can leave no object. A failed or cancelled one may have created it. |
+
+The operation index stores the verified owner identifier, key and request
+digests, execution ID and creation time. Admission and the execution row
+commit together. Keyed runs disable automatic profile writeback, saved
+browser checkpoints and resumption. Verify the destination separately even
+after a stop acknowledgement. A key bounds admissions in one owner database.
+A workflow may still issue multiple actions.
+
+### Local recovery exercise
+
+From `scenarios/device-control/api`, with the scenario's driver built and
+managed browser available, run
+
+```bash
+VROOLI_DEVICE_CONTROL_BROWSER_LIVE=1 go test -count=1 -v ./browser -run '^TestKeyedExecution'
+```
+
+The [managed browser test](../../api/browser/requests_browser_test.go)
+uses an isolated local form and a temporary archive. It drops a reply,
+reopens the owner, checks for one submission and counts destination files
+independently. The [owner tests](../../api/browser/requests_integration_test.go)
+exercise concurrent claims, stop after submit, missing receipts and
+recovery reads. Neither exercise needs a provider account.
+
 ## System
 
 ### `GET /health`

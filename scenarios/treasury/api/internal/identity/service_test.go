@@ -42,6 +42,23 @@ func TestHTTPVerifierFailsClosed(t *testing.T) {
 	}
 }
 
+// An unattributed run is still a *verified* run. The verifier returns its
+// claims together with a distinct sentinel so a spending realm may fail open
+// loudly, while the wrapped ErrUnverifiable keeps every default path closed.
+func TestHTTPVerifierFlagsUnattributedOwnerWithoutRefusingClaims(t *testing.T) {
+	verifier, err := identity.NewHTTPVerifier("http://agent-manager", doerFunc(func(*http.Request) (*http.Response, error) {
+		return response(http.StatusOK, `{"valid":true,"claims":{"run_id":"run-9","task_id":"task-9","profile_key":"opencode","scopes":[],"meta":{"execution_mode":"attached","harness_kind":"opencode","harness_session":"opencode-1"}}}`), nil
+	}))
+	require.NoError(t, err)
+	claims, err := verifier.Verify(context.Background(), "opaque")
+	require.ErrorIs(t, err, identity.ErrOwnerUnattributed)
+	require.ErrorIs(t, err, identity.ErrUnverifiable, "the default fail-closed contract is unchanged")
+	require.Equal(t, "run-9", claims.RunID)
+	require.Equal(t, "opencode", claims.ProfileKey)
+	require.Equal(t, "opencode", claims.Meta["harness_kind"])
+	require.Equal(t, "opencode-1", claims.Meta["harness_session"])
+}
+
 func TestHTTPVerifierReturnsOnlyAuthorityClaims(t *testing.T) {
 	var calls int
 	verifier, err := identity.NewHTTPVerifier("http://agent-manager/", doerFunc(func(req *http.Request) (*http.Response, error) {

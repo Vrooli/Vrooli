@@ -6,6 +6,7 @@ package compute
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -58,7 +59,26 @@ func Module(spends *domain.Service, agents identity.Verifier, owner SignIn) modu
 
 func (h *handler) agent(ctx context.Context, header http.Header) (domain.Agent, error) {
 	claims, err := identity.VerifyRequest(ctx, h.agents, header)
-	if err != nil {
+	switch {
+	case err == nil:
+		// The owner was attributed: normal path.
+	case errors.Is(err, identity.ErrOwnerUnattributed):
+		// Operator decision (2026-12-29): a live, signed run whose owner could
+		// not be attributed may still spend under its allowance. Attribution is
+		// best-effort and never blocks here for now or the foreseeable future.
+		// This is an explicit, logged decision — never silent — so it stays
+		// visible and can be tightened once the attribution path is trusted.
+		// Scoped to this compute-spend realm, where the owner-set monthly limit
+		// and the agent's weekly allowance are the real controls.
+		slog.Warn("compute spend allowed without an attributed owner (fail-open)",
+			"attribution", "fail_open",
+			"decision", "allow",
+			"reason", "owner_identity_unavailable",
+			"run_id", claims.RunID,
+			"profile_key", claims.ProfileKey,
+			"harness_kind", claims.Meta["harness_kind"],
+			"harness_session", claims.Meta["harness_session"])
+	default:
 		return domain.Agent{}, connect.NewError(connect.CodeUnauthenticated, err)
 	}
 	return domain.Agent{Profile: provenance.AgentProfile(claims.ProfileKey, claims.Meta), RunID: claims.RunID}, nil
