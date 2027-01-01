@@ -43,7 +43,7 @@
   "service": {
     "name": "seo-optimizer",
     "displayName": "SEO Optimizer",
-    "description": "Comprehensive SEO analysis and optimization platform for improving search rankings",
+    "description": "Trace customer journeys, review private SEO repairs and measure search outcomes",
     "version": "1.0.0",
     "tags": [
       "business-application",
@@ -53,15 +53,11 @@
       "keyword-research",
       "content-optimization",
       "technical-seo",
-      "rank-tracking",
       "competitor-analysis",
       "javascript-ui",
       "nodejs-ui",
       "go-api",
-      "postgres-storage",
-      "redis-cache",
-      "qdrant-vectors",
-      "ollama-ai"
+      "postgres-storage"
     ],
     "parent": "vrooli",
     "type": "scenario",
@@ -147,24 +143,6 @@
       "timeout": 5000,
       "interval": 30000,
       "startup_grace_period": 10000
-    },
-    "setup": {
-      "description": "Initialize SEO Optimizer",
-      "steps": [
-        {
-          "name": "generate-embeddings",
-          "exec": [
-            "vrooli",
-            "resource",
-            "qdrant",
-            "embeddings",
-            "refresh",
-            "--force"
-          ],
-          "on_error": "continue",
-          "description": "Generate code embeddings for AI assistance"
-        }
-      ]
     }
   },
   "dependencies": {
@@ -173,20 +151,7 @@
         "type": "postgres",
         "enabled": true,
         "required": true,
-        "purpose": "Store SEO audits, keyword data, rankings, and competitor analysis",
-        "startup_policy": "must_start"
-      },
-      "qdrant": {
-        "type": "qdrant",
-        "enabled": true,
-        "required": false,
-        "startup_policy": "try_start",
-        "purpose": "Store content embeddings for semantic SEO analysis"
-      },
-      "ollama": {
-        "type": "ollama",
-        "enabled": true,
-        "required": true,
+        "purpose": "Scoped projects, observations, strategies, work receipts and search measurements",
         "startup_policy": "must_start"
       }
     }

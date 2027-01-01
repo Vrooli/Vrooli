@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { loadDueWorkDetail, renderDueWorkRecord, selectDueWorkItem } from '../due-work.js';
+import { loadDueWorkDetail, renderDueWorkRecord, selectDueWorkItem } from './app/due-work.js';
 
 const page = new DOMParser().parseFromString(
-    readFileSync(`${process.cwd()}/due-work.html`, 'utf8'),
+    readFileSync(`${process.cwd()}/src/app/due-work.html`, 'utf8'),
     'text/html'
 );
 

@@ -11,7 +11,7 @@ Freshness is derived from the durable snapshot's UTC observation time; the HTTP 
 ## Owner inspection and recovery
 
 Use the read route with an approved, verified Scenario Authenticator service
-principal carrying `seo-optimizer:read`. The API rejects other principal
+principal carrying **seo-optimizer:read**. The API rejects other principal
 sources. Keep the token in the approved secret/session mechanism; never print
 it in a transcript or receipt.
 
@@ -40,8 +40,8 @@ revision-checked item plus `expected_snapshot_revision` and snapshot
 `completeness`; it is not a patch operation. Read immediately before a change,
 review the exact ID, increment that item's `revision` by one, and set
 `expected_snapshot_revision` to the observed snapshot revision. The API checks
-`seo-optimizer:write` plus the item-specific operation `seo.due_work.upsert`
-and target `seo-optimizer:due-work/item/<id>`, and requires same-origin or
+**seo-optimizer:write** plus the item-specific operation `seo.due_work.upsert`
+and target **seo-optimizer:due-work/item/ID**, and requires same-origin or
 loopback access. The Search and Web Presence manager has not yet accepted the
 source-verification owner mapping or the item's acceptance workflow; do not
 change the seed item's status or create an owner write until that decision is

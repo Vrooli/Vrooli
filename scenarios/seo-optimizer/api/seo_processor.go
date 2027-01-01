@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"seo-optimizer-api/internal/capture"
 	"seo-optimizer-api/internal/demand"
 )
 
@@ -53,14 +54,15 @@ type TechnicalAuditResults struct {
 }
 
 type ContentAuditResults struct {
-	WordCount        int      `json:"word_count"`
-	ReadabilityScore int      `json:"readability_score"`
-	KeywordDensity   float64  `json:"keyword_density"`
-	InternalLinks    int      `json:"internal_links"`
-	ExternalLinks    int      `json:"external_links"`
-	Images           int      `json:"images"`
-	ImagesWithAlt    int      `json:"images_with_alt"`
-	Headers          []string `json:"headers"`
+	Actions          []capture.Link `json:"actions"`
+	WordCount        int            `json:"word_count"`
+	ReadabilityScore int            `json:"readability_score"`
+	KeywordDensity   float64        `json:"keyword_density"`
+	InternalLinks    int            `json:"internal_links"`
+	ExternalLinks    int            `json:"external_links"`
+	Images           int            `json:"images"`
+	ImagesWithAlt    int            `json:"images_with_alt"`
+	Headers          []string       `json:"headers"`
 }
 
 type PerformanceAuditResults struct {
@@ -209,18 +211,25 @@ func (seo *SEOProcessor) PerformSEOAudit(ctx context.Context, rawURL string, _ i
 	bodyDigest := sha256.Sum256(body)
 	technicalAudit.ResponseBodySHA256 = hex.EncodeToString(bodyDigest[:])
 	contentAudit := seo.performContentAudit(document)
+	contentAudit.Actions = document.links
 
 	// Perform performance audit (simplified)
 	perfAudit := seo.performPerformanceAudit(firstByteElapsed)
 
 	// Collect issues and calculate score
 	issues := seo.collectSEOIssues(technicalAudit, contentAudit, document.html)
+	for _, link := range document.links {
+		if link.Status == "fail" {
+			issues = append(issues, SEOIssue{Code: "fragment_destination_mismatch", Type: "navigation", Severity: "high", Description: link.Detail, Impact: 20})
+			break
+		}
+	}
 	var score *int
 	scoreBasis := "unavailable because the response is not successful HTML"
 	if document.html && resp.StatusCode == http.StatusOK {
 		value := seo.calculateSEOScore(technicalAudit, issues)
 		score = &value
-		scoreBasis = "rule-based technical/content heuristic; not a ranking, performance, or demand measure"
+		scoreBasis = "Technical and content heuristic only. Visitor interaction, rankings, performance and demand require separate evidence."
 	}
 
 	return &SEOAuditResponse{

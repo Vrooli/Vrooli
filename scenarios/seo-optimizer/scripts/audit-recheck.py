@@ -70,7 +70,7 @@ def gate(audit, profile):
     codes = reported_codes(audit)
     failures = codes & {"unexpected_http_status", "non_html_response", "missing_title",
                         "missing_description", "invalid_canonical", "multiple_canonicals",
-                        "missing_image_alt"}
+                        "missing_image_alt", "fragment_destination_mismatch"}
     if (audit.get("status") != "success" or technical.get("status_code") != 200
             or "non_html_response" in codes):
         return sorted(failures | {"audit_unavailable"})

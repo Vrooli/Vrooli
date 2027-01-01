@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log"
@@ -23,8 +24,8 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	"seo-optimizer-api/internal/demand"
 	"seo-optimizer-api/internal/duework"
-	"seo-optimizer-api/internal/measurement"
 	schema "seo-optimizer-api/internal/seo"
+	"seo-optimizer-api/internal/workspace"
 )
 
 type SEOAuditRequest struct {
@@ -52,18 +53,36 @@ type KeywordResearchRequest struct {
 	Language       string `json:"language,omitempty"`
 }
 
-// NOTE: HealthResponse replaced by api-core/health standardized response
-
 var seoProcessor *SEOProcessor
 var demandStore *demand.SQLStore
 var dataForSEOTrial *demand.DataForSEOTrialGateway
-var measurementService *measurement.Service
-var measurementAlertSink measurement.AlertSink
 var dueWorkStore *duework.Store
 var dueWorkAuth authn.Config
 
 func main() {
-	// Preflight checks - must be first, before any initialization
+	// The local deployment observer has no server, database, or startup jobs.
+	if len(os.Args) > 1 && os.Args[1] == "observe-release" {
+		os.Exit(observeRelease(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	// Run migrations with a separate owner process. It must never become
+	// the HTTP server or initialize connectors and background work.
+	if len(os.Args) > 1 && os.Args[1] == "migrate-workspace" {
+		if len(os.Args) != 2 {
+			log.Fatal("migrate-workspace takes no arguments")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		db, err := database.Connect(ctx, database.Config{Driver: database.DriverPostgres})
+		if err != nil {
+			log.Fatalf("migration database connection failed: %v", err)
+		}
+		defer db.Close()
+		if err := workspace.Migrate(ctx, db); err != nil {
+			log.Fatalf("workspace migration failed: %v", err)
+		}
+		return
+	}
+	// Preflight must run before server initialization.
 	if preflight.Run(preflight.Config{
 		ScenarioName: "seo-optimizer",
 	}) {
@@ -75,13 +94,48 @@ func main() {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer db.Close()
-	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
-		log.Fatalf("database schema initialization failed: %v", err)
-	}
-
 	port := getEnv("API_PORT", getEnv("PORT", ""))
 	if port == "" {
 		log.Fatal("❌ API_PORT environment variable is required")
+	}
+
+	dataDir := getEnv("SCENARIO_DATA_DIR", filepath.Join("data"))
+	mode := os.Getenv("SEO_DATABASE_MODE")
+	if mode != "" && mode != "local" && mode != "restricted" {
+		log.Fatal("SEO_DATABASE_MODE must be local or restricted")
+	}
+	restricted := mode == "restricted"
+	if !restricted {
+		registerCompatibility(db, dataDir)
+	}
+	registerWorkspaceRoutes(db, restricted)
+	http.HandleFunc("GET /api/v1/scenarios", scenarioCatalog)
+	registerCaptureRoutes(db)
+	registerExecutionRoutes(db)
+	registerStrategyRoutes(db)
+	registerResultsRoutes(db, dataDir, restricted)
+	registerPlanningRoutes(db)
+	registerSettingsRoutes(db)
+	if !restricted {
+		registerSEOValidation()
+	}
+
+	// Health check - use api-core/health for standardized response
+	apiCoreHealthHandler := health.New().
+		Version("1.0.0").
+		Handler()
+	http.HandleFunc("/health", corsMiddleware(apiCoreHealthHandler))
+	log.Printf("SEO Optimizer API starting on port %s", port)
+	if err := http.ListenAndServe(":"+port, nil); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// Only the established private installation owns the historical, unscoped
+// audit and demand data. A restricted process serves project-scoped work.
+func registerCompatibility(db *sql.DB, dataDir string) {
+	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
+		log.Fatalf("database schema initialization failed: %v", err)
 	}
 
 	// Initialize SEO Processor
@@ -97,8 +151,8 @@ func main() {
 	// fresh-price check is injected from trusted configuration. Credentials are
 	// secret-injected into the process and are never logged or returned.
 	dataForSEOTrial = demand.NewDataForSEOTrialGateway(demand.DataForSEOTrialConfigFromEnv(os.Getenv), demandStore, nil)
-	dataDir := getEnv("SCENARIO_DATA_DIR", filepath.Join("data"))
 	dueWorkStore = duework.NewStore(dataDir)
+	var err error
 	dueWorkAuth, err = authn.FromEnvironment(func(key string) string {
 		if key == "VROOLI_AUTH_SCENARIO_AUDIENCE" && strings.TrimSpace(os.Getenv(key)) == "" {
 			return "scenario-authenticator:seo-optimizer"
@@ -111,33 +165,6 @@ func main() {
 	} else if !dueWorkAuth.Enabled() {
 		log.Printf("due-work authentication is not configured; due-work routes will deny requests")
 	}
-	measurementService = measurement.NewService(
-		measurement.NewArchive(filepath.Join(dataDir, "measurement", "archive.jsonl")),
-		measurement.ProviderFromEnv(),
-		[]string{"vrooli.com", "o14-first-site"},
-	)
-	measurementAlertSink = measurement.NewFileAlertSink(filepath.Join(dataDir, "measurement", "alerts.jsonl"))
-	// Ingest once at startup, then keep yesterday's property measurements current
-	// without requiring a dashboard visit or an operator hand step.
-	go func() {
-		if err := measurementService.CollectYesterday(context.Background()); err != nil {
-			log.Printf("initial measurement collection: %v", err)
-		}
-		ticker := time.NewTicker(24 * time.Hour)
-		defer ticker.Stop()
-		for range ticker.C {
-			if err := measurementService.CollectYesterday(context.Background()); err != nil {
-				log.Printf("daily measurement collection: %v", err)
-			}
-		}
-	}()
-
-	// Enable CORS
-	// Health check - use api-core/health for standardized response
-	apiCoreHealthHandler := health.New().
-		Version("1.0.0").
-		Handler()
-	http.HandleFunc("/health", corsMiddleware(apiCoreHealthHandler))
 	http.HandleFunc("/api/seo-audit", corsMiddleware(seoAuditHandler))
 	http.HandleFunc("/api/audit", corsMiddleware(seoAuditHandler))
 	http.HandleFunc("/api/keyword-research", corsMiddleware(keywordResearchHandler))
@@ -151,17 +178,9 @@ func main() {
 	http.HandleFunc("/api/demand/opportunity-sheet", corsMiddleware(demandOpportunitySheetHandler))
 	http.HandleFunc("/api/content-optimize", corsMiddleware(contentOptimizeHandler))
 	http.HandleFunc("/api/competitor-analysis", corsMiddleware(competitorAnalysisHandler))
-	http.HandleFunc("/api/measurement/summary", corsMiddleware(measurementSummaryHandler))
-	http.HandleFunc("/api/measurement/collect", corsMiddleware(measurementCollectHandler))
-	http.HandleFunc("/api/measurement/check-url", corsMiddleware(measurementCheckURLHandler))
-	http.HandleFunc("/api/measurement/provider", corsMiddleware(measurementProviderHandler))
 	http.Handle("/api/v1/due-work", dueWorkReadRoute(dueWorkAuth))
 	http.Handle("/api/v1/due-work/items", dueWorkWriteRoute(dueWorkAuth))
 
-	log.Printf("SEO Optimizer API starting on port %s", port)
-	if err := http.ListenAndServe(":"+port, nil); err != nil {
-		log.Fatal(err)
-	}
 }
 
 // dueWorkHandler serves the durable owner snapshot without consulting Portfolio,
@@ -322,8 +341,6 @@ func corsMiddleware(handler http.HandlerFunc) http.HandlerFunc {
 		handler(w, r)
 	}
 }
-
-// NOTE: healthHandler replaced by api-core/health for standardized responses
 
 func seoAuditHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -664,7 +681,12 @@ func currentDataForSEOTrialStatus() demand.DataForSEOTrialStatus {
 	if dataForSEOTrial == nil {
 		return demand.DataForSEOTrialStatus{Provider: "dataforseo-google-ads", TaskLimit: 3, SpendLimitUSD: 0.18, PerTaskLimitUSD: 0.06, Reason: "DataForSEO provider is unavailable; no request was sent."}
 	}
-	return dataForSEOTrial.Status()
+	status := dataForSEOTrial.Status()
+	if status.Available {
+		status.Available = false
+		status.Reason = "Provider dispatch requires an authorized quote and an aggregate spending limit."
+	}
+	return status
 }
 
 // Provider task mutations accept only same-origin browser requests or local

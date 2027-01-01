@@ -16,7 +16,9 @@ function proxyToApi(req, res, apiPath) {
         method: req.method,
         headers: {
             ...req.headers,
-            host: `localhost:${API_PORT}`
+            host: req.headers.host,
+            "x-forwarded-host": req.headers.host,
+            "x-forwarded-for": [req.headers["x-forwarded-for"], req.socket.remoteAddress].filter(Boolean).join(", ")
         }
     };
     

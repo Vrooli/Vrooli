@@ -1,0 +1,17 @@
+.planPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.planFields label,
+.planPair input {
+  min-width: 0;
+}
+.planDraft {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.planFields [role="alert"]:empty {
+  display: none;
+}

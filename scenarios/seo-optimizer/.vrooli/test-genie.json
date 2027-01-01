@@ -1,0 +1,114 @@
+{
+  "$schema": "https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
+  "schemaVersion": "1.0.0",
+  "scenario": "seo-optimizer",
+  "phase": "seo",
+  "displayName": "Public page checks",
+  "description": "Check deployed public pages, private preview protection and visitor journeys against release evidence.",
+  "source": "validation-provider",
+  "orderHint": 19,
+  "timeout": "120s",
+  "findingSource": "business",
+  "validation": {
+    "contract": "scenario-validation/v1"
+  },
+  "targets": {
+    "kinds": [
+      "scenario"
+    ],
+    "selection": "enumerate",
+    "notApplicableKinds": [
+      {
+        "kind": "control-plane",
+        "reason": "The control plane has no independently deployed public HTML routes."
+      }
+    ]
+  },
+  "applicability": {
+    "default": "applies"
+  },
+  "policy": {
+    "selection": "explicit_only",
+    "providerReadiness": "required_when_applicable",
+    "providerLifecycle": "start_if_needed",
+    "freshness": "require_live_contract",
+    "resultGating": "gating",
+    "unavailable": "fail"
+  },
+  "runnability": {},
+  "docs": {
+    "path": "scenarios/seo-optimizer/docs/public-page-checks.md"
+  },
+  "maturity": {
+    "version": "1.0.0",
+    "capabilities": [
+      {
+        "id": "public-page",
+        "label": "Public pages",
+        "description": "The intended visitor can discover the page and complete the advertised action.",
+        "levels": [
+          {
+            "id": "L0",
+            "name": "Unknown",
+            "status_label": "Unknown",
+            "description": "Current release evidence is missing.",
+            "capability_summary": "Current release evidence is missing.",
+            "next_unlock": "Declare exposure and collect fresh release evidence."
+          },
+          {
+            "id": "L1",
+            "name": "Needs work",
+            "status_label": "Needs work",
+            "description": "A declared route or visitor journey needs attention.",
+            "capability_summary": "A declared route or visitor journey needs attention.",
+            "next_unlock": "Resolve the reported discrepancy and repeat the visitor journey."
+          },
+          {
+            "id": "L2",
+            "name": "Verified",
+            "status_label": "Verified",
+            "description": "The declared routes agree with the observed release.",
+            "capability_summary": "The declared routes agree with the observed release.",
+            "next_unlock": "Repeat after the next deployment."
+          }
+        ]
+      }
+    ],
+    "findings": {
+      "public-page": {
+        "capability_id": "public-page",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "business",
+        "severity_default": "SEVERITY_ERROR",
+        "fix_class": "manual",
+        "clean_requirement": "required",
+        "reason": "Only the release owner can approve claims and confirm deployment evidence."
+      }
+    },
+    "fallback": {
+      "capability_id": "public-page",
+      "local_level_impact": "L2",
+      "global_impact": "hardening_gap",
+      "dimension": "business",
+      "severity_default": "SEVERITY_ERROR",
+      "fix_class": "manual",
+      "clean_requirement": "required",
+      "reason": "Only the release owner can approve claims and confirm deployment evidence."
+    }
+  },
+  "profileMembership": [],
+  "freshnessRequirement": "never",
+  "phaseClass": "quality",
+  "runtimeClass": "execution",
+  "concurrency": {
+    "mode": "provider-serial"
+  },
+  "determinism": {
+    "default": "observational",
+    "reason": "Deployment evidence is stored outside the target checkout and expires after one day."
+  },
+  "dimensions": [
+    "business"
+  ]
+}

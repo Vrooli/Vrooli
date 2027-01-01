@@ -1,0 +1,24 @@
+.strategyForm textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.strategyForm label {
+  min-width: 0;
+}
+.strategyForm details {
+  overflow-wrap: anywhere;
+}
+.strategyForm input,
+.strategyForm select {
+  min-width: 0;
+  max-width: 100%;
+}
+.compass10 .item .grow,
+.leads9 .item .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -11,92 +11,54 @@ import (
 	"seo-optimizer-api/internal/measurement"
 )
 
-func measurementSummaryHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	property := r.URL.Query().Get("property")
-	if property == "" {
-		property = "vrooli.com"
-	}
-	row, err := measurementService.Summary(property)
-	if err != nil {
-		http.Error(w, "No archived measurements for this property", http.StatusNotFound)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(row)
-}
-
-func measurementCollectHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if err := measurementService.CollectYesterday(r.Context()); err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"status": "archived", "provider": measurementService.Provider(), "date": time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")})
-}
-
-func measurementProviderHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"provider": measurementService.Provider()})
-		return
-	}
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req struct {
-		Provider string `json:"provider"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-	if err := measurementService.SwapFixture(req.Provider); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"provider": measurementService.Provider()})
-}
-
-func measurementCheckURLHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req struct {
-		URL string `json:"url"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-	u, parseErr := url.ParseRequestURI(req.URL)
-	if parseErr != nil || !measurementService.AllowsHost(u.Hostname()) {
-		http.Error(w, "URL must be on a registered measurement property", http.StatusBadRequest)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	client := &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(next *http.Request, _ []*http.Request) error {
-		if !measurementService.AllowsHost(strings.TrimSpace(next.URL.Hostname())) {
-			return http.ErrUseLastResponse
+// Keep the legacy 404 alert operation restricted to operator-managed hosts.
+// Project URLs are user input and never extend this network allowlist.
+func measurementCheckURL(sink measurement.AlertSink, hosts string) http.HandlerFunc {
+	allowed := func(u *url.URL) bool {
+		if u.User != nil || u.Scheme != "https" || u.Host == "" || u.Port() != "" {
+			return false
 		}
-		return nil
-	}}
-	status, err := measurement.CheckURL(ctx, client, measurementAlertSink, req.URL)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
-		return
+		for _, host := range strings.Split(hosts, ",") {
+			if strings.EqualFold(strings.TrimSpace(host), u.Host) {
+				return true
+			}
+		}
+		return false
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"url": req.URL, "status": status, "alert_raised": status == http.StatusNotFound})
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", 405)
+			return
+		}
+		if _, ok := workspaceActor(w, r); !ok {
+			return
+		}
+		var req struct {
+			URL string `json:"url"`
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req) != nil {
+			http.Error(w, "Invalid request body", 400)
+			return
+		}
+		u, err := url.ParseRequestURI(req.URL)
+		if err != nil || !allowed(u) {
+			http.Error(w, "Use an HTTPS address on a configured monitoring host", 400)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		client := &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(next *http.Request, via []*http.Request) error {
+			if len(via) >= 5 || !allowed(next.URL) {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		}}
+		status, err := measurement.CheckURL(ctx, client, sink, req.URL)
+		if err != nil {
+			http.Error(w, "URL check failed", 502)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "alert_raised": status == 404})
+	}
 }

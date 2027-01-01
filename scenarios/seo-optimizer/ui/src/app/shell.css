@@ -1,0 +1,124 @@
+.loadingPanel {
+  height: clamp(180px, 32vh, 380px);
+  border-radius: 26px;
+  background: linear-gradient(100deg, #dcece6 30%, #f1f7f2 50%, #dcece6 70%);
+  background-size: 300% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loadingPanel {
+    animation: loadingPanel 2s infinite linear;
+  }
+}
+@keyframes loadingPanel {
+  to {
+    background-position: -150% 0;
+  }
+}
+#toast {
+  z-index: 100;
+}
+dialog #toast {
+  position: sticky;
+  bottom: 0;
+}
+.traceProof {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 45vh;
+  overflow: auto;
+  font-size: 14px;
+}
+.traceField {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.traceError {
+  color: #933816;
+}
+.traceNav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 10px;
+}
+.traceNav button {
+  text-align: left;
+  justify-content: flex-start;
+}
+.sharingPreview img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+.pageShots {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.pageShot {
+  display: grid;
+  gap: 10px;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  min-width: 0;
+  height: auto;
+  padding: 10px;
+  border-radius: 16px;
+  background: #f5f8f5;
+  text-align: left;
+}
+.pageShot b {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pageShot img,
+.fullShot img {
+  width: 100%;
+  max-height: 380px;
+  object-fit: contain;
+  object-position: center top;
+  border-radius: 10px;
+}
+.fullShot img {
+  max-height: 75vh;
+}
+@media (max-width: 560px) {
+  .pageShots {
+    grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr);
+    gap: 6px;
+  }
+  .pageShot {
+    padding: 6px;
+  }
+  .pageShot img {
+    max-height: 180px;
+  }
+}
+/* Reserve the landscape's full height even with a single line of copy. */
+@media (min-width: 1100px) {
+  .hero9 {
+    min-height: 226px;
+  }
+}
+
+/* Keep the focused task above the phone's fixed navigation and access review. */
+@media (max-width: 880px) {
+  html:has(.dock9) {
+    scroll-padding-bottom: calc(154px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 880px) and (max-height: 445px) and (orientation: landscape) {
+  html:has(.dock9) {
+    scroll-padding-bottom: 76px;
+  }
+}
+.traceRecovery {
+  max-width: 620px;
+  margin: clamp(12px, 5vw, 68px) auto;
+  text-align: center;
+}
+.traceRecovery .wrap {
+  justify-content: center;
+}

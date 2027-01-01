@@ -7,7 +7,7 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             reporter: ['text', 'json-summary', 'json', 'lcov'],
-            include: ['script.js', 'bridge-init.js', 'server.js'],
+            include: ['src/app/*.js','server.js'],
             reportOnFailure: true
         }
     }

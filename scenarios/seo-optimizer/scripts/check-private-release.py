@@ -23,6 +23,7 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.ids = set()
         self.links = []
+        self.base = None
         self.canonicals = []
         self.noindex = False
         self.global_noindex = False
@@ -35,6 +36,8 @@ class Page(HTMLParser):
         values = dict(attrs)
         if values.get("id"):
             self.ids.add(values["id"])
+        if tag == "base" and "href" in values and self.base is None:
+            self.base = (values["href"] or "").strip()
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
         if tag == "link" and "canonical" in (values.get("rel") or "").lower().split():
@@ -146,7 +149,12 @@ def check_route(client, entry, profile, robots, sitemap):
         if expected not in sitemap:
             fail("sitemap_route_missing")
 
-    links = {urljoin(client.origin + path, value) for value in page.links}
+    try:
+        base = urljoin(client.origin + path, page.base or "")
+        links = {urljoin(base, value.strip()) for value in page.links}
+    except ValueError:
+        fail("invalid_action_url")
+        return record
     for prefix in entry.get("forbidden_action_paths", []):
         if any(urlsplit(link).path == prefix for link in links):
             fail("forbidden_action_present")
