@@ -31,6 +31,7 @@ type ReleaseInputs struct {
 	Dependencies      ReleaseDependencies       `json:"dependencies"`
 	NativeCLI         ReleaseNativeCLI          `json:"native_cli"`
 	ScenarioBinaries  []ReleaseScenarioBinary   `json:"scenario_binaries,omitempty"`
+	FrontendAssets    []ReleaseFrontendAsset    `json:"frontend_assets,omitempty"`
 	ResourceArtifacts []ReleaseResourceArtifact `json:"resource_artifacts"`
 	Toolchain         ReleaseToolchain          `json:"toolchain"`
 	Configuration     ReleaseConfiguration      `json:"configuration"`
@@ -114,6 +115,26 @@ type ReleaseScenarioBinary struct {
 	GOARCH    string `json:"goarch"`
 	Package   string `json:"package"`
 	ModuleDir string `json:"module_dir,omitempty"`
+}
+
+// ReleaseFrontendAsset records one frontend asset component the release built
+// from its own source and embedded in the bundle. A clean checkout carries no
+// built frontend (the output directory is gitignored), so without this a
+// revision-pinned release of a UI scenario deploys a storefront that answers
+// "Application not built".
+type ReleaseFrontendAsset struct {
+	Scenario  string `json:"scenario"`
+	Component string `json:"component"`
+	// Directory is the repository-relative directory the build ran in.
+	Directory string `json:"directory"`
+	// OutputDir is the scenario-relative directory the build produced.
+	OutputDir string `json:"output_dir"`
+	// Path is the bundle path prefix of the produced files.
+	Path      string   `json:"path"`
+	FileCount int      `json:"file_count"`
+	SHA256    string   `json:"sha256"`
+	SizeBytes int64    `json:"size_bytes"`
+	BuildArgv []string `json:"build_argv"`
 }
 
 // ReleaseResourceArtifact is one platform artifact a resource contributes.

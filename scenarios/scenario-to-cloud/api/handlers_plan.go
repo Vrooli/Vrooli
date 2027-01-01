@@ -168,6 +168,7 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 			return nil, apierrors.Internal("Stored deployment manifest is invalid", err)
 		}
 		bindUnassignedManager(&proposed, bound)
+		preserveDeploymentSecretBindings(&proposed, bound)
 	}
 	proposed, issues := manifest.ValidateAndNormalize(proposed)
 	for _, issue := range issues {

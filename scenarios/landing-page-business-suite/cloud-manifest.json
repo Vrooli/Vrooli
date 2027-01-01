@@ -15,15 +15,13 @@
   },
   "dependencies": {
     "scenarios": [
-      "ai-gateway",
-      "data-backup-manager",
       "landing-page-business-suite"
     ],
     "resources": [
-      "kopia",
       "postgres"
     ],
     "analyzer": {
+      "generated_at": "2026-09-19T02:23:17Z",
       "tool": "scenario-dependency-analyzer"
     },
     "deselect_optional": [
@@ -33,6 +31,7 @@
       "architecture-cartographer",
       "audio-tools",
       "brand-manager",
+      "browser-automation-studio",
       "cli-health",
       "client-rehearsal",
       "code-facts",
@@ -77,6 +76,7 @@
       "typescript-code-graph",
       "ui-health",
       "visited-tracker",
+      "vrooli-bridge",
       "vrooli-events",
       "vrooli-memory",
       "web-console",
@@ -89,19 +89,17 @@
     "include_autoheal": true,
     "scenarios": [
       "ai-gateway",
-      "data-backup-manager",
       "landing-page-business-suite",
       "vrooli-autoheal",
       "vrooli-bridge"
     ],
     "resources": [
-      "kopia",
       "postgres"
     ]
   },
   "ports": {
-    "api": 18080,
-    "ui": 20080
+    "api": 3001,
+    "ui": 3000
   },
   "edge": {
     "domain": "vrooli.com",
@@ -122,16 +120,6 @@
     "caddy": {
       "enabled": true
     }
-  },
-  "backup": {
-    "destination_name": "vrooli-lpbs-prod-recovery",
-    "schedule": "24h",
-    "keep_hourly": 0,
-    "keep_daily": 7,
-    "keep_weekly": 4,
-    "keep_monthly": 3,
-    "keep_annual": 0,
-    "recovery_drill_schedule": "168h"
   },
   "secrets": {
     "summary": {

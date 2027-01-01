@@ -69,10 +69,29 @@ func hostedBundle(t *testing.T) hostedBundleFixture {
 		t.Fatalf("hosted manifest validation: %+v", issues)
 	}
 	deps, _ := closure.ManifestDependencies(c)
+	// The bundle must ship every scenario the resolved closure carries: that is
+	// the artifact contract, and a manifest that omits one ships a release
+	// whose workspace cannot load (WS-52 §2a).
+	//
+	// dependencies.scenarios records the analyzer's declared dependency
+	// snapshot instead. The resolved closure extends that snapshot through a
+	// scenario's own service manifest — landing-page-business-suite requires
+	// ai-gateway — and the deployed production record declares only its own
+	// scenario, so the field is checked for containment, not equality: a
+	// declaration the closure does not carry is a real error, while a closure
+	// scenario the snapshot does not enumerate is the deployed shape.
 	for _, id := range deps.Scenarios {
-		if !containsHostedID(m.Dependencies.Scenarios, id) || !containsHostedID(m.Bundle.Scenarios, id) {
-			t.Fatalf("committed hosted manifest omits resolved scenario %s", id)
+		if !containsHostedID(m.Bundle.Scenarios, id) {
+			t.Fatalf("committed hosted manifest does not ship resolved scenario %s", id)
 		}
+	}
+	for _, id := range m.Dependencies.Scenarios {
+		if !containsHostedID(deps.Scenarios, id) {
+			t.Fatalf("committed hosted manifest declares scenario %s that the resolved closure does not carry", id)
+		}
+	}
+	if !containsHostedID(m.Dependencies.Scenarios, m.Scenario.ID) {
+		t.Fatal("committed hosted manifest must declare its own scenario")
 	}
 	for _, id := range deselected {
 		if !containsHostedID(m.Dependencies.DeselectOptional, id) {
@@ -98,7 +117,15 @@ func hostedBundle(t *testing.T) hostedBundleFixture {
 	// are deliberately excluded below.
 	paths = append(paths, "scenarios/ai-gateway/api/internal/catalog/providers.generated.json")
 	for _, id := range deselected {
+		// A deselected id is either a scenario or a resource in the repository.
+		// The deployed production record also carries a deselected id whose
+		// scenario is not in this tree (a stale analyzer snapshot entry); an
+		// exclusion that matches nothing is inert, so the fixture only copies
+		// what exists instead of asserting the id does.
 		if _, err := os.Stat(filepath.Join(root, "scenarios", id, ".vrooli/service.json")); err == nil {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, "resources", id, "resource.json")); err != nil {
 			continue
 		}
 		paths = append(paths, "resources/"+id+"/resource.json")

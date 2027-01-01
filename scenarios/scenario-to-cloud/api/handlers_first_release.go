@@ -25,6 +25,22 @@ func bindUnassignedManager(source *domain.CloudManifest, approved domain.CloudMa
 	source.Target.VPS = &copy
 }
 
+// preserveDeploymentSecretBindings keeps the deployment's runtime secret
+// bindings when the candidate carries none. The candidate manifest of a
+// release-based update is the bundle's manifest, and a bundle never carries
+// secret material by design (miniBundleBaseFiles sets Secrets = nil; the
+// first-release path states the same rule). Taking that manifest wholesale
+// would replace the deployment record's credential plan with nothing, so the
+// reviewed plan would drop credentials.provision and the record would lose its
+// bindings. Secrets are excluded from the configuration digest, so preserving
+// them changes no identity. A candidate that does declare bindings keeps them.
+func preserveDeploymentSecretBindings(proposed *domain.CloudManifest, bound domain.CloudManifest) {
+	if proposed == nil || proposed.Secrets != nil {
+		return
+	}
+	proposed.Secrets = bound.Secrets
+}
+
 // Resolve the checkout-bound release inside its owner. No bundle path from
 // the caller participates and execute cannot silently rebuild from HEAD.
 func (s *Server) bindFirstRelease(ctx context.Context, req *domain.CreateDeploymentRequest, approved *domain.CloudManifest) error {

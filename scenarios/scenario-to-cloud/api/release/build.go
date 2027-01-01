@@ -158,6 +158,7 @@ type releaseBuildArtifacts struct {
 	native           domain.ReleaseNativeCLI
 	repro            domain.ReleaseReproducibility
 	scenarioBinaries []domain.ReleaseScenarioBinary
+	frontendAssets   []domain.ReleaseFrontendAsset
 }
 
 func buildReleaseInDirectory(ctx context.Context, in BuildInputs, store Store, work string) (Release, error) {
@@ -214,6 +215,18 @@ func buildReleaseArtifacts(ctx context.Context, in BuildInputs, work string) (re
 		spec.ExtraFiles[path] = contents
 		spec.ExtraFileModes[path] = modes[path]
 	}
+	// A release runs the frontend from the bundle, and a clean checkout has no
+	// built frontend. Compile it from this release's own source and carry the
+	// result, so a pinned release is complete (WS-52 b1).
+	frontend, err := releaseFrontendAssets(ctx, in)
+	if err != nil {
+		return releaseBuildArtifacts{}, err
+	}
+	for path, contents := range frontend.Files {
+		spec.ExtraFiles[path] = contents
+		spec.ExtraFileModes[path] = frontend.Modes[path]
+	}
+	spec.Excludes = append(spec.Excludes, frontend.Excludes...)
 	built, err := bundle.BuildMiniVrooliBundleSpec(in.RepoRoot, work, in.Manifest.Scenario.ID, spec)
 	if err != nil {
 		return releaseBuildArtifacts{}, apierrors.Internal("build bundle", err)
@@ -231,7 +244,7 @@ func buildReleaseArtifacts(ctx context.Context, in BuildInputs, work string) (re
 	if err != nil {
 		return releaseBuildArtifacts{}, apierrors.Internal("build native control plane", err)
 	}
-	return releaseBuildArtifacts{spec: spec, bundle: built, content: content, native: native, repro: repro, scenarioBinaries: records}, nil
+	return releaseBuildArtifacts{spec: spec, bundle: built, content: content, native: native, repro: repro, scenarioBinaries: records, frontendAssets: frontend.Records}, nil
 }
 
 // bundleSpecFailure keeps a typed refusal (an inconsistent bundle closure)
@@ -327,7 +340,7 @@ func writeReleaseProvenance(ctx context.Context, in BuildInputs, work string, ma
 }
 
 func writeReleaseInputs(ctx context.Context, in BuildInputs, manifest cloudrelease.Manifest, artifacts releaseBuildArtifacts, provenance domain.ReleaseProvenance, now time.Time, work string) error {
-	inputs := buildInputsRecord(ctx, in, manifest, artifacts.bundle, artifacts.content, artifacts.spec, artifacts.native, artifacts.repro, artifacts.scenarioBinaries, provenance, now)
+	inputs := buildInputsRecord(ctx, in, manifest, artifacts.bundle, artifacts.content, artifacts.spec, artifacts.native, artifacts.repro, artifacts.scenarioBinaries, artifacts.frontendAssets, provenance, now)
 	encoded, err := json.MarshalIndent(inputs, "", "  ")
 	if err != nil {
 		return apierrors.Internal("encode inputs", err)
@@ -356,7 +369,7 @@ func promoteRelease(store Store, manifest cloudrelease.Manifest, in BuildInputs,
 	return store.Load(manifest.ReleaseDigest)
 }
 
-func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudrelease.Manifest, artifact domain.BundleArtifact, content []bundle.ContentEntry, spec bundle.MiniBundleSpec, native domain.ReleaseNativeCLI, repro domain.ReleaseReproducibility, scenarioBinaries []domain.ReleaseScenarioBinary, provenance domain.ReleaseProvenance, now time.Time) domain.ReleaseInputs {
+func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudrelease.Manifest, artifact domain.BundleArtifact, content []bundle.ContentEntry, spec bundle.MiniBundleSpec, native domain.ReleaseNativeCLI, repro domain.ReleaseReproducibility, scenarioBinaries []domain.ReleaseScenarioBinary, frontendAssets []domain.ReleaseFrontendAsset, provenance domain.ReleaseProvenance, now time.Time) domain.ReleaseInputs {
 	limitations := []string{}
 	commit, dirty, dirtyPaths, sourceLimits := sourceFacts(ctx, in.RepoRoot, spec.IncludeRoots)
 	limitations = append(limitations, sourceLimits...)
@@ -399,6 +412,7 @@ func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudreleas
 		},
 		NativeCLI:         native,
 		ScenarioBinaries:  scenarioBinaries,
+		FrontendAssets:    frontendAssets,
 		ResourceArtifacts: artifacts,
 		Toolchain:         domain.ReleaseToolchain{GoVersion: native.GoVersion, HostGOOS: runtime.GOOS, HostGOARCH: runtime.GOARCH, GoFlags: strings.Fields(goFlags)},
 		Configuration:     domain.ReleaseConfiguration{Digest: manifest.ConfigurationDigest, Schema: ConfigurationSchema(in.Manifest), Rule: ConfigurationDigestRule},
