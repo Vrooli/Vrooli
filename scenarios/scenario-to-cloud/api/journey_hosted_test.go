@@ -87,7 +87,12 @@ func hostedBundle(t *testing.T) hostedBundleFixture {
 			t.Fatal(err)
 		}
 	}
-	paths := []string{".vrooli/repo-contract.json", ".vrooli/service.json", "go.mod", "scenarios/landing-page-business-suite/.vrooli/service.json", "scenarios/landing-page-business-suite/api/main.go", "scenarios/landing-page-business-suite/api/go.mod", "scenarios/landing-page-business-suite/ui/package.json", "scenarios/ai-gateway/.vrooli/service.json", "scenarios/ai-gateway/api/main.go", "scenarios/ai-gateway/api/go.mod", "scenarios/data-backup-manager/.vrooli/service.json", "scenarios/data-backup-manager/api/main.go", "scenarios/data-backup-manager/api/go.mod", "resources/kopia/resource.json", "resources/postgres/resource.json", "scenarios/vrooli-autoheal/.vrooli/service.json", "scenarios/vrooli-autoheal/api/main.go", "scenarios/vrooli-autoheal/api/go.mod"}
+	paths := []string{".vrooli/repo-contract.json", ".vrooli/service.json", "go.mod", "scenarios/landing-page-business-suite/.vrooli/service.json", "scenarios/landing-page-business-suite/api/main.go", "scenarios/landing-page-business-suite/api/go.mod", "scenarios/landing-page-business-suite/ui/package.json", "scenarios/ai-gateway/.vrooli/service.json", "scenarios/ai-gateway/api/main.go", "scenarios/ai-gateway/api/go.mod", "scenarios/data-backup-manager/.vrooli/service.json", "scenarios/data-backup-manager/api/main.go", "scenarios/data-backup-manager/api/go.mod", "resources/kopia/resource.json", "resources/postgres/resource.json", "scenarios/vrooli-autoheal/.vrooli/service.json", "scenarios/vrooli-autoheal/api/main.go", "scenarios/vrooli-autoheal/api/go.mod",
+		// The committed manifest selects vrooli-bridge in the bundle: the
+		// landing-page API module replaces it with ../../vrooli-bridge/api, so
+		// the bundle ships the module and the builder needs its lifecycle
+		// declaration.
+		"scenarios/vrooli-bridge/.vrooli/service.json"}
 	// Gateway's compiled catalog is an embed input, not an optional resource
 	// tree. Keep it in the hosted source artifact even though router wrappers
 	// are deliberately excluded below.

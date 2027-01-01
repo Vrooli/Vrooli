@@ -77,7 +77,6 @@
       "typescript-code-graph",
       "ui-health",
       "visited-tracker",
-      "vrooli-bridge",
       "vrooli-events",
       "vrooli-memory",
       "web-console",
@@ -92,7 +91,8 @@
       "ai-gateway",
       "data-backup-manager",
       "landing-page-business-suite",
-      "vrooli-autoheal"
+      "vrooli-autoheal",
+      "vrooli-bridge"
     ],
     "resources": [
       "kopia",

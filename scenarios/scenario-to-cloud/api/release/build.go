@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -189,7 +190,15 @@ func buildReleaseInDirectory(ctx context.Context, in BuildInputs, store Store, w
 func buildReleaseArtifacts(ctx context.Context, in BuildInputs, work string) (releaseBuildArtifacts, error) {
 	spec, err := bundle.MiniVrooliBundleSpec(in.RepoRoot, in.Manifest)
 	if err != nil {
-		return releaseBuildArtifacts{}, apierrors.Internal("resolve bundle spec", err)
+		return releaseBuildArtifacts{}, bundleSpecFailure(err)
+	}
+	// A release is extracted on a target that has nothing else, and its
+	// generated go.work loads every module the bundle ships. Refuse a workspace
+	// whose modules replace paths the bundle does not carry: on the target that
+	// failure lands on the first Go build of the deployment, which is exactly
+	// how the failed vrooli.com release died at step 9.
+	if err := bundle.VerifyWorkspaceModuleClosure(in.RepoRoot, spec); err != nil {
+		return releaseBuildArtifacts{}, apierrors.As(err)
 	}
 	binaries, modes, records, err := releaseScenarioBinaries(ctx, in, work)
 	if err != nil {
@@ -223,6 +232,17 @@ func buildReleaseArtifacts(ctx context.Context, in BuildInputs, work string) (re
 		return releaseBuildArtifacts{}, apierrors.Internal("build native control plane", err)
 	}
 	return releaseBuildArtifacts{spec: spec, bundle: built, content: content, native: native, repro: repro, scenarioBinaries: records}, nil
+}
+
+// bundleSpecFailure keeps a typed refusal (an inconsistent bundle closure)
+// intact and only wraps a genuinely unexpected spec failure, so the operator
+// reads the real cause instead of "internal".
+func bundleSpecFailure(err error) *apierrors.Error {
+	var typed *apierrors.Error
+	if errors.As(err, &typed) && typed != nil {
+		return typed
+	}
+	return apierrors.Internal("resolve bundle spec", err)
 }
 
 func releaseManifest(in BuildInputs, artifacts releaseBuildArtifacts) (cloudrelease.Manifest, error) {

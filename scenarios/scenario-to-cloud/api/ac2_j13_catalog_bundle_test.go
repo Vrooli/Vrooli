@@ -21,8 +21,12 @@ import (
 
 // This exercises the production bundle builder with the J13 owner scenarios
 // selected directly. It keeps the packaged-catalog path testable while the
-// committed LPBS manifest's transitive closure is reconciled by its owner.
-// It is bundle-builder evidence, not a committed-closure or hosted-serving pass.
+// committed LPBS manifest's transitive closure is reconciled by its owner. It
+// is bundle-builder evidence, not a committed-closure or hosted-serving pass.
+//
+// The selected set must still be a loadable Go workspace: the landing-page API
+// module replaces `vrooli-bridge` with ../../vrooli-bridge/api, so the bundle
+// has to carry that module or every Go build in the artifact fails.
 func TestAC2J13BundleBuilderPackagesDisabledSupplierCatalog(t *testing.T) {
 	repoRoot, err := filepath.Abs("../../..")
 	if err != nil {
@@ -35,7 +39,7 @@ func TestAC2J13BundleBuilderPackagesDisabledSupplierCatalog(t *testing.T) {
 			Scenarios: []string{"ai-gateway", "landing-page-business-suite"},
 		},
 		Bundle: domain.ManifestBundle{
-			Scenarios: []string{"ai-gateway", "landing-page-business-suite"},
+			Scenarios: []string{"ai-gateway", "landing-page-business-suite", "vrooli-bridge"},
 		},
 	}
 	spec, err := bundle.MiniVrooliBundleSpec(repoRoot, manifest)
@@ -237,6 +241,7 @@ func TestAC2J13BundleBuilderPackagesDisabledSupplierCatalog(t *testing.T) {
 	copyArtifactFixtureFile(".vrooli/repo-contract.json")
 	copyArtifactFixtureFile("scenarios/ai-gateway/.vrooli/service.json")
 	copyArtifactFixtureFile("scenarios/landing-page-business-suite/.vrooli/service.json")
+	copyArtifactFixtureFile("scenarios/vrooli-bridge/.vrooli/service.json")
 	copyArtifactFixtureFile(catalogPath)
 	for _, supplier := range suppliers {
 		if !supplier.IsDir() && filepath.Ext(supplier.Name()) == ".json" {
