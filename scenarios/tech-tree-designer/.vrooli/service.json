@@ -32,8 +32,8 @@
   "service": {
     "parent": "vrooli",
     "name": "tech-tree-designer",
-    "displayName": "Tech Tree Designer",
-    "description": "Plan the fleet by its proto interfaces: render the actual scenario interface graph and design future scenarios as contracts before they're built.",
+    "displayName": "Atlas",
+    "description": "Design a software ecosystem, connect plans with observed systems and compare what to build next.",
     "version": "0.0.1",
     "type": "business-application",
     "category": "strategic_intelligence",

@@ -1,11 +1,6 @@
-# Error Handling
+# Atlas error handling
 
-## Target Proposal Findings
-
-Generic proposal operations must distinguish invalid selection/content, unsupported artifact owner, unavailable source, stale/relevant-base conflict, missing authority, held dependency, partial effect and retryable owner failure. Include proposal/revision/operation/entry identity and safe next actions, without sensitive payloads. Preserve draft input after failure. Repeated delivery uses the same operation identity; a transport timeout does not prove that an effect did not occur. These are target semantics, not a claim of existing error variants or implemented general proposal endpoints.
-
-The current product domains use Connect-RPC error translation. General proposal
-failure semantics above remain implementation targets.
+Review distinguishes unsupported owner, stale base, missing authority, held dependency and ambiguous or failed effects. Preserve the exact operation and inspect existing receipts before any retry. World edits preserve the draft on failure. An unavailable inventory leaves authored work accessible. The assessment service returns negative, partial or unknown conclusions as data when the query itself succeeds.
 
 ## Proto-Typed Operations
 

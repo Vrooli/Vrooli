@@ -1,30 +1,27 @@
-# Go To Market — Tech Tree Designer
+# From an internal decision to a pilot
 
-
-Qualify internal value before making external product claims.
+Test whether another team can understand and amend a complex plan without its original author.
 
 ## Audience And Positioning
 
-Vrooli operators and agents need a repository-wide ecosystem design environment: source-backed context, a revisable capability horizon and concrete documentation-first proposals. The immediate value hypothesis is less information loss between plan authoring, review and implementation.
+Begin with maintainers of a large, evolving repository who already use agents. Compare against their existing catalog, spreadsheets, architecture records, issue tracker and chat. The test is whether connecting the evidence improves a real decision.
 
 ## Channels
 
-Internal Plan Manager/Swarm development workflows are the first adoption channel. External architecture tooling, enterprise packaging and services remain hypotheses without demand or pricing evidence.
+Start with internal project reviews. A private, scoped contribution brief can support an invited collaborator. Publish a sanitized worked case only with explicit permission. Full-world exports include private thinking.
 
 ## Launch Motion
 
-Qualify the safe multi-target design slice, revision-bound review and recoverable application. Prove the approved autonomous-development path with TTD as the second target after Audio Tools. Expand adoption only with evidence of useful review and implementation outcomes.
+Run two retrospective cases with known outcomes. Then follow one live decision through uncertainty, an action and a later measurement. Record time, wrong inferences and the ability to recover context after a break. Require deployment and security reviews before inviting other organizations into a shared runtime.
 
 ## Messaging
 
-Describe current proto planning separately from the target bundle system. Do not advertise exhaustive ecosystem coverage, civilization-scale implementation or autonomous execution based on documentation completion.
+Show a reader that fails despite an apparently safe change. Let the evaluator inspect the evidence, change the proposed release and compare the result. Explain the difference between a scenario assumption and an observed payment.
 
 ## Validation Experiments
 
-Compare review effort, artifact re-authoring, conflict recovery and fresh-agent onboarding across representative approved work. Record cohort, baseline and outcome; numeric success thresholds require agreement. No public launch or paid campaign is authorized by this contract update.
+Compare the same cases with and without Atlas. Record which branch the evaluator chose, what they believed, what they checked and how new evidence changed their choice. A faster confident error is a failure. Revisit packaging only if a team repeats the workflow on its own and identifies an accountable buyer.
 
 ## Cross-References
 
-- [Monetization](MONETIZATION.md)
-- [PRD](../../PRD.md)
-- [Observability](../operations/OBSERVABILITY.md)
+[Pricing hypotheses](MONETIZATION.md) · [Operations](../operations/DEPLOYMENT.md)

@@ -89,15 +89,16 @@ func (h *Handler) ValidatePlannedScenario(ctx context.Context, req *connect.Requ
 }
 
 func (h *Handler) MaterializePlannedScenario(ctx context.Context, req *connect.Request[planningv1.MaterializePlannedScenarioRequest]) (*connect.Response[planningv1.MaterializePlannedScenarioResponse], error) {
-	result, err := h.service.Materialize(ctx, req.Msg.GetSlug())
+	// The legacy request names a mutable slug and carries neither a pinned
+	// selection nor authority. It cannot be upgraded implicitly.
+	valid, _, err := h.service.Validate(ctx, req.Msg.GetSlug())
 	if err != nil {
 		return nil, toConnectError(err)
 	}
-	return connect.NewResponse(&planningv1.MaterializePlannedScenarioResponse{
-		Slug:         result.Slug,
-		WrittenPaths: result.WrittenPaths,
-		Generated:    result.Generated,
-	}), nil
+	if !valid {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("planned contracts failed validation"))
+	}
+	return nil, connect.NewError(connect.CodePermissionDenied, errors.New("publication needs a reviewed proposal and an authorized proto owner. Use ReviewService.ReviseProposal"))
 }
 
 func toConnectError(err error) error {

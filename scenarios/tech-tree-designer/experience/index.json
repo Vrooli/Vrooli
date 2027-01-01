@@ -6,37 +6,49 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "tech-tree-designer",
-  "description": "Documentation-first target experiences; draft and unqualified, not current runtime evidence.",
+  "description": "Atlas common selection, planning, evidence and review journeys. The scenario supports the routes. Acceptance of individual outcomes depends on their own evidence.",
   "pages": [
     {
       "id": "overview",
-      "title": "Ecosystem overview",
+      "title": "Plan and shared understanding",
       "path": "pages/overview.json",
       "status": "draft"
     },
     {
       "id": "graph",
-      "title": "Observed ecosystem",
+      "title": "Systems and inventory",
       "path": "pages/graph.json",
       "status": "draft"
     },
     {
       "id": "ontology",
-      "title": "Intended capability horizon",
+      "title": "Plan hierarchy and measures",
       "path": "pages/ontology.json",
       "status": "draft"
     },
     {
       "id": "planning",
-      "title": "Proposal workspace and review",
+      "title": "Design proposals and contracts",
       "path": "pages/planning.json",
       "status": "draft"
     },
     {
       "id": "settings",
-      "title": "Design workspace settings",
+      "title": "Preferences and source inspection",
       "path": "pages/settings.json",
       "status": "draft"
+    },
+    {
+      "id": "connect",
+      "path": "pages/connect.json",
+      "status": "draft",
+      "title": "Connect responsibilities and providers"
+    },
+    {
+      "id": "strategy",
+      "path": "pages/strategy.json",
+      "status": "draft",
+      "title": "Compare paths"
     }
   ],
   "journeys": [
@@ -62,6 +74,24 @@
       "id": "degraded-observation",
       "title": "Useful bounded design with degraded sources",
       "path": "journeys/degraded-observation.json",
+      "status": "draft"
+    },
+    {
+      "id": "decision-history",
+      "title": "Recover the reason for a decision",
+      "path": "journeys/decision-history.json",
+      "status": "draft"
+    },
+    {
+      "id": "change-a-reader",
+      "title": "Evaluate a shared reply change",
+      "path": "journeys/change-a-reader.json",
+      "status": "draft"
+    },
+    {
+      "id": "path-decision",
+      "title": "Reconsider an investment",
+      "path": "journeys/path-decision.json",
       "status": "draft"
     }
   ]

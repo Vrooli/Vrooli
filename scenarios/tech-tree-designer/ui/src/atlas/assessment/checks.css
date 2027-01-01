@@ -1,0 +1,20 @@
+.assessment-grid{display:grid;grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:20px}
+.reader-switch{display:flex;align-items:center;gap:3px;overflow:auto;background:var(--bg);border-radius:11px;padding:4px}
+.reader-switch button{border-radius:8px;min-height:44px;flex:1;padding:7px 10px;white-space:nowrap;font-size:12px;color:var(--muted)}
+.reader-switch button[aria-pressed=true]{color:var(--ink);background:var(--soft)}
+.assessment-tabs{max-width:365px}
+.reader-wire{padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--bg);display:grid;gap:16px}
+.reader-wire code,.reader-example svg{color:var(--accent)}
+.reader-flow{display:grid;grid-template-columns:1fr 1fr;gap:12px;animation:rise .32s ease}
+.reader-flow div,.verdict,.check-reader{background:var(--soft);border-radius:13px;padding:17px}
+.reader-flow span,.reader-flow strong{display:block}
+.reader-flow span,.verdict small{color:var(--muted);font-size:12px}
+.reader-flow strong{font-size:clamp(19px,2vw,29px);font-weight:540;letter-spacing:-.04em;margin-top:18px}
+.reader-flow .ok,.verdict[data-result=supported] h3{color:var(--good)}
+.reader-flow .fail,.verdict h3,.verdict svg:first-child{color:var(--warn)}
+.reader-patch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.verdict{padding:21px;gap:15px;background:var(--bg);border:1px solid var(--line);font-size:13px}
+.verdict details{border-top:1px solid var(--line);padding-top:12px}
+.verdict details b{color:var(--muted)}
+.verdict code{display:block;margin:8px 0;color:var(--muted);font-size:12px}
+@media(max-width:740px){.assessment-grid{grid-template-columns:1fr}.reader-flow div,.reader-wire{padding:12px}.reader-flow{gap:6px}.reader-flow b{font-size:12px}}

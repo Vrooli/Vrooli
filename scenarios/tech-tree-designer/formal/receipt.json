@@ -1,0 +1,159 @@
+{
+  "version": "Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)",
+  "rules": [
+    "Compass.paidWithinScope",
+    "Compass.missingSelected",
+    "Compass.scopeOverlap",
+    "Compass.scopeIdempotent",
+    "Compass.prerequisiteGate",
+    "Compass.unresolvedBlocks",
+    "Compass.directGate",
+    "Compass.pathOrder",
+    "Compass.cycleBlocked",
+    "Compass.forecastConserves",
+    "Compass.forecastBound",
+    "Compass.forecastIdempotent",
+    "Compass.netAfterCost",
+    "Compass.validationSound",
+    "Compass.staleCannotPass",
+    "Compass.validationNeedsGuard",
+    "Compass.withinHorizon"
+  ],
+  "audited": 33,
+  "audit": [
+    "'Compass.paidWithinScope' depends on axioms: [propext, Quot.sound]",
+    "'Compass.missingSelected' depends on axioms: [propext, Quot.sound]",
+    "'Compass.scopeOverlap' depends on axioms: [propext, Quot.sound]",
+    "'Compass.scopeIdempotent' depends on axioms: [propext, Quot.sound]",
+    "'Compass.prerequisiteGate' depends on axioms: [propext, Quot.sound]",
+    "'Compass.unresolvedBlocks' depends on axioms: [propext, Quot.sound]",
+    "'Compass.directGate' depends on axioms: [propext, Quot.sound]",
+    "'Compass.pathOrder' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Compass.cycleBlocked' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Compass.forecastConserves' depends on axioms: [propext, Quot.sound]",
+    "'Compass.forecastBound' depends on axioms: [propext, Quot.sound]",
+    "'Compass.forecastIdempotent' depends on axioms: [propext, Quot.sound]",
+    "'Compass.netAfterCost' depends on axioms: [propext, Quot.sound]",
+    "'Compass.validationSound' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Compass.staleCannotPass' depends on axioms: [propext]",
+    "'Compass.validationNeedsGuard' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'Compass.withinHorizon' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'LearningSystems.distinctPools' does not depend on any axioms",
+    "'LearningSystems.schedule' does not depend on any axioms",
+    "'LearningSystems.weeklyGain' does not depend on any axioms",
+    "'LearningSystems.localReview' does not depend on any axioms",
+    "'Bound.upper' depends on axioms: [propext, Quot.sound]",
+    "'Bound.optimal' depends on axioms: [propext, Quot.sound]",
+    "'mockParity' does not depend on any axioms",
+    "'seatSchedule' does not depend on any axioms",
+    "'seatScore' does not depend on any axioms",
+    "'autoSchedule' does not depend on any axioms",
+    "'autoScore' does not depend on any axioms",
+    "'lowFixedSchedule' does not depend on any axioms",
+    "'lowFixedScore' does not depend on any axioms",
+    "'lowReplanSchedule' does not depend on any axioms",
+    "'lowReplanScore' does not depend on any axioms",
+    "'optimalPath' depends on axioms: [propext, Quot.sound]"
+  ],
+  "negativeChecks": [
+    "Triple credit for a shared budget",
+    "Missing receipts treated as a zero",
+    "Starting after the earliest prerequisite",
+    "Omitted prerequisite",
+    "Two jobs on one crew at once",
+    "Adding overlapping sales",
+    "Missing receipt permits transfer",
+    "A successful normal run suffices",
+    "A revised draft keeps the old verdict",
+    "Expired evidence still qualifies",
+    "Upper bound one cent below the winning path"
+  ],
+  "observed": {
+    "seat": {
+      "path": [
+        "Lease Broker",
+        "Turn Queue",
+        "Handoff Log",
+        "Instructor Desk"
+      ],
+      "scoreCents": 9845279,
+      "costUSD": 45000,
+      "finishWeek": 19,
+      "occupiedMarketWeeks": 91
+    },
+    "auto": {
+      "path": [
+        "Live Caption Desk",
+        "Lease Broker",
+        "Bench Diagnostics",
+        "Reference Checks",
+        "Pair Notebook",
+        "Transcript Editor"
+      ],
+      "scoreCents": 30544789,
+      "costUSD": 63000,
+      "finishWeek": 24,
+      "occupiedMarketWeeks": 203
+    },
+    "lowFixed": {
+      "path": [
+        "Live Caption Desk",
+        "Lease Broker",
+        "Bench Diagnostics",
+        "Reference Checks",
+        "Pair Notebook",
+        "Transcript Editor"
+      ],
+      "scoreCents": 15169834,
+      "costUSD": 63000,
+      "finishWeek": 24,
+      "occupiedMarketWeeks": 203
+    },
+    "lowReplan": {
+      "path": [
+        "Live Caption Desk",
+        "Pair Notebook",
+        "Lease Broker",
+        "Bench Diagnostics",
+        "Turn Queue",
+        "Handoff Log",
+        "Transcript Editor"
+      ],
+      "scoreCents": 23713419,
+      "costUSD": 60000,
+      "finishWeek": 26,
+      "occupiedMarketWeeks": 207
+    }
+  },
+  "mockCases": 8,
+  "bound": {
+    "states": 75,
+    "transitions": 177,
+    "optimumCents": 30544789,
+    "path": [
+      "live-caption-desk",
+      "lease-broker",
+      "bench-diagnostics",
+      "reference-checks",
+      "pair-notebook",
+      "transcript-editor"
+    ],
+    "scope": "Reachable release graph from supplied weekly rates"
+  },
+  "sha256": {
+    "Kernel.lean": "d8257a49354ab83c2a4aee9d53588283a199e1345071589df233c58299ce3f72",
+    "Compass.lean": "a16e94650525be3d39517c6b92fff7cec2e74877713fa8b3284c73d33a140d5e",
+    "Bound.lean": "ac4e440bb22049bf2344106426bbfbc1bb8f449032ee9dd79d019c9b5e3f6c4a",
+    "verify.py": "c87a85e8185db04faed29acadda53ef7ebe36d0674bf01ab48ee5f2054ca27ed",
+    "observe.mjs": "e61afeb465eadcd576ffa2a982d821725742a8f3a5b8ae38dcbd15b29396367e",
+    "model.ts": "d8443be651d88f6c1c0d463640efc80a870393df7caf3fd09a518c357a03d59b",
+    "solver.ts": "dd58bfdcbc6b2f9d9c033bec29a89ad63beeefe33d142a853dddb0e25ab1f657",
+    "Examples.lean": "5ce458f504657b1d5ff781c9ad544eac32ebed2191649a0920e6b6cd71949819",
+    "simulation.ts": "3904104ff5aa2688961793140ac7a6c66372810e7c0dad1a6417f49f66d66787",
+    "learning.json": "767f182449bcfd2376d0173775408c814005e0745619bf42e805b8b48b08f616",
+    "portfolio.json": "83997baa0a6578d02a0ae50eec2efeb7820c5ea274d83cefdd5f73d7eac8a780",
+    "lean_runner.py": "a6108a1e60c45332731c7b936485db2a3414b7f00ade0ba69dd771d21890fc0d",
+    "proof": "aa6d8a8137b97db553e1ccec9e627c8419ee081519be455d57ecc6da7b1af36a",
+    "observations": "017c7168d55074bf99731cf79996e0672b00a4eda4dead0a057d851f4bedaac2"
+  }
+}

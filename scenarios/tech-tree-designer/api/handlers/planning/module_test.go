@@ -44,14 +44,8 @@ func (fakeValidator) Validate(context.Context, planningdomain.Scenario) ([]plann
 	return nil, nil
 }
 
-type fakeMaterializer struct{}
-
-func (fakeMaterializer) Materialize(context.Context, planningdomain.Scenario) (planningdomain.MaterializeResult, error) {
-	return planningdomain.MaterializeResult{}, nil
-}
-
 func TestModuleRegistersPlanningConnectHandler(t *testing.T) {
-	service := planningdomain.NewService(fakeRepository{}, fakeValidator{}, fakeMaterializer{})
+	service := planningdomain.NewService(fakeRepository{}, fakeValidator{})
 	mod := Module(service)
 	require.Equal(t, "planning", mod.Name)
 	require.Len(t, mod.Endpoints, 7)
@@ -73,6 +67,8 @@ func TestModuleRegistersPlanningConnectHandler(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "planned-demo", resp.Msg.GetSlug())
 	require.Equal(t, "Planned Demo", resp.Msg.GetDisplayName())
+	_, err = client.MaterializePlannedScenario(context.Background(), connect.NewRequest(&planningv1.MaterializePlannedScenarioRequest{Slug: "planned-demo"}))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "a valid draft alone carries no publication authority")
 }
 
 type localRoundTripper struct {

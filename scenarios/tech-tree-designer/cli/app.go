@@ -41,7 +41,7 @@ func NewApp() (*App, error) {
 	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
 		Name:             appName,
 		Version:          appVersion,
-		Description:      "Tech Tree Designer CLI",
+		Description:      "Atlas CLI for design worlds, observed systems and proposal review",
 		DefaultAPIBase:   defaultAPIBase,
 		ExtraAPIEnvVars:  []string{"API_BASE_URL", "VITE_API_BASE_URL"},
 		BuildFingerprint: buildFingerprint,

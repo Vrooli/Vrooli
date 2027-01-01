@@ -1,9 +1,12 @@
 package domains
 
 import (
+	"tech-tree-designer/cli/domains/assessment"
+	"tech-tree-designer/cli/domains/atlas"
 	"tech-tree-designer/cli/domains/graph"
 	"tech-tree-designer/cli/domains/ontology"
 	"tech-tree-designer/cli/domains/planning"
+	"tech-tree-designer/cli/domains/review"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -19,36 +22,18 @@ func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 	return nil
 }
 
-// SubcommandGroups aggregates hierarchical command groups from domain packages.
-//
-// Each domain package owns a Register(core, manifest) function returning a
-// SubcommandGroup built from the scenario's cli/manifest.json. The aggregator
-// passes the embedded manifest bytes through unchanged; per-domain Register
-// implementations call cliapp.LoadFromManifest with the relevant group name.
-//
-// This is the CLI side of the domain-module pattern; the API side uses
-// the same one-liner-per-domain shape via server.New(deps, modules...).
-// See docs/concepts/ARCHITECTURE.md "Domain modules" for the canonical
-// pattern when swapping the notes reference for your scenario's first
-// domain.
-//
-// For API-backed commands the manifest carries the declarative surface
-// (governance, flags, positionals, RPC binding). Handlers stay in
-// handlers.go and are wired via the bindings map; refer to
-// templates/scenarios/react-vite/docs/internal/SEAMS.md (manifest ↔
-// handlers bindings seam) for the contract.
+// Each domain binds the commands it owns to the same embedded manifest.
 func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.SubcommandGroup, error) {
-	graphGroup, err := graph.Register(core, manifest)
-	if err != nil {
-		return nil, err
+	domains := []func(*cliapp.ScenarioApp, []byte) (cliapp.SubcommandGroup, error){
+		assessment.Register, atlas.Register, graph.Register, ontology.Register, planning.Register, review.Register,
 	}
-	ontologyGroup, err := ontology.Register(core, manifest)
-	if err != nil {
-		return nil, err
+	groups := make([]cliapp.SubcommandGroup, 0, len(domains))
+	for _, register := range domains {
+		group, err := register(core, manifest)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, group)
 	}
-	planningGroup, err := planning.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	return []cliapp.SubcommandGroup{graphGroup, ontologyGroup, planningGroup}, nil
+	return groups, nil
 }

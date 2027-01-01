@@ -3,6 +3,9 @@ package graph
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -71,4 +74,39 @@ func (h *Handler) ExportTechTree(ctx context.Context, req *connect.Request[graph
 
 func requestError(err error) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%w", err))
+}
+
+func (h *Handler) ListSystems(ctx context.Context, _ *connect.Request[graphv1.ListSystemsRequest]) (*connect.Response[graphv1.ListSystemsResponse], error) {
+	result, err := h.service.ListSystems(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if resolve, ok := ctx.Value(browserKey{}).(func(context.Context, string) (string, error)); ok {
+		attachPortalURLs(ctx, result, resolve)
+	}
+	return connect.NewResponse(result), nil
+}
+
+type browserKey struct{}
+
+// Resolve just Portal, never start or probe each application. Per-browser
+// launch routes do not participate in the source revision.
+func attachPortalURLs(ctx context.Context, r *graphv1.ListSystemsResponse, resolve func(context.Context, string) (string, error)) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	address, err := resolve(ctx, "portal")
+	if err != nil || address == "" {
+		r.Warnings = append(r.Warnings, "Portal is unavailable from this browser")
+		return
+	}
+	base := strings.TrimSuffix(address, "/")
+	for _, item := range r.Systems {
+		if item.Kind != "scenario" || !item.HasUi || item.Missing {
+			continue
+		}
+		item.Url = base + "/"
+		if item.Id != "portal" {
+			item.Url += "apps/" + url.PathEscape(item.Id)
+		}
+	}
 }

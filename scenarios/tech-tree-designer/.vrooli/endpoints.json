@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -42,6 +42,104 @@
             "conformance": "protojson"
           }
         }
+      }
+    },
+    {
+      "id": "assessment-release",
+      "path": "/vrooli.tech_tree_designer.v1.assessment.AssessmentService/AssessRelease",
+      "method": "POST",
+      "summary": "Assess reader compatibility",
+      "description": "Reconcile evidence for one proposed change. Omit the scope to replay the bundled handoff case.",
+      "category": "assessment",
+      "request": {
+        "type": "AssessReleaseRequest"
+      },
+      "response": {
+        "type": "AssessReleaseResponse"
+      }
+    },
+    {
+      "id": "atlas-list",
+      "path": "/vrooli.tech_tree_designer.v1.atlas.AtlasService/ListWorlds",
+      "method": "POST",
+      "summary": "List design worlds",
+      "description": "Return a consistent page of world heads and their exact fork sources.",
+      "category": "atlas",
+      "request": {
+        "type": "ListWorldsRequest"
+      },
+      "response": {
+        "type": "ListWorldsResponse"
+      }
+    },
+    {
+      "id": "atlas-create",
+      "path": "/vrooli.tech_tree_designer.v1.atlas.AtlasService/CreateWorld",
+      "method": "POST",
+      "summary": "Create or fork a world",
+      "description": "Start empty, capture the local ontology, or fork one exact revision with a replayable request ID.",
+      "category": "atlas",
+      "request": {
+        "type": "CreateWorldRequest"
+      },
+      "response": {
+        "type": "CreateWorldResponse"
+      }
+    },
+    {
+      "id": "atlas-load",
+      "path": "/vrooli.tech_tree_designer.v1.atlas.AtlasService/LoadWorld",
+      "method": "POST",
+      "summary": "Load a world revision",
+      "description": "Read a pinned page of authored documents, optionally filtered by identity, parent, target or text.",
+      "category": "atlas",
+      "request": {
+        "type": "LoadWorldRequest"
+      },
+      "response": {
+        "type": "LoadWorldResponse"
+      }
+    },
+    {
+      "id": "atlas-commit",
+      "path": "/vrooli.tech_tree_designer.v1.atlas.AtlasService/CommitWorld",
+      "method": "POST",
+      "summary": "Commit related changes together",
+      "description": "Validate a single atomic revision against the expected head. Retry identical requests using the same ID.",
+      "category": "atlas",
+      "request": {
+        "type": "CommitWorldRequest"
+      },
+      "response": {
+        "type": "CommitWorldResponse"
+      }
+    },
+    {
+      "id": "atlas-history",
+      "path": "/vrooli.tech_tree_designer.v1.atlas.AtlasService/ListHistory",
+      "method": "POST",
+      "summary": "Read world history",
+      "description": "Inspect a revision log, optionally narrowed to one document including removal.",
+      "category": "atlas",
+      "request": {
+        "type": "ListHistoryRequest"
+      },
+      "response": {
+        "type": "ListHistoryResponse"
+      }
+    },
+    {
+      "id": "graph-systems",
+      "path": "/vrooli.tech_tree_designer.v1.graph.GraphService/ListSystems",
+      "method": "POST",
+      "summary": "List repository systems and observed imports",
+      "description": "Join repository declarations to the current import scan with provenance, revisions and coverage gaps.",
+      "category": "graph",
+      "request": {
+        "type": "ListSystemsRequest"
+      },
+      "response": {
+        "type": "ListSystemsResponse"
       }
     },
     {
@@ -412,14 +510,98 @@
       "id": "planning-materialize",
       "path": "/vrooli.tech_tree_designer.v1.planning.PlanningService/MaterializePlannedScenario",
       "method": "POST",
-      "summary": "Materialize planned proto files",
-      "description": "Writes validated planned proto text into packages/proto/schemas/<slug>/ and regenerates proto artifacts.",
+      "summary": "Check legacy publication request",
+      "description": "Validates the draft and refuses unpinned publication. Prepare an immutable proposal in ReviewService.",
       "category": "planning",
       "request": {
         "type": "MaterializePlannedScenarioRequest"
       },
       "response": {
         "type": "MaterializePlannedScenarioResponse"
+      }
+    },
+    {
+      "id": "review-list",
+      "path": "/vrooli.tech_tree_designer.v1.review.ReviewService/ListProposals",
+      "method": "POST",
+      "summary": "List proposal revisions in a world.",
+      "description": "List proposal revisions in a world.",
+      "category": "review",
+      "request": {
+        "type": "ListProposalsRequest"
+      },
+      "response": {
+        "type": "ListProposalsResponse"
+      }
+    },
+    {
+      "id": "review-get",
+      "path": "/vrooli.tech_tree_designer.v1.review.ReviewService/GetProposal",
+      "method": "POST",
+      "summary": "Inspect a proposal, its exact selection and owner receipts.",
+      "description": "Inspect a proposal, its exact selection and owner receipts.",
+      "category": "review",
+      "request": {
+        "type": "GetProposalRequest"
+      },
+      "response": {
+        "type": "Proposal"
+      }
+    },
+    {
+      "id": "review-read",
+      "path": "/vrooli.tech_tree_designer.v1.review.ReviewService/ReadContent",
+      "method": "POST",
+      "summary": "Read a repository base or a pinned entry by revision.",
+      "description": "Read a repository base or a pinned entry by revision.",
+      "category": "review",
+      "request": {
+        "type": "ReadContentRequest"
+      },
+      "response": {
+        "type": "ReadContentResponse"
+      }
+    },
+    {
+      "id": "review-revise",
+      "path": "/vrooli.tech_tree_designer.v1.review.ReviewService/ReviseProposal",
+      "method": "POST",
+      "summary": "Save a proposal or amendment from a ReviseProposalRequest JSON file.",
+      "description": "Save a proposal or amendment from a ReviseProposalRequest JSON file.",
+      "category": "review",
+      "request": {
+        "type": "ReviseProposalRequest"
+      },
+      "response": {
+        "type": "Proposal"
+      }
+    },
+    {
+      "id": "review-select",
+      "path": "/vrooli.tech_tree_designer.v1.review.ReviewService/ReviewSelection",
+      "method": "POST",
+      "summary": "Review exact entries using a ReviewSelectionRequest JSON file.",
+      "description": "Review exact entries using a ReviewSelectionRequest JSON file.",
+      "category": "review",
+      "request": {
+        "type": "ReviewSelectionRequest"
+      },
+      "response": {
+        "type": "Proposal"
+      }
+    },
+    {
+      "id": "review-apply",
+      "path": "/vrooli.tech_tree_designer.v1.review.ReviewService/ApplySelection",
+      "method": "POST",
+      "summary": "Accept local edits, request qualified dispatch or reconcile receipts using ApplySelectionRequest JSON.",
+      "description": "Accept local edits, request qualified dispatch or reconcile receipts using ApplySelectionRequest JSON.",
+      "category": "review",
+      "request": {
+        "type": "ApplySelectionRequest"
+      },
+      "response": {
+        "type": "Proposal"
       }
     }
   ]

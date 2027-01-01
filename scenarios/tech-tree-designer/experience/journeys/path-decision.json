@@ -1,0 +1,43 @@
+{
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "path-decision",
+    "title": "Reconsider an investment",
+    "purpose": "Save a comparison and identify which observation would reverse the choice.",
+    "prd_refs": [
+      "OT-P1-002"
+    ]
+  },
+  "steps": [
+    {
+      "page": "graph",
+      "state": "default",
+      "intent": "Add or remove a prerequisite in a fork, preserving its provenance."
+    },
+    {
+      "page": "strategy",
+      "state": "default",
+      "intent": "Vary the budget until a required delivery becomes infeasible and identify the blocking condition."
+    },
+    {
+      "page": "strategy",
+      "state": "default",
+      "intent": "Allow holding cash. Inspect the stress matrix and evidence horizon."
+    },
+    {
+      "page": "overview",
+      "state": "default",
+      "intent": "Save a comparison and identify which observation would reverse the choice."
+    }
+  ],
+  "claims": [
+    {
+      "id": "path-decision-outcome",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Save a comparison and identify which observation would reverse the choice.",
+      "rationale": "Evaluate the decision independently of loading, rendering or transport success."
+    }
+  ]
+}

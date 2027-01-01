@@ -1,9 +1,18 @@
-# Runbook — Tech Tree Designer
+# Atlas runbook
 
-
-Operate the existing scenario safely and define recovery obligations for the proposed bundle system. Target procedures below are not invented CLI commands.
+Operate the installation and recover its decision records. Keep the database and external owner effects consistent.
 
 ## Start / Stop / Status
+
+### Start
+
+Run `vrooli scenario start tech-tree-designer`, then `vrooli scenario wait tech-tree-designer` once. After a restart use the same wait command. The UI address comes from the lifecycle.
+
+### Stop
+
+Use `vrooli scenario stop tech-tree-designer` when an authorized maintenance window requires it. First resolve any in-flight publication.
+
+### Status
 
 Use make start, make status, make logs and make stop from the scenario directory, or the Vrooli scenario lifecycle. Never run binaries directly. Select validation scope with docs/TESTING.md rather than running all suites for every documentation edit.
 
@@ -21,6 +30,12 @@ Use make start, make status, make logs and make stop from the scenario directory
 | Resource pressure | Narrow scope and apply documented limits; do not silently truncate into a complete result |
 
 ## Backup / Restore
+
+### Backup
+
+Use SQLite online backup through the authorized storage owner. Copying only the base file during active WAL writes can omit transactions. Include the proposal store and external receipt references. Verify a copy in isolation.
+
+### Restore
 
 Current metadata uses SQLite. A qualified production backup/restore procedure is still required. The target covers metadata, referenced immutable bytes, graph revisions, authority references and apply receipts consistently. Restore must validate identities and external owner effects before resuming pending operations. Restoring a database is not permission to reverse canonical repository changes.
 

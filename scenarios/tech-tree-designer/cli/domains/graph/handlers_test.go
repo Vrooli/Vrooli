@@ -169,3 +169,23 @@ func testGraph() *graphv1.TechTreeGraph {
 		Edges: []*graphv1.TechEdge{{FromScenario: "ui", ToScenario: "api"}},
 	}
 }
+
+func (s *graphService) ListSystems(context.Context, *connect.Request[graphv1.ListSystemsRequest]) (*connect.Response[graphv1.ListSystemsResponse], error) {
+	return connect.NewResponse(&graphv1.ListSystemsResponse{
+		Systems: []*graphv1.SystemItem{
+			{Id: "ui", Name: "UI", Declared: []string{"api"}},
+			{Id: "api", Name: "API", Scanned: true, Missing: true},
+		},
+		Warnings: []string{"Scan incomplete"},
+	}), nil
+}
+
+func TestSystemsDistinguishesMissingFromZero(t *testing.T) {
+	core := clitest.NewTestApp(t, connectAPI(t, &graphService{}))
+	h := newHandlers(core)
+	ctx, out := cliapptest.NewCapturedRunContext(core, cliapp.ArgSchema{}, cliapptest.TestRunContextOptions{})
+	require.NoError(t, h.systems(ctx))
+	require.Contains(t, out.String(), "declared 1 · imports unknown")
+	require.Contains(t, out.String(), "declared unknown · imports 0")
+	require.Contains(t, out.String(), "Scan incomplete")
+}

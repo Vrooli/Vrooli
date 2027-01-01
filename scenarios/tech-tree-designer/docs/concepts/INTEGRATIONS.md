@@ -1,49 +1,31 @@
-# Integrations — Tech Tree Designer
+# Integrations and authority
 
+Atlas can store a question about an external system without that system being available. It can also display a release claim it has no authority to execute. Treat these as normal operating states.
 
-Assign ownership before implementing adapters. Listed target integrations are not claims of installed or qualified dependencies.
+## Scenario Dependencies
 
-## Current declared scenario dependencies
-
-The current service declaration is in [`.vrooli/service.json`](../../.vrooli/service.json).
-These three entries are the runtime dependency boundary; the owner roles below
-are future targets and are not additional service dependencies.
-
-| Scenario | Required | Startup policy | Current contract |
-|---|---|---|---|
-| `scenario-dependency-analyzer` | yes | `must_start` | Supplies the canonical fleet interface graph with proto and Go import evidence through the existing graph source. |
-| `prompt-manager` | no | `try_start` | Optional nested skill-set diagnostic reader; missing registry evidence remains unknown. |
-| `program-runtime` | no | `try_start` | Optional bounded development evidence composition; product use remains available without the development board. |
-
-SDA failure must be explicit. Retain usable cached/planned context with provenance and staleness; do not report unavailable data as a complete empty ecosystem. An unavailable apply owner leaves an actionable held entry rather than silently using direct filesystem writes.
-
-## Future ownership targets
-
-The rows below are design targets or adjacent owner contracts. They are not
-currently declared dependencies unless they appear in the table above.
-
-| Owner | Contract and boundary | State |
+| Owner | What Atlas can use | What the record alone cannot establish |
 |---|---|---|
-| Tech Tree Designer | Owns intended ontology, proposal identities/revisions and design review | Ontology/proto planning exist; general proposals targeted |
-| Plan Manager | Owns plans and immutable proposal references; not copies of every draft artifact | General proposal integration requires qualification |
-| Swarm Manager | Owns approval, development mandate, budget and acceptance | Consume authoritative grants/decisions; do not duplicate |
-| Agent Manager | Owns execution and supported harness goal/fallback behavior | TTD exposes design targets, not another agent loop |
-| Workspace Sandbox | Qualified workspace/diff/apply operations | Discover actual capabilities and qualify before reuse |
-| Artifact owners | PRD generation, requirements validation, experience validation, proto generation, skill/program publication | Dispatch by artifact kind; no bypass writes to generated/live catalogs |
-| Test Genie and evidence owners | Own validation runs and durable evidence | Link exact revisions; unavailable evidence is not a pass |
-| Control plane | Owns runtime identity, ports, databases and effect isolation | No scenario-private host repair or runtime launcher |
+| Scenario Dependency Analyzer | Import graph, scope, warnings and observation time | Completeness of runtime operation paths |
+| Repository manifest owner | Declared dependencies, resources, metadata and source revision | A healthy running service |
+| Application and Portal | Location for opening a supported application | Permission to frame the application, change its state or transfer identity |
+| AI Gateway and Program Runtime | Reviewed model request and bounded structured response | Completeness of the decomposition or approval for paid inference |
+| Portfolio | Attributed receipts and assumptions supplied for analysis | Market truth or authorization to spend |
+| Research Desk | Questions, scoped briefs and references to evidence | That an investigation ran or a reviewer accepted it |
+| Plan Manager | References to a specific plan and proposal | Authorization to execute the plan |
+| Swarm Manager and Agent Manager | Independent coordination and run evidence | A work grant created by Atlas |
+| Local repository owner | An eligible review selection under an independently checked authority | Permission from a reviewer name or from editing a local graph |
+
+A handoff is local until a person or authorized owner actually submits it. No chat, document, microphone audio, receipt or world export should be shared automatically. Preserve unresolved states if external evidence is missing. Full exports contain private material. Scope a contribution before sharing.
 
 ## Resource Dependencies
 
-Embedded SQLite is the current metadata store. Do not add Postgres, Redis, Qdrant or model resources merely because ecosystem scale is large. New dependencies flow through SDA governance and require measured need.
+SQLite stores durable state. The inventory describes declared resources without requiring their execution. Generated map studies and comparison calculations run locally. The formal verifier needs its documented toolchain.
 
 ## Future Integrations
 
-First qualify general artifact owner capabilities, immutable retention, revision references, conflict handling, receipts and recovery. Optional model-assisted strategic analysis follows deterministic workflows and retains provenance and human disposition. Runtime experiments require explicit scope and qualified isolation, not a general-purpose IDE.
+Use independently scoped grants and owner receipts for execution. No implicit dispatch or billing follows from a proposal. Bring evidence back through a reviewed record with a source identity, timestamp and scope.
 
 ## Cross-References
 
-- [Shared development method](../../../../docs/agent-system/SCENARIO_DEVELOPMENT.md)
-- [Architecture](ARCHITECTURE.md)
-- [Security](../internal/SECURITY.md)
-- [Known qualification gaps](../internal/PROBLEMS.md)
+[Known limits](../internal/PROBLEMS.md) · [Flows](FLOWS.md) · [Formal verification](../../formal/README.md)

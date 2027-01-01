@@ -1,0 +1,71 @@
+.sys-simulation {container-type:inline-size}
+.sys-simulation .sys-segment {width:fit-content;margin:0 auto 12px}
+.sys-simulation .sys-segment button {min-height:40px}
+.sys-sim-grid {display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:clamp(22px,4cqw,58px)}
+.sys-sim-grid[data-mode=contract] {grid-template-columns:minmax(0,1fr) minmax(0,1.16fr)}
+.sys-sim-grid>* {min-width:0}
+.sys-sim-row,.sys-fields,.sys-actors {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sys-sim-row {flex-wrap:wrap;min-height:30px;font-size:12px;color:var(--muted)}
+.sys-sim-row strong {font-weight:620;font-size:17px}
+.sys-spec h3 {font-size:clamp(18px,2.3cqw,24px);line-height:1.26;max-width:32ch;margin:14px 0 22px}
+.sys-simulation label {color:var(--muted);font-size:13px;flex:1;margin:0 0 14px}
+.sys-simulation .field :is(input,select) {width:100%;color:var(--ink);min-width:0;background:var(--panel)}
+.sys-simulation p {font-size:13px;margin:12px 0 16px}
+.sys-simulation .row {flex-wrap:wrap}
+.sys-screen {
+  --muted:#aac7d4;--ink:#edfbff;--panel:#163449;--line:#395368;--good:#b4ef8a;--bad:#ff9791;--warn:#ffbd76;
+  color-scheme:dark;color:var(--ink);background:#102838;border:1px solid var(--line);border-radius:18px;
+  overflow:hidden;padding:clamp(16px,3.2cqw,38px);margin-top:12px
+}
+.sys-screen .sys-sim-row {border-bottom:1px solid var(--line);padding-bottom:16px;font-size:13px}
+.sys-screen .sys-sim-row b {color:var(--ink);font-size:17px;letter-spacing:-.025em}
+.sys-stage {
+  display:grid;place-items:center;padding:clamp(28px,4cqw,48px) 0;gap:8px;text-align:center;min-height:226px;
+  background-image:radial-gradient(#96e5ff24 .8px,transparent 1px);background-size:16px 16px;background-position:center
+}
+.sys-stage>span {color:#aed6e4;font-size:14px}
+.sys-stage h2 {font-size:clamp(28px,4cqw,43px);line-height:1.1;letter-spacing:-.05em}
+.sys-stage strong {font-size:15px;font-weight:580}
+.sys-actors {gap:20px;margin:14px 0;color:#bcd3df;font-size:13px}
+.sys-actors svg {margin-bottom:22px}
+.sys-actors b {
+  display:grid;place-items:center;border-radius:50%;width:52px;height:52px;font-size:21px;
+  background:#9bdbff;color:#102838;margin:0 auto 9px
+}
+.sys-actors div:last-child b {background:#dac1ff}
+.sys-screen .sys-run.btn {width:100%;background:#a4ebfd;border:0;color:#102838;font-weight:650;min-height:48px;padding:10px}
+.sys-screen .sys-run.btn:hover {background:#d1f6ff;color:#102838}
+.sys-log {border-top:1px solid var(--line);padding:8px 0;margin-top:14px;scroll-margin:76px}
+.sys-log button {font-size:13px;background:transparent;border:0;color:var(--muted);padding:0 6px;min-height:40px}
+.sys-log ol {list-style:none;counter-reset:step;margin:12px 0;padding:0}
+.sys-log li {counter-increment:step;display:flex;align-items:baseline;line-height:1.4;gap:12px;padding:6px 0}
+.sys-log li:before {content:counter(step,decimal-leading-zero);font:12px var(--mono);color:var(--muted)}
+.sys-simulation summary {color:var(--muted);font-size:13px;padding:10px 0}
+.sys-simulation [data-outcome=Passed] {color:var(--good)}
+.sys-simulation [data-outcome=Held] {color:var(--warn)}
+.sys-simulation :is([data-outcome=Counterexample],[data-outcome=Blocked]) {color:var(--bad)}
+.sys-scope dl {display:grid;grid-template-columns:1fr 1.2fr;gap:9px;font-size:12px;line-height:1.45;margin:14px 0}
+.sys-scope dt {color:var(--muted)}
+.sys-scope dd {margin:0;text-align:right;font-weight:560}
+.sys-scope .row {flex-wrap:wrap;margin-bottom:12px}
+.sys-scope summary span {font-size:12px;text-align:right}
+@container (max-width:700px) {
+  .sys-sim-grid,.sys-sim-grid[data-mode=contract] {grid-template-columns:minmax(0,1fr);gap:8px}
+  .sys-spec {display:contents}
+  .sys-log {grid-row:2}
+  .sys-sim-grid[data-mode=contract] .sys-log {grid-row:auto;order:2}
+  .sys-spec h3 {margin:0 0 10px}
+  .sys-simulation .field :is(input,select) {font-size:16px}
+  .sys-sim-row {gap:6px}
+  .sys-screen {margin-top:8px}
+  .sys-actors {margin:6px 0}
+}
+@container (max-width:390px) {
+  .sys-fields {display:block}
+  .sys-actors {gap:12px}
+}
+.econ-proof .sys-scope summary {display:flex;align-items:center;gap:10px;min-height:56px}
+.econ-proof .sys-scope summary b {margin:0 0 0 6px}
+.econ-proof .sys-scope summary:after {content:'+';font-size:15px}
+.econ-proof .sys-scope details[open] summary:after {content:'−'}
+.econ-proof .sys-scope summary span {white-space:nowrap}

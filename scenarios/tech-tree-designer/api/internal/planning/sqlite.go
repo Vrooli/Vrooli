@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"tech-tree-designer/internal/artifact"
 	"time"
 )
 
@@ -122,6 +123,9 @@ func (r *SQLiteRepository) PutFile(ctx context.Context, in PutFileInput) (ProtoF
 	path, err := NormalizeProtoPath(in.Path)
 	if err != nil {
 		return ProtoFile{}, err
+	}
+	if err := artifact.CheckText(in.Text); err != nil {
+		return ProtoFile{}, ErrInvalidArgument{Field: "text", Reason: err.Error()}
 	}
 	if _, err := r.GetScenario(ctx, slug); err != nil {
 		return ProtoFile{}, err

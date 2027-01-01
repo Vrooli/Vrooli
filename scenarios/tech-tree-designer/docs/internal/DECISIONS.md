@@ -1,4 +1,4 @@
-# Decisions — Tech Tree Designer
+# Atlas decisions
 
 This document records durable decisions and tradeoffs future agents
 should not accidentally relitigate.
@@ -17,6 +17,13 @@ Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
 
 ## Decision Log
 
+**31 December 2026 · The unit of work is a revisable decision.** Preserve a statement, its evidence and subsequent outcomes in one world. A placement shows one decomposition. Provider relationships, requirements and claims may cross that tree. Maintain the same selection across Plan, Connect and Systems. Revisit the structure if users regularly reconstruct a decision from multiple external records.
+
+**Storage and effects.** A world edit is conditional on a revision. Validation is a separate claim. Only exact reviewed selections with applicable authority can cross an owner boundary. Revisit after more owners supply an idempotent publication operation and receipt lookup.
+
+**Evidence.** An import does not specify reader behavior. The field study exercises both readers and both negative controls. A mathematically optimal schedule remains conditional on its input offers and feasibility constraints. Preserve the option to wait.
+
+
 | Date | Decision | Context | Consequences | Revisit Trigger |
 |---|---|---|---|---|
 | 2026-06-14 | Use the generated `react-vite` scenario documentation contract. | Scenario scaffold was generated from the template. | Docs start with stubs and maturity metadata in `docs/manifest.json`. | Revisit when scenario adopts a different template or doc contract. |
@@ -25,7 +32,7 @@ Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
 
 | Date | Superseded Decision | Replacement | Notes |
 |---|---|---|---|
-| None yet. | n/a | n/a | Add when a durable decision is replaced. |
+| Direct protocol materialization | ReviewService selection and per-entry receipts | The old RPC refuses writes. |
 
 ## Cross-References
 
@@ -49,6 +56,10 @@ The operator approved a documentation-first expansion, not runtime implementatio
 | Preserve historical foundation records | Three unsupported completion assertions remain visible evidence debt | Evidence-owner reconciliation with real tests/attestations |
 
 ## Development review proposal — ecosystem-design-v1
+
+**Current interpretation.** The historical proposal below records the September 13 position. The Tech Tree Designer ecosystem-design mandate (transitional) was accepted on September 14. The December 31 owner snapshot in the Web Studio work Atlas — Living Systems, reports/decision/mandate.json, matched that exact content. Develop Tech Tree Designer for documentation-first ecosystem planning remained pending review. The direct Compass commission does not queue it, change its authority or certify its outcome bands. Read fresh owner state before relying on a status.
+
+### Archived September packet
 
 **State: selection, floors and effects approved by the operator on 2026-09-13;
 plan not yet accepted and not launched.** The operator adopted the selection

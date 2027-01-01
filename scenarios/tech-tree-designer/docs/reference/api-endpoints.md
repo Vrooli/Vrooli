@@ -1,70 +1,31 @@
-# API Endpoints
-
-This reference describes the existing health/graph/proto-planning/ontology surface, not the September 2026 general proposal target. New typed operations for scope selection, immutable revisions, review, apply receipts and recovery require owner qualification and contract generation before they belong here. Do not infer generic artifact support from existing proto materialization. See [target flows](../concepts/FLOWS.md).
+# Atlas service reference
 
 ## System
 
-### `GET /health`
+The lifecycle returns a UI origin and an API origin. Check `GET /health` on the latter. It reports service readiness, independent of market evidence and inventory completeness. The [endpoint manifest](../../.vrooli/endpoints.json) is the operation list. The [protobuf directory](../../../../packages/proto/schemas/tech-tree-designer/v1/) defines request and response fields.
 
-Lifecycle and operator health probe. The response is proto-shaped JSON matching `vrooli.tech_tree_designer.v1.health.Response`.
+Connect paths have the form `/vrooli.tech_tree_designer.v1.<domain>.<Service>/<Method>`. Use the generated client or HTTP POST with the Connect protocol header and a JSON object. For a read-only local check run
 
-```bash
-curl "http://localhost:${API_PORT}/health"
+```sh
+origin="http://localhost:$(vrooli scenario port tech-tree-designer api)"
+curl --fail-with-body -H 'Content-Type: application/json' -H 'Connect-Protocol-Version: 1' \
+  --data '{"worldId":"learning","kind":"tile","parent":"","limit":20}' \
+  "$origin/vrooli.tech_tree_designer.v1.atlas.AtlasService/LoadWorld"
 ```
 
-## Graph Connect RPC
-
-Graph endpoints are generated Connect-RPC procedures:
-
-| Method | Procedure |
+| Domain and service | Methods and boundary |
 |---|---|
-| `DescribeTechTree` | `/vrooli.tech_tree_designer.v1.graph.GraphService/DescribeTechTree` |
-| `GetNeighborhood` | `/vrooli.tech_tree_designer.v1.graph.GraphService/GetNeighborhood` |
-| `FindPath` | `/vrooli.tech_tree_designer.v1.graph.GraphService/FindPath` |
-| `ListAncestors` | `/vrooli.tech_tree_designer.v1.graph.GraphService/ListAncestors` |
-| `ExportTechTree` | `/vrooli.tech_tree_designer.v1.graph.GraphService/ExportTechTree` |
-
-## Planning Connect RPC
-
-Planning endpoints are generated Connect-RPC procedures:
-
-| Method | Procedure |
-|---|---|
-| `CreatePlannedScenario` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/CreatePlannedScenario` |
-| `ListPlannedScenarios` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/ListPlannedScenarios` |
-| `GetPlannedScenario` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/GetPlannedScenario` |
-| `PutPlannedProtoFile` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/PutPlannedProtoFile` |
-| `DeletePlannedProtoFile` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/DeletePlannedProtoFile` |
-| `ValidatePlannedScenario` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/ValidatePlannedScenario` |
-| `MaterializePlannedScenario` | `/vrooli.tech_tree_designer.v1.planning.PlanningService/MaterializePlannedScenario` |
-
-## Ontology Connect RPC
-
-Ontology endpoints are generated Connect-RPC procedures:
-
-| Method | Procedure |
-|---|---|
-| `ListCapabilities` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/ListCapabilities` |
-| `GetCapability` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/GetCapability` |
-| `UpsertCapability` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/UpsertCapability` |
-| `DeleteCapability` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/DeleteCapability` |
-| `UpsertCapabilityEdge` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/UpsertCapabilityEdge` |
-| `DeleteCapabilityEdge` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/DeleteCapabilityEdge` |
-| `ImportTopology` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/ImportTopology` |
-| `LinkFulfillment` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/LinkFulfillment` |
-| `UnlinkFulfillment` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/UnlinkFulfillment` |
-| `ListFulfillments` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/ListFulfillments` |
-| `GetCoverage` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/GetCoverage` |
-| `ListFocus` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/ListFocus` |
-| `GetCapabilityScenarios` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/GetCapabilityScenarios` |
-| `GetScenarioCapabilities` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/GetScenarioCapabilities` |
-| `DescribeOverlayGraph` | `/vrooli.tech_tree_designer.v1.ontology.OntologyService/DescribeOverlayGraph` |
+| atlas.AtlasService | ListWorlds, CreateWorld, LoadWorld, CommitWorld and ListHistory. Pin all subsequent pages to the first response. Preserve an explicit empty parent to request root tiles. |
+| graph.GraphService | ListSystems provides the inventory. DescribeTechTree, GetNeighborhood, FindPath, ListAncestors and ExportTechTree query the interface graph. Inspect warnings and extraction coverage. |
+| assessment.AssessmentService | AssessRelease accepts a world, revision and target for a declared case. An empty request replays the recorded handoff experiment. Inspect exclusions, evidence age, named readers and coverage with the result. |
+| review.ReviewService | ListProposals, GetProposal, ReadContent, ReviseProposal, ReviewSelection and ApplySelection. Reconcile the exact operation on interruption. See [review and recovery](REVIEW.md). |
+| planning.PlanningService | CreatePlannedScenario, ListPlannedScenarios, GetPlannedScenario, PutPlannedProtoFile, DeletePlannedProtoFile and ValidatePlannedScenario. The compatibility MaterializePlannedScenario call refuses unpinned publication. |
+| ontology.OntologyService | Read and maintain source capabilities, edges and fulfillment links. Inspect focus, coverage, both reverse lookups and the overlay. ImportTopology targets the source store. Creating an Atlas world from it copies a snapshot. |
 
 ## Planned Endpoints
 
-No current proto RPC is intentionally unmounted. Deferred future integrations are tracked in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md), not as placeholder endpoints.
+Work delegation, portfolio accounting and live diagnostics belong to separate owners. They have no implicit execution route through CommitWorld. A contributed document may describe an external operation without triggering it. Add operations to the schema, service, registration, manifest and callers together.
 
 ## Cross-references
 
-- [`../../.vrooli/endpoints.json`](../../.vrooli/endpoints.json)
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md)
+[CLI](cli-commands.md) · [Data ownership](../concepts/DATA.md) · [Connect](../guides/connect.md) · [Error handling](../internal/ERROR-HANDLING.md)

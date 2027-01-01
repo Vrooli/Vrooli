@@ -17,13 +17,18 @@ import (
 	apiserver "github.com/vrooli/api-core/server"
 	_ "modernc.org/sqlite"
 
+	assessmentH "tech-tree-designer/handlers/assessment"
+	atlasH "tech-tree-designer/handlers/atlas"
 	graphH "tech-tree-designer/handlers/graph"
 	healthH "tech-tree-designer/handlers/health"
 	ontologyH "tech-tree-designer/handlers/ontology"
 	planningH "tech-tree-designer/handlers/planning"
+	reviewH "tech-tree-designer/handlers/review"
+	atlasdomain "tech-tree-designer/internal/atlas"
 	graphdomain "tech-tree-designer/internal/graph"
 	ontologydomain "tech-tree-designer/internal/ontology"
 	planningdomain "tech-tree-designer/internal/planning"
+	reviewdomain "tech-tree-designer/internal/review"
 
 	graphv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/graph"
 )
@@ -57,10 +62,14 @@ func main() {
 		log.Fatalf("schema initialization failed: %v", err)
 	}
 
+	atlasService := atlasdomain.NewService(db)
+	if err := atlasService.Initialize(context.Background()); err != nil {
+		log.Fatalf("Atlas world initialization failed: %v", err)
+	}
+
 	planningService := planningdomain.NewService(
 		planningdomain.NewSQLiteRepository(db),
 		planningdomain.NewCompilerValidator(""),
-		planningdomain.NewFilesystemMaterializer(""),
 	)
 	graphService := graphdomain.NewServiceWithPlanned(
 		graphdomain.NewSDASource(graphdomain.NewSDAClient(nil, nil)),
@@ -74,9 +83,12 @@ func main() {
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "tech-tree-designer-api", "1.0.0"),
+		assessmentH.Module(atlasService),
+		atlasH.Module(atlasService),
 		graphH.Module(graphService),
 		ontologyH.Module(ontologyService),
 		planningH.Module(planningService),
+		reviewH.Module(reviewdomain.NewServiceWithInventory(db, atlasService, graphService)),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

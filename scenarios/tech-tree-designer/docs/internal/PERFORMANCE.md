@@ -1,11 +1,10 @@
-# Performance — Tech Tree Designer
-
+# Atlas performance
 
 Define qualification for OT-P0-008. Repository size must not make routine design depend on whole-fleet scans, eager file copies or rendering every node.
 
 ## Budgets
 
-Numeric SLOs are **pending qualification**, not unlimited budgets or demonstrated guarantees. Before claiming performance acceptance, approve a reproducible cohort manifest with node/edge counts and degree distribution, artifact counts/bytes, revision depth, concurrency, hardware, memory/CPU limits, storage type, source latency and cache state.
+The floors below were approved on September 13. Qualification requires measured evidence for each named cohort. Before claiming performance acceptance, approve a reproducible cohort manifest with node/edge counts and degree distribution, artifact counts/bytes, revision depth, concurrency, hardware, memory/CPU limits, storage type, source latency and cache state.
 
 | Workload | Required measurement | Acceptance decision |
 |---|---|---|
@@ -19,11 +18,10 @@ Cohorts must include a representative current repository, a deliberately larger 
 
 ## Current Measurements
 
-### Proposed qualification profile v1
+### Qualification profile v1
 
 **Approved by the operator on 2026-09-13 as the OT-P0-008 acceptance floors.**
-It is not a spending grant, and nothing below is measured yet: every cell still
-needs owner-backed receipts on the named cohorts. The grant and allowance are in
+See [world qualification](WORLD-QUALIFICATION.md) for the storage and browser measurements. Apply each result only to its measured cohort. The grant and allowance are in
 `DECISIONS.md`'s development packet. Store the selected cohort seed/digest,
 hardware and software revision in each future owner receipt. Reject comparisons
 whose cohort, limits or cache state differ. Treat failed trials as failures, not
@@ -64,11 +62,9 @@ not a percentile from one request. Apply/recovery uses deterministic fault-point
 coverage plus observed timings; a multi-owner end-to-end latency promise awaits
 the actual owner contracts. The 100,000+ scenario horizon remains stress-only.
 
-Approval must confirm or amend these numbers before they become acceptance
-bands. Do not weaken a proposed or approved threshold merely to fit a baseline;
-report the tradeoff and required product or scope decision.
+Keep the approved bands when reporting failures. Identify which workload and resource limit applied.
 
-No reproducible product-scale baseline is established by this documentation update. Build duration and health responses do not demonstrate graph or proposal performance. Record measurement time, source revision, fixture identity, hardware and evidence location when measurements exist.
+Build duration and health responses do not demonstrate graph or proposal performance. Record measurement time, source revision, fixture identity, hardware and evidence location when measurements exist.
 
 ## Known Constraints
 

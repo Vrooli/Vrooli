@@ -16,7 +16,6 @@ import {
 } from "@vrooli/proto-types/tech-tree-designer/v1/ontology/ontology_pb";
 import {
   PlanningService,
-  type MaterializePlannedScenarioResponse,
   type PlannedProtoFile,
   type PlannedScenario,
   type ValidatePlannedScenarioResponse,
@@ -90,12 +89,6 @@ export async function validatePlannedScenario(
   return planningClient.validatePlannedScenario({ slug });
 }
 
-export async function materializePlannedScenario(
-  slug: string,
-): Promise<MaterializePlannedScenarioResponse> {
-  return planningClient.materializePlannedScenario({ slug });
-}
-
 export async function listCapabilities(): Promise<Capability[]> {
   const response = await ontologyClient.listCapabilities({
     parentId: "",
@@ -147,5 +140,4 @@ export type {
   PlannedProtoFile,
   PlannedScenario,
   ValidatePlannedScenarioResponse,
-  MaterializePlannedScenarioResponse,
 };

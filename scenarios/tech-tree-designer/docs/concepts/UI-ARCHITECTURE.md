@@ -1,18 +1,16 @@
-# UI Architecture
+# The Compass interface
 
 ## Shared contract
 
-Read the [UI Architecture shared guide](../../../template-manager/docs/concepts/UI-ARCHITECTURE.md). Template Manager owns
-the common contract and its implementation references.
+Atlas mounts through the existing React entry. Keep the embedded bridge, spatial navigation, error boundary, language and query providers intact. The default view is the plan itself. The header selects Plan, Connect or Systems. Search, Capture and the workspace menu work from all three.
 
 ## Scenario details
 
-Use this scenario’s UI manifest and source tree for its actual layout.
-Record local layout or adoption constraints here; the current template guide
-does not establish that an older scenario has migrated.
+The URL stores a world ID and an encoded view, target, system, panel and focus. Preserve a proxy prefix and unrelated query parameters. Browser history is for travel. Undo submits a compensating revision. Revision history is for recovering the actual bytes.
 
-The target is an artifact-centered design workspace with graph-backed context, not a full-graph canvas as the only navigation. The existing routes /, /graph, /ontology, /planning and /settings anchor the draft experience contract. Review, conflicts and recovery are proposed planning states; implementation may refine route decomposition while preserving the journeys.
+1. UI owners call `useAtlas()`. Keep the tile index stable while panning. Avoid eager financial projections when browsing app counts.
+2. Place a task in a selected view or contextual panel. The shared dialog handles focus, escape and scrolling. Keep text alternatives to color and graph geometry. Narrow screens use a sheet for detail.
+3. Coordinate backend reads through the generated transport. Keep mutable UI choices separate from saved decisions. Never rely on a displayed count or chip as the authorization check.
+4. Use scenario strings, generated selectors and accessible names. Exercise the served route at 320, 390 and desktop widths. Include source failure and lost context.
 
-Use progressive disclosure, scoped graph queries, asynchronous layout and textual/keyboard alternatives. Show exact revisions and material changes before decorative graph detail. Independent source/validation/apply regions need distinct pending, partial, stale and failure states. Compact layouts must retain warnings, authority boundaries and recovery actions.
-
-No new selectors or component bindings are asserted by this documentation update. Ground experience claims in actual component stories and browser evidence as implementation lands. Keep business rules in shared typed API behavior, not UI-only checks.
+The two repository source tools under Settings are deliberately separate from authored revisions. Opening a fresh ontology snapshot does not overwrite the current world. See [design](../../DESIGN.md).

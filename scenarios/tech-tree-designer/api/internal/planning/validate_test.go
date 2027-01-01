@@ -119,3 +119,38 @@ func errorCodes(findings []PlanFinding) []string {
 	}
 	return out
 }
+
+func TestValidationResolvesLaterFilesAndDirectStandardImports(t *testing.T) {
+	root := t.TempDir()
+	valid := `syntax = "proto3";
+// @stability experimental
+package demo;
+`
+	findings, err := NewCompilerValidator(root).Validate(t.Context(), Scenario{Slug: "demo", Files: []ProtoFile{
+		{Path: "demo/a.proto", Text: valid + `import "demo/b.proto";
+import "google/protobuf/empty.proto";
+message Example { Later value = 1; google.protobuf.Empty another = 2; }`},
+		{Path: "demo/b.proto", Text: valid + "message Later {}"},
+	}})
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	entries, err := os.ReadDir(root)
+	require.NoError(t, err)
+	require.Empty(t, entries)
+}
+
+func TestValidationRejectsImportEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.proto")
+	require.NoError(t, os.WriteFile(outside, []byte(`syntax = "proto3"; message Private {}`), 0600))
+	require.NoError(t, os.Symlink(outside, filepath.Join(root, "outside.proto")))
+	for _, path := range []string{"outside.proto", "../outside.proto", "/outside.proto"} {
+		findings, err := NewCompilerValidator(root).Validate(t.Context(), Scenario{Slug: "demo", Files: []ProtoFile{{
+			Path: "demo/a.proto", Text: `syntax = "proto3";
+// @stability experimental
+import "` + path + `";
+message Example { Private value = 1; }`}}})
+		require.NoError(t, err)
+		require.Contains(t, errorCodes(findings), "compile_failed")
+	}
+}

@@ -17,9 +17,3 @@ type Repository interface {
 type ProtoValidator interface {
 	Validate(ctx context.Context, scenario Scenario) ([]PlanFinding, error)
 }
-
-// seam: Materializer writes validated planned proto text into packages/proto.
-// Production wires FilesystemMaterializer; tests wire mocks.FakeMaterializer.
-type Materializer interface {
-	Materialize(ctx context.Context, scenario Scenario) (MaterializeResult, error)
-}

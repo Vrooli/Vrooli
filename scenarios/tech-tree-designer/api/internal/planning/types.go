@@ -3,6 +3,7 @@ package planning
 import (
 	"fmt"
 	"strings"
+	"tech-tree-designer/internal/artifact"
 	"time"
 
 	planningv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/planning"
@@ -49,12 +50,6 @@ type PutFileInput struct {
 	Text string
 }
 
-type MaterializeResult struct {
-	Slug         string
-	WrittenPaths []string
-	Generated    bool
-}
-
 type PlanFinding struct {
 	Severity   planningv1.PlanFindingSeverity
 	Code       string
@@ -78,13 +73,8 @@ func NormalizeSlug(slug string) (string, error) {
 }
 
 func NormalizeProtoPath(path string) (string, error) {
-	path = strings.TrimSpace(strings.ReplaceAll(path, "\\", "/"))
-	path = strings.TrimPrefix(path, "/")
-	if path == "" {
-		return "", ErrInvalidArgument{Field: "path", Reason: "required"}
-	}
-	if strings.Contains(path, "..") || strings.HasPrefix(path, ".") {
-		return "", ErrInvalidArgument{Field: "path", Reason: "must stay inside the planned proto tree"}
+	if !artifact.SafePath(path) {
+		return "", ErrInvalidArgument{Field: "path", Reason: "use a canonical relative path inside the planned proto tree"}
 	}
 	if !strings.HasSuffix(path, ".proto") {
 		return "", ErrInvalidArgument{Field: "path", Reason: "must end with .proto"}

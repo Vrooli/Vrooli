@@ -21,7 +21,7 @@ const readStoredChoice = (): ThemeChoice => {
   if (stored === "light" || stored === "dark" || stored === "system") {
     return stored;
   }
-  return "system";
+  return "dark";
 };
 
 const resolveChoice = (choice: ThemeChoice): "light" | "dark" => {

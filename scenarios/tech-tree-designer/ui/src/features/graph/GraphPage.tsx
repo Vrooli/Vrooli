@@ -51,7 +51,7 @@ export function GraphPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <RclSelect options={[...groupOptions.map((option) => ({ value: String(option.value), label: String(t(option.labelKey)) }))]}
+          <RclSelect options={[...groupOptions.map((option) => ({ value: option.value, label: t(option.labelKey) }))]}
             data-testid={selectors.graph.groupBy}
             value={groupBy}
             onValueChange={(selectedValue) => setGroupBy(selectedValue as GroupBy)}

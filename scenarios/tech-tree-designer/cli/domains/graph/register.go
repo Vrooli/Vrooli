@@ -12,6 +12,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	h := newHandlers(core)
 	group, err := cliapp.LoadFromManifest(manifest, GroupName, map[string]func(cliapp.RunContext) error{
 		"GraphService.DescribeTechTree": h.describe,
+		"GraphService.ListSystems":      h.systems,
 		"GraphService.GetNeighborhood":  h.neighbors,
 		"GraphService.FindPath":         h.path,
 		"GraphService.ListAncestors":    h.ancestors,

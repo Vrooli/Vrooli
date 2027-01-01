@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "title": "Tech Tree Designer Documentation",
-  "description": "Documentation contract for current implementation and the repository-wide ecosystem design target.",
+  "description": "Atlas user journeys, service contracts, source ownership, verification and release boundaries.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -237,7 +237,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Prerequisites",
               "Start",
               "Test",
@@ -258,7 +257,9 @@
             "operators"
           ],
           "maturity": "draft",
-          "requiredBy": ["oriented"],
+          "requiredBy": [
+            "oriented"
+          ],
           "completion": "required",
           "validation": {
             "requiredHeadings": [],
@@ -306,7 +307,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Shape",
               "Interfaces",
               "Ecosystem Fit",
@@ -343,7 +343,7 @@
             "capability-ownership",
             "domain-map"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "oriented",
             "implemented"
@@ -354,7 +354,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "health",
               "graph",
@@ -402,7 +401,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -435,7 +433,7 @@
             "retention",
             "migrations"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "oriented",
             "implemented",
@@ -447,7 +445,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -481,7 +478,7 @@
             "third-party-services",
             "integration-contracts"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "oriented",
             "implemented",
@@ -494,7 +491,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Dependencies",
               "Resource Dependencies",
               "Future Integrations",
@@ -575,7 +571,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -620,7 +615,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -672,7 +666,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -712,7 +705,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
               "Common Incidents",
               "Backup / Restore",
@@ -756,7 +748,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
               "Logs",
               "Metrics",
@@ -814,6 +805,63 @@
             ],
             "forbiddenPlaceholders": []
           }
+        },
+        {
+          "path": "guides/STRATEGY.md",
+          "docType": "strategy",
+          "title": "Compare release paths",
+          "description": "Compare release paths in the Atlas scenario.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": []
+          }
+        },
+        {
+          "path": "guides/connect.md",
+          "docType": "connect",
+          "title": "Connect a plan to inventory",
+          "description": "Connect a plan to inventory in the Atlas scenario.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": []
+          }
+        },
+        {
+          "path": "guides/systems.md",
+          "docType": "systems",
+          "title": "Design and simulate a release",
+          "description": "Design and simulate a release in the Atlas scenario.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": []
+          }
         }
       ]
     },
@@ -842,7 +890,7 @@
           "canonicalFor": [
             "api-reference"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented"
@@ -878,7 +926,7 @@
           "canonicalFor": [
             "cli-reference"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented"
@@ -961,6 +1009,44 @@
             ],
             "forbiddenPlaceholders": []
           }
+        },
+        {
+          "path": "reference/REVIEW.md",
+          "docType": "review",
+          "title": "Review and recover a proposal",
+          "description": "Review and recover a proposal in the Atlas scenario.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": []
+          }
+        },
+        {
+          "path": "reference/WORLDS.md",
+          "docType": "worlds",
+          "title": "Revisioned worlds",
+          "description": "Revisioned worlds in the Atlas scenario.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": []
+          }
         }
       ]
     },
@@ -978,11 +1064,19 @@
           "docType": "development-proposal",
           "title": "Development Review Proposal",
           "description": "Unapproved Swarm preview input; field completeness does not authorize launch.",
-          "audience": ["developers", "agents", "operators"],
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
           "maturity": "draft",
-          "requiredBy": ["oriented"],
+          "requiredBy": [
+            "oriented"
+          ],
           "completion": "required",
-          "validation": {"forbiddenPlaceholders": []}
+          "validation": {
+            "forbiddenPlaceholders": []
+          }
         },
         {
           "path": "internal/SEAMS.md",
@@ -1098,7 +1192,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Current Scaffold",
               "Commands",
               "Future Coverage",
@@ -1142,7 +1235,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1185,7 +1277,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1222,7 +1313,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"
@@ -1333,6 +1423,25 @@
             "requiredHeadings": [
               "Progress Log"
             ],
+            "forbiddenPlaceholders": []
+          }
+        },
+        {
+          "path": "internal/WORLD-QUALIFICATION.md",
+          "docType": "world-qualification",
+          "title": "Measured workspace cohorts",
+          "description": "Measured workspace cohorts in the Atlas scenario.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
             "forbiddenPlaceholders": []
           }
         }

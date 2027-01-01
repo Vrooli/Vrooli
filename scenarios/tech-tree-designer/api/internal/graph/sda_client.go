@@ -29,7 +29,8 @@ type SDAInterfaceGraphRequest struct {
 }
 
 type SDAInterfaceGraphResponse struct {
-	Graph *sdagraphv1.InterfaceGraph
+	Graph      *sdagraphv1.InterfaceGraph
+	ComputedAt string
 }
 
 type SDAClient struct {
@@ -62,5 +63,5 @@ func (c *SDAClient) DescribeInterfaceGraph(ctx context.Context, req SDAInterface
 	if err != nil {
 		return nil, err
 	}
-	return &SDAInterfaceGraphResponse{Graph: resp.Msg.GetGraph()}, nil
+	return &SDAInterfaceGraphResponse{Graph: resp.Msg.GetGraph(), ComputedAt: resp.Msg.GetComputedAt()}, nil
 }

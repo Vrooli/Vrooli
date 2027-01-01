@@ -72,3 +72,13 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => false,
   }),
 });
+
+// jsdom exposes a dialog element without the browser top layer. Install the
+// missing methods once for the lifetime of this realm. Provider cleanup can
+// outlive an individual test's afterEach callback.
+if (!('showModal' in HTMLDialogElement.prototype)) {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal:{writable:true,configurable:true,value(this:HTMLDialogElement){this.open=true}},
+    close:{writable:true,configurable:true,value(this:HTMLDialogElement){this.open=false}},
+  });
+}

@@ -49,7 +49,7 @@ import "proto-health/v1/shared/surface.proto";
 import "planned-demo/v1/internal/self.proto";
 `,
 		}},
-	}}}, nil, nil)
+	}}}, nil)
 
 	graph, err := svc.PlannedGraph(context.Background())
 	require.NoError(t, err)

@@ -3,11 +3,12 @@
   "schemaVersion": "1.0.0",
   "page": {
     "id": "graph",
-    "title": "Observed ecosystem",
+    "title": "Systems and inventory",
     "routes": [
-      "/graph"
+      "/graph",
+      "/#systems"
     ],
-    "purpose": "Inspect source-derived relationships and select a bounded neighborhood for design.",
+    "purpose": "Follow imports and declarations, design a release and identify the effect of a missing provider.",
     "prd_refs": [
       "OT-P0-001",
       "OT-P0-003",
@@ -97,28 +98,28 @@
       "type": "custom",
       "tier": "aspirational",
       "statement": "Identify source, time, coverage and truncation for every observed view.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     },
     {
       "id": "graph-priority-2",
       "type": "custom",
       "tier": "aspirational",
       "statement": "Keep planned overlays visibly distinct from observed facts.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     },
     {
       "id": "graph-priority-3",
       "type": "custom",
       "tier": "aspirational",
       "statement": "Offer keyboard and textual navigation without loading the full graph.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     },
     {
       "id": "graph-accessible-recovery",
       "type": "custom",
       "tier": "aspirational",
       "statement": "Given keyboard or compact-device use, when work is incomplete or fails, then the user can understand status and reach an appropriate next action without relying on graph geometry or color alone.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     }
   ]
 }

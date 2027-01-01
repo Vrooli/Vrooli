@@ -6,7 +6,7 @@ Proto schemas under `packages/proto/schemas/tech-tree-designer/` define wire con
 
 ## Workflow transitions are not seams
 
-Future planned-proto editor workflows may use formal transition models. Those models are not service seams unless production code swaps implementations through an interface.
+The release fixture and assessment each express a state transition. Those models are not service seams unless production code swaps implementations through an interface.
 
 ## Current seams
 
@@ -18,9 +18,10 @@ Future planned-proto editor workflows may use formal transition models. Those mo
 | PlannedGraphSource | `api/internal/graph.PlannedGraphSource.PlannedGraph(ctx)` | planning service returns planned nodes and import-derived edges | fake planned graph source in graph service tests | Lets graph merge planned nodes without importing planning storage. |
 | planning Repository | `api/internal/planning.Repository` | SQLiteRepository over `planned_scenario` and `planned_proto_file` | small package-local fakes in service tests | Keeps planning service independent of SQLite query mechanics. |
 | ProtoValidator | `api/internal/planning.ProtoValidator` | `CompilerValidator` using `bufbuild/protocompile` with planned-file overlay plus live schemas | deterministic fake validator when service-only tests need it | Validates planned proto text without shelling out to `buf` at runtime. |
-| Materializer | `api/internal/planning.Materializer` | `FilesystemMaterializer` writes under `packages/proto/schemas/<slug>/` and runs `make generate` | command-injected/temp-dir materializer tests | Makes the outside-scenario write path explicit and testable. |
 | ontology Repository | `api/internal/ontology.Repository` | SQLiteRepository over `capability`, `capability_edge`, `fulfillment`, and `coverage_exclusion` | package-local SQLite repository tests | Keeps ontology CRUD and coverage reads independent of SQLite query mechanics. |
 | ontology ScenarioSource | `api/internal/ontology.ScenarioSource` | graph service `Describe` result including live and planned nodes | fake scenario source in ontology service tests | Lets coverage and overlay analytics read implementation state without owning graph topology. |
+
+The review service separates artifact reads and installation, operation authorization, scoped generation and the Atlas commit. Test stale pins, outages and ambiguous acknowledgements at those exact boundaries. The assessment service reads an immutable world cut or the versioned replay.
 
 ## Adding a new seam
 
@@ -32,7 +33,7 @@ The old Gin/Postgres code is intentionally gone. Do not recreate compatibility s
 
 ## UI-side seams
 
-Current UI seams are test utilities only. Future graph/planning UI should keep API clients in `ui/src/api/` and feature mocks under the owning feature folder.
+The shared Atlas context binds world reads, commit, source refresh and navigation. The transport remains the generated Connect client. Test the domain projection with recorded inputs and the rendered journey with the live owner.
 
 ## What is NOT a seam
 
@@ -50,9 +51,3 @@ Current UI seams are test utilities only. Future graph/planning UI should keep A
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md)
 - [`../concepts/DOMAINS.md`](../concepts/DOMAINS.md)
 - [`PROBLEMS.md`](PROBLEMS.md)
-
-## Target proposal seams — not implemented interfaces
-
-Extend existing planning/graph/ontology ownership rather than introducing a parallel planner. Required semantic seams are: source provenance and bounded queries; safe artifact selection and immutable revision retention; artifact-owner validation/application; external grant resolution; durable operation/entry receipts and recovery; authored ontology revisions; and qualified experiment/evidence references.
-
-These are responsibilities, not invented API signatures. Discover actual owner operations before designing adapters. Tests must inject owner outages, conflicts, replay and interrupted acknowledgement, then qualify the same path against real owners. No adapter may silently fall back to unsafe direct writes, source scanning or private runtime setup.

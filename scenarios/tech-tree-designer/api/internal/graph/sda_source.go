@@ -56,6 +56,7 @@ func graphFromSDA(resp *SDAInterfaceGraphResponse) *graphv1.TechTreeGraph {
 			Kind:        graphv1.NodeKind_NODE_KIND_LIVE,
 			DisplayName: displayName(edge.GetToScenario()),
 		})
+		state.addEvidence(edge.GetFromScenario(), edge.GetToScenario(), nil, normalizeTransportWorld(edge.GetTransportWorld()), "")
 		for _, evidence := range edge.GetEvidence() {
 			state.addEvidence(edge.GetFromScenario(), edge.GetToScenario(), evidenceFromSDA(evidence), normalizeTransportWorld(edge.GetTransportWorld()), "")
 		}
@@ -70,7 +71,9 @@ func graphFromSDA(resp *SDAInterfaceGraphResponse) *graphv1.TechTreeGraph {
 			Message:  graphErr.GetMessage(),
 		})
 	}
-	return state.graph()
+	out := state.graph()
+	out.ComputedAt = resp.ComputedAt
+	return out
 }
 
 func evidenceFromSDA(in *sdagraphv1.GraphEvidence) *graphv1.GraphEvidence {

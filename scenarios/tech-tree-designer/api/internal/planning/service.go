@@ -11,13 +11,12 @@ import (
 )
 
 type Service struct {
-	repo         Repository
-	validator    ProtoValidator
-	materializer Materializer
+	repo      Repository
+	validator ProtoValidator
 }
 
-func NewService(repo Repository, validator ProtoValidator, materializer Materializer) *Service {
-	return &Service{repo: repo, validator: validator, materializer: materializer}
+func NewService(repo Repository, validator ProtoValidator) *Service {
+	return &Service{repo: repo, validator: validator}
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput) (Scenario, error) {
@@ -55,24 +54,6 @@ func (s *Service) Validate(ctx context.Context, slug string) (bool, []PlanFindin
 		return false, nil, err
 	}
 	return !hasErrorFinding(findings), findings, nil
-}
-
-func (s *Service) Materialize(ctx context.Context, slug string) (MaterializeResult, error) {
-	if s.materializer == nil {
-		return MaterializeResult{}, fmt.Errorf("materializer is not configured")
-	}
-	scenario, err := s.repo.GetScenario(ctx, slug)
-	if err != nil {
-		return MaterializeResult{}, err
-	}
-	findings, err := s.validator.Validate(ctx, scenario)
-	if err != nil {
-		return MaterializeResult{}, err
-	}
-	if hasErrorFinding(findings) {
-		return MaterializeResult{}, ErrInvalidArgument{Field: "scenario", Reason: "validation failed"}
-	}
-	return s.materializer.Materialize(ctx, scenario)
 }
 
 func (s *Service) PlannedGraph(ctx context.Context) (*graphv1.TechTreeGraph, error) {

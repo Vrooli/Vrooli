@@ -1,0 +1,23 @@
+{
+  "source": "{\"path\":[\"Learning systems\",\"Education\",\"Remote labs\",\"Seat handoff\"],\"context\":\"Decide who should take the controls next and confirm when the previous turn ends.\",\"existing\":[\"Turn Queue\",\"Instructor Desk\",\"Handoff Log\"],\"focus\":\"\",\"avoid\":\"\",\"slots\":[{\"kind\":\"app\"},{\"kind\":\"app\"}]}",
+  "reply": {
+    "applied": {
+      "maxOutputTokensEffective": 256,
+      "maxOutputTokensSource": "OUTPUT_CAP_SOURCE_REQUEST",
+      "temperatureSent": 0.9,
+      "temperatureSupport": "SAMPLING_SUPPORT_HONORED"
+    },
+    "model": "gemma4:12b",
+    "provider": "ollama",
+    "providerCallsMade": 1,
+    "usage": {
+      "costProvenance": "USAGE_PROVENANCE_UNKNOWN",
+      "inputTokens": "328",
+      "inputTokensProvenance": "USAGE_PROVENANCE_PROVIDER_REPORTED",
+      "outputTokens": "110",
+      "outputTokensProvenance": "USAGE_PROVENANCE_PROVIDER_REPORTED"
+    },
+    "validated": true,
+    "valueJson": "{\n  \"items\": [\n    {\n      \"name\": \"Session Transferer\",\n      \"description\": \"A student clicks a button to notify the instructor that they are ready to yield their remote lab access.\",\n      \"parent\": -1\n    },\n    {\n      \"name\": \"Peer Relay Handshake\",\n      \"description\": \"A student confirms receipt of the active lab session from a peer to ensure a continuous transition.\",\n      \"parent\": -1\n    }\n  ]\n}"
+  }
+}

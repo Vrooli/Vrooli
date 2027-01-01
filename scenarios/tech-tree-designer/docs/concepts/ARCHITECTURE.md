@@ -1,133 +1,48 @@
-# Architecture - Tech Tree Designer
+# One workspace, three perspectives
 
-Tech Tree Designer is Vrooli's ecosystem design environment. The current scenario-centric graph and proto planner use Connect, SQLite, generated proto contracts and domain-owned code. The September 2026 target extends those seams to repository-wide design; it does not claim that extension is implemented.
-
-
-This document records the intended system shape for the regenerated scenario. Product capability boundaries live in [`DOMAINS.md`](DOMAINS.md); detailed data retention will evolve in [`DATA.md`](DATA.md); durable seams live in [`../internal/SEAMS.md`](../internal/SEAMS.md).
+Atlas separates selection, explanation and authority. The current world identifies a versioned design. A tile gives a placement in that design. The provider on a connection has an independent source identity. Moving a tile, confirming that someone is responsible for it and observing successful behavior are three different changes.
 
 ## Scenario Shape
 
-### Target: three distinct views
-
-| View | Meaning | Authority |
+| Question | Read from | Writes go to |
 |---|---|---|
-| Observed ecosystem | Implemented entities and relationships, with source, time, coverage and uncertainty | SDA and qualified source owners |
-| Intended ecosystem | Revisable sectors, capabilities and authored relationships; long-term horizon | TTD ontology |
-| Proposal workspace | Selected context plus proposed artifacts and graph deltas, including new entities or corrections | Immutable TTD design revision; no canonical effect until authorized application |
-
-The daily path is bottom-up documentation-first design. Top-down decomposition provides optional context and evolves through reviewed learning; it is neither an exhaustive ontology nor an execution mandate. A contribution mapping is not verified fulfillment.
-
-### Current implementation
-
-```text
-scenario-dependency-analyzer DescribeInterfaceGraph
-        |
-        v
-  graph.GraphSource seam
-        |
-        v
-Connect API <-> CLI / UI / future agents
-        |
-        v
-SQLite planning + ontology metadata
-```
-
-The graph is scenario-centric: nodes are scenarios, edges are real interface dependencies. The ontology is a separate top-down capability layer joined to scenarios through explicit fulfillment links.
+| What belongs here? | Plan and a selected world revision | Atlas world, by conditional commit |
+| What do we have? | Systems inventory, local manifests and Scenario Dependency Analyzer | Source owner |
+| Who could supply it? | Connect candidates, operations and competing mappings | Connection and decision records or a proposal |
+| What would we build? | Systems planned dependencies and contract sketches | Release, market and contract documents |
+| Why do we believe it? | Original thought, beliefs, evidence, outcome and captured context | Versioned records in the same world |
+| Can the producer change alone? | Assessment over exact reader observations and a joint check | Reviewed inputs and independent owner evidence |
+| What would a change affect? | Review workspace, immutable artifact pins and base checks | Qualified owner operation and separate receipts |
 
 ## Interfaces
 
-| Interface | Obligation |
-|---|---|
-| Programmatic | Connect graph, planning, and ontology RPCs must be stable enough for agents and future scenarios to consume. CLI commands mirror the API for operator and agent use. |
-| Direct UI | The interactive graph, planning editor, and ontology coverage views must handle loading, error, empty, and validation-finding states before the scenario is considered production-ready. |
-
-## Ecosystem Fit
-
-Role: meta / interface-enabler. TTD advances the engineering meta-capability by letting agents plan scenarios around proto contracts and actual dependency evidence before code exists.
-
-Compound-value seams:
-- `GraphSource` lets the live graph consume SDA's canonical interface-graph contract without coupling graph queries to SDA's wire shape.
-- Planning RPCs let future agents create, validate, inspect, and materialize planned proto contracts.
-- Ontology coverage/focus RPCs let future agents prioritize gaps and place unmapped scenarios.
-- Export/query RPCs let other scenarios ask neighborhood, path, ancestry, and graph-shape questions.
-
-Monetization: internal meta scenario; no paid-feature wiring.
-
-## Domain Module Pattern
-
-Each real domain owns its API internals, handlers, CLI package, UI feature, proto schema, and storage schema. Current implementation contains health, the graph domain's SDA-backed query/export surface, the planning domain's SQLite-backed planned proto file tree, validator, materializer, planned graph overlay, and the ontology domain's capability tree, fulfillment, coverage, focus, and overlay projection. Graph, planning, and ontology are exposed through Connect RPC, CLI commands, and production UI routes.
-
-## Contract Rules
-
-- Proto schemas under `packages/proto/schemas/tech-tree-designer/` are the source of truth for wire contracts.
-- Connect-RPC is the default transport.
-- REST exceptions require explicit `rest_exception.proto_payloads` metadata in `.vrooli/endpoints.json`.
-- Do not hand-edit generated proto outputs.
-- Do not recreate the old service.json declared-dependency heuristic catalog.
+The Go process mounts each generated Connect service in the existing HTTP server. The same routed database backs world documents, proposals, planned schemas and source ontology. Local development tests can select their test pool through the existing development router. Never open an ad hoc database inside a handler.
 
 ## Storage Rules
 
-SQLite is the default store. Domain schemas live beside their domain code:
-- `api/internal/graph/schema.sql` for optional graph cache.
-- `api/internal/planning/schema.sql` for planned scenarios and planned proto files.
-- `api/internal/ontology/schema.sql` for capabilities, capability edges, fulfillment links, and explicit coverage exclusions.
+The world service uses version intervals and content-addressed bytes. Readers continue at a pinned cut. Writers submit one request ID and one expected revision for the whole batch. A repeated identical command is recoverable. A different body under that ID or a stale precondition must fail. A fork records its independent ancestry. A historical read does not reset a shared pointer. Changing an entity that another decision relied on requires reconsideration.
 
-Current `materialize` is an outside-scenario write path: it writes validated planned proto text into `packages/proto/schemas/<slug>/` and runs `make generate`. It is not a generic proposal apply command. The target delegates all artifact effects through their qualified owners and retains separate authored-graph receipts; observed facts are subsequently re-derived.
+## Ecosystem Fit
+
+The browser joins this snapshot with an independently dated inventory. A failure in one source leaves authored work accessible. When an inventory refresh fails in a running session, mark the last result stale. The first visit has no previous result to use. The standalone handler study carries its own partial graph and source pins. It cannot become live evidence when the inventory refreshes.
+
+## Domain Module Pattern
+
+- `api/internal/atlas` and `api/handlers/atlas` implement the local revision boundary. `graph`, `planning`, `ontology`, `assessment` and `review` own their respective operations. Static RPC metadata is registered in `api/internal/modules`.
+- `ui/src/atlas/AtlasApp.tsx` connects the URL, selection, workspace and lazy views. `model.ts` defines the display projection. `client.ts` handles pins and paging. `plan/hierarchy.ts` builds the shared index. View changes do not mutate a world.
+- `cli/manifest.json` binds commands to generated services. The manifest and endpoint list are checked together. Use the scenario lifecycle to rebuild the installed CLI.
+- `formal/` carries the mathematical checks. `test/field/` reproduces the cross-owner experiment. These validate narrower claims than deployment or financial success.
+
+See [the data model](DATA.md), [operator journeys](FLOWS.md) and [integration boundaries](INTEGRATIONS.md).
+
+## Contract Rules
+
+Keep the command, generated endpoint and typed caller bound to the same service method. Distinguish transport success from an affirmative claim. The field replay compares structured output across all three. A revision or identity mismatch must stop the decision.
 
 ## Intentional Deviations
 
-### Target extension: artifact-first design bundles
-
-The intended extension is a reviewable design bundle spanning existing or new
-scenarios, resources, and shared paths. It includes proposed docs, requirements,
-experiences, interfaces, skills, and programs rather than only proto text.
-[Scenario Development Under a Grant](../../../../docs/agent-system/SCENARIO_DEVELOPMENT.md)
-owns the shared review, authority, and promotion contract.
-
-TTD owns bundle identity, graph relationships, revision navigation, and design
-review. Plan Manager owns the plan and references the reviewed bundle. Reuse
-qualified Workspace Sandbox operations for workspace/diff/apply behavior and
-control-plane operations for isolated test runtimes. Do not implement a private
-copying, source-control, or runtime lifecycle system in this scenario.
-
-This extension is not implemented by the current planning domain: its files are
-`ProtoFile` values, paths require `.proto`, and materialization writes live schemas.
-Qualify general artifact kinds, base conflicts, revision-bound approval, publication
-isolation, and interrupted multi-target application before exposing a generic draft
-workflow. An owner-generated receipt must distinguish applied, conflicted, and partial
-state. A stopped TTD does not authorize canonical writes; the caller's grant decides
-the documented fallback location.
-
-The bundle owner must retain an immutable revision manifest independent of an
-ephemeral workspace. Each entry names an owner/artifact kind, safe relative path,
-operation (add/change/delete), base content identity, proposed content identity,
-and dependencies. Bundle revisions link target outcomes, plans, and evidence.
-Reject escaping paths, secrets/runtime data, overlapping selections, and ambiguous
-owner dispatch. Unapproved skills/programs remain outside live discovery.
-
-Preview is read-only. Approval selects exact entries and their revision. Apply
-rechecks relevant bases and owner grants, then delegates to qualified owner
-operations. Persist intent before effects and retain per-entry receipts; the bundle
-is complete only when every selected entry is applied or explicitly disposed by
-the operator. On interruption, resume the same operation identity and inspect actual
-owner receipts. Do not promise multi-owner atomicity: surface partial application,
-dependency holds, and recovery actions. Never roll back over newer unrelated edits.
-
-Qualification must exercise changed bases, independent concurrent edits, duplicate
-apply delivery, a crash between owner writes, rejected publication, deleted draft
-compute with preserved reviewed bytes, and denied network/billing effects. The
-existing proto materializer does not establish these general-bundle properties.
-
-| Date | Deviation | Reason | Revisit Trigger |
-|---|---|---|---|
-| 2026-06-14 | Old TTD deleted instead of migrated. | No consumed proto/API contract existed; preserving Gin/Postgres code would keep obsolete architecture and dependency heuristics alive. | Never; use git history for old concepts only. |
-| 2026-06-14 | Phase 2 shipped graph/planning/roadmap proto contracts before all domains were mounted. | Contract-first planning kept the wire shape reviewable before persistence and UI work landed. | Resolved by Phases 3-6; keep as historical context. |
-| 2026-06-14 | Graph API and CLI ran before planned nodes existed. | The live graph was useful independently and exercised the `GraphSource` seam over proto-health. | Resolved by Phase 4 planned-node merge behavior; keep as historical context. |
-| 2026-06-14 | `plan tree <slug> [path]` and `plan add` cover tree/show and add/edit semantics. | `cli-health` enforces one CLI binding per RPC; duplicate `tree/show` and `add/edit` command bindings are rejected. | Add dedicated proto RPCs if separate command names become worth the contract cost. |
+Use a shared document store for related design records so a multi-record edit is atomic. Keep compiler data, artifact review and the source ontology in their owner domains. The projection can be rebuilt. It cannot silently replace authoritative records.
 
 ## Cross-References
 
-- [`DOMAINS.md`](DOMAINS.md) - domain inventory and ownership
-- [`INTEGRATIONS.md`](INTEGRATIONS.md) - scenario dependency decisions
-- [`../internal/SEAMS.md`](../internal/SEAMS.md) - seam registry
-- [`../../PRD.md`](../../PRD.md) - operational targets
+[Domains](DOMAINS.md) · [Schema](DATA.md) · [Service boundaries](../internal/SEAMS.md)

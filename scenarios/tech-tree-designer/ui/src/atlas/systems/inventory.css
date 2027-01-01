@@ -1,0 +1,111 @@
+.sys-inventory .sys-toolbar select,.sys-inventory .sys-toolbar>.btn {
+  font-size:13px;min-width:32px;min-height:34px;padding:0 11px;gap:0
+}
+.sys-inventory .sys-toolbar .btn span {white-space:pre}
+.sys-inventory .sys-toolbar .sys-propose {color:var(--accent)}
+.sys-layout {
+  display:grid;grid-template-columns:clamp(226px,20%,348px) minmax(0,1fr) clamp(277px,24%,414px);
+  min-height:0
+}
+.sys-layout>section {min-width:0;min-height:0;background-color:var(--panel)}
+.sys-catalog {display:flex;flex-direction:column;padding:14px 10px 8px;border-right:1px solid var(--line)}
+.sys-catalog input[type=search] {width:100%;min-height:38px;padding:0 11px;font-size:13px}
+.sys-count,.sys-readout {font-size:12px;color:var(--muted)}
+.sys-count {padding:13px 7px 9px}
+.sys-catalog .sys-pager {padding:6px 4px 0}
+.sys-index {overflow:auto;min-height:0;flex:1;position:relative}
+.sys-index button {
+  display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;min-height:39px;
+  font-size:12px;padding:7px;gap:9px;line-height:1.4;border:0;border-radius:9px;background:transparent
+}
+.sys-index small {flex:none;font-weight:450;font-size:11px;min-width:2ch;color:var(--muted)}
+.sys-index i {width:6px;height:6px;border-radius:50%;flex:none}
+.sys-index b {margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.sys-index button:hover {background:var(--hover)}
+.sys-index button[aria-pressed=true] {background:var(--tint);color:var(--accent)}
+.sys-layout .sys-plot {
+  align-items:center;padding:clamp(12px,2.5vh,34px) 8px;gap:8px;text-align:center;overflow:hidden;background-color:#10141c
+}
+.sys-plot h2 {font-size:clamp(21px,2.1vw,34px)}
+.sys-readout {padding-top:6px;color:#b3bfd3}
+.sys-plot .sys-pager {max-width:250px;margin:0 auto 8px;color:#c4d1e3}
+.sys-chord {width:100%;height:100%;min-height:0;display:block}
+.sys-chord g {cursor:pointer}
+.sys-chord g:focus-visible rect:last-of-type {fill:#fff}
+.sys-key {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;font-size:12px;color:#b6bac9}
+.sys-key span:first-child {color:#6ae8cd}
+.sys-key span:nth-child(2) {color:#ffb16c}
+.sys-evidence {overflow:auto;border-left:1px solid var(--line)}
+.sys-evidence>div {padding:18px;border-bottom:1px solid var(--line)}
+.sys-evidence strong {font-size:17px;letter-spacing:-.025em}
+.sys-evidence p {font-size:13px;margin:8px 0 0}
+.sys-evidence .sys-note {font-size:12px}
+.sys-evidence .row {margin-top:12px;gap:4px;flex-wrap:wrap}
+.sys-evidence .sys-edges {padding-top:4px}
+.sys-evidence .sys-edges .row {position:sticky;top:0;z-index:1;margin-top:0;padding:9px 0;background:var(--panel)}
+.sys-evidence .btn {font-size:12px;padding:0 7px;min-height:34px;background:transparent}
+.sys-evidence .btn[aria-pressed=true] {background:var(--line)}
+.sys-evidence summary {
+  padding:12px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-bottom:1px solid var(--line);font-size:13px
+}
+.sys-evidence summary:before {content:'›';color:var(--muted)}
+.sys-evidence details[open] summary:before {transform:rotate(90deg)}
+.sys-evidence summary span {flex:none;margin-left:auto;color:var(--muted);font-size:11px}
+.sys-evidence details[open] {padding-bottom:10px}
+.sys-evidence details[open] button {margin-top:8px}
+.sys-evidence details:last-child summary {border-bottom:0}
+.sys-reuse small,.sys-impact small {display:block;color:var(--muted);margin:18px 0 7px}
+.sys-impact .sys-segment {width:fit-content;margin:0 auto}
+.sys-impact p,.sys-inspect p {margin:12px 0 14px}
+.sys-inspect {display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.sys-inspect section {min-width:0;background:var(--bg);border:1px solid var(--line);padding:22px;border-radius:16px}
+.sys-inspect h2 {margin-top:10px}
+.sys-inspect h3 {display:flex;align-items:center;gap:8px}
+.sys-inspect .btn {margin:8px 8px 0 0}
+.sys-inspect input {display:block;width:100%}
+.sys-inspect details {padding:8px 0}
+@media (max-width:1080px) {.sys-inventory .sys-toolbar button span {display:none}}
+@media (max-width:970px) {
+  .sys-inventory {display:block;overflow:auto}
+  .sys-inventory .sys-toolbar {position:sticky;top:0;z-index:4}
+  .sys-inventory .sys-toolbar>span {display:none}
+  .sys-layout {grid-template-columns:225px minmax(0,1fr);grid-template-rows:clamp(470px,68dvh,700px) auto}
+  .sys-evidence {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-content:start;border:0}
+  .sys-evidence .sys-edges {grid-column:2;grid-row:1/3}
+  .sys-evidence>div {padding:14px}
+}
+@media (max-width:790px) {
+  .sys-inventory .sys-toolbar {flex-wrap:wrap;height:auto;padding:5px;gap:4px}
+  .sys-inventory .sys-toolbar>.btn,.sys-inventory .sys-toolbar select {padding:0 7px;font-size:12px;min-height:42px}
+  .sys-inspect {grid-template-columns:1fr;gap:12px}
+}
+@media (max-width:680px) {
+  .sys-inventory .sys-toolbar .sys-segment {margin-left:auto}
+  .sys-inventory .sys-toolbar .atlas-travel {margin-right:calc(100% - 255px)}
+  .sys-inventory .sys-toolbar .atlas-travel button {padding:0;width:35px}
+  .sys-inventory .sys-toolbar select {max-width:min(31vw,138px)}
+  .sys-layout {display:block}
+  .sys-catalog {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px;border:0}
+  .sys-catalog input[type=search] {font-size:16px}
+  .sys-count {grid-column:1/-1;grid-row:2;padding:2px}
+  .sys-index {grid-column:1/-1;grid-row:3;height:85px}
+  .sys-index button {min-height:42px;font-size:13px}
+  .sys-catalog .sys-pager {gap:6px;padding:0;font-size:11px}
+  .sys-catalog .sys-pager button {min-height:38px}
+  .sys-layout .sys-plot {padding:14px 4px;gap:3px}
+  .sys-plot .sys-key {gap:6px;font-size:11px}
+  .sys-evidence {display:block}
+  .sys-evidence .btn,.sys-evidence summary {min-height:44px}
+  .sys-chord {height:min(95vw,57dvh)}
+}
+@media (max-width:380px) {
+  .sys-inventory .sys-toolbar>.btn,.sys-inventory .sys-toolbar select {padding:0 5px;font-size:11px}
+  .sys-inventory .sys-toolbar select {max-width:90px}
+  .sys-inventory .sys-toolbar .atlas-travel {margin-right:calc(100% - 228px)}
+  .sys-inspect section {padding:14px}
+}
+@media (pointer:coarse) {
+  .sys-inventory .sys-toolbar>.btn,.sys-inventory .sys-toolbar select,.sys-index button,
+  .sys-evidence .btn,.sys-evidence summary,.sys-catalog .sys-pager button {min-height:44px}
+}

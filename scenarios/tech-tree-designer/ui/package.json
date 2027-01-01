@@ -23,7 +23,7 @@
     "react-router-dom": "^6.30.6",
     "tailwind-merge": "^2.3.0"
   },
-  "description": "React + Vite front-end for Tech Tree Designer",
+  "description": "React + Vite front-end for Atlas",
   "devDependencies": {
     "@vrooli/string-registry": "file:../../../packages/string-registry",
     "@eslint/js": "^9.39.2",

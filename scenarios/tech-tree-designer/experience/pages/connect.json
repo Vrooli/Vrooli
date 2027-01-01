@@ -1,0 +1,120 @@
+{
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "connect",
+    "title": "Connect responsibilities and providers",
+    "routes": [
+      "/connect",
+      "/#connect"
+    ],
+    "purpose": "Compare scope across plans and determine what a provider actually supplies.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P1-003"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Open the workspace without a prior selection."
+    },
+    {
+      "statement": "Compare provider evidence, conflicts and missing readers."
+    },
+    {
+      "statement": "Leave the proposal separate from current inventory."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Show the current selection and available next actions."
+    },
+    {
+      "id": "loading",
+      "description": "Identify pending work without implying an empty result."
+    },
+    {
+      "id": "submitting",
+      "description": "Show the submitted operation and prevent accidental duplicate effects."
+    },
+    {
+      "id": "saving",
+      "description": "Keep unsaved and persisted revision identity distinct."
+    },
+    {
+      "id": "syncing",
+      "description": "Identify the source being synchronized and keep usable context."
+    },
+    {
+      "id": "refreshing",
+      "description": "Retain usable previous content with freshness labels."
+    },
+    {
+      "id": "empty",
+      "description": "Explain a confirmed empty result and a relevant next step."
+    },
+    {
+      "id": "partial",
+      "description": "Show usable content and the omitted or failed portion."
+    },
+    {
+      "id": "stale",
+      "description": "Show source age and the consequences of stale evidence."
+    },
+    {
+      "id": "success",
+      "description": "Show the completed operation and its exact result identity."
+    },
+    {
+      "id": "validation-error",
+      "description": "Identify actionable findings while preserving draft content."
+    },
+    {
+      "id": "request-error",
+      "description": "Explain failed work without discarding context."
+    },
+    {
+      "id": "permission-denied",
+      "description": "Identify the unmet authority boundary without suggesting bypass."
+    },
+    {
+      "id": "offline",
+      "description": "Retain available context and identify unavailable operations."
+    },
+    {
+      "id": "retry",
+      "description": "Retry safely with operation identity and visible progress."
+    }
+  ],
+  "claims": [
+    {
+      "id": "connect-priority-1",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Open the workspace without a prior selection.",
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
+    },
+    {
+      "id": "connect-priority-2",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Compare provider evidence, conflicts and missing readers.",
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
+    },
+    {
+      "id": "connect-priority-3",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Leave the proposal separate from current inventory.",
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
+    },
+    {
+      "id": "connect-accessible-recovery",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Given keyboard or compact-device use, when work is incomplete or fails, then the user can understand status and reach an appropriate next action without relying on graph geometry or color alone.",
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
+    }
+  ]
+}

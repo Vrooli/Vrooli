@@ -3,11 +3,11 @@
   "schemaVersion": "1.0.0",
   "page": {
     "id": "settings",
-    "title": "Design workspace settings",
+    "title": "Preferences and source inspection",
     "routes": [
       "/settings"
     ],
-    "purpose": "Inspect presentation preferences and qualified source, storage and runtime limitations.",
+    "purpose": "Control appearance, motion, source freshness, language and private data.",
     "prd_refs": [
       "OT-P0-007",
       "OT-P0-008",
@@ -93,28 +93,28 @@
       "type": "custom",
       "tier": "aspirational",
       "statement": "Separate preferences from authority; settings cannot grant effects.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     },
     {
       "id": "settings-priority-2",
       "type": "custom",
       "tier": "aspirational",
       "statement": "Explain qualified limits, source freshness and retention policy.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     },
     {
       "id": "settings-priority-3",
       "type": "custom",
       "tier": "aspirational",
       "statement": "Keep keyboard access and readable compact layouts.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     },
     {
       "id": "settings-accessible-recovery",
       "type": "custom",
       "tier": "aspirational",
       "statement": "Given keyboard or compact-device use, when work is incomplete or fails, then the user can understand status and reach an appropriate next action without relying on graph geometry or color alone.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Check the selected revision and the user-visible result. An accessible fallback and a safe response to missing evidence are part of the outcome."
     }
   ]
 }

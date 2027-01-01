@@ -8,6 +8,16 @@ import (
 
 var Endpoints = []module.EndpointDescriptor{
 	{
+		ID:          "graph-systems",
+		Path:        graphconnect.GraphServiceListSystemsProcedure,
+		Method:      "POST",
+		Summary:     "List repository systems and observed imports",
+		Description: "Join repository declarations to the current import scan with provenance, revisions and coverage gaps.",
+		Category:    "graph",
+		Request:     &module.Schema{Type: "ListSystemsRequest"},
+		Response:    &module.Schema{Type: "ListSystemsResponse"},
+	},
+	{
 		ID:          "graph-describe",
 		Path:        graphconnect.GraphServiceDescribeTechTreeProcedure,
 		Method:      "POST",

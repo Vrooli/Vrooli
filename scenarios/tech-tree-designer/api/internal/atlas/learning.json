@@ -1,0 +1,1518 @@
+[
+  {
+    "id": "education",
+    "name": "Education",
+    "parent": "",
+    "kind": "sector",
+    "order": 0,
+    "description": "Plan a course, share practice time and judge what each learner can do.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "remote-labs",
+    "name": "Remote labs",
+    "parent": "education",
+    "kind": "domain",
+    "order": 0,
+    "description": "Give a class fair turns at scarce equipment and a way to finish interrupted work.",
+    "source": "https://weblabdeusto.readthedocs.io/en/latest/"
+  },
+  {
+    "id": "seat-handoff",
+    "name": "Seat handoff",
+    "parent": "remote-labs",
+    "kind": "capability",
+    "order": 0,
+    "description": "Decide who should take the controls next and confirm when the previous turn ends.",
+    "source": "scenarios/device-control/README.md"
+  },
+  {
+    "id": "turn-queue",
+    "name": "Turn Queue",
+    "parent": "seat-handoff",
+    "kind": "app",
+    "order": 0,
+    "description": "Students request a turn, see their position and pass when they need more time.",
+    "source": "scenarios/device-control/README.md",
+    "checks": [
+      "Join two students and show each their place in line.",
+      "Pass the first turn twice. Confirm that the second student advances once."
+    ]
+  },
+  {
+    "id": "instructor-desk",
+    "name": "Instructor Desk",
+    "parent": "seat-handoff",
+    "kind": "app",
+    "order": 1,
+    "description": "A teacher offers the seat to one student and follows the acceptance or recall through to confirmation.",
+    "source": "scenarios/device-control/README.md",
+    "checks": [
+      "Offer a seat to one student and follow acceptance through to confirmation.",
+      "Recall a seat before the reply arrives. Verify that accepting the old invitation cannot grant control."
+    ]
+  },
+  {
+    "id": "handoff-log",
+    "name": "Handoff Log",
+    "parent": "seat-handoff",
+    "kind": "app",
+    "order": 2,
+    "description": "Resolve disputed turns by comparing invitations, actual control receipts and returns.",
+    "source": "scenarios/device-control/README.md",
+    "checks": [
+      "Match the invitation, control receipt and return to the same turn.",
+      "Drop the return receipt. Keep the dispute open and identify the missing record."
+    ]
+  },
+  {
+    "id": "bench-booking",
+    "name": "Bench booking",
+    "parent": "remote-labs",
+    "kind": "capability",
+    "order": 1,
+    "description": "Reserve a suitable bench for an exercise before the class meets.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "lab-timetable",
+    "name": "Lab Timetable",
+    "parent": "bench-booking",
+    "kind": "app",
+    "order": 0,
+    "description": "Fit recurring classes around bench availability and setup breaks.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "bench-finder",
+    "name": "Bench Finder",
+    "parent": "bench-booking",
+    "kind": "app",
+    "order": 1,
+    "description": "Match an exercise to free equipment by board type, instruments and location.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "standby-list",
+    "name": "Standby List",
+    "parent": "bench-booking",
+    "kind": "app",
+    "order": 2,
+    "description": "Offer cancelled bookings to waiting groups and expire unanswered offers.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "experiment-preparation",
+    "name": "Experiment preparation",
+    "parent": "remote-labs",
+    "kind": "capability",
+    "order": 2,
+    "description": "Give students a practice run and check readiness before they consume bench time.",
+    "source": "https://docs.moodle.org/en/Lesson_activity"
+  },
+  {
+    "id": "practice-bench",
+    "name": "Practice Bench",
+    "parent": "experiment-preparation",
+    "kind": "app",
+    "order": 0,
+    "description": "Walk through a mock instrument panel and see how a sample trace responds to settings.",
+    "source": "https://docs.moodle.org/en/Lesson_activity"
+  },
+  {
+    "id": "entry-check",
+    "name": "Entry Check",
+    "parent": "experiment-preparation",
+    "kind": "app",
+    "order": 1,
+    "description": "Ask learners to interpret a sample result and route missed concepts to short lessons.",
+    "source": "https://docs.moodle.org/en/Quiz_activity"
+  },
+  {
+    "id": "interrupted-sessions",
+    "name": "Interrupted sessions",
+    "parent": "remote-labs",
+    "kind": "capability",
+    "order": 3,
+    "description": "Keep an incomplete exercise recoverable after a dropped connection.",
+    "source": "https://guacamole.apache.org/doc/gug/using-guacamole.html"
+  },
+  {
+    "id": "lab-checkpoint",
+    "name": "Lab Checkpoint",
+    "parent": "interrupted-sessions",
+    "kind": "app",
+    "order": 0,
+    "description": "Save a learner’s last completed step, files and instrument settings for a later attempt.",
+    "source": "https://guacamole.apache.org/doc/gug/using-guacamole.html"
+  },
+  {
+    "id": "makeup-desk",
+    "name": "Makeup Desk",
+    "parent": "interrupted-sessions",
+    "kind": "app",
+    "order": 1,
+    "description": "Match lost class time to replacement slots and record which learners have caught up.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "course-design",
+    "name": "Course design",
+    "parent": "education",
+    "kind": "domain",
+    "order": 1,
+    "description": "Turn explicit learning goals into a sequence of activities and resources.",
+    "source": "https://www.1edtech.org/standards/case"
+  },
+  {
+    "id": "skill-alignment",
+    "name": "Skill alignment",
+    "parent": "course-design",
+    "kind": "capability",
+    "order": 0,
+    "description": "Identify what each exercise teaches and which goals still lack evidence.",
+    "source": "https://www.1edtech.org/standards/case"
+  },
+  {
+    "id": "competency-map",
+    "name": "Competency Map",
+    "parent": "skill-alignment",
+    "kind": "app",
+    "order": 0,
+    "description": "Arrange course skills by prerequisite and compare them with a published framework.",
+    "source": "https://www.1edtech.org/standards/case"
+  },
+  {
+    "id": "coverage-review",
+    "name": "Coverage Review",
+    "parent": "skill-alignment",
+    "kind": "app",
+    "order": 1,
+    "description": "Find objectives with no exercise or assessment and assign revisions to their authors.",
+    "source": "https://www.1edtech.org/standards/case"
+  },
+  {
+    "id": "standards-crosswalk",
+    "name": "Standards Crosswalk",
+    "parent": "skill-alignment",
+    "kind": "app",
+    "order": 2,
+    "description": "Record where two schools teach equivalent skills and where one requires additional practice.",
+    "source": "https://www.1edtech.org/standards/case"
+  },
+  {
+    "id": "lesson-paths",
+    "name": "Lesson paths",
+    "parent": "course-design",
+    "kind": "capability",
+    "order": 1,
+    "description": "Choose the next task from the learner’s previous answers.",
+    "source": "https://docs.moodle.org/en/Lesson_activity"
+  },
+  {
+    "id": "lesson-builder",
+    "name": "Lesson Builder",
+    "parent": "lesson-paths",
+    "kind": "app",
+    "order": 0,
+    "description": "Connect explanation pages, questions and retry paths into a self-paced lesson.",
+    "source": "https://docs.moodle.org/en/Lesson_activity"
+  },
+  {
+    "id": "route-tester",
+    "name": "Route Tester",
+    "parent": "lesson-paths",
+    "kind": "app",
+    "order": 1,
+    "description": "Replay typical wrong answers to find dead ends and loops before release.",
+    "source": "https://docs.moodle.org/en/Lesson_activity"
+  },
+  {
+    "id": "teaching-materials",
+    "name": "Teaching materials",
+    "parent": "course-design",
+    "kind": "capability",
+    "order": 2,
+    "description": "Choose and maintain the lab resources linked from each course.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "activity-library",
+    "name": "Activity Library",
+    "parent": "teaching-materials",
+    "kind": "app",
+    "order": 0,
+    "description": "Browse exercises by topic and required kit, then insert a specific version into a course.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "course-link-audit",
+    "name": "Course Link Audit",
+    "parent": "teaching-materials",
+    "kind": "app",
+    "order": 1,
+    "description": "Check copied courses for links to retired labs or the previous cohort’s assignments.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "class-administration",
+    "name": "Class administration",
+    "parent": "education",
+    "kind": "domain",
+    "order": 2,
+    "description": "Keep course membership, tool access and school records in agreement.",
+    "source": "https://www.1edtech.org/standards/oneroster"
+  },
+  {
+    "id": "enrollment",
+    "name": "Enrollment",
+    "parent": "class-administration",
+    "kind": "capability",
+    "order": 0,
+    "description": "Place the right people in each class and reconcile enrollment changes.",
+    "source": "https://www.1edtech.org/standards/oneroster"
+  },
+  {
+    "id": "roster-exchange",
+    "name": "Roster Exchange",
+    "parent": "enrollment",
+    "kind": "app",
+    "order": 0,
+    "description": "Import class lists, match school identifiers and preview additions and withdrawals.",
+    "source": "https://www.1edtech.org/standards/oneroster"
+  },
+  {
+    "id": "section-planner",
+    "name": "Section Planner",
+    "parent": "enrollment",
+    "kind": "app",
+    "order": 1,
+    "description": "Split a large class into sections around learner availability and bench capacity.",
+    "source": "https://www.1edtech.org/standards/oneroster"
+  },
+  {
+    "id": "tool-access",
+    "name": "Tool access",
+    "parent": "class-administration",
+    "kind": "capability",
+    "order": 1,
+    "description": "Open an external activity with the appropriate course and role.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "tool-directory",
+    "name": "Tool Directory",
+    "parent": "tool-access",
+    "kind": "app",
+    "order": 0,
+    "description": "Maintain approved learning tools, their course placements and institutional contacts.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "launch-inspector",
+    "name": "Launch Inspector",
+    "parent": "tool-access",
+    "kind": "app",
+    "order": 1,
+    "description": "Trace a failed activity launch to a missing course, membership or role mapping.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "grade-transfer",
+    "name": "Grade transfer",
+    "parent": "class-administration",
+    "kind": "capability",
+    "order": 2,
+    "description": "Return marks to the correct assignment and resolve missing entries.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "gradebook-bridge",
+    "name": "Gradebook Bridge",
+    "parent": "grade-transfer",
+    "kind": "app",
+    "order": 0,
+    "description": "Match activity results to gradebook columns and track delivery acknowledgments.",
+    "source": "https://www.1edtech.org/standards/lti"
+  },
+  {
+    "id": "marks-reconciliation",
+    "name": "Marks Reconciliation",
+    "parent": "grade-transfer",
+    "kind": "app",
+    "order": 1,
+    "description": "Compare school records with submitted grades and let instructors resolve discrepancies.",
+    "source": "https://www.1edtech.org/standards/oneroster"
+  },
+  {
+    "id": "project-selection",
+    "name": "Project selection",
+    "parent": "class-administration",
+    "kind": "capability",
+    "order": 3,
+    "description": "Allocate limited project places according to learner preferences.",
+    "source": "https://docs.moodle.org/en/Choice_activity"
+  },
+  {
+    "id": "project-ballot",
+    "name": "Project Ballot",
+    "parent": "project-selection",
+    "kind": "app",
+    "order": 0,
+    "description": "Gather ranked project choices and show instructors which topics are oversubscribed.",
+    "source": "https://docs.moodle.org/en/Choice_activity"
+  },
+  {
+    "id": "team-matcher",
+    "name": "Team Matcher",
+    "parent": "project-selection",
+    "kind": "app",
+    "order": 1,
+    "description": "Suggest teams that respect project limits and let instructors settle unresolved placements.",
+    "source": "https://docs.moodle.org/en/Choice_activity"
+  },
+  {
+    "id": "assessment",
+    "name": "Assessment",
+    "parent": "education",
+    "kind": "domain",
+    "order": 3,
+    "description": "Collect individual work and turn it into defensible judgments of progress.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "knowledge-checks",
+    "name": "Knowledge checks",
+    "parent": "assessment",
+    "kind": "capability",
+    "order": 0,
+    "description": "Measure understanding before and after practical work.",
+    "source": "https://docs.moodle.org/en/Quiz_activity"
+  },
+  {
+    "id": "question-bank",
+    "name": "Question Bank",
+    "parent": "knowledge-checks",
+    "kind": "app",
+    "order": 0,
+    "description": "Maintain reviewed prompts, acceptable answers and explanations by topic.",
+    "source": "https://docs.moodle.org/en/Quiz_activity"
+  },
+  {
+    "id": "quiz-room",
+    "name": "Quiz Room",
+    "parent": "knowledge-checks",
+    "kind": "app",
+    "order": 1,
+    "description": "Deliver timed attempts, save responses and release feedback under the teacher’s rules.",
+    "source": "https://docs.moodle.org/en/Quiz_activity"
+  },
+  {
+    "id": "item-analysis",
+    "name": "Item Analysis",
+    "parent": "knowledge-checks",
+    "kind": "app",
+    "order": 2,
+    "description": "Show which distractors attracted learners and flag questions for instructor review.",
+    "source": "https://docs.moodle.org/en/Quiz_activity"
+  },
+  {
+    "id": "formative-polling",
+    "name": "Formative polling",
+    "parent": "assessment",
+    "kind": "capability",
+    "order": 1,
+    "description": "Use quick class responses to decide what needs another explanation.",
+    "source": "https://docs.moodle.org/en/Choice_activity"
+  },
+  {
+    "id": "prediction-poll",
+    "name": "Prediction Poll",
+    "parent": "formative-polling",
+    "kind": "app",
+    "order": 0,
+    "description": "Collect predictions before a demonstration and reveal the class distribution after the run.",
+    "source": "https://docs.moodle.org/en/Choice_activity"
+  },
+  {
+    "id": "exit-ticket",
+    "name": "Exit Ticket",
+    "parent": "formative-polling",
+    "kind": "app",
+    "order": 1,
+    "description": "Ask which step remains unclear and build a follow-up list for the next session.",
+    "source": "https://docs.moodle.org/en/Choice_activity"
+  },
+  {
+    "id": "notebook-grading",
+    "name": "Notebook grading",
+    "parent": "assessment",
+    "kind": "capability",
+    "order": 2,
+    "description": "Evaluate code and written reasoning in the same submitted exercise.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "notebook-exchange",
+    "name": "Notebook Exchange",
+    "parent": "notebook-grading",
+    "kind": "app",
+    "order": 0,
+    "description": "Distribute starter notebooks and preserve the exact submission for each attempt.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "code-marker",
+    "name": "Code Marker",
+    "parent": "notebook-grading",
+    "kind": "app",
+    "order": 1,
+    "description": "Run the instructor’s checks against submissions and attach results to the relevant cells.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "reasoning-review",
+    "name": "Reasoning Review",
+    "parent": "notebook-grading",
+    "kind": "app",
+    "order": 2,
+    "description": "Let markers annotate written explanations and resolve disagreements on partial credit.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "peer-feedback",
+    "name": "Peer feedback",
+    "parent": "assessment",
+    "kind": "capability",
+    "order": 3,
+    "description": "Give learners practice judging one another’s work against shared criteria.",
+    "source": "https://docs.moodle.org/en/Workshop_activity"
+  },
+  {
+    "id": "review-exchange",
+    "name": "Review Exchange",
+    "parent": "peer-feedback",
+    "kind": "app",
+    "order": 0,
+    "description": "Assign submissions to peers, collect comments and redistribute unclaimed reviews.",
+    "source": "https://docs.moodle.org/en/Workshop_activity"
+  },
+  {
+    "id": "reviewer-practice",
+    "name": "Reviewer Practice",
+    "parent": "peer-feedback",
+    "kind": "app",
+    "order": 1,
+    "description": "Compare a learner’s marks on sample work with the instructor’s examples.",
+    "source": "https://docs.moodle.org/en/Workshop_activity"
+  },
+  {
+    "id": "skill-recognition",
+    "name": "Skill recognition",
+    "parent": "assessment",
+    "kind": "capability",
+    "order": 4,
+    "description": "Give a learner portable evidence of a demonstrated skill.",
+    "source": "https://www.1edtech.org/standards/open-badges"
+  },
+  {
+    "id": "badge-office",
+    "name": "Badge Office",
+    "parent": "skill-recognition",
+    "kind": "app",
+    "order": 0,
+    "description": "Define earning criteria and issue a badge against approved evidence.",
+    "source": "https://www.1edtech.org/standards/open-badges",
+    "checks": [
+      "Issue a badge after checking the required evidence.",
+      "Withhold the badge if any required criterion lacks evidence."
+    ]
+  },
+  {
+    "id": "achievement-portfolio",
+    "name": "Achievement Portfolio",
+    "parent": "skill-recognition",
+    "kind": "app",
+    "order": 1,
+    "description": "Let learners curate credentials and supporting work for a particular audience.",
+    "source": "https://www.1edtech.org/standards/open-badges"
+  },
+  {
+    "id": "credential-reader",
+    "name": "Credential Reader",
+    "parent": "skill-recognition",
+    "kind": "app",
+    "order": 2,
+    "description": "Inspect a presented badge, its issuer and the criteria behind the claim.",
+    "source": "https://www.1edtech.org/standards/open-badges"
+  },
+  {
+    "id": "computing",
+    "name": "Computing",
+    "parent": "",
+    "kind": "sector",
+    "order": 1,
+    "description": "Supply the devices, software environments and delegated actions that a remote lesson uses.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "devices",
+    "name": "Devices",
+    "parent": "computing",
+    "kind": "domain",
+    "order": 0,
+    "description": "Keep physical targets identifiable, available and under one authorized controller.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "interactive-control",
+    "name": "Interactive control",
+    "parent": "devices",
+    "kind": "capability",
+    "order": 0,
+    "description": "Direct input to the selected target and enforce the current grant.",
+    "source": "scenarios/device-control/README.md"
+  },
+  {
+    "id": "device-control",
+    "name": "Device Control",
+    "parent": "interactive-control",
+    "kind": "app",
+    "order": 0,
+    "description": "Check the active grant before sending input to a shared device and confirm when control returns.",
+    "source": "scenarios/device-control/README.md"
+  },
+  {
+    "id": "desktop-gateway",
+    "name": "Desktop Gateway",
+    "parent": "interactive-control",
+    "kind": "app",
+    "order": 1,
+    "description": "Give a learner a browser view of a remote desktop with keyboard and clipboard controls.",
+    "source": "https://guacamole.apache.org/doc/gug/using-guacamole.html"
+  },
+  {
+    "id": "equipment-allocation",
+    "name": "Equipment allocation",
+    "parent": "devices",
+    "kind": "capability",
+    "order": 1,
+    "description": "Translate a reservation into exclusive use of a matching physical setup.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "rig-inventory",
+    "name": "Rig Inventory",
+    "parent": "equipment-allocation",
+    "kind": "app",
+    "order": 0,
+    "description": "Group boards, serial ports and switches into named benches with searchable specifications.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "lease-broker",
+    "name": "Lease Broker",
+    "parent": "equipment-allocation",
+    "kind": "app",
+    "order": 1,
+    "description": "Assign a free matching bench to a waiting job and release it when the lease ends.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html",
+    "checks": [
+      "Offer one bench to two waiting jobs. Show that only the first job gets a lease.",
+      "Expire the lease and assign the bench to the next job. Releasing the old lease must leave the new one active."
+    ]
+  },
+  {
+    "id": "bench-maintenance",
+    "name": "Bench maintenance",
+    "parent": "devices",
+    "kind": "capability",
+    "order": 2,
+    "description": "Keep failed equipment out of circulation until a technician can verify recovery.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "bench-diagnostics",
+    "name": "Bench Diagnostics",
+    "parent": "bench-maintenance",
+    "kind": "app",
+    "order": 0,
+    "description": "Collect connection and console checks for a suspect rig and attach them to its service record.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html",
+    "checks": [
+      "Attach a connection trace to the correct bench.",
+      "Show a missing console response as a failed check."
+    ]
+  },
+  {
+    "id": "repair-board",
+    "name": "Repair Board",
+    "parent": "bench-maintenance",
+    "kind": "app",
+    "order": 1,
+    "description": "Track faults, technician assignments and return-to-service checks by asset.",
+    "source": "https://labgrid.readthedocs.io/en/latest/usage.html"
+  },
+  {
+    "id": "agents",
+    "name": "Agents",
+    "parent": "computing",
+    "kind": "domain",
+    "order": 1,
+    "description": "Decide what a software agent may do and preserve evidence of its work.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "run-authorization",
+    "name": "Run authorization",
+    "parent": "agents",
+    "kind": "capability",
+    "order": 0,
+    "description": "Resolve a request to a specific eligible agent and apply the owner’s rules.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "agent-manager",
+    "name": "Agent Manager",
+    "parent": "run-authorization",
+    "kind": "app",
+    "order": 0,
+    "description": "Match a workspace and conversation to one eligible run and return a scoped decision or a refusal.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "role-catalog",
+    "name": "Role Catalog",
+    "parent": "run-authorization",
+    "kind": "app",
+    "order": 1,
+    "description": "Maintain reusable agent roles and show which capabilities a proposed role would permit.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "execution-supervision",
+    "name": "Execution supervision",
+    "parent": "agents",
+    "kind": "capability",
+    "order": 1,
+    "description": "Catch stalled or competing jobs and decide when to intervene.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "run-monitor",
+    "name": "Run Monitor",
+    "parent": "execution-supervision",
+    "kind": "app",
+    "order": 0,
+    "description": "Compare active jobs, queued requests and resource limits, then suspend or cancel a run.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "intervention-inbox",
+    "name": "Intervention Inbox",
+    "parent": "execution-supervision",
+    "kind": "app",
+    "order": 1,
+    "description": "Route requests for human decisions to the responsible instructor and track outstanding replies.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "change-review",
+    "name": "Change review",
+    "parent": "agents",
+    "kind": "capability",
+    "order": 2,
+    "description": "Inspect what a completed run would change before accepting its work.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "patch-review",
+    "name": "Patch Review",
+    "parent": "change-review",
+    "kind": "app",
+    "order": 0,
+    "description": "Compare proposed file edits against the starting workspace and record acceptance or revision requests.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "run-archive",
+    "name": "Run Archive",
+    "parent": "change-review",
+    "kind": "app",
+    "order": 1,
+    "description": "Reconstruct the sequence of tool calls, approvals and outputs behind a disputed change.",
+    "source": "scenarios/agent-manager/README.md"
+  },
+  {
+    "id": "web-tools",
+    "name": "Web tools",
+    "parent": "computing",
+    "kind": "domain",
+    "order": 2,
+    "description": "Give people a browser workspace for the tools and conversations behind a lesson.",
+    "source": "scenarios/web-console/README.md"
+  },
+  {
+    "id": "session-workspace",
+    "name": "Session workspace",
+    "parent": "web-tools",
+    "kind": "capability",
+    "order": 0,
+    "description": "Keep the chosen conversation, terminal and target together.",
+    "source": "scenarios/web-console/README.md"
+  },
+  {
+    "id": "web-console",
+    "name": "Web Console",
+    "parent": "session-workspace",
+    "kind": "app",
+    "order": 0,
+    "description": "Let a teacher select a conversation, request a device share and see whether the handoff succeeded.",
+    "source": "scenarios/web-console/README.md"
+  },
+  {
+    "id": "terminal-workspace",
+    "name": "Terminal Workspace",
+    "parent": "session-workspace",
+    "kind": "app",
+    "order": 1,
+    "description": "Arrange multiple command sessions into named panes and reconnect after a break.",
+    "source": "scenarios/web-console/README.md"
+  },
+  {
+    "id": "collaborative-editing",
+    "name": "Collaborative editing",
+    "parent": "web-tools",
+    "kind": "capability",
+    "order": 1,
+    "description": "Support simultaneous work on a shared notebook while retaining individual contributions.",
+    "source": "https://jupyterlab.readthedocs.io/en/stable/user/rtc.html"
+  },
+  {
+    "id": "pair-notebook",
+    "name": "Pair Notebook",
+    "parent": "collaborative-editing",
+    "kind": "app",
+    "order": 0,
+    "description": "Keep a pair’s edits and cursors visible in one live document.",
+    "source": "https://jupyterlab.readthedocs.io/en/stable/user/rtc.html",
+    "checks": [
+      "Apply two edits from different authors in one shared notebook.",
+      "Reconnect three times. Verify that both edits appear exactly once."
+    ]
+  },
+  {
+    "id": "revision-compare",
+    "name": "Revision Compare",
+    "parent": "collaborative-editing",
+    "kind": "app",
+    "order": 1,
+    "description": "Recover an earlier notebook section by comparing saved versions and selecting edits to restore.",
+    "source": "https://jupyterlab.readthedocs.io/en/stable/user/rtc.html"
+  },
+  {
+    "id": "remote-file-access",
+    "name": "Remote file access",
+    "parent": "web-tools",
+    "kind": "capability",
+    "order": 2,
+    "description": "Move work between a local machine and an authorized remote environment.",
+    "source": "https://guacamole.apache.org/doc/gug/using-guacamole.html"
+  },
+  {
+    "id": "file-shuttle",
+    "name": "File Shuttle",
+    "parent": "remote-file-access",
+    "kind": "app",
+    "order": 0,
+    "description": "Upload or retrieve lab files and show which transfers need another attempt.",
+    "source": "https://guacamole.apache.org/doc/gug/using-guacamole.html"
+  },
+  {
+    "id": "submission-staging",
+    "name": "Submission Staging",
+    "parent": "remote-file-access",
+    "kind": "app",
+    "order": 1,
+    "description": "Assemble selected remote files into a previewable bundle before sending it for grading.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "notebook-hosting",
+    "name": "Notebook hosting",
+    "parent": "computing",
+    "kind": "domain",
+    "order": 3,
+    "description": "Run individual computing environments for classes that share infrastructure.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "environment-provisioning",
+    "name": "Environment provisioning",
+    "parent": "notebook-hosting",
+    "kind": "capability",
+    "order": 0,
+    "description": "Give each learner a working copy of the course software.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "course-images",
+    "name": "Course Images",
+    "parent": "environment-provisioning",
+    "kind": "app",
+    "order": 0,
+    "description": "Build and test versioned software environments from instructor requirements.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "workspace-launcher",
+    "name": "Workspace Launcher",
+    "parent": "environment-provisioning",
+    "kind": "app",
+    "order": 1,
+    "description": "Start a personal notebook server with the selected course image and mounted work folder.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "capacity-management",
+    "name": "Capacity management",
+    "parent": "notebook-hosting",
+    "kind": "capability",
+    "order": 1,
+    "description": "Keep enough servers available for an incoming class.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "capacity-planner",
+    "name": "Capacity Planner",
+    "parent": "capacity-management",
+    "kind": "app",
+    "order": 0,
+    "description": "Estimate simultaneous server demand from class schedules and observed resource use.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "idle-server-manager",
+    "name": "Idle Server Manager",
+    "parent": "capacity-management",
+    "kind": "app",
+    "order": 1,
+    "description": "Warn inactive users before stopping their servers and record resources released.",
+    "source": "https://jupyterhub.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "assignment-execution",
+    "name": "Assignment execution",
+    "parent": "notebook-hosting",
+    "kind": "capability",
+    "order": 2,
+    "description": "Check that an exercise can run in the assigned environment.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "exercise-validator",
+    "name": "Exercise Validator",
+    "parent": "assignment-execution",
+    "kind": "app",
+    "order": 0,
+    "description": "Run a clean copy of the assignment and flag dependencies on the author’s local files.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "batch-runner",
+    "name": "Batch Runner",
+    "parent": "assignment-execution",
+    "kind": "app",
+    "order": 1,
+    "description": "Schedule notebook runs across available workers and separate infrastructure errors from exercise failures.",
+    "source": "https://nbgrader.readthedocs.io/en/stable/"
+  },
+  {
+    "id": "science",
+    "name": "Science",
+    "parent": "",
+    "kind": "sector",
+    "order": 2,
+    "description": "Turn instrument readings into results another class can inspect and repeat.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "measurement",
+    "name": "Measurement",
+    "parent": "science",
+    "kind": "domain",
+    "order": 0,
+    "description": "Define what a sensor observes and preserve the conditions of each reading.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "instrument-description",
+    "name": "Instrument description",
+    "parent": "measurement",
+    "kind": "capability",
+    "order": 0,
+    "description": "Identify the sensor, the observed property and the object under study.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "sensor-register",
+    "name": "Sensor Register",
+    "parent": "instrument-description",
+    "kind": "app",
+    "order": 0,
+    "description": "Record sensor models, serial numbers and documentation against the bench where each is installed.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "quantity-dictionary",
+    "name": "Quantity Dictionary",
+    "parent": "instrument-description",
+    "kind": "app",
+    "order": 1,
+    "description": "Maintain shared definitions and units for quantities such as voltage and temperature.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "sample-register",
+    "name": "Sample Register",
+    "parent": "instrument-description",
+    "kind": "app",
+    "order": 2,
+    "description": "Track which specimen or circuit each group measured and when it changed.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "data-capture",
+    "name": "Data capture",
+    "parent": "measurement",
+    "kind": "capability",
+    "order": 1,
+    "description": "Collect timestamped observations without losing the relation to the instrument.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "stream-recorder",
+    "name": "Stream Recorder",
+    "parent": "data-capture",
+    "kind": "app",
+    "order": 0,
+    "description": "Subscribe to selected instrument feeds and save a bounded run with its time window.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "reading-journal",
+    "name": "Reading Journal",
+    "parent": "data-capture",
+    "kind": "app",
+    "order": 1,
+    "description": "Enter manual observations with units, timestamps and notes on the setup.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "trace-viewer",
+    "name": "Trace Viewer",
+    "parent": "data-capture",
+    "kind": "app",
+    "order": 2,
+    "description": "Plot several live streams together and mark events worth revisiting.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "measurement-quality",
+    "name": "Measurement quality",
+    "parent": "measurement",
+    "kind": "capability",
+    "order": 2,
+    "description": "Decide which observations can support a comparison.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "reference-checks",
+    "name": "Reference Checks",
+    "parent": "measurement-quality",
+    "kind": "app",
+    "order": 0,
+    "description": "Compare a sensor’s readings with recorded reference values and chart drift over time.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html",
+    "checks": [
+      "Compare a recorded reading with a known reference and show the difference.",
+      "Remove the reference. Show the drift as unknown."
+    ]
+  },
+  {
+    "id": "gap-review",
+    "name": "Gap Review",
+    "parent": "measurement-quality",
+    "kind": "app",
+    "order": 1,
+    "description": "Find missing intervals and duplicate timestamps, then document whether to repeat a run.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "data-analysis",
+    "name": "Data analysis",
+    "parent": "science",
+    "kind": "domain",
+    "order": 1,
+    "description": "Prepare raw readings for comparison and explain how the result was obtained.",
+    "source": "https://openrefine.org/docs/manual/cellediting"
+  },
+  {
+    "id": "data-preparation",
+    "name": "Data preparation",
+    "parent": "data-analysis",
+    "kind": "capability",
+    "order": 0,
+    "description": "Resolve inconsistent names, types and units while preserving the raw series.",
+    "source": "https://openrefine.org/docs/manual/cellediting"
+  },
+  {
+    "id": "table-cleanup",
+    "name": "Table Cleanup",
+    "parent": "data-preparation",
+    "kind": "app",
+    "order": 0,
+    "description": "Group variant labels and preview bulk corrections to imported tables.",
+    "source": "https://openrefine.org/docs/manual/cellediting"
+  },
+  {
+    "id": "unit-converter",
+    "name": "Unit Converter",
+    "parent": "data-preparation",
+    "kind": "app",
+    "order": 1,
+    "description": "Normalize mixed units across datasets and keep a record of the conversion applied.",
+    "source": "https://openrefine.org/docs/manual/cellediting"
+  },
+  {
+    "id": "trial-comparison",
+    "name": "Trial comparison",
+    "parent": "data-analysis",
+    "kind": "capability",
+    "order": 1,
+    "description": "Compare repeated runs under different experimental conditions.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "trial-overlay",
+    "name": "Trial Overlay",
+    "parent": "trial-comparison",
+    "kind": "app",
+    "order": 0,
+    "description": "Align traces on a common event to compare response times across trials.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "replicate-summary",
+    "name": "Replicate Summary",
+    "parent": "trial-comparison",
+    "kind": "app",
+    "order": 1,
+    "description": "Group trials by condition and report the spread together with the number of observations.",
+    "source": "https://docs.ogc.org/is/18-088/18-088.html"
+  },
+  {
+    "id": "analytical-provenance",
+    "name": "Analytical provenance",
+    "parent": "data-analysis",
+    "kind": "capability",
+    "order": 2,
+    "description": "Show how each transformation contributed to a reported finding.",
+    "source": "https://www.w3.org/TR/prov-overview/"
+  },
+  {
+    "id": "derivation-map",
+    "name": "Derivation Map",
+    "parent": "analytical-provenance",
+    "kind": "app",
+    "order": 0,
+    "description": "Trace a chart back through processing steps to the source observations and responsible people.",
+    "source": "https://www.w3.org/TR/prov-overview/"
+  },
+  {
+    "id": "method-replay",
+    "name": "Method Replay",
+    "parent": "analytical-provenance",
+    "kind": "app",
+    "order": 1,
+    "description": "Repeat a recorded sequence of transformations on a new dataset and compare outputs.",
+    "source": "https://www.w3.org/TR/prov-overview/"
+  },
+  {
+    "id": "research-records",
+    "name": "Research records",
+    "parent": "science",
+    "kind": "domain",
+    "order": 2,
+    "description": "Preserve the materials needed to interpret, credit and reuse a class investigation.",
+    "source": "https://www.researchobject.org/ro-crate/specification/1.1/"
+  },
+  {
+    "id": "experiment-packaging",
+    "name": "Experiment packaging",
+    "parent": "research-records",
+    "kind": "capability",
+    "order": 0,
+    "description": "Keep data, code, procedures and documentation together.",
+    "source": "https://www.researchobject.org/ro-crate/specification/1.1/"
+  },
+  {
+    "id": "research-bundle",
+    "name": "Research Bundle",
+    "parent": "experiment-packaging",
+    "kind": "app",
+    "order": 0,
+    "description": "Assemble a portable investigation with a manifest describing files and their relationships.",
+    "source": "https://www.researchobject.org/ro-crate/specification/1.1/"
+  },
+  {
+    "id": "package-inspector",
+    "name": "Package Inspector",
+    "parent": "experiment-packaging",
+    "kind": "app",
+    "order": 1,
+    "description": "Open a shared bundle, flag missing files and show which outputs depend on them.",
+    "source": "https://www.researchobject.org/ro-crate/specification/1.1/"
+  },
+  {
+    "id": "attribution",
+    "name": "Attribution",
+    "parent": "research-records",
+    "kind": "capability",
+    "order": 1,
+    "description": "Record who contributed and how the work should be cited.",
+    "source": "https://schema.datacite.org/"
+  },
+  {
+    "id": "contributor-ledger",
+    "name": "Contributor Ledger",
+    "parent": "attribution",
+    "kind": "app",
+    "order": 0,
+    "description": "Collect names, affiliations and contributions for review by the class team.",
+    "source": "https://schema.datacite.org/"
+  },
+  {
+    "id": "dataset-citation",
+    "name": "Dataset Citation",
+    "parent": "attribution",
+    "kind": "app",
+    "order": 1,
+    "description": "Prepare a citation and export repository metadata for a selected dataset version.",
+    "source": "https://schema.datacite.org/"
+  },
+  {
+    "id": "research-discovery",
+    "name": "Research discovery",
+    "parent": "research-records",
+    "kind": "capability",
+    "order": 2,
+    "description": "Help a later class find and distinguish reusable results.",
+    "source": "https://schema.datacite.org/"
+  },
+  {
+    "id": "dataset-catalog",
+    "name": "Dataset Catalog",
+    "parent": "research-discovery",
+    "kind": "app",
+    "order": 0,
+    "description": "Search archived investigations by creator, subject, year and available materials.",
+    "source": "https://schema.datacite.org/"
+  },
+  {
+    "id": "version-index",
+    "name": "Version Index",
+    "parent": "research-discovery",
+    "kind": "app",
+    "order": 1,
+    "description": "Link corrected releases to earlier datasets and explain which results changed.",
+    "source": "https://schema.datacite.org/"
+  },
+  {
+    "id": "communications",
+    "name": "Communications",
+    "parent": "",
+    "kind": "sector",
+    "order": 3,
+    "description": "Connect distributed classes and make demonstrations available across different access needs.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "live-classrooms",
+    "name": "Live classrooms",
+    "parent": "communications",
+    "kind": "domain",
+    "order": 0,
+    "description": "Coordinate a shared lesson across video, chat and small groups.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "meeting-access",
+    "name": "Meeting access",
+    "parent": "live-classrooms",
+    "kind": "capability",
+    "order": 0,
+    "description": "Bring learners into the right virtual room with the expected role.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "room-scheduler",
+    "name": "Room Scheduler",
+    "parent": "meeting-access",
+    "kind": "app",
+    "order": 0,
+    "description": "Create recurring class meetings with named hosts and opening times.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "class-lobby",
+    "name": "Class Lobby",
+    "parent": "meeting-access",
+    "kind": "app",
+    "order": 1,
+    "description": "Admit waiting participants and resolve late arrivals or duplicate joins.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "group-discussion",
+    "name": "Group discussion",
+    "parent": "live-classrooms",
+    "kind": "capability",
+    "order": 1,
+    "description": "Move between whole-class discussion and focused group work.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "breakout-organizer",
+    "name": "Breakout Organizer",
+    "parent": "group-discussion",
+    "kind": "app",
+    "order": 0,
+    "description": "Allocate learners to small rooms and bring their shared notes back to the class.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "question-queue",
+    "name": "Question Queue",
+    "parent": "group-discussion",
+    "kind": "app",
+    "order": 1,
+    "description": "Collect raised hands and written questions, then track which ones received an answer.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "live-demonstration",
+    "name": "Live demonstration",
+    "parent": "live-classrooms",
+    "kind": "capability",
+    "order": 2,
+    "description": "Coordinate who presents and what the class can see.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "presenter-panel",
+    "name": "Presenter Panel",
+    "parent": "live-demonstration",
+    "kind": "app",
+    "order": 0,
+    "description": "Hand the presentation between speakers and select the next slide deck.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "shared-whiteboard",
+    "name": "Shared Whiteboard",
+    "parent": "live-demonstration",
+    "kind": "app",
+    "order": 1,
+    "description": "Let a group annotate a diagram together and save the agreed explanation.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "media-accessibility",
+    "name": "Media accessibility",
+    "parent": "communications",
+    "kind": "domain",
+    "order": 1,
+    "description": "Provide equivalent ways to follow speech, sounds and visual demonstrations.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "captioning",
+    "name": "Captioning",
+    "parent": "media-accessibility",
+    "kind": "capability",
+    "order": 0,
+    "description": "Provide readable text synchronized with spoken instruction and meaningful sounds.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "live-caption-desk",
+    "name": "Live Caption Desk",
+    "parent": "captioning",
+    "kind": "app",
+    "order": 0,
+    "description": "Let a captioner follow live audio and correct technical terms during class.",
+    "source": "https://www.w3.org/WAI/media/av/",
+    "checks": [
+      "Correct one technical term during a lesson.",
+      "Retry a late correction and confirm the cue still starts at the same time."
+    ]
+  },
+  {
+    "id": "subtitle-editor",
+    "name": "Subtitle Editor",
+    "parent": "captioning",
+    "kind": "app",
+    "order": 1,
+    "description": "Adjust cue timing, speaker labels and sound descriptions against a saved demonstration.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "visual-description",
+    "name": "Visual description",
+    "parent": "media-accessibility",
+    "kind": "capability",
+    "order": 1,
+    "description": "Convey important visual information to listeners who cannot see the screen.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "description-script",
+    "name": "Description Script",
+    "parent": "visual-description",
+    "kind": "app",
+    "order": 0,
+    "description": "Mark visual events and write descriptions that fit gaps in the narration.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "audio-description-studio",
+    "name": "Audio Description Studio",
+    "parent": "visual-description",
+    "kind": "app",
+    "order": 1,
+    "description": "Record and align an alternate narration track with the original lesson.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "text-alternatives",
+    "name": "Text alternatives",
+    "parent": "media-accessibility",
+    "kind": "capability",
+    "order": 2,
+    "description": "Let learners study a demonstration without playing the video.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "transcript-editor",
+    "name": "Transcript Editor",
+    "parent": "text-alternatives",
+    "kind": "app",
+    "order": 0,
+    "description": "Combine dialogue and descriptions of on-screen actions into a readable lesson transcript.",
+    "source": "https://www.w3.org/WAI/media/av/",
+    "checks": [
+      "Combine speech and a silent action on screen in reading order.",
+      "Deliver captions out of order. Keep both speakers and their original timing."
+    ]
+  },
+  {
+    "id": "transcript-reader",
+    "name": "Transcript Reader",
+    "parent": "text-alternatives",
+    "kind": "app",
+    "order": 1,
+    "description": "Search a demonstration by phrase and move between text and the corresponding media time.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "recorded-lessons",
+    "name": "Recorded lessons",
+    "parent": "communications",
+    "kind": "domain",
+    "order": 2,
+    "description": "Help instructors prepare captured teaching sessions for later viewing.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "recording-review",
+    "name": "Recording review",
+    "parent": "recorded-lessons",
+    "kind": "capability",
+    "order": 0,
+    "description": "Decide which portions of a captured session are ready to share.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "recording-inbox",
+    "name": "Recording Inbox",
+    "parent": "recording-review",
+    "kind": "app",
+    "order": 0,
+    "description": "Track processing status and route completed recordings to their instructors.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "excerpt-editor",
+    "name": "Excerpt Editor",
+    "parent": "recording-review",
+    "kind": "app",
+    "order": 1,
+    "description": "Choose demonstration segments and remove unrelated discussion from a proposed class edition.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "replay-access",
+    "name": "Replay access",
+    "parent": "recorded-lessons",
+    "kind": "capability",
+    "order": 1,
+    "description": "Deliver the appropriate recording and supporting materials to each viewer.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "lesson-shelf",
+    "name": "Lesson Shelf",
+    "parent": "replay-access",
+    "kind": "app",
+    "order": 0,
+    "description": "Organize released recordings by class and topic and withdraw superseded copies.",
+    "source": "https://docs.bigbluebutton.org/development/api/"
+  },
+  {
+    "id": "accessible-player",
+    "name": "Accessible Player",
+    "parent": "replay-access",
+    "kind": "app",
+    "order": 1,
+    "description": "Present captions, descriptions and transcripts alongside keyboard-operated playback controls.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "media-quality",
+    "name": "Media quality",
+    "parent": "recorded-lessons",
+    "kind": "capability",
+    "order": 2,
+    "description": "Check a lesson’s audio and alternatives before release.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "audio-review",
+    "name": "Audio Review",
+    "parent": "media-quality",
+    "kind": "app",
+    "order": 0,
+    "description": "Mark unclear speech and interfering background noise for rerecording.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  },
+  {
+    "id": "accessibility-review",
+    "name": "Accessibility Review",
+    "parent": "media-quality",
+    "kind": "app",
+    "order": 1,
+    "description": "Check whether essential actions and sounds survive a text-only or audio-only viewing.",
+    "source": "https://www.w3.org/WAI/media/av/"
+  }
+]

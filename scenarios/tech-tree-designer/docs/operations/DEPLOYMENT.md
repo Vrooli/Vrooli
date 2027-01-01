@@ -1,5 +1,4 @@
-# Deployment — Tech Tree Designer
-
+# Deploying Atlas
 
 Distinguish local implementation from qualified support for repository-wide design.
 

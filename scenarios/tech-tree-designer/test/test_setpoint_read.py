@@ -1,7 +1,7 @@
 """Reader contract regressions, not qualification of the proposed product."""
 
 import contextlib
-import importlib.util
+import sys
 import io
 import json
 from pathlib import Path
@@ -12,10 +12,14 @@ import unittest
 
 SCENARIO = Path(__file__).resolve().parents[1]
 SOURCE = SCENARIO / ".vrooli/program-runtime/setpoint-read.py"
-HELPER = SCENARIO.parent / "program-runtime/kernel/host/program_helper.py"
-spec = importlib.util.spec_from_file_location("ttd_program_helper", HELPER)
-helper = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(helper)
+# Import the owner as a package so that its contracts and bridge use
+# the same relative imports as the Program Runtime host.
+sys.path.insert(0, str(SCENARIO.parent / 'program-runtime/kernel'))
+try:
+    from host import program_helper as helper
+finally:
+    sys.path.pop(0)
+
 CHILD_ROWS = ["registered-under-scenario-pack", "usage-id-present", "improve-id-present",
               "set-token-size", "read-counts", "programs-declared", "programs-named-in-usage-skill"]
 
@@ -37,7 +41,7 @@ class Handle:
 
 def healthy_child():
     return {"program": "prompt-manager.skill-set-read", "version": "1", "status": "ok",
-            "errors": [], "signals": {"usage_present": True, "improve_present": True,
+            "phase": "report", "evidence": [], "errors": [], "signals": {"usage_present": True, "improve_present": True,
             "rows": [{"row": row, "reading": 0, "target": None, "in_band": None,
                       "unavailable": False, "reason": None} for row in CHILD_ROWS]}}
 
@@ -54,7 +58,10 @@ def run_board(inputs=None, child=None, ontology=None, errors=None):
             return result
         return invoke
 
-    runtime_helper = helper.ProgramHelper()
+    contract = json.loads(SOURCE.with_suffix(".json").read_text())["outputs"]
+    child_contract = SCENARIO.parent / "prompt-manager/.vrooli/program-runtime/skill-set-read.json"
+    metadata = {"digest": "fixture-digest", "output_contract": json.loads(child_contract.read_text())["outputs"]}
+    runtime_helper = helper.ProgramHelper(output_contract=contract)
     environment = {
         "inputs": inputs or {}, "program": runtime_helper,
         "gather": lambda *jobs: [job() for job in jobs],
@@ -62,7 +69,7 @@ def run_board(inputs=None, child=None, ontology=None, errors=None):
             plan=SimpleNamespace(list=binding("plans", Handle())),
             ontology=SimpleNamespace(coverage=binding("ontology", Handle(meta=ontology)))),
         "lib": SimpleNamespace(prompt_manager=SimpleNamespace(skill_set_read=binding(
-            "child", Handle([healthy_child() if child is None else child], {"digest": "fixture-digest"})))),
+            "child", Handle([healthy_child() if child is None else child], metadata)))),
     }
     runtime_helper._bind(environment)
     stdout = io.StringIO()
@@ -165,10 +172,10 @@ class SetpointReadTests(unittest.TestCase):
                 self.assertEqual(board["status"], "partial")
                 self.assert_unknown(board)
 
-    def test_kernel_failure_retains_inventory_and_reports_once(self):
+    def test_unresolved_name_retains_inventory_and_reports_once(self):
         board, _ = run_board(errors={"plans": NameError("missing runtime name")})
         self.assertEqual(board["status"], "failed")
-        self.assertEqual(board["errors"][0]["class"], "kernel_runtime")
+        self.assertEqual(board["errors"][0]["class"], "unresolved_name")
         self.assert_unknown(board)
 
     def test_proposals_cannot_supply_approval_or_measurement(self):

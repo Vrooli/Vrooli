@@ -39,7 +39,7 @@
       "type": "custom",
       "tier": "aspirational",
       "statement": "Given stale or unavailable observation, when browsing continues, then the interface distinguishes incomplete evidence from a healthy empty ecosystem.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Evaluate the scoped decision and recovery state against the exact revision and actual owner evidence."
     }
   ]
 }

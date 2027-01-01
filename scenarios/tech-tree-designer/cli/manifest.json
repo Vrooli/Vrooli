@@ -1,8 +1,245 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "tech-tree-designer",
-  "description": "Tech Tree Designer CLI surface for the scenario interface graph.",
+  "description": "Atlas CLI for design worlds, observed systems, the local ontology and proposal review.",
   "groups": [
+    {
+      "name": "world",
+      "description": "Work with revisioned Atlas worlds.",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List worlds and exact source revisions.",
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Continue a pinned page using its nextCursor."
+            },
+            {
+              "name": "limit",
+              "description": "Records per page, 1 to 500. Defaults to 100."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AtlasService",
+            "method": "ListWorlds"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Start a world or fork a pinned revision.",
+          "positionals": [
+            {
+              "name": "name",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-id",
+              "description": "Unique operation ID. Reuse only to replay the same request.",
+              "required": true
+            },
+            {
+              "name": "description",
+              "description": "Intent and scope."
+            },
+            {
+              "name": "from",
+              "description": "Source world ID. Requires --source-revision.",
+              "bind": {
+                "field": "source_world_id"
+              }
+            },
+            {
+              "name": "source-revision",
+              "description": "Exact revision to fork."
+            },
+            {
+              "name": "import-ontology",
+              "description": "Snapshot the local ontology.",
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AtlasService",
+            "method": "CreateWorld"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "load",
+          "description": "Read one page of documents at a consistent revision.",
+          "positionals": [
+            {
+              "name": "world",
+              "required": true,
+              "bind": {
+                "field": "world_id"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "revision",
+              "description": "World revision. Defaults to the latest."
+            },
+            {
+              "name": "kind",
+              "description": "Document kind such as tile, connection or evidence."
+            },
+            {
+              "name": "id",
+              "description": "Stable document ID."
+            },
+            {
+              "name": "parent",
+              "description": "Only direct child tiles. Use an empty value for the root."
+            },
+            {
+              "name": "target",
+              "description": "Only connections to this tile."
+            },
+            {
+              "name": "query",
+              "description": "Find text in document JSON."
+            },
+            {
+              "name": "cursor",
+              "description": "Continue a pinned page using its nextCursor."
+            },
+            {
+              "name": "limit",
+              "description": "Records per page, 1 to 500. Defaults to 100."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AtlasService",
+            "method": "LoadWorld"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "history",
+          "description": "Inspect world history or filter by both kind and ID.",
+          "positionals": [
+            {
+              "name": "world",
+              "required": true,
+              "bind": {
+                "field": "world_id"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "kind",
+              "description": "Document kind such as tile, connection or evidence."
+            },
+            {
+              "name": "id",
+              "description": "Stable document ID."
+            },
+            {
+              "name": "cursor",
+              "description": "Continue a pinned page using its nextCursor."
+            },
+            {
+              "name": "limit",
+              "description": "Records per page, 1 to 500. Defaults to 100."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AtlasService",
+            "method": "ListHistory"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "commit",
+          "description": "Save one atomic revision from a JSON array of changes.",
+          "positionals": [
+            {
+              "name": "world",
+              "required": true,
+              "bind": {
+                "field": "world_id"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-id",
+              "description": "Unique operation ID. Reuse only to replay the same request.",
+              "required": true
+            },
+            {
+              "name": "expected-revision",
+              "description": "Exact current revision.",
+              "required": true
+            },
+            {
+              "name": "message",
+              "description": "What changed and why.",
+              "required": true
+            },
+            {
+              "name": "from-file",
+              "description": "JSON file containing kind, id and data for each edit, or remove for a deletion.",
+              "required": true,
+              "bind": {
+                "field": "changes",
+                "kind": "json_file"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AtlasService",
+            "method": "CommitWorld"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write",
+              "filesystem:read"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "graph",
       "description": "Scenario interface graph commands.",
@@ -30,6 +267,22 @@
             "kind": "connect-rpc",
             "service": "GraphService",
             "method": "DescribeTechTree"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "systems",
+          "description": "List scenarios and resources, distinguishing manifest declarations from observed imports.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "GraphService",
+            "method": "ListSystems"
           },
           "governance": {
             "effect": "read",
@@ -839,7 +1092,7 @@
         },
         {
           "name": "materialize",
-          "description": "Write planned proto files into packages/proto and regenerate artifacts.",
+          "description": "Check the legacy publication request. Unpinned writes are refused.",
           "positionals": [
             {
               "name": "slug",
@@ -859,6 +1112,228 @@
               "network:internal",
               "filesystem:write",
               "admin"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "proposal",
+      "description": "Review exact revisions, select changes and recover application receipts.",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List proposal revisions in a world.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ListProposals"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "world",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Continue a previous directory page"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "description": "Inspect a proposal, its exact selection and owner receipts.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "GetProposal"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "revision",
+              "description": "Exact proposal revision"
+            }
+          ]
+        },
+        {
+          "name": "read",
+          "description": "Read a repository base or a pinned entry by revision.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ReadContent"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "positionals": [
+            {
+              "name": "path",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "id",
+              "description": "Proposal ID for a pinned read"
+            },
+            {
+              "name": "revision",
+              "description": "Exact proposal revision"
+            },
+            {
+              "name": "base",
+              "description": "Read pinned base bytes instead of proposed text",
+              "default": "false"
+            },
+            {
+              "name": "offset",
+              "description": "UTF-8 byte offset from previous page"
+            },
+            {
+              "name": "digest",
+              "description": "Expected SHA-256 for continuation"
+            }
+          ]
+        },
+        {
+          "name": "revise",
+          "description": "Save a proposal or amendment from a ReviseProposalRequest JSON file.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ReviseProposal"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "flags": [
+            {
+              "name": "from-file",
+              "description": "JSON request file or - for stdin"
+            }
+          ]
+        },
+        {
+          "name": "select",
+          "description": "Review exact entries using a ReviewSelectionRequest JSON file.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ReviewSelection"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "flags": [
+            {
+              "name": "from-file",
+              "description": "JSON request file or - for stdin"
+            }
+          ]
+        },
+        {
+          "name": "apply",
+          "description": "Accept local edits, request qualified dispatch or reconcile receipts using ApplySelectionRequest JSON.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "ApplySelection"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "flags": [
+            {
+              "name": "from-file",
+              "description": "JSON request file or - for stdin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "assess",
+      "description": "Evaluate pinned release evidence.",
+      "commands": [
+        {
+          "name": "release",
+          "description": "Explain reader outcomes. Omit all flags for the recorded handoff.",
+          "flags": [
+            {
+              "name": "world",
+              "description": "World ID of the release check.",
+              "bind": {
+                "field": "world_id"
+              }
+            },
+            {
+              "name": "revision",
+              "description": "Exact world revision."
+            },
+            {
+              "name": "target",
+              "description": "Release-check document ID."
+            },
+            {
+              "name": "as-of",
+              "bind": {
+                "field": "as_of"
+              },
+              "description": "RFC3339 cutoff for observations known by this date."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AssessmentService",
+            "method": "AssessRelease"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
             ]
           }
         }

@@ -1,57 +1,38 @@
-# CLI Commands
-
-Commands below describe existing behavior. General proposal create/revise/review/apply/recover operations are targets, not command names available today. Discover the installed owner surface before invoking it; do not use proto materialize as a generic artifact apply shortcut. See [target flows](../concepts/FLOWS.md) and [owner boundaries](../concepts/INTEGRATIONS.md).
+# Atlas commands
 
 ## Global flags (provided by cli-core)
 
-The scenario CLI uses cli-core's standard application shell and installed command name `tech-tree-designer`.
+Keep the executable name `tech-tree-designer`. Global flags such as `--api-base`, `--instance`, `--auto-start` and `--no-color` precede the command. Check the selected runtime before a mutation. A variant name by itself provides no isolation guarantee. A command must explicitly implement dry-run support.
 
 ## Built-in commands (auto-provided by `cli-core`)
 
-```bash
-tech-tree-designer status
-```
+Use `help` and `version` to verify the installed CLI. `status` probes the API. `configure` inspects connection settings. Keep credentials out of transcripts and exports.
 
 ## Scenario commands
 
-The live CLI owns argument syntax. Read the selected group before choosing a
-mutation; the examples below are read-only and do not publish a proposal.
+| Task | Example |
+|---|---|
+| List editable worlds | `tech-tree-designer world list --json` |
+| Read one named decision or idea | `tech-tree-designer world load atlas --kind thought --id atlas-purpose --json` |
+| Inspect a branch | `tech-tree-designer world load learning --kind tile --parent seat-handoff --json` |
+| Inspect prior work | `tech-tree-designer world history learning --json` |
+| Find edited documents and commit options | `tech-tree-designer world commit --help` |
+| Inspect a provider neighborhood | `tech-tree-designer graph neighbors agent-manager --depth 1 --json` |
+| Query inventory and source warnings | `tech-tree-designer graph systems --json` |
+| Replay an actual handler experiment | `tech-tree-designer assess release --json` |
+| Check a pinned world case | `tech-tree-designer assess release --world <world> --revision <n> --target <tile> --json` |
+| List planned protocol packages | `tech-tree-designer plan list --json` |
+| Inspect independent source coverage | `tech-tree-designer ontology coverage --json` |
+| Read the review command family | `tech-tree-designer proposal help` |
 
-```bash
-tech-tree-designer graph help
-tech-tree-designer graph neighbors tech-tree-designer --depth 1
-```
+Use `world create` for an independent fork. Pin source and revision. For a commit, send a JSON array of edits with kind, id and data, or an explicit remove flag. Supply the current expected revision, a request ID and a message describing the reason. Use the same command and request ID only for a retry of the identical operation.
 
-| Group | Existing operations | Boundary |
-| --- | --- | --- |
-| graph | describe, neighbors, path, ancestors, export | Observed interface projection, not authored fulfillment |
-| plan | create, list, tree, add, rm, validate, materialize | Existing proto-only planning; mutation requires authority |
-| ontology | capabilities, capability, capability-upsert, capability-rm, edge-add, edge-rm, import, fulfill, unfulfill, fulfillments, coverage, focus, capability-scenarios, scenario, overlay | Authored ontology and mappings; no automatic verified fulfillment |
-
-Inspect planned proto inventory:
-
-```bash
-tech-tree-designer plan help
-tech-tree-designer plan list
-```
-
-`plan add` stores or replaces file text. `plan tree` prints a selected stored file
-or lists the plan's tree. `plan materialize` writes canonical proto files and runs
-generation. It is not a dry-run or the proposed general artifact apply operation.
-
-Inspect authored capability coverage:
-
-```bash
-tech-tree-designer ontology help
-tech-tree-designer ontology coverage
-tech-tree-designer ontology focus --limit 10
-```
+Use `plan tree`, `add`, `rm` and `validate` to maintain draft protocol files. Use `proposal read`, `revise`, `select`, `get` and `apply` for the reviewed path. Legacy `plan materialize` refuses direct writes. Authorization, base checks, selection semantics and recovery are in [review](REVIEW.md).
 
 ## Output contracts
 
-Commands should use cli-core report-shaped output and JSON mode where supported.
+Put `--json` after the subcommand. Parse the emitted fields, including snake_case names in CLI JSON and lowerCamelCase names in Connect JSON. Check the exit code before interpreting data. A successful assessment request may return a blocked release. Missing sources and partial coverage remain limitations even on exit zero.
 
 ## Cross-references
 
-- [`../../cli/manifest.json`](../../cli/manifest.json)
-- [`../concepts/DOMAINS.md`](../concepts/DOMAINS.md)
+[API reference](api-endpoints.md) · [Quick start](../QUICKSTART.md) · [Recovery](../operations/RUNBOOK.md)

@@ -10,10 +10,8 @@
 // codegen, and the Schema() function each handler re-exports for
 // EnsureSchemas.
 //
-// Adding a domain: add two lines below — one in AllEndpoints, one in
-// AllSchemas. The runtime constructor lands in main.go's server.New
-// call as a third line. Three central lines per new domain, no other
-// central registry mutations.
+// Register endpoints, schemas and file descriptors here. Runtime
+// constructors belong in the server.New call in main.go.
 package modules
 
 import (
@@ -22,14 +20,20 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	assessmentV1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/assessment"
+	atlasV1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/atlas"
 	graphV1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/graph"
 	ontologyV1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/ontology"
 	planningV1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/planning"
+	reviewV1 "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/review"
 
+	assessmentH "tech-tree-designer/handlers/assessment"
+	atlasH "tech-tree-designer/handlers/atlas"
 	graphH "tech-tree-designer/handlers/graph"
 	healthH "tech-tree-designer/handlers/health"
 	ontologyH "tech-tree-designer/handlers/ontology"
 	planningH "tech-tree-designer/handlers/planning"
+	reviewH "tech-tree-designer/handlers/review"
 	localdb "tech-tree-designer/internal/database"
 )
 
@@ -40,9 +44,12 @@ import (
 func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
+	out = append(out, assessmentH.Endpoints...)
+	out = append(out, atlasH.Endpoints...)
 	out = append(out, graphH.Endpoints...)
 	out = append(out, ontologyH.Endpoints...)
 	out = append(out, planningH.Endpoints...)
+	out = append(out, reviewH.Endpoints...)
 	return out
 }
 
@@ -69,9 +76,12 @@ type ProtoFileEntry struct {
 // Connect-mounted domain module, in registration order.
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
+		{Module: "assessment", File: assessmentV1.File_tech_tree_designer_v1_assessment_assessment_proto},
+		{Module: "atlas", File: atlasV1.File_tech_tree_designer_v1_atlas_atlas_proto},
 		{Module: "graph", File: graphV1.File_tech_tree_designer_v1_graph_graph_proto},
 		{Module: "ontology", File: ontologyV1.File_tech_tree_designer_v1_ontology_ontology_proto},
 		{Module: "planning", File: planningV1.File_tech_tree_designer_v1_planning_planning_proto},
+		{Module: "review", File: reviewV1.File_tech_tree_designer_v1_review_review_proto},
 	}
 }
 
@@ -86,8 +96,10 @@ func AllSchemas() []apidb.SchemaProvider {
 	return []apidb.SchemaProvider{
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
+		apidb.SchemaProviderFunc(atlasH.Schema),
 		apidb.SchemaProviderFunc(graphH.Schema),
 		apidb.SchemaProviderFunc(ontologyH.Schema),
 		apidb.SchemaProviderFunc(planningH.Schema),
+		apidb.SchemaProviderFunc(reviewH.Schema),
 	}
 }

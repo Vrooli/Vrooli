@@ -1,12 +1,17 @@
-# Progress — Tech Tree Designer
+# Atlas implementation history
 
 Lifecycle log for meaningful scenario changes. Future agents read this
 file to understand what changed without reconstructing history from git.
 
-This file ships empty in newly generated scenarios. Append entries when
-work lands, not while work is still speculative.
+The current architecture is described in [Start here](../START-HERE.md). Dated entries preserve prior assumptions.
 
 ## Progress Log
+
+### 31 December 2026 · Compass
+
+Replaced the separate dashboard and planning routes with Plan, Connect and Systems. The same workspace now carries raw ideas, scoped claims, alternatives, evidence, provider decisions, release designs, simulations and contributor briefs. Added exact revisions, conflict handling, history, fork recovery, assessed operations and reviewed publication. Closed direct protocol writes. See [test procedures](TESTING.md) for replay, browser parity and formal checks, and [measured cohorts](WORLD-QUALIFICATION.md) for the boundaries of the scale work.
+
+### Earlier releases
 
 | Date | Author | Status | Notes |
 |---|---|---|---|

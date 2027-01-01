@@ -1,11 +1,5 @@
-# Tech Tree Designer experience contract
+# Atlas experience contract
 
-Five page specifications use the existing route inventory (/, /graph, /ontology, /planning, /settings). Four journeys cover bottom-up design, top-down learning, revision-bound apply/recovery and degraded observation. Proposal review and recovery are target states on the planning surface; this does not claim those controls are implemented or prescribe final route decomposition.
+Plan, Connect and Systems share one selection. The [index](index.json) also covers contextual work such as proposal review, settings and path comparison. Legacy URLs remain entry points. The appearance and interaction rules are in [Design](../DESIGN.md).
 
-All entries are **draft** and custom claims are **aspirational**. There are no invented selectors, test bindings or runtime setup hooks. This is deliberately a documentation-first contract. Schema validation is not UX proof, and advisory experience claims do not make the linked PRD requirements optional.
-
-As implementation lands, ground elements and independently resolving regions in real components/stories, add deterministic state setup and browser cases, and promote only demonstrated claims to machine/manual tiers and active status. Preserve root DESIGN.md accessibility, responsive, i18n and state contracts. Validate actual keyboard use, textual graph alternatives, compact layouts, focus recovery and distinguishable loading/empty/partial/stale/error outcomes.
-
-The acceptance narratives use Given/When/Then to describe intended outcomes, not executed tests. API/CLI parity and fresh-agent development qualification are covered in [TESTING](../docs/internal/TESTING.md), not falsely represented as browser journeys.
-
-Run `experience-manager spec validate tech-tree-designer`. Follow the experience-spec-authoring skill before changing the schema or claiming conformance.
+The journey records describe the decisions to evaluate. Draft status preserves their advisory scope until the experience owner qualifies them. A schema check alone cannot certify comprehension or real-world benefit. Use [verification procedures](../docs/internal/TESTING.md) to reproduce the implementation evidence. Include a first visit, failed read, partial inventory, stale edit, keyboard path, compact phone, direct link and reload. Do not publish external content to exercise a walkthrough.

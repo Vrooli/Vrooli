@@ -3,11 +3,12 @@ package planning
 import (
 	"context"
 	"fmt"
-	"os"
+	"io"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"tech-tree-designer/internal/artifact"
 	"unicode"
 
 	"github.com/bufbuild/protocompile"
@@ -24,52 +25,80 @@ func NewCompilerValidator(schemasRoot string) *CompilerValidator {
 var _ ProtoValidator = (*CompilerValidator)(nil)
 
 func (v *CompilerValidator) Validate(ctx context.Context, scenario Scenario) ([]PlanFinding, error) {
-	schemasRoot, err := resolveSchemasRoot(v.SchemasRoot)
-	if err != nil {
-		return nil, err
+	schemasRoot := v.SchemasRoot
+	if schemasRoot == "" {
+		root := artifact.Repository()
+		if root == "" {
+			return nil, fmt.Errorf("repository schemas unavailable")
+		}
+		schemasRoot = filepath.Join(root, "packages/proto/schemas")
 	}
-	tmp, err := os.MkdirTemp("", "tech-tree-designer-planned-protos-*")
-	if err != nil {
-		return nil, fmt.Errorf("create planned proto overlay: %w", err)
+	if len(scenario.Files) > artifact.MaxEntries {
+		return nil, ErrInvalidArgument{Field: "files", Reason: "select at most 200 proto files"}
 	}
-	defer os.RemoveAll(tmp)
-
-	var findings []PlanFinding
+	overlay := make(map[string]string, len(scenario.Files))
 	targets := make([]string, 0, len(scenario.Files))
-	plannedPaths := map[string]struct{}{}
+	findings := []PlanFinding{}
+	total := 0
 	for _, file := range scenario.Files {
 		path, err := NormalizeProtoPath(file.Path)
 		if err != nil {
-			findings = append(findings, errorFinding("invalid_path", file.Path, err.Error(), "Use a relative .proto path inside the planned scenario tree."))
+			findings = append(findings, errorFinding("invalid_path", file.Path, err.Error(), "Use a relative .proto path."))
 			continue
 		}
-		plannedPaths[path] = struct{}{}
+		if err := artifact.CheckText(file.Text); err != nil {
+			return nil, ErrInvalidArgument{Field: "text", Reason: err.Error()}
+		}
+		total += len(file.Text)
+		if total > artifact.MaxScope {
+			return nil, ErrInvalidArgument{Field: "files", Reason: "selected proto source exceeds 64 MiB"}
+		}
+		if _, dup := overlay[path]; dup {
+			return nil, ErrInvalidArgument{Field: "path", Reason: "duplicate planned proto path"}
+		}
+		overlay[path] = file.Text
 		targets = append(targets, path)
-		dst := filepath.Join(tmp, filepath.FromSlash(path))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return nil, fmt.Errorf("prepare planned proto path: %w", err)
-		}
-		if err := os.WriteFile(dst, []byte(file.Text), 0o644); err != nil {
-			return nil, fmt.Errorf("write planned proto overlay: %w", err)
-		}
-		findings = append(findings, validateTextConventions(file, plannedPaths, schemasRoot)...)
 	}
-	sort.Strings(targets)
 	if len(targets) == 0 {
-		findings = append(findings, errorFinding("no_files", scenario.Slug, "planned scenario has no proto files", "Add at least one .proto file before validating."))
-		return findings, nil
+		return append(findings, errorFinding("no_files", scenario.Slug, "no proto files to compile", "Add a .proto file.")), nil
 	}
-
-	compiler := protocompile.Compiler{
-		Resolver: protocompile.WithStandardImports(&protocompile.SourceResolver{ImportPaths: []string{tmp, schemasRoot}}),
+	// All planned files are visible before the first import is resolved. Never
+	// hand the compiler an untrusted path to open or write an overlay to disk.
+	resolver := protocompile.WithStandardImports(&protocompile.SourceResolver{Accessor: func(path string) (io.ReadCloser, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if _, err := NormalizeProtoPath(path); err != nil {
+			return nil, err
+		}
+		text, ok := overlay[path]
+		if !ok {
+			var err error
+			text, _, err = artifact.Read(schemasRoot, path)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return io.NopCloser(strings.NewReader(text)), nil
+	}})
+	sort.Strings(targets)
+	for _, path := range targets {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		findings = append(findings, validateTextConventions(ProtoFile{Path: path, Text: overlay[path]}, resolver)...)
 	}
+	compiler := protocompile.Compiler{Resolver: resolver, MaxParallelism: 2}
 	if _, err := compiler.Compile(ctx, targets...); err != nil {
-		findings = append(findings, errorFinding("compile_failed", scenario.Slug, err.Error(), "Fix parser, import, package, and descriptor errors before materializing."))
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		findings = append(findings, errorFinding("compile_failed", scenario.Slug, err.Error(), "Fix parser, import, package and descriptor errors before review."))
 	}
 	return findings, nil
 }
 
-func validateTextConventions(file ProtoFile, plannedPaths map[string]struct{}, schemasRoot string) []PlanFinding {
+func validateTextConventions(file ProtoFile, resolver protocompile.Resolver) []PlanFinding {
 	var findings []PlanFinding
 	location := file.Path
 	if !strings.Contains(file.Text, "@stability") {
@@ -78,10 +107,11 @@ func validateTextConventions(file ProtoFile, plannedPaths map[string]struct{}, s
 		findings = append(findings, errorFinding("planned_stability_not_experimental", location, "planned proto stability must be experimental", "Use @stability experimental until the scenario is implemented."))
 	}
 	for _, imp := range extractImports(file.Text) {
-		if _, ok := plannedPaths[imp]; ok {
-			continue
+		result, err := resolver.FindFileByPath(imp)
+		if c, ok := result.Source.(io.Closer); ok {
+			_ = c.Close()
 		}
-		if _, err := os.Stat(filepath.Join(schemasRoot, filepath.FromSlash(imp))); err != nil {
+		if err != nil {
 			findings = append(findings, errorFinding("unresolved_import", location, fmt.Sprintf("import %q does not resolve to a live or planned proto", imp), "Import a checked-in package proto path or add the imported file to the plan."))
 		}
 	}

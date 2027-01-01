@@ -249,7 +249,7 @@ func outgoingAdjacency(graph *graphv1.TechTreeGraph) map[string][]string {
 }
 
 func inducedSubgraph(graph *graphv1.TechTreeGraph, keep map[string]struct{}) *graphv1.TechTreeGraph {
-	out := &graphv1.TechTreeGraph{Errors: append([]*graphv1.GraphError(nil), graph.GetErrors()...)}
+	out := &graphv1.TechTreeGraph{ComputedAt: graph.GetComputedAt(), Errors: append([]*graphv1.GraphError(nil), graph.GetErrors()...)}
 	for _, node := range graph.GetNodes() {
 		if _, ok := keep[node.GetScenario()]; ok {
 			out.Nodes = append(out.Nodes, node)
@@ -266,7 +266,7 @@ func inducedSubgraph(graph *graphv1.TechTreeGraph, keep map[string]struct{}) *gr
 }
 
 func pathSubgraph(graph *graphv1.TechTreeGraph, path []string, keep map[string]struct{}) *graphv1.TechTreeGraph {
-	out := &graphv1.TechTreeGraph{Errors: append([]*graphv1.GraphError(nil), graph.GetErrors()...)}
+	out := &graphv1.TechTreeGraph{ComputedAt: graph.GetComputedAt(), Errors: append([]*graphv1.GraphError(nil), graph.GetErrors()...)}
 	for _, node := range graph.GetNodes() {
 		if _, ok := keep[node.GetScenario()]; ok {
 			out.Nodes = append(out.Nodes, node)
@@ -303,10 +303,12 @@ func exportGraph(graph *graphv1.TechTreeGraph, format graphv1.ExportFormat) (str
 
 func mergeGraphs(graphs ...*graphv1.TechTreeGraph) *graphv1.TechTreeGraph {
 	state := newGraphState()
+	var computedAt string
 	for _, graph := range graphs {
 		if graph == nil {
 			continue
 		}
+		computedAt = firstNonEmpty(computedAt, graph.GetComputedAt())
 		for _, node := range graph.GetNodes() {
 			state.addNode(node)
 		}
@@ -319,6 +321,7 @@ func mergeGraphs(graphs ...*graphv1.TechTreeGraph) *graphv1.TechTreeGraph {
 				Scenario:    edge.GetToScenario(),
 				DisplayName: displayName(edge.GetToScenario()),
 			})
+			state.addEvidence(edge.GetFromScenario(), edge.GetToScenario(), nil, edge.GetTransportWorld(), "")
 			for _, ev := range edge.GetEvidence() {
 				state.addEvidence(edge.GetFromScenario(), edge.GetToScenario(), ev, edge.GetTransportWorld(), "")
 			}
@@ -330,7 +333,9 @@ func mergeGraphs(graphs ...*graphv1.TechTreeGraph) *graphv1.TechTreeGraph {
 			state.addError(graphErr)
 		}
 	}
-	return state.graph()
+	out := state.graph()
+	out.ComputedAt = computedAt
+	return out
 }
 
 func exportDOT(graph *graphv1.TechTreeGraph) string {

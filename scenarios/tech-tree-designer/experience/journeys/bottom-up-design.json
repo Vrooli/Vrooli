@@ -43,7 +43,7 @@
       "type": "custom",
       "tier": "aspirational",
       "statement": "Given a scoped multi-target design, when the author requests review, then the operator can inspect exact proposed artifacts and graph changes rather than reconstruct them from plan prose.",
-      "rationale": "Documentation-first target; runtime bindings and evidence remain to be implemented and qualified."
+      "rationale": "Evaluate the scoped decision and recovery state against the exact revision and actual owner evidence."
     }
   ]
 }

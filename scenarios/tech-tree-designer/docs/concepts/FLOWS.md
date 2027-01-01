@@ -1,83 +1,50 @@
-# Flows — Tech Tree Designer
+# Working in Atlas
 
-
-Describe existing proto planning and the target documentation-first workflow without confusing draft, approval, application and proof.
+Trace a consequential decision from the first idea to its evidence, independent review and eventual correction. A person and an agent should be able to reconstruct it from the same world revision.
 
 ## Flow Inventory
 
-| Flow | Current boundary | Target |
+| Begin with | Open | End with |
 |---|---|---|
-| Observe | SDA interface graph and planned overlay | Provenance-bearing bounded observed views, explicit partial/stale results |
-| Design contracts | Planned scenarios and .proto files | Multi-target artifact and authored-graph proposals |
-| Curate ontology | Hierarchy, mappings, coverage/focus | Reviewed revisions; contribution distinct from verified fulfillment |
-| Review/apply | Proto validation/materialization | Exact-revision, owner-directed, recoverable general application |
-| Experiment | Not qualified by this contract update | Explicitly granted isolated draft experiments (P1) |
+| An unclassified idea | Capture a thought | Original text, optional scope and a question |
+| A missing capability | Plan | A named boundary, reason, alternative or placement |
+| A real application | Systems → Inventory | Observed and declared edges with freshness and omissions |
+| A possible match | Connect | A proposed mapping or explicit reason to reject one |
+| A release idea | Systems → Planned | Requirements, dependencies, providers and tests |
+| A resource decision | Compare paths | Feasible orders, alternatives, unanswered inputs and reversal conditions |
+| A change to implement | Design proposals | Pinned selection, validation, disposition and recoverable result |
 
 ## Flow Details
 
-### Bottom-up documentation-first design
+**Recover the original reason.** Open Atlas direction in Worlds. Read the thought about the purpose of Atlas, inspect its underlying question and look for conflicting evidence. Capture new wording without replacing the original. Record what you expect to observe. Set a review condition, then return through What changed and add the outcome. A changed dependency can reopen an earlier decision.
 
-1. Start from selected repository paths, new target identities, or a bounded observed neighborhood. Query intended capability context only when useful.
-2. Select existing or new scenarios, resources, shared packages and project-level artifacts. The proposal need not reproduce the official graph and may contain proposed corrections or new entities.
-3. Retain references and deltas in a separate proposal workspace. Author real proposed PRDs, requirements, docs, experiences, interface schemas and skill/program definitions without publishing them.
-4. Validate with artifact owners. Show coverage, unsupported validators, unresolved decisions and expected effects.
-5. Produce an immutable revision. Plan Manager stores concise rationale, sequencing and links to that revision, rather than re-describing every artifact.
-6. The operator reviews and authorizes the applicable mandate through Swarm. The executing agent consumes the approved target and iterates within that mandate; ordinary in-scope improvements do not each require a new backlog item.
+**Compare two futures.** Fork a named revision and make a specific change. Use Across worlds to compare scopes. A shared label is a candidate, and a moved object can retain its identity. Record the preferred mapping and rationale. Review the actual scope before accepting any mutation. A disagreement may remain unresolved.
 
-Missing graph coverage does not prevent drafting an otherwise supported artifact.
-Retain unknown source relationships and proposal-local corrections explicitly;
-do not require a full graph refresh or an ontology visit before creating a draft.
-The graph-backed journey in `experience/` is one entry path, not a mandatory wizard.
+**Investigate an integration.** In Learning systems open Seat handoff. Find Agent Manager in Connect. Compare one changed response against two readers. A working Web Console share does not demonstrate a working Device Control attachment. Export the assessment, repeat the handler test and inspect whether source pins changed. For another target define a separate check with its own readers, environment and evidence.
 
-### Top-down design and bottom-up learning
+**Explore a release.** In Systems choose a proposed app and specify its prerequisites. Run a fixture, introduce a failure and inspect the state and conditions. Compare the cost and timing of release sequences. Vary one assumption and see which first decision changes. Preserve the budget, objective, horizon and evidence behind the choice. A mock trace cannot satisfy a requirement for a real provider.
 
-Curate sectors, capabilities, decomposition and relationships as a revisable intended model. Link proposed/implemented contributions with provenance. Evidence can justify a fulfillment judgment, but a scenario mapping alone cannot. Propose ontology corrections from implementation lessons; review them as authored changes. The civilization-scale horizon guides exploration, not an exhaustive task list or execution grant.
-
-### One apply experience, multiple authoritative effects
-
-1. Resolve the exact revision and selected entries; preview effects and dependencies read-only.
-2. Recheck grants, owner support, required validation and relevant base identities. Hold dependent entries when prerequisites fail.
-3. Persist operation intent before effects; delegate artifact writes/generation/publication to qualified owners.
-4. Apply authorized authored-ontology deltas through TTD's own domain with equivalent conflict checks.
-5. Record per-entry receipts and overall complete, partial or conflicted state. Re-derive observed facts from their sources after actual changes; never promote proposed dependencies into observed truth.
-6. Resume an interrupted operation with the same identity and reconcile owner receipts before retrying. Recovery or compensation requires applicable authority and must preserve newer unrelated edits.
-
-Application and observation refresh have separate standing. If selected writes
-succeed but the source refresh fails, retain the successful owner receipts and
-show observation as stale or unavailable. Retry the read without replaying writes.
-Neither successful application nor successful refresh establishes capability fulfillment.
-
-### Qualified experiments
-
-A draft can describe code and experiments, but opening it grants no execution. If explicitly authorized, reuse qualified workspace operations and control-plane runtime isolation. Capture exact bytes, runtime identities, databases, network/billing allowances, fixtures and evidence. Experiment success is not permission to apply or deploy.
+**Prepare a handoff.** Start a contributor brief from a question or proposed path. Specify what another person may inspect, what would count as success and what remains untested. Export only the reviewed scope. Inspect replies against the pinned version. A name and returned document alone say nothing about authorization. Plan Manager, Swarm Manager and Agent Manager retain their own action boundaries.
 
 ## State Machines
 
-Target proposal lifecycle: draft → immutable review revision → authorized selection → applying → applied or partial/conflicted. Amendment creates a new revision; approval does not silently follow it. Rejected/abandoned proposals retain pinned reviewed content according to retention policy.
-
-Revision-bound application approval is not a per-edit development gate. After
-initial target application, an approved development mandate may authorize code,
-documentation and experiment changes without another bundle approval. Protected
-target changes and effects outside the mandate still require an amendment. Preserve
-both the approved target and subsequent implementation checkpoints.
-
-Per-entry outcomes include pending, held, applied, conflicted, failed and operator-disposed. An operation is not complete while a selected entry has an unresolved outcome. Cancellation stops new permitted work but does not erase effects or receipts. Do not claim global atomicity across owners.
+- A world retains revisions. An edit, undo or redo can commit only against the current revision. An old cut can produce a new world. A lost response permits an exact retry. A conflicting edit requires inspection.
+- A mapping can be proposed or accepted without an integration test. A test can pass under one version, then expire or become disputed. Reevaluate evidence against the relevant subject before using it.
+- A proposal carries a succession of immutable revisions. Selecting entries binds an exact review. Changed bytes, a different base or a new selection require renewed review. Keep confirmed, held and ambiguous effects separate. Reconcile before retrying.
+- A submitted question may receive mutually inconsistent answers. Preserve the disagreement, review date, rationale and dissent. Closing a question does not erase its earlier versions.
 
 ## Maturity Ladder
 
-Contract clarity precedes obligations, evidence and implementation maturity. Each failure/retry state needs deterministic tests and owner-path qualification. Existing proto tests cannot establish generic bundle safety.
+Measure each assertion separately. A planned app can have a checked mathematical model while its provider remains unknown. An installed app can lack a declared reader. Model proof, fixture behavior, observed compatibility and authorization answer different questions. Never compute a universal readiness percentage from them.
 
 ## Production Shape
 
-API, CLI and UI share typed behavior. Owner operations and durable results support agent use without UI automation. TTD is not an execution scheduler, authorization system or private sandbox.
+This is an installation-local workspace. The application stores revisions and decisions through the API. The UI can show local progress and operate with incomplete inventory. Sensitive exports, proposed file effects and command execution require explicit action.
 
 ## Deferred / Unmodeled Flows
 
-P1 alternatives and experiments follow the safe core. P2 strategic AI and civilization-scale simulation remain optional expansion. Exact retention durations, numerical performance thresholds and remote access guarantees remain qualification decisions.
+Remote tenancy, authenticated public contribution, autonomous dispatch across owners, payments and society-wide counterfactual prediction need independent implementation and qualification. Financial outputs are conditional models. Generated scale data exercises the interface and supplies no evidence of demand.
 
 ## Cross-References
 
-- [Architecture](ARCHITECTURE.md)
-- [Data](DATA.md)
-- [Testing](../internal/TESTING.md)
-- [Experiences](../../experience/README.md)
+[Design](../../DESIGN.md) · [Worlds](../reference/WORLDS.md) · [Connect](../guides/connect.md) · [Review and recovery](../reference/REVIEW.md) · [Path comparison](../guides/STRATEGY.md)

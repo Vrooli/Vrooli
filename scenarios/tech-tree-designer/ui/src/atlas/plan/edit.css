@@ -1,0 +1,64 @@
+.atlas-modal.wide.plan-editor{width:min(840px,96vw);background:var(--bg);overflow:hidden}
+.plan-editor .modal-heading,.plan-grow .modal-heading{background:var(--bg);padding:12px 22px}
+.plan-editor .modal-inner,.plan-grow .modal-inner{padding:0}
+.plan-editor form,.plan-grow form{display:flex;flex-direction:column;max-height:calc(92dvh - 72px);font-size:13px}
+.plan-edit-tabs{display:none}
+.plan-edit-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto;overscroll-behavior:contain}
+.plan-edit-details,.plan-edit-placement{min-width:0;padding:22px}
+.plan-edit-details{display:grid;align-content:start;gap:15px}
+.plan-edit-placement{border-left:1px solid var(--line);background:color-mix(in srgb,var(--panel) 45%,var(--bg))}
+.plan-edit-details input:not([type=checkbox],[type=color]),.plan-edit-details textarea{background:var(--panel)}
+.plan-editor input,.plan-editor textarea{line-height:1.45}
+.plan-editor summary,.plan-grow summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:550}
+.plan-editor details .field,.plan-grow details .field{margin-top:12px}
+.plan-check{display:flex;align-items:center;gap:8px;font-weight:550}
+.plan-check input{width:17px;height:17px;min-height:0;flex-shrink:0}
+.plan-editor small,.plan-grow small{display:block;color:var(--muted);font-size:12px;line-height:1.5;font-weight:430}
+.plan-editor b,.plan-revert,.plan-edit-placement .row>button:not(.btn){color:var(--accent);font-size:13px;font-weight:550}
+.plan-revert{min-height:44px}
+.plan-destination.btn{display:flex;justify-content:space-between;width:100%;padding:11px 13px;margin-top:7px;text-align:left;background:var(--panel);font-size:16px;font-weight:600}
+.plan-destination small{margin-bottom:4px}
+.plan-order{gap:4px;margin:17px 0 8px}
+.plan-order .btn{padding:0;width:36px;min-height:36px;flex-shrink:0;background:var(--panel)}
+.plan-places{height:clamp(190px,37dvh,298px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:8px}
+.plan-places button{display:flex;width:100%;align-items:center;text-align:left;justify-content:flex-start;gap:10px;min-height:40px;padding:9px 13px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.plan-places button>small{width:22px;flex:none}
+.plan-places button>i{width:9px;height:9px;flex:none;border-radius:3px}
+.plan-places button:hover{background:var(--hover)}
+.plan-places button[aria-current]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));box-shadow:inset 3px 0 var(--accent);cursor:grab}
+.plan-places button[data-over=true]{box-shadow:inset 0 2px var(--accent)}
+.plan-places button>b{margin-left:auto}
+.plan-places p{padding:0 14px}
+.plan-edit-placement input[type=search]{width:100%;margin:12px 0}
+.plan-colors{margin:10px 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.plan-colors button,.plan-colors input{padding:3px;width:36px;min-height:38px;background-clip:content-box;border-radius:9px;border:1px solid var(--line)}
+.plan-colors button[aria-pressed=true]{border-color:var(--ink)}
+.plan-edit-footer{display:flex;gap:8px;align-items:center;padding:12px 22px;border-top:1px solid var(--line)}
+.plan-edit-footer .btn:not(.primary){background:var(--panel)}
+.plan-archive-btn{color:var(--bad);padding:0 5px;min-height:44px}
+.plan-error{padding:8px 22px;color:var(--bad);max-height:25dvh;overflow:auto}
+@media(pointer:coarse){
+  .plan-order .btn,.plan-places button,.plan-edit-details summary,.plan-check,.plan-grow summary,.plan-colors button,.plan-colors input{min-height:44px}
+  .plan-colors button,.plan-colors input{width:44px}
+  .plan-edit-details summary,.plan-grow summary{padding-top:12px}
+}
+@media(max-width:760px){
+  .atlas-modal.wide.plan-editor{width:100vw}
+  .plan-editor .modal-heading,.plan-edit-footer{padding:8px 15px}
+  .plan-edit-footer{gap:4px}
+  .plan-edit-footer .btn{font-size:13px;padding:0 9px}
+  .plan-edit-tabs{display:flex}
+  .plan-edit-tabs button{flex:1;min-height:44px;border-bottom:2px solid var(--line)}
+  .plan-edit-tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+  .plan-edit-columns{display:block;height:min(580px,72dvh)}
+  .plan-edit-columns[data-placement=false] .plan-edit-placement,.plan-edit-columns[data-placement=true] .plan-edit-details{display:none}
+  .plan-edit-placement,.plan-edit-details{border:0;padding:15px}
+  .plan-places{height:clamp(150px,39dvh,314px)}
+  .plan-places button{min-height:44px}
+  .plan-order .btn{width:40px;min-height:44px}
+  .plan-editor textarea{font-size:16px}
+}
+@media(max-width:355px){
+  .plan-edit-footer{padding:8px}
+  .plan-edit-footer .btn{padding:0 7px}
+}

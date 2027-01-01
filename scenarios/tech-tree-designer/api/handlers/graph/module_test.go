@@ -28,7 +28,7 @@ func (fakeSource) Graph(context.Context, graphdomain.SourceRequest) (*graphv1.Te
 func TestModuleRegistersGraphConnectHandler(t *testing.T) {
 	mod := Module(graphdomain.NewService(fakeSource{}))
 	require.Equal(t, "graph", mod.Name)
-	require.Len(t, mod.Endpoints, 5)
+	require.Len(t, mod.Endpoints, 6)
 
 	router := http.NewServeMux()
 	path, handler := graphconnect.NewGraphServiceHandler(NewHandler(graphdomain.NewService(fakeSource{})))
@@ -43,6 +43,18 @@ func TestModuleRegistersGraphConnectHandler(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, resp.Msg.GetGraph().GetNodes(), 2)
 	require.Len(t, resp.Msg.GetGraph().GetEdges(), 1)
+	inventory, err := client.ListSystems(context.Background(), connect.NewRequest(&graphv1.ListSystemsRequest{}))
+	require.NoError(t, err)
+	var found bool
+	for _, item := range inventory.Msg.Systems {
+		if item.Id == "ui" {
+			found = true
+			require.True(t, item.Scanned)
+			require.Contains(t, item.Imports, "api")
+		}
+	}
+	require.True(t, found)
+	require.NotEmpty(t, inventory.Msg.Revision)
 }
 
 type localRoundTripper struct {
@@ -53,4 +65,27 @@ func (rt localRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 	rec := httptest.NewRecorder()
 	rt.handler.ServeHTTP(rec, req)
 	return rec.Result(), nil
+}
+
+func TestPortalLinksUseOneBrowserResolutionAndOnlyKnownWebApps(t *testing.T) {
+	items := []*graphv1.SystemItem{
+		{Id: "portal", Kind: "scenario", HasUi: true},
+		{Id: "agent-manager", Kind: "scenario", HasUi: true},
+		{Id: "cli", Kind: "scenario"},
+		{Id: "orphan", Kind: "scenario", HasUi: true, Missing: true},
+		{Id: "resource:agent-manager", Kind: "resource"},
+	}
+	r := &graphv1.ListSystemsResponse{Systems: items}
+	calls := 0
+	attachPortalURLs(t.Context(), r, func(_ context.Context, id string) (string, error) {
+		calls++
+		require.Equal(t, "portal", id)
+		return "https://portal.example.org/", nil
+	})
+	require.Equal(t, 1, calls)
+	require.Equal(t, "https://portal.example.org/", items[0].Url)
+	require.Equal(t, "https://portal.example.org/apps/agent-manager", items[1].Url)
+	for _, item := range items[2:] {
+		require.Empty(t, item.Url)
+	}
 }

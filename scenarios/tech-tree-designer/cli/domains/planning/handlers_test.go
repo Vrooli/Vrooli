@@ -2,6 +2,7 @@ package planning
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -69,11 +70,7 @@ func (s *planningService) ValidatePlannedScenario(_ context.Context, req *connec
 
 func (s *planningService) MaterializePlannedScenario(_ context.Context, req *connect.Request[planningv1.MaterializePlannedScenarioRequest]) (*connect.Response[planningv1.MaterializePlannedScenarioResponse], error) {
 	s.materializeReq = req.Msg
-	return connect.NewResponse(&planningv1.MaterializePlannedScenarioResponse{
-		Slug:         req.Msg.GetSlug(),
-		Generated:    true,
-		WrittenPaths: []string{"scenarios/planned-demo/.vrooli/service.json"},
-	}), nil
+	return nil, connect.NewError(connect.CodePermissionDenied, errors.New("publication needs a reviewed proposal and an authorized proto owner"))
 }
 
 func planningAPI(t *testing.T, svc *planningService) http.Handler {
@@ -236,7 +233,7 @@ func TestRemoveReportsDeleted(t *testing.T) {
 	require.Contains(t, out.String(), "Deleted: true.")
 }
 
-func TestMaterializeRendersWrittenPaths(t *testing.T) {
+func TestMaterializeExplainsReviewedProposalRequirement(t *testing.T) {
 	svc := &planningService{}
 	core := clitest.NewTestApp(t, planningAPI(t, svc))
 	h := newHandlers(core)
@@ -246,10 +243,9 @@ func TestMaterializeRendersWrittenPaths(t *testing.T) {
 		Positionals: map[string]string{"slug": "planned-demo"},
 	})
 
-	require.NoError(t, h.materialize(ctx))
+	require.ErrorContains(t, h.materialize(ctx), "reviewed proposal")
 	require.Equal(t, "planned-demo", svc.materializeReq.GetSlug())
-	require.Contains(t, out.String(), "Materialized planned-demo; generated=true.")
-	require.Contains(t, out.String(), "scenarios/planned-demo/.vrooli/service.json")
+	require.Empty(t, out.String())
 }
 
 func TestReadProtoTextFromFile(t *testing.T) {

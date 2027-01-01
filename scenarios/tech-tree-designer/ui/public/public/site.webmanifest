@@ -1,6 +1,6 @@
 {
-  "background_color": "#0f172a",
-  "description": "Plan the fleet by its proto interfaces: render the actual scenario interface graph and design future scenarios as contracts before they're built.",
+  "background_color": "#101216",
+  "description": "Design a software ecosystem, connect plans with observed systems and compare what to build next.",
   "display": "standalone",
   "icons": [
     {
@@ -16,9 +16,9 @@
       "type": "image/png"
     }
   ],
-  "name": "Tech Tree Designer",
+  "name": "Atlas",
   "scope": "../",
-  "short_name": "tech-tree-designer",
+  "short_name": "Atlas",
   "start_url": "../",
-  "theme_color": "#0f172a"
+  "theme_color": "#101216"
 }

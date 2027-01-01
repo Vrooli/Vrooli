@@ -159,3 +159,28 @@ func exportFormat(value string) (graphv1.ExportFormat, error) {
 		return graphv1.ExportFormat_EXPORT_FORMAT_UNSPECIFIED, fmt.Errorf("unknown export format %q (use text, dot, or json)", value)
 	}
 }
+
+func (h *handlers) systems(ctx cliapp.RunContext) error {
+	resp, err := h.client.ListSystems(context.Background(), connect.NewRequest(&graphv1.ListSystemsRequest{}))
+	if err != nil {
+		return cliapp.WrapAPIError("list systems", err, nil)
+	}
+	r := resp.Msg
+	var rows []string
+	for _, item := range r.Systems {
+		imports := "unknown"
+		if item.Scanned {
+			imports = strconv.Itoa(len(item.Imports))
+		}
+		declarations := "unknown"
+		if !item.Missing {
+			declarations = strconv.Itoa(len(item.Declared))
+		}
+		rows = append(rows, fmt.Sprintf("%s (%s) · declared %s · imports %s", item.Name, item.Id, declarations, imports))
+	}
+	return cliapp.RenderProtoList(ctx, r, cliapp.ListReport{
+		Summary:        append([]string{r.Source + " · " + r.ObservedAt}, r.Warnings...),
+		ResultsHeading: "Systems", Results: rows,
+		RetrievalHints: []string{"Use --json for evidence paths, revisions and individual warnings."},
+	})
+}

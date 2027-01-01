@@ -1,7 +1,7 @@
-# Security — Tech Tree Designer
+# Atlas security
 
 
-Define target safety boundaries for repository-wide drafts and application. These controls require implementation evidence; their specification does not assert that the current proto materializer provides them.
+Identify the authority required to move from an editable workspace to a change in another system. See [review and receipts](../reference/REVIEW.md). Existing draft materialization refuses unreviewed writes.
 
 ## Data Sensitivity
 
@@ -32,7 +32,7 @@ Draft manifests and receipts contain identifiers and redacted findings, not cred
 
 ## Security Gaps
 
-Generic proposal grants, publication isolation, bounded imports, partial-apply recovery and remote access are target obligations until tested. A documentation-only mandate does not authorize experiments, payment calls, publishing skills or changing live service configuration.
+Review tests exercise stale bases, independent authority, path restrictions and interrupted effects. A local test does not establish multi-tenant isolation. Keep this deployment private. A documentation-only mandate does not authorize experiments, payment calls, publishing skills or changing live service configuration.
 
 ## Cross-References
 
