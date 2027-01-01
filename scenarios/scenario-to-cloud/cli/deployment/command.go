@@ -64,8 +64,12 @@ func Run(client *Client, args []string) error {
 	}
 }
 
-func printUsage() error {
-	fmt.Println(`Usage: scenario-to-cloud deployment <command> [arguments]
+// usageText is the deployment group's command reference. It is also published
+// to the command registry, because cli-core answers '<group> <sub> --help'
+// with the group's declared HelpText rather than the subcommand's own flags.
+const usageLine = "scenario-to-cloud deployment <command> [arguments]"
+
+const usageText = `Usage: ` + usageLine + `
 
 Every command that targets a deployment takes one selector:
   ` + selector.Usage + `
@@ -96,7 +100,20 @@ Exit codes: 0 ok / no change, 1 failed, 2 refused (ambiguous selector,
 stale plan, authority), 3 pending (operation admitted, input required),
 124 observer timeout (operation unchanged; reattach command printed).
 
-Run 'scenario-to-cloud deployment <command> -h' for command-specific options.`)
+Run 'scenario-to-cloud deployment <command> -h' for command-specific options.`
+
+// UsageText returns the deployment group's command reference without the
+// leading usage line, so the registry can print it under its own Usage line.
+func UsageText() string {
+	body := strings.TrimPrefix(usageText, "Usage: "+usageLine+"\n")
+	return strings.TrimLeft(body, "\n")
+}
+
+// UsageLine returns the deployment group's one-line usage.
+func UsageLine() string { return usageLine }
+
+func printUsage() error {
+	fmt.Print(usageText)
 	return nil
 }
 

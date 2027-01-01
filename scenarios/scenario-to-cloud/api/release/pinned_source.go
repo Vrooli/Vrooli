@@ -94,13 +94,19 @@ func CheckoutPinnedSource(ctx context.Context, repoRoot, commit, scenarioID, nat
 	return &PinnedSource{Root: clone, NativeModuleDir: moduleDir, Manifest: manifest, cleanupRoot: clone}, nil
 }
 
+// resolvePinnedModuleDir maps the configured native CLI module directory into
+// the isolated checkout and refuses anything that escapes it. An unconfigured
+// build uses the repository root, which is the module `./cmd/vrooli` belongs
+// to: defaulting to <repo>/cmd/vrooli instead left the package path
+// `./cmd/vrooli` pointing at <clone>/cmd/vrooli/cmd/vrooli, so the only
+// revision-pinned build path could not produce a release at all.
 func resolvePinnedModuleDir(repoRoot, cloneRoot, configured string) (string, error) {
 	repoRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return "", fmt.Errorf("resolve pinned repository root: %w", err)
 	}
 	if strings.TrimSpace(configured) == "" {
-		configured = filepath.Join(repoRoot, "cmd", "vrooli")
+		configured = repoRoot
 	} else if !filepath.IsAbs(configured) {
 		configured = filepath.Join(repoRoot, configured)
 	}

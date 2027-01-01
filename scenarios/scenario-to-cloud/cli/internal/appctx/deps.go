@@ -12,6 +12,7 @@ import (
 	"scenario-to-cloud/cli/preflight"
 	"scenario-to-cloud/cli/process"
 	"scenario-to-cloud/cli/qemu"
+	"scenario-to-cloud/cli/release"
 	"scenario-to-cloud/cli/scenario"
 	"scenario-to-cloud/cli/secrets"
 	"scenario-to-cloud/cli/task"
@@ -26,6 +27,7 @@ type Dependencies struct {
 	Transport        transport.Transport
 	ManifestClient   *manifest.Client
 	BundleClient     *bundle.Client
+	ReleaseClient    *release.Client
 	DeploymentClient *deployment.Client
 	PreflightClient  *preflight.Client
 	QEMUClient       *qemu.Client
@@ -49,6 +51,7 @@ func New(core *cliapp.ScenarioApp, tr transport.Transport) Dependencies {
 		Transport:        tr,
 		ManifestClient:   manifest.NewClient(tr.API),
 		BundleClient:     bundle.NewClient(tr),
+		ReleaseClient:    release.NewClient(tr),
 		DeploymentClient: deploymentClient,
 		PreflightClient:  preflight.NewClient(tr),
 		QEMUClient:       qemu.NewClient(tr),

@@ -15,6 +15,8 @@ func Register(deps appctx.Dependencies) cliapp.CommandGroup {
 				Name:        "deployment",
 				NeedsAPI:    true,
 				Description: "Deployment lifecycle (plan, create, execute, start/stop, health, history)",
+				Usage:       deploymentcmd.UsageLine(),
+				HelpText:    deploymentcmd.UsageText(),
 				Run: func(args []string) error {
 					return deploymentcmd.Run(deps.DeploymentClient, args)
 				},

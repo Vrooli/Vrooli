@@ -135,6 +135,71 @@ func TestObservedTargetReleaseBindsActivePointerToBundle(t *testing.T) {
 	}
 }
 
+// The deployment record stores its bundle digest with the sha256: scheme
+// prefix while the target owner answers with the bare digest. Comparing the
+// two as raw strings made every review of a current deployment announce
+// "record drift" — the opposite of what the reviewer must see. Drift must be
+// reported only when the served bundle really is not the recorded one.
+func TestPreviewDeploymentUpdateReportsDriftOnlyForADifferentBundle(t *testing.T) {
+	srv, repo, _, _ := planTestServer(t, "candidate-drift")
+	seedPlanDeployment(t, repo, "dep-drift", nil)
+	dep, err := repo.GetDeployment(context.Background(), "dep-drift")
+	if err != nil {
+		t.Fatal(err)
+	}
+	servedBundle := strings.Repeat("a", 64)
+	dep.BundleSHA256 = proto.String("sha256:" + servedBundle)
+	observedAt := time.Now().UTC().Add(-time.Minute)
+	dep.LastDeployedAt = &observedAt
+	if err := repo.UpdateDeployment(context.Background(), dep); err != nil {
+		t.Fatal(err)
+	}
+	srv.publicationDeps = &publicationDeps{releaseFor: func(string) domain.ReceiptRelease {
+		return domain.ReceiptRelease{ReleaseDigest: "sha256:" + strings.Repeat("b", 64)}
+	}}
+	var proposed domain.CloudManifest
+	if err := json.Unmarshal(dep.Manifest, &proposed); err != nil {
+		t.Fatal(err)
+	}
+	proposed.Bundle.IncludeAutoheal = true
+	proposed.Bundle.IncludePackages = true
+	manifestJSON, _ := json.Marshal(proposed)
+	candidateBytes := []byte("drift candidate bundle")
+	candidatePath := filepath.Join(t.TempDir(), "candidate.tar.gz")
+	if err := os.WriteFile(candidatePath, candidateBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	candidateSum := sha256.Sum256(candidateBytes)
+	request := &deploymentsv1.PreviewDeploymentUpdateRequest{DeploymentId: dep.ID, TargetId: dep.Target.Key(), CandidateId: "drift-1", ManifestJson: string(manifestJSON), CandidateBundleSha256: hex.EncodeToString(candidateSum[:]), CandidateBundleSizeBytes: int64(len(candidateBytes)), CandidateBundlePath: candidatePath, DataCompatibility: "unknown"}
+	client := candidateUpdateClient(t, srv, repo)
+
+	response, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatalf("typed preview: %v", err)
+	}
+	if strings.Contains(response.Msg.GetChangeSummary(), "record drift") {
+		t.Fatalf("a deployment already serving the recorded bundle was reported as drifted:\n%s", response.Msg.GetChangeSummary())
+	}
+
+	// A target serving a different bundle is real drift and must stay visible.
+	otherBundle := strings.Repeat("c", 64)
+	if runner, ok := srv.sshRunner.(*FakeSSHRunner); ok {
+		runner.Handler = func(command string) (sshadapter.Result, error, bool) {
+			if strings.Contains(command, "cloud-target' 'release' 'list") || strings.Contains(command, "cloud-target release list") {
+				return sshadapter.Result{Stdout: `{"deployment_id":"dep","active":{"active_release":"sha256:` + strings.Repeat("b", 64) + `"},"releases":[{"digest":"` + strings.Repeat("b", 64) + `","bundle_sha256":"` + otherBundle + `"}]}`, ExitCode: 0}, nil, true
+			}
+			return sshadapter.Result{}, nil, false
+		}
+	}
+	drifted, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatalf("typed preview after target change: %v", err)
+	}
+	if !strings.Contains(drifted.Msg.GetChangeSummary(), "record drift") {
+		t.Fatalf("a target serving a different bundle was not reported as drifted:\n%s", drifted.Msg.GetChangeSummary())
+	}
+}
+
 // planTestServer builds a server over an in-memory repository with the
 // fixture closure catalog and mounts the plan routes on a router without the
 // authorization middleware (route classification is owned by the authz

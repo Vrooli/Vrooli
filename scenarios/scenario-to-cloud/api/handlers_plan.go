@@ -263,7 +263,7 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 		return nil, apierrors.Internal("Failed to encode candidate preview", err)
 	}
 	var changeSummary, dataEffects []string
-	if strings.TrimSpace(*dep.BundleSHA256) != strings.TrimSpace(targetBundleSHA) {
+	if !strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(*dep.BundleSHA256), "sha256:"), strings.TrimPrefix(strings.TrimSpace(targetBundleSHA), "sha256:")) {
 		changeSummary = append(changeSummary, fmt.Sprintf("record drift: deployment record bundle %s differs from target active bundle %s; this review binds the target-observed baseline", strings.TrimSpace(*dep.BundleSHA256), strings.TrimSpace(targetBundleSHA)))
 	}
 	for _, change := range preview.Changes {

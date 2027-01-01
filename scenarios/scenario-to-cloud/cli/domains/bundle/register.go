@@ -15,6 +15,8 @@ func Register(deps appctx.Dependencies) cliapp.CommandGroup {
 				Name:        "bundle",
 				NeedsAPI:    true,
 				Description: "Bundle operations (build, list, stats, cleanup, VPS bundle ops)",
+				Usage:       bundlecmd.UsageLine(),
+				HelpText:    bundlecmd.UsageText(),
 				Run: func(args []string) error {
 					return bundlecmd.Run(deps.BundleClient, args)
 				},

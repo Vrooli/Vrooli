@@ -43,8 +43,9 @@ func Run(client *Client, args []string) error {
 	}
 }
 
-func printUsage() error {
-	fmt.Println(`Usage: scenario-to-cloud bundle <command> [arguments]
+const usageLine = "scenario-to-cloud bundle <command> [arguments]"
+
+const usageText = `Usage: ` + usageLine + `
 
 Commands:
   build <manifest.json>       Build a mini-Vrooli tarball for deployment
@@ -55,7 +56,23 @@ Commands:
   vps-list <selector>         List bundles retained on the deployment's target
   vps-gc                      Garbage-collect VPS bundle cache by deployment selector
 
-Run 'scenario-to-cloud bundle <command> -h' for command-specific options.`)
+A bundle is built from this API host's working tree in place. Use
+'scenario-to-cloud release build --source-revision <commit>' when the release
+must record a clean, pinned revision.
+
+Run 'scenario-to-cloud bundle <command> -h' for command-specific options.`
+
+// UsageText returns the bundle group's command reference without the leading
+// usage line, so the registry can print it under its own Usage line.
+func UsageText() string {
+	return strings.TrimLeft(strings.TrimPrefix(usageText, "Usage: "+usageLine+"\n"), "\n")
+}
+
+// UsageLine returns the bundle group's one-line usage.
+func UsageLine() string { return usageLine }
+
+func printUsage() error {
+	fmt.Print(usageText)
 	return nil
 }
 

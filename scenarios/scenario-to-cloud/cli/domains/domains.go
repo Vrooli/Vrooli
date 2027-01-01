@@ -13,6 +13,7 @@ import (
 	publicationdomain "scenario-to-cloud/cli/domains/publication"
 	qemudomain "scenario-to-cloud/cli/domains/qemu"
 	redeploydomain "scenario-to-cloud/cli/domains/redeploy"
+	releasedomain "scenario-to-cloud/cli/domains/release"
 	scenariodomain "scenario-to-cloud/cli/domains/scenario"
 	secretsdomain "scenario-to-cloud/cli/domains/secrets"
 	taskdomain "scenario-to-cloud/cli/domains/task"
@@ -35,6 +36,7 @@ func Groups(deps appctx.Dependencies) []cliapp.CommandGroup {
 	return []cliapp.CommandGroup{
 		manifestdomain.Register(deps),
 		bundledomain.Register(deps),
+		releasedomain.Register(deps),
 		deploymentdomain.Register(deps),
 		redeploydomain.Register(deps),
 		preflightdomain.Register(deps),
