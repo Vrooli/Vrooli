@@ -4342,8 +4342,208 @@
           }
         }
       ]
+    },
+    {
+      "name": "performance",
+      "description": "Deployment performance measures: total deployment time and downtime over a window",
+      "commands": [
+        {
+          "name": "duration",
+          "description": "Average total deployment time (ms) of terminal deployments in a time window",
+          "flags": [
+            {
+              "name": "window",
+              "default": "this_month",
+              "description": "Time window token (this_week, last_7d, last_30d, this_month, last_month, this_quarter)",
+              "bind_waiver": "CLI resolves the canonical time-window token into the structured TimeWindow RPC message."
+            },
+            {
+              "name": "environment",
+              "description": "Optional environment filter, e.g. production"
+            },
+            {
+              "name": "scenario-id",
+              "description": "Optional scenario filter",
+              "bind": {
+                "field": "scenario_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeploymentsService",
+            "method": "SummarizeDeploymentDuration"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "measure": {
+            "domain": "deployment",
+            "intent": "The average total deployment time (wall-clock ms) of terminal deployment operations in a time window.",
+            "questions": [
+              "what is the average deployment time this month",
+              "how long do deployments take",
+              "average total deployment time last 30 days"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_month"
+              },
+              "environment": {
+                "values_source": "deployment_environments"
+              },
+              "scenario_id": {
+                "values_source": "deployment_scenarios"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "avg_ms",
+              "unit": "ms",
+              "summary_template": "{avg_ms} ms average deployment time ({window})"
+            }
+          }
+        },
+        {
+          "name": "downtime",
+          "description": "Average measured downtime (ms) of terminal cloud deployments in a time window",
+          "flags": [
+            {
+              "name": "window",
+              "default": "this_month",
+              "description": "Time window token (this_week, last_7d, last_30d, this_month, last_month, this_quarter)",
+              "bind_waiver": "CLI resolves the canonical time-window token into the structured TimeWindow RPC message."
+            },
+            {
+              "name": "environment",
+              "description": "Optional environment filter, e.g. production"
+            },
+            {
+              "name": "scenario-id",
+              "description": "Optional scenario filter",
+              "bind": {
+                "field": "scenario_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeploymentsService",
+            "method": "SummarizeDeploymentDowntime"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "measure": {
+            "domain": "deployment",
+            "intent": "The average measured downtime (wall-clock ms) of terminal cloud deployments in a time window; runs whose downtime is unknown are excluded.",
+            "questions": [
+              "what is the average deployment downtime this month",
+              "how much downtime do deployments cause",
+              "average downtime for cloud deployments last 30 days"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_month"
+              },
+              "environment": {
+                "values_source": "deployment_environments"
+              },
+              "scenario_id": {
+                "values_source": "deployment_scenarios"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "avg_ms",
+              "unit": "ms",
+              "summary_template": "{avg_ms} ms average deployment downtime ({window})"
+            }
+          }
+        },
+        {
+          "name": "summary",
+          "description": "Count, average, minimum and maximum deployment time and downtime in a time window",
+          "flags": [
+            {
+              "name": "window",
+              "default": "this_month",
+              "description": "Time window token (this_week, last_7d, last_30d, this_month, last_month, this_quarter)",
+              "bind_waiver": "CLI resolves the canonical time-window token into the structured TimeWindow RPC message."
+            },
+            {
+              "name": "environment",
+              "description": "Optional environment filter, e.g. production"
+            },
+            {
+              "name": "scenario-id",
+              "description": "Optional scenario filter",
+              "bind": {
+                "field": "scenario_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeploymentsService",
+            "method": "SummarizeDeploymentPerformance"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "measure": {
+            "domain": "deployment",
+            "intent": "The count, average, minimum and maximum total deployment time and downtime of terminal deployment operations in a time window.",
+            "questions": [
+              "what are the deployment time and downtime statistics this month",
+              "min and max deployment time this month",
+              "deployment performance summary last 30 days"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_month"
+              },
+              "environment": {
+                "values_source": "deployment_environments"
+              },
+              "scenario_id": {
+                "values_source": "deployment_scenarios"
+              }
+            },
+            "result": {
+              "kind": "table",
+              "value_field": "statistic",
+              "unit": "ms",
+              "summary_template": "deployment performance over {window}"
+            }
+          }
+        }
+      ]
     }
   ],
+  "measures": {
+    "domains": [
+      {
+        "domain": "deployment",
+        "stateful": true
+      }
+    ]
+  },
   "omitted": [
     {
       "service": "OperationsService",

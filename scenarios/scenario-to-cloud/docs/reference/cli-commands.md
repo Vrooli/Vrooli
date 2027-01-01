@@ -454,6 +454,24 @@ scenario-to-cloud wallet-recovery restore --wallet-id "<wallet-id>" --network "<
 scenario-to-cloud wallet-recovery prove-after-restart --wallet-id "<wallet-id>" --network "<network>" --expected-address "<expected-address>" --nonce "<nonce>"
 ```
 
+### performance
+
+Deployment performance measures: total deployment time and downtime over a window
+
+| Command | Effect | Agent-runnable | Binding | Description |
+|---|---|---|---|---|
+| `performance duration` | read | true | DeploymentsService.SummarizeDeploymentDuration | Average total deployment time (ms) of terminal deployments in a time window |
+| `performance downtime` | read | true | DeploymentsService.SummarizeDeploymentDowntime | Average measured downtime (ms) of terminal cloud deployments in a time window |
+| `performance summary` | read | true | DeploymentsService.SummarizeDeploymentPerformance | Count, average, minimum and maximum deployment time and downtime in a time window |
+
+Examples:
+
+```bash
+scenario-to-cloud performance duration [--window "<value>"] [--environment "<value>"] [--scenario-id "<value>"]
+scenario-to-cloud performance downtime [--window "<value>"] [--environment "<value>"] [--scenario-id "<value>"]
+scenario-to-cloud performance summary [--window "<value>"] [--environment "<value>"] [--scenario-id "<value>"]
+```
+
 ## RPCs without a direct command
 
 | Service | Method | Reason |

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/deploymentmetrics"
 	"scenario-to-cloud/domain"
 )
 
@@ -42,6 +43,11 @@ type Standing struct {
 	CreatedAt                   string `json:"created_at"`
 	UpdatedAt                   string `json:"updated_at"`
 	TerminalAt                  string `json:"terminal_at,omitempty"`
+	// Timing is the derived deployment performance of this run: total
+	// deployment time, and the downtime window for a run that swapped the
+	// workload. It is folded from the durable record (created_at, terminal_at
+	// and the committed step receipts), never from elapsed wall-clock time.
+	Timing deploymentmetrics.Timing `json:"timing"`
 }
 
 // StandingOf projects an operation row.
@@ -63,6 +69,7 @@ func StandingOf(op *domain.CloudOperation) Standing {
 		ReattachCommand: fmt.Sprintf("scenario-to-cloud operation wait %s", op.ID),
 		CreatedAt:       op.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:       op.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		Timing:          deploymentmetrics.Derive(op),
 	}
 	applyStandingTimestamps(&s, op)
 	applyStandingProgress(&s, op)

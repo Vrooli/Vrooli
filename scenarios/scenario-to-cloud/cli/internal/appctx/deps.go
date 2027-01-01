@@ -9,6 +9,7 @@ import (
 	"scenario-to-cloud/cli/internal/transport"
 	"scenario-to-cloud/cli/manifest"
 	"scenario-to-cloud/cli/operation"
+	"scenario-to-cloud/cli/performance"
 	"scenario-to-cloud/cli/preflight"
 	"scenario-to-cloud/cli/process"
 	"scenario-to-cloud/cli/qemu"
@@ -40,6 +41,7 @@ type Dependencies struct {
 	TaskClient       *task.Client
 	Operations       operation.Commands
 	Credentials      credential.Commands
+	Performance      performance.Commands
 }
 
 // New builds the dependencies over a transport. Production passes
@@ -64,5 +66,6 @@ func New(core *cliapp.ScenarioApp, tr transport.Transport) Dependencies {
 		TaskClient:       task.NewClient(tr.API),
 		Operations:       operation.Commands{Client: deploymentClient.Operations, Deployments: deploymentClient.Deployments},
 		Credentials:      credential.New(tr),
+		Performance:      performance.Commands{Client: performance.NewClient(tr)},
 	}
 }

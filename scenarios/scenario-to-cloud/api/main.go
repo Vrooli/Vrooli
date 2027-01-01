@@ -35,6 +35,7 @@ import (
 	"scenario-to-cloud/onboarding"
 	"scenario-to-cloud/operations"
 	"scenario-to-cloud/operationsvc"
+	"scenario-to-cloud/performance"
 	"scenario-to-cloud/persistence"
 	"scenario-to-cloud/qemusvc"
 	"scenario-to-cloud/reach"
@@ -552,8 +553,21 @@ func (s *Server) setupRoutes() {
 	// Typed DeploymentsService (Connect) beside the REST routes. Later phases
 	// migrate the remaining slices onto generated contracts.
 	if s.repo != nil {
-		path, handler := deploymentsvc.New(s.repo, s.createDeploymentForConnect, s).WithUpdatePreview(s).WithUpdateApply(s).Handler()
+		path, handler := deploymentsvc.New(s.repo, s.createDeploymentForConnect, s).WithUpdatePreview(s).WithUpdateApply(s).WithPerformance(s.repo).Handler()
 		s.router.PathPrefix(path).Handler(handler)
+	}
+
+	// Deployment performance measures (deployment.duration, deployment.downtime,
+	// deployment.summary) served through the measures-go registry at /measures,
+	// the conventional mount the measures-health probe and the search-hub
+	// execution proxy execute against. The compute funcs share one query path
+	// with the DeploymentsService performance RPCs.
+	if s.repo != nil {
+		if reg, err := performance.NewRegistry(s.repo, time.Now); err != nil {
+			s.log("failed to build deployment performance measures", map[string]interface{}{"error": err.Error()})
+		} else {
+			s.router.PathPrefix("/measures").Handler(reg.Handler())
+		}
 	}
 }
 

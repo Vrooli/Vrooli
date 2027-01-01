@@ -19,6 +19,7 @@ import (
 
 	"scenario-to-cloud/apierrors"
 	"scenario-to-cloud/computemanager"
+	"scenario-to-cloud/deploymentmetrics"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/identity"
 
@@ -51,6 +52,13 @@ type Service struct {
 	recovery      RecoveryOwner
 	updatePreview UpdatePreviewOwner
 	updateApply   UpdateApplyOwner
+	// performance lists the durable terminal operation runs the deployment
+	// performance measures fold over. Optional: nil leaves the performance
+	// RPCs unavailable (typed internal error), never a guessed answer.
+	performance deploymentmetrics.RowSource
+	// now is the clock the performance windows resolve against. Defaults to
+	// time.Now; tests inject a fixed anchor.
+	now func() time.Time
 }
 
 // UpdatePreviewOwner compiles a candidate against the existing deployment
@@ -93,6 +101,19 @@ func (s *Service) WithUpdatePreview(owner UpdatePreviewOwner) *Service {
 // WithUpdateApply wires the canonical owner admission path.
 func (s *Service) WithUpdateApply(owner UpdateApplyOwner) *Service {
 	s.updateApply = owner
+	return s
+}
+
+// WithPerformance wires the durable terminal-operation source the deployment
+// performance measures read.
+func (s *Service) WithPerformance(src deploymentmetrics.RowSource) *Service {
+	s.performance = src
+	return s
+}
+
+// WithClock injects the clock the performance windows resolve against.
+func (s *Service) WithClock(now func() time.Time) *Service {
+	s.now = now
 	return s
 }
 

@@ -339,6 +339,9 @@ var Table = []Route{
 	{Method: "POST", Path: DeploymentsServicePrefix + "GetDeploymentRecoveryOperation", Effect: EffectRead, Scope: ScopeRead, HandlerTargetBound: true, RemoteReach: true, ServiceAllowed: true, Description: "Read one exact recovery operation for its authorized deployment."},
 	{Method: "POST", Path: DeploymentsServicePrefix + "FindDeploymentRecoveryOperation", Effect: EffectRead, Scope: ScopeRead, HandlerTargetBound: true, RemoteReach: true, ServiceAllowed: true, Description: "Reconcile a lost recovery response by deployment and stable idempotency key."},
 	{Method: "*", Path: DeploymentsServicePrefix, Prefix: true, Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Connect DeploymentsService (resolve, get, list)."},
+	{Method: "POST", Path: DeploymentsServicePrefix + "SummarizeDeploymentDuration", Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Read the average total deployment time over a window (deployment.duration measure)."},
+	{Method: "POST", Path: DeploymentsServicePrefix + "SummarizeDeploymentDowntime", Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Read the average measured deployment downtime over a window (deployment.downtime measure)."},
+	{Method: "POST", Path: DeploymentsServicePrefix + "SummarizeDeploymentPerformance", Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Read the count/avg/min/max deployment time and downtime summary (deployment.summary measure)."},
 	{Method: "*", Path: HealthServicePrefix, Prefix: true, Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Connect HealthService (typed observations)."},
 	{Method: "*", Path: OperationsServicePrefix, Prefix: true, Effect: EffectWorkloadMutation, Scope: ScopeDestructive, Description: "Connect OperationsService (get/wait/list are reads; cancel and reconcile mutate, so the mount requires the destructive scope)."},
 	{Method: "POST", Path: OperationsServicePrefix + "GetTargetReceipt", Effect: EffectRead, Scope: ScopeRead, HandlerTargetBound: true, RemoteReach: true, NoStore: true, Description: "Fresh target receipt read; the typed handler binds and authorizes its deployment_id before target reach."},
@@ -352,6 +355,12 @@ var Table = []Route{
 	{Method: "*", Path: EvidenceServicePrefix, Prefix: true, Effect: EffectHost, Scope: ScopeDestructive, Description: "Connect EvidenceService (evidence reads are reads; ApplyPublication activates a release, so the mount requires the destructive scope)."},
 	{Method: "*", Path: QEMUServicePrefix, Prefix: true, Effect: EffectHost, Scope: ScopeDestructive, Description: "Connect QEMUService (acquire/release disposable Compute Manager instances; Get resolves a manager-owned reference)."},
 	{Method: "*", Path: DevRoutingServicePrefix, Prefix: true, Effect: EffectWorkloadMutation, Scope: ScopeWrite, Optional: true, Description: "Test Genie routed-pool leases (development only)."},
+
+	// Deployment performance Measures (measures-go serve registry). The mount
+	// serves read-only analytical answers (deployment.duration,
+	// deployment.downtime, deployment.summary) to the measures-health probe and
+	// the search-hub execution proxy; it never mutates a deployment.
+	{Method: "*", Path: "/measures", Prefix: true, Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Deployment performance Measures serve endpoint (declarations + execute)."},
 }
 
 var index = buildIndex()

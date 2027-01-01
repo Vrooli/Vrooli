@@ -566,3 +566,36 @@ Dependency direction:
 - handlers/orchestrator -> `sshidentity`
 - `sshidentity` -> `ssh.Runner` seam only for remote inspection
 - health rendering reads canonical identity values; it does not infer state from ad hoc booleans
+
+## Deployment performance Measures (2026-12-29)
+
+> [CODE: api/deploymentmetrics/timing.go]
+> [CODE: api/performance/measures.go]
+> [CODE: api/persistence/performance.go]
+
+The deployment performance measures answer "what was the total deployment time
+and downtime, and what are their average/min/max" as declared, typed,
+parameterized Measures (`docs/concepts/MEASURES.md`), not a bespoke stats blob.
+
+| Boundary | Owner | Invariant |
+|---|---|---|
+| Timing derivation | `deploymentmetrics` (pure) | Folds one durable operation record into a `Timing`: total deployment time from `created_at`→`terminal_at`, and the downtime window from the `workload.stop`/`workload.start` step receipts. No ambient clock read. |
+| Analytical source of truth | `cloud_operations` + `deployments` | The operation row is the durable record of every run; the deployment row carries the environment/scenario/target facets. Nothing is computed from SSE progress or in-memory state. |
+| Durable read | `persistence.ListTerminalOperationRuns` | Terminal operations whose completion falls in `[from, to)`, joined with their deployment's identity facets. |
+| Shared compute path | `performance.Summarize` | One query function backs both the `DeploymentsService` performance RPCs and the measures-go registry, so a Measure and its equivalent RPC can never disagree. |
+| Measure serve boundary | `api/main.go` mount `/measures` | The measures-go serve registry (`GET /measures/declarations`, `POST /measures/execute`) that the measures-health probe and the search-hub execution proxy execute against. |
+| Raw per-run surface | `operations.Standing.Timing` | A single run's total time and downtime are visible on `GET /operations/{id}`, `GET /operations/{id}/wait` and `GET /deployments/{id}/operations` (and the Connect `OperationStanding.timing`). |
+
+Declared measures (domain `deployment`, manifest group `performance`):
+
+| Measure | Kind | RPC binding |
+|---|---|---|
+| `deployment.duration` | scalar (average total time, ms) | `DeploymentsService.SummarizeDeploymentDuration` |
+| `deployment.downtime` | scalar (average measured downtime, ms) | `DeploymentsService.SummarizeDeploymentDowntime` |
+| `deployment.summary` | table (count/avg/min/max for both) | `DeploymentsService.SummarizeDeploymentPerformance` |
+
+Honesty rules: a first deploy (no `workload.stop` receipt) has **unknown**
+downtime, never zero; a no-op stop (`unchanged`/`skipped`) is a **measured
+zero**; a stop without a successful restart leaves an **open** (unmeasured)
+window. Unknowns are excluded from the downtime average and counted in
+`downtime_unknown_count`.

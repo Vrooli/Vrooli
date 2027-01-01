@@ -137,7 +137,7 @@ func runUpdateApply(client *Client, args []string) error {
 		return err
 	}
 	if preview.GetPlanDigest() != strings.TrimSpace(*planDigest) {
-		return apierr.Refused("reviewed plan digest %s no longer matches current preview %s; review the new preview before applying", strings.TrimSpace(*planDigest), preview.GetPlanDigest())
+		return apierr.Refused("%s", planDigestRefusal(strings.TrimSpace(*planDigest), preview.GetPlanDigest(), candidate.GetCandidateId()))
 	}
 	if candidate.CandidateBundleSha256 == "" {
 		candidate.CandidateBundleSha256 = preview.GetCandidateBundleSha256()
@@ -196,7 +196,20 @@ func printUpdatePreview(ref *identityv1.DeploymentRef, preview *deploymentsv1.De
 	}
 	fmt.Printf("downtime: %s\n", preview.GetDowntimeSummary())
 	fmt.Printf("recovery: %s\n", preview.GetRecoverySummary())
-	fmt.Println("apply with the same candidate flags and --plan-digest " + preview.GetPlanDigest())
+	// The plan digest binds the candidate identity as well as the plan, so the
+	// apply must repeat the reviewed candidate id exactly. Printing it is the
+	// difference between a working two-command flow and a refusal that looks
+	// like the plan changed when only the generated candidate id did.
+	fmt.Printf("apply with the same candidate flags (--candidate-id %s) and --plan-digest %s\n", preview.GetCandidateId(), preview.GetPlanDigest())
+}
+
+// planDigestRefusal explains a reviewed-plan mismatch. The plan digest covers
+// the candidate identity, so a re-run that omits --candidate-id generates a
+// fresh one and the refusal reads as a changed plan. Name the identity so the
+// operator reuses the reviewed candidate instead of re-reviewing an unchanged
+// plan.
+func planDigestRefusal(reviewed, current, candidateID string) string {
+	return fmt.Sprintf("reviewed plan digest %s no longer matches current preview %s; the plan digest binds the candidate identity, so reuse the --candidate-id printed by the reviewed preview (this run's candidate id: %s), or review this preview and apply its digest", reviewed, current, candidateID)
 }
 
 func ctxBackground() context.Context { return context.Background() }

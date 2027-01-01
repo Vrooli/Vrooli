@@ -75,3 +75,30 @@ change plan status or establish release readiness.
 
 The originating installation must retain these artifacts with its durable backups.
 Exact originals and SHA-256 hashes are in `backups/docs-html-progress-20260908/manifest.json`.
+
+## Deployment performance Measures — deferred work (2026-12-29)
+
+- **Substrate coverage debt (pre-existing)**: `measures-health validate scenario
+  scenario-to-cloud` reports status=passed (0 errors) with 9
+  `measures.undeclared-substrate` WARNINGs for other persisted entities
+  (`cloud_credential_bindings`, `cloud_credential_rotations`, `cloud_instances`,
+  `cloud_operations`, `cloud_publications`, `cloud_recovery_operations`,
+  `cloud_recovery_points`, `cloud_restore_receipts`, `deployment_investigations`).
+  These are not waived: each may hold historical/countable value, so waiving
+  them would be suppression. The deployment timing domain (`deployments`) is
+  covered by the `performance` group.
+- **Behavioral probe unverified against the running build**: the `/measures`
+  serve endpoint is wired in `api/main.go`, but the running API was started
+  before this change, so `POST /measures/execute` returns 404 and the
+  measures-health probe skips (honest "unverified", not a pass). A scenario
+  restart re-verifies it; the endpoint shape is proved locally by
+  `performance.TestRegistry_HTTPEndpoint`.
+- **Fallback architecture**: scenario-to-cloud has no
+  `packages/proto/schemas/scenario-to-cloud/v1/domain/` folder, so the
+  `deployment` domain is declared through the manifest `measures.domains[]`
+  fallback and carries the standing `measures.architecture-fallback` advisory.
+  Adopting screaming architecture would let the domain derive automatically.
+- **First-run history**: the deployment history (prior runs) begins from the
+  first operation completed after this change; older runs predate the derived
+  timing and are not backfilled (the operation rows are durable, so a backfill
+  is possible if the history is ever needed).

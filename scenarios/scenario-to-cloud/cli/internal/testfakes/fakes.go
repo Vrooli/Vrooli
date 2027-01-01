@@ -75,6 +75,8 @@ type Deployments struct {
 	Calls []string
 	// ListError, when set, is returned by ListDeployments.
 	ListError error
+	// Performance, when set, is returned by the deployment performance RPCs.
+	Performance *deploymentsv1.DeploymentPerformanceSummary
 }
 
 func (d *Deployments) record(call string) {
@@ -156,6 +158,31 @@ func (d *Deployments) ListDeployments(_ context.Context, req *connect.Request[de
 		resp.Deployments = append(resp.Deployments, &deploymentsv1.DeploymentSummary{Ref: item.Ref, Name: item.Name, Status: item.Status, Domain: item.Domain})
 	}
 	return connect.NewResponse(resp), nil
+}
+
+// SummarizeDeploymentDuration answers the deployment.duration measure.
+func (d *Deployments) SummarizeDeploymentDuration(_ context.Context, _ *connect.Request[deploymentsv1.SummarizeDeploymentPerformanceRequest]) (*connect.Response[deploymentsv1.DeploymentPerformanceSummary], error) {
+	d.record("SummarizeDeploymentDuration")
+	return connect.NewResponse(d.performanceSummary()), nil
+}
+
+// SummarizeDeploymentDowntime answers the deployment.downtime measure.
+func (d *Deployments) SummarizeDeploymentDowntime(_ context.Context, _ *connect.Request[deploymentsv1.SummarizeDeploymentPerformanceRequest]) (*connect.Response[deploymentsv1.DeploymentPerformanceSummary], error) {
+	d.record("SummarizeDeploymentDowntime")
+	return connect.NewResponse(d.performanceSummary()), nil
+}
+
+// SummarizeDeploymentPerformance answers the deployment.summary measure.
+func (d *Deployments) SummarizeDeploymentPerformance(_ context.Context, _ *connect.Request[deploymentsv1.SummarizeDeploymentPerformanceRequest]) (*connect.Response[deploymentsv1.DeploymentPerformanceSummary], error) {
+	d.record("SummarizeDeploymentPerformance")
+	return connect.NewResponse(d.performanceSummary()), nil
+}
+
+func (d *Deployments) performanceSummary() *deploymentsv1.DeploymentPerformanceSummary {
+	if d.Performance != nil {
+		return d.Performance
+	}
+	return &deploymentsv1.DeploymentPerformanceSummary{SchemaVersion: "1"}
 }
 
 // Plans is the fake PlansService.

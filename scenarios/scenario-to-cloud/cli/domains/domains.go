@@ -8,6 +8,7 @@ import (
 	inspectdomain "scenario-to-cloud/cli/domains/inspect"
 	manifestdomain "scenario-to-cloud/cli/domains/manifest"
 	operationdomain "scenario-to-cloud/cli/domains/operation"
+	performancedomain "scenario-to-cloud/cli/domains/performance"
 	preflightdomain "scenario-to-cloud/cli/domains/preflight"
 	processdomain "scenario-to-cloud/cli/domains/process"
 	publicationdomain "scenario-to-cloud/cli/domains/publication"
@@ -51,6 +52,7 @@ func Groups(deps appctx.Dependencies) []cliapp.CommandGroup {
 		operationdomain.Register(deps),
 		credentialdomain.Register(deps),
 		publicationdomain.Register(deps),
+		performancedomain.Register(deps),
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/deploymentmetrics"
 	"scenario-to-cloud/deploymentsvc"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/execplan"
@@ -223,5 +224,29 @@ func StandingProto(st operations.Standing) *operationsv1.OperationStanding {
 	if st.NextAction != nil {
 		msg.NextAction = &errorsv1.NextAction{Owner: st.NextAction.Owner, Kind: st.NextAction.Kind, Reference: st.NextAction.Reference, Label: st.NextAction.Label}
 	}
+	msg.Timing = timingProto(st.Timing)
 	return msg
+}
+
+// timingProto maps the derived deployment timing onto its proto shape.
+func timingProto(t deploymentmetrics.Timing) *operationsv1.DeploymentTiming {
+	out := &operationsv1.DeploymentTiming{
+		OperationId:      t.OperationID,
+		DeploymentId:     t.DeploymentID,
+		Scope:            t.Scope,
+		Outcome:          t.Outcome,
+		StartedAt:        t.StartedAt,
+		CompletedAt:      t.CompletedAt,
+		DowntimeMeasured: t.Downtime.Measured,
+		DowntimeStartAt:  t.Downtime.StartAt,
+		DowntimeEndAt:    t.Downtime.EndAt,
+		DowntimeReason:   t.Downtime.Reason,
+	}
+	if t.DurationMs != nil {
+		out.DurationMs = t.DurationMs
+	}
+	if t.Downtime.Measured && t.Downtime.Ms != nil {
+		out.DowntimeMs = t.Downtime.Ms
+	}
+	return out
 }

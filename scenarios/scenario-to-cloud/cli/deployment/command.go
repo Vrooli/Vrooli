@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -270,26 +271,32 @@ func runGet(client *Client, args []string) error {
 	if *jsonOutput {
 		return protoout.Print(resp)
 	}
-	d := resp.GetDeployment()
-	fmt.Println(selector.Identity(d.GetRef()))
-	fmt.Printf("  name:           %s\n", d.GetName())
-	fmt.Printf("  status:         %s\n", d.GetStatus())
-	fmt.Printf("  fence:          %d\n", d.GetFence())
+	writeDeploymentRecord(os.Stdout, resp.GetDeployment())
+	return nil
+}
+
+// writeDeploymentRecord renders one deployment record for an operator. The
+// owner stores the serving bundle identity with its "sha256:" prefix already
+// present, so the record prints it verbatim rather than doubling the prefix.
+func writeDeploymentRecord(w io.Writer, d *deploymentsv1.Deployment) {
+	fmt.Fprintln(w, selector.Identity(d.GetRef()))
+	fmt.Fprintf(w, "  name:           %s\n", d.GetName())
+	fmt.Fprintf(w, "  status:         %s\n", d.GetStatus())
+	fmt.Fprintf(w, "  fence:          %d\n", d.GetFence())
 	if d.GetDomain() != "" {
-		fmt.Printf("  domain:         %s\n", d.GetDomain())
+		fmt.Fprintf(w, "  domain:         %s\n", d.GetDomain())
 	}
 	if d.GetBundleSha256() != "" {
-		fmt.Printf("  release digest: sha256:%s\n", d.GetBundleSha256())
+		fmt.Fprintf(w, "  release digest: %s\n", d.GetBundleSha256())
 	}
 	if d.GetProgressStep() != "" {
-		fmt.Printf("  progress step:  %s\n", d.GetProgressStep())
+		fmt.Fprintf(w, "  progress step:  %s\n", d.GetProgressStep())
 	}
 	if d.GetErrorMessage() != "" {
-		fmt.Printf("  error:          %s\n", d.GetErrorMessage())
+		fmt.Fprintf(w, "  error:          %s\n", d.GetErrorMessage())
 	}
-	fmt.Printf("  created:        %s\n", formatTimestamp(d.GetCreatedAt().AsTime(), d.GetCreatedAt() != nil))
-	fmt.Printf("  last deployed:  %s\n", formatTimestamp(d.GetLastDeployedAt().AsTime(), d.GetLastDeployedAt() != nil))
-	return nil
+	fmt.Fprintf(w, "  created:        %s\n", formatTimestamp(d.GetCreatedAt().AsTime(), d.GetCreatedAt() != nil))
+	fmt.Fprintf(w, "  last deployed:  %s\n", formatTimestamp(d.GetLastDeployedAt().AsTime(), d.GetLastDeployedAt() != nil))
 }
 
 func runResolve(client *Client, args []string) error {

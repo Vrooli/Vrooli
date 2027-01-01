@@ -146,6 +146,7 @@ Columns: **target** = `id` (deployment resolved and policy-checked before the ha
 | POST | `/api/v1/vps/setup/apply` | host | `scenario-to-cloud:destructive` | body | yes | no | no | Apply a VPS setup. |
 | POST | `/api/v1/vps/setup/plan` | read | `scenario-to-cloud:read` | body | no | no | no | Plan a VPS setup. |
 | GET | `/health` | public | `-` | - | no | yes | no | Liveness metadata for infrastructure probes. |
+| * | `/measures*` | read | `scenario-to-cloud:read` | - | no | yes | no | Deployment performance Measures serve endpoint (declarations + execute). |
 | * | `/vrooli.dev_routing.v1.routing.RoutingService/*` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Test Genie routed-pool leases (development only). |
 | * | `/vrooli.scenario_to_cloud.v1.credentials.CredentialsService/*` | secret | `scenario-to-cloud:destructive` | - | yes | no | yes | Connect CredentialsService (bindings, rotate, revoke, recover, resume, break-glass). |
 | * | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/*` | read | `scenario-to-cloud:read` | - | no | yes | no | Connect DeploymentsService (resolve, get, list). |
@@ -156,6 +157,9 @@ Columns: **target** = `id` (deployment resolved and policy-checked before the ha
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentRecovery` | host | `scenario-to-cloud:destructive` | handler-checked | yes | no | no | Read the canonical rollback preview for one authorized deployment; only a verified human may mint the preview used by Start. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentUpdate` | read | `scenario-to-cloud:read` | handler-checked | yes | yes | no | Compile a read-only candidate update preview bound to one existing deployment and target. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/StartDeploymentRecovery` | host | `scenario-to-cloud:destructive` | handler-checked | yes | no | no | Admit a reviewed rollback through the typed recovery contract; human authorization is required. |
+| POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/SummarizeDeploymentDowntime` | read | `scenario-to-cloud:read` | - | no | yes | no | Read the average measured deployment downtime over a window (deployment.downtime measure). |
+| POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/SummarizeDeploymentDuration` | read | `scenario-to-cloud:read` | - | no | yes | no | Read the average total deployment time over a window (deployment.duration measure). |
+| POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/SummarizeDeploymentPerformance` | read | `scenario-to-cloud:read` | - | no | yes | no | Read the count/avg/min/max deployment time and downtime summary (deployment.summary measure). |
 | * | `/vrooli.scenario_to_cloud.v1.edge.EdgeService/*` | read | `scenario-to-cloud:read` | - | no | yes | no | Connect EdgeService (typed edge observations). |
 | * | `/vrooli.scenario_to_cloud.v1.evidence.EvidenceService/*` | host | `scenario-to-cloud:destructive` | - | no | no | no | Connect EvidenceService (evidence reads are reads; ApplyPublication activates a release, so the mount requires the destructive scope). |
 | * | `/vrooli.scenario_to_cloud.v1.health.HealthService/*` | read | `scenario-to-cloud:read` | - | no | yes | no | Connect HealthService (typed observations). |
